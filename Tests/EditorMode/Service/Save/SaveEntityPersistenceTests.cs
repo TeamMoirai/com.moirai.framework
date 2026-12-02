@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Text;
 using System.Threading.Tasks;
@@ -255,8 +256,8 @@ namespace Service.Save
             Assert.IsEmpty(destroyed);
         }
 
-        [Test]
-        public async Task SpawnCaptureDestroyRestore_RoundTripsEntityState()
+        [UnityTest]
+        public IEnumerator SpawnCaptureDestroyRestore_RoundTripsEntityState() => WaitForTask(async () =>
         {
             GameObject entity = SaveService.InstantiatePersistent(ENEMY_KEY, new Vector3(5f, 1f, 0f), Quaternion.Euler(0f, 90f, 0f));
             _objects.Add(entity);
@@ -283,10 +284,10 @@ namespace Service.Save
             Assert.AreEqual(entityId, _restoredEvents[0].EntityId);
             Assert.AreEqual(ENEMY_KEY, _restoredEvents[0].PrefabKey);
             Assert.AreSame(restored.gameObject, _restoredEvents[0].Instance);
-        }
+        });
 
-        [Test]
-        public async Task RestoreEntities_WiresParentChildInSecondPass()
+        [UnityTest]
+        public IEnumerator RestoreEntities_WiresParentChildInSecondPass() => WaitForTask(async () =>
         {
             GameObject parent = SaveService.InstantiatePersistent(ENEMY_KEY, Vector3.zero, Quaternion.identity);
             _objects.Add(parent);
@@ -314,10 +315,10 @@ namespace Service.Save
             Assert.AreSame(restoredParent.transform, restoredChild.transform.parent, "父子关系第二轮接线");
             Assert.AreEqual(7, restoredChild.GetComponent<SaveEntityPersistenceTests.EntityTestComponent>().Hp);
             Assert.AreEqual(new Vector3(1f, 0f, 0f), restoredChild.transform.localPosition, "父级下的局部坐标恢复");
-        }
+        });
 
-        [Test]
-        public async Task DestroyPersistent_PresetObject_RecordedAndDestroyedOnRestore()
+        [UnityTest]
+        public IEnumerator DestroyPersistent_PresetObject_RecordedAndDestroyedOnRestore() => WaitForTask(async () =>
         {
             // 预置对象（编辑模式 Awake 不执行——手动注册模拟播放态）
             var preset = new GameObject("entity-preset");
@@ -342,7 +343,7 @@ namespace Service.Save
 
             await SaveEntityPersistence.RestoreFromBlocksAsync(ToBlockDict(entries), "slot1", "Save", default).AsTask();
             Assert.IsTrue(presetReborn == null, "恢复管线应销毁销毁表内的预置对象");
-        }
+        });
 
         [Test]
         public void ComputeStaleEntityKeys_RemovedSpawnAndOrphan_Returned()
@@ -387,8 +388,8 @@ namespace Service.Save
                 "生成记录场景归属 = 落位场景名（跨会话恢复依据）");
         }
 
-        [Test]
-        public async Task RestoreEntities_RecordedSceneNotLoaded_PreservesSceneAttribution()
+        [UnityTest]
+        public IEnumerator RestoreEntities_RecordedSceneNotLoaded_PreservesSceneAttribution() => WaitForTask(async () =>
         {
             GameObject entity = SaveService.InstantiatePersistent(ENEMY_KEY, Vector3.zero, Quaternion.identity);
             _objects.Add(entity);
@@ -417,10 +418,10 @@ namespace Service.Save
             SaveEntityTable.Read(recaptured[recaptured.Count - 1].Bytes, out List<SaveSpawnRecord> respawns, out _);
             Assert.AreEqual(1, respawns.Count);
             Assert.AreEqual("NotLoadedScene", respawns[0].SceneName, "落位回落不得改写场景归属（跨会话漂移防护）");
-        }
+        });
 
-        [Test]
-        public async Task RestoreEntities_LoadFailure_PreservesRecordAndLogsError()
+        [UnityTest]
+        public IEnumerator RestoreEntities_LoadFailure_PreservesRecordAndLogsError() => WaitForTask(async () =>
         {
             GameObject entity = SaveService.InstantiatePersistent(ENEMY_KEY, Vector3.zero, Quaternion.identity);
             _objects.Add(entity);
@@ -442,8 +443,14 @@ namespace Service.Save
             SaveEntityTable.Read(recaptured[recaptured.Count - 1].Bytes, out List<SaveSpawnRecord> spawns, out _);
             Assert.AreEqual(1, spawns.Count);
             Assert.AreEqual(entityId, spawns[0].EntityId, "生成失败的实体记录应保留");
-        }
+        });
 
-	private void OnEntityRestoredBusBridge(in SaveEntityRestoredEvent e) => OnEntityRestored(e);
+        /// <summary>
+        /// EditMode 无 SynchronizationContext：UniTask/Task 续体落线程池必败（NUnit 报 non-void return value 或主线程违例）。
+        /// 统一经 <c>[UnityTest]</c> 协程泵 <c>UniTask.ToCoroutine</c> 执行 async 主体；断言异常原样上抛。
+        /// </summary>
+        private static IEnumerator WaitForTask(Func<UniTask> body) => UniTask.ToCoroutine(async () => await body());
+
+        private void OnEntityRestoredBusBridge(in SaveEntityRestoredEvent e) => OnEntityRestored(e);
     }
 }

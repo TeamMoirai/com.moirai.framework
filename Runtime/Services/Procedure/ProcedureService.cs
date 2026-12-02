@@ -4,7 +4,6 @@ using Moirai.Atropos.Debugger;
 using Moirai.Atropos.Localization;
 using Moirai.Atropos.Asset;
 using Moirai.Atropos.Timer;
-using Moirai.Atropos.UI;
 using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Procedure
@@ -16,7 +15,7 @@ namespace Moirai.Atropos.Procedure
     /// 依赖组合：世界初始化按 <c>[ServiceDependency]</c> 声明拓扑排序，缺失/循环 fail-fast；调试面板注册要求 <see cref="DebuggerService"/> 拓扑先行。<br />
     /// 处理器懒加载：优先经 <c>GetHandlerFromSettings</c> 从 <see cref="ProcedureServiceSettings"/> 解析，未配置回退 <see cref="CreateDefaultHandler"/>。<br />
     /// <see cref="Handler"/> 由 <c>ProviderHandlerHostGenerator</c> 生成（线程安全懒加载）。<br />
-    /// 时序门槛：<see cref="AssetService"/> / <see cref="UIService"/> / <see cref="LocalizationService"/> / <see cref="TimerService"/> 须在流程 OnInit 前就绪（非本服务自身消费，极简项目应移除对应声明）。<br />
+    /// 时序门槛：<see cref="AssetService"/> / UI 服务 / <see cref="LocalizationService"/> / <see cref="TimerService"/> 须在流程 OnInit 前就绪（非本服务自身消费，极简项目应移除对应声明）。<br />
     /// 未就绪降级：查询类 API 返回安全默认值；<see cref="StartProcedure"/> / <see cref="ChangeState"/> 忽略并告警；<see cref="Initialize"/> / <see cref="RestartProcedure"/> 仅要求处理器在位，后端直接调用 fail-fast。<br />
     /// 切换广播：<see cref="onProcedureChanged"/> 在切换完成后同步触发，回调异常逐订阅者隔离；回调内禁止同步切换（重入抛 <see cref="GameException"/>），OnEnter/OnLeave 内合法嵌套不受影响。
     /// </remarks>

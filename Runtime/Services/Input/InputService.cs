@@ -1,4 +1,4 @@
-using Moirai.Atropos.UI;
+using Moirai.Atropos.UI.Core;
 using UnityEngine;
 using System.Runtime.CompilerServices;
 
@@ -11,7 +11,7 @@ namespace Moirai.Atropos.Input
     /// <c>Handler</c> 属性由 <c>ProviderHandlerHostGenerator</c> 源生成器生成（线程安全懒加载）。
     /// 全部 API 经 <c>Internal_PeekHandler()?.</c> 静默降级：未注册或未初始化时返回安全默认值。
     /// </remarks>
-    // 依赖说明：订 IUIService.onWindowShown/onWindowClosed 窗口开合广播 + 读 CurrentModal（Phase 2 经上下文解析注入）。
+    // 依赖说明：经 GameServices 解析 IUIService 实例读取 CurrentModal；模态位由 UI 服务的 SynchronizeModalSuppression 直接同步。
     // 依赖单向声明（Input → UI）：UI 侧对 Input 只有静态门面的运行时软消费（PreventInteractionUI 读写，未就绪静默忽略），
     // 双向硬声明会构成拓扑环，故 UI 侧不反向声明。
     [ProviderHandlerHost(typeof(IInputService))]
@@ -51,8 +51,6 @@ namespace Moirai.Atropos.Input
         internal static void OnHandlerInitialized()
         {
             GameApp.onApplicationFocus += ResetInput;
-            UIService.onWindowShown += RefreshUIModal;
-            UIService.onWindowClosed += RefreshUIModal;
         }
 
         /// <summary>
@@ -60,8 +58,6 @@ namespace Moirai.Atropos.Input
         /// </summary>
         internal static void OnHandlerShuttingDown()
         {
-            UIService.onWindowShown -= RefreshUIModal;
-            UIService.onWindowClosed -= RefreshUIModal;
             GameApp.onApplicationFocus -= ResetInput;
         }
 
@@ -250,14 +246,12 @@ namespace Moirai.Atropos.Input
         }
 
         /// <summary>
-        /// 窗口开合回执共用这一个入口：模态位重算只看「栈上还有没有模态窗」，与是哪个窗口、开还是关无关。
+        /// 供 UI 服务在模态位翻转时同步输入处理器（替代旧 UIService 静态开合事件）。
         /// </summary>
-        /// <param name="window">刚入栈或刚出栈的窗口；本回执不取用。</param>
-        private static void RefreshUIModal(UIWindow window)
+        /// <param name="hasModal">当前是否存在模态窗。</param>
+        internal static void RefreshUIModal(bool hasModal)
         {
-            if (s_Handler == null) return;
-
-            s_Handler.SetUIModal(UIService.CurrentModal != null);
+            s_Handler?.SetUIModal(hasModal);
         }
 
 #if UNITY_EDITOR

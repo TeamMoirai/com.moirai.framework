@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Threading;
 using System.Threading.Tasks;
@@ -7,6 +8,7 @@ using Moirai.Atropos;
 using Moirai.Atropos.Timer;
 using Testing;
 using NUnit.Framework;
+using UnityEngine.TestTools;
 
 namespace Service.Timer
 {
@@ -325,8 +327,8 @@ namespace Service.Timer
 
         #region WaitAsync
 
-        [Test]
-        public async Task WaitAsync_OnCompletion_Resolves()
+        [UnityTest]
+        public IEnumerator WaitAsync_OnCompletion_Resolves() => WaitForTask(async () =>
         {
             int fired = 0;
             ulong handle = _handler.Delay(1f, () => fired++);
@@ -339,10 +341,10 @@ namespace Service.Timer
             await awaiter;
             Assert.AreEqual(1, fired, "完成信号应在计时器释放的同帧唤醒 await 方");
             Assert.IsTrue(_handler.IsDone(handle));
-        }
+        });
 
-        [Test]
-        public async Task WaitAsync_OnFrameTimer_Resolves()
+        [UnityTest]
+        public IEnumerator WaitAsync_OnFrameTimer_Resolves() => WaitForTask(async () =>
         {
             int fired = 0;
             ulong handle = _handler.WaitFrame(3, () => fired++);
@@ -352,10 +354,10 @@ namespace Service.Timer
 
             await awaiter;
             Assert.AreEqual(1, fired);
-        }
+        });
 
-        [Test]
-        public async Task WaitAsync_MultipleWaiters_SignalThenPollingBothResolve()
+        [UnityTest]
+        public IEnumerator WaitAsync_MultipleWaiters_SignalThenPollingBothResolve() => WaitForTask(async () =>
         {
             int fired = 0;
             ulong handle = _handler.WaitFrame(2, () => fired++);
@@ -368,10 +370,10 @@ namespace Service.Timer
             await second;
             Assert.AreEqual(1, fired);
             Assert.IsTrue(_handler.IsDone(handle));
-        }
+        });
 
-        [Test]
-        public async Task WaitAsync_AlreadyCompleted_ResolvesImmediately()
+        [UnityTest]
+        public IEnumerator WaitAsync_AlreadyCompleted_ResolvesImmediately() => WaitForTask(async () =>
         {
             ulong handle = _handler.Delay(1f, () => { });
             _handler.Cancel(handle);
@@ -380,10 +382,10 @@ namespace Service.Timer
             UniTask awaiter = _handler.WaitAsync(handle);
             await awaiter;
             Assert.IsTrue(_handler.IsDone(handle));
-        }
+        });
 
-        [Test]
-        public async Task WaitAsync_Cancellation_Throws()
+        [UnityTest]
+        public IEnumerator WaitAsync_Cancellation_Throws() => WaitForTask(async () =>
         {
             ulong handle = _handler.Delay(100f, () => { });
             using var cts = new CancellationTokenSource();
@@ -403,7 +405,13 @@ namespace Service.Timer
             }
 
             Assert.IsTrue(canceled, "取消 CancellationToken 应使 WaitAsync 抛 OperationCanceledException");
-        }
+        });
+
+        /// <summary>
+        /// EditMode 无 SynchronizationContext：UniTask/Task 续体落线程池必败（NUnit 报 non-void return value 或主线程违例）。
+        /// 统一经 <c>[UnityTest]</c> 协程泵 <c>UniTask.ToCoroutine</c> 执行 async 主体；断言异常原样上抛。
+        /// </summary>
+        private static IEnumerator WaitForTask(Func<UniTask> body) => UniTask.ToCoroutine(async () => await body());
 
         #endregion
 

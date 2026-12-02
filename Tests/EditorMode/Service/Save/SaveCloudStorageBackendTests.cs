@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
@@ -258,6 +259,12 @@ namespace Service.Save
             return File.Exists(sidecarPath) ? BitConverter.ToInt64(File.ReadAllBytes(sidecarPath), 0) : 0L;
         }
 
+        /// <summary>
+        /// EditMode 无 SynchronizationContext：UniTask/Task 续体落线程池必败（NUnit 报 non-void return value 或主线程违例）。
+        /// 统一经 <c>[UnityTest]</c> 协程泵 <c>UniTask.ToCoroutine</c> 执行 async 主体；断言异常原样上抛。
+        /// </summary>
+        private static IEnumerator WaitForTask(Func<UniTask> body) => UniTask.ToCoroutine(async () => await body());
+
         #region 键规范化 [KEY NORMALIZATION]
 
         [Test]
@@ -277,8 +284,8 @@ namespace Service.Save
 
         #region 写双发与回传 [DUAL WRITE / BACKFILL]
 
-        [Test]
-        public async Task WriteAtomicAsync_Online_DualWrites()
+        [UnityTest]
+        public IEnumerator WriteAtomicAsync_Online_DualWrites() => WaitForTask(async () =>
         {
             await _backend.WriteAtomicAsync(PathFor("slot1"), s_LocalBytes, CancellationToken.None);
 
@@ -286,10 +293,10 @@ namespace Service.Save
             Assert.IsTrue(_remote.Entries.ContainsKey(KeyFor("slot1")));
             CollectionAssert.AreEqual(s_LocalBytes, _remote.Entries[KeyFor("slot1")].Bytes);
             Assert.AreEqual(0, _backend.PendingUploadCount);
-        }
+        });
 
-        [Test]
-        public async Task WriteAtomicAsync_Offline_CommitsLocalAndBackfillsOnRecovery()
+        [UnityTest]
+        public IEnumerator WriteAtomicAsync_Offline_CommitsLocalAndBackfillsOnRecovery() => WaitForTask(async () =>
         {
             _remote.Offline = true;
             ExpectWarningLogForUtf();
@@ -306,10 +313,10 @@ namespace Service.Save
             CollectionAssert.AreEqual(s_LocalBytes, read);
             Assert.IsTrue(_remote.Entries.ContainsKey(KeyFor("slot1")));
             Assert.AreEqual(0, _backend.PendingUploadCount);
-        }
+        });
 
-        [Test]
-        public async Task DeleteFileAsync_Offline_PendsDeleteAndReplaysOnRecovery()
+        [UnityTest]
+        public IEnumerator DeleteFileAsync_Offline_PendsDeleteAndReplaysOnRecovery() => WaitForTask(async () =>
         {
             WriteMirror("slot1", s_LocalBytes, s_TimeNew);
             _remote.Seed(KeyFor("slot1"), s_LocalBytes, s_TimeNew);
@@ -325,14 +332,14 @@ namespace Service.Save
             await _backend.WriteAtomicAsync(PathFor("slot2"), s_LocalBytes, CancellationToken.None);
             Assert.IsFalse(_remote.Entries.ContainsKey(KeyFor("slot1")));
             Assert.AreEqual(0, _backend.PendingDeleteCount);
-        }
+        });
 
         #endregion
 
         #region 读策略裁决 [READ ARBITRATION]
 
-        [Test]
-        public async Task ReadAllBytesAsync_Latest_RemoteNewer_ReturnsRemoteAndRefreshesMirror()
+        [UnityTest]
+        public IEnumerator ReadAllBytesAsync_Latest_RemoteNewer_ReturnsRemoteAndRefreshesMirror() => WaitForTask(async () =>
         {
             WriteMirror("slot1", s_LocalBytes, s_TimeOld);
             _remote.Seed(KeyFor("slot1"), s_RemoteBytes, s_TimeNew);
@@ -341,10 +348,10 @@ namespace Service.Save
             CollectionAssert.AreEqual(s_RemoteBytes, read);
             CollectionAssert.AreEqual(s_RemoteBytes, File.ReadAllBytes(PathFor("slot1")));
             Assert.AreEqual(s_TimeNew, File.GetLastWriteTimeUtc(PathFor("slot1")));
-        }
+        });
 
-        [Test]
-        public async Task ReadAllBytesAsync_Latest_LocalNewer_KeepsLocalAndUploads()
+        [UnityTest]
+        public IEnumerator ReadAllBytesAsync_Latest_LocalNewer_KeepsLocalAndUploads() => WaitForTask(async () =>
         {
             WriteMirror("slot1", s_LocalBytes, s_TimeNew);
             _remote.Seed(KeyFor("slot1"), s_RemoteBytes, s_TimeOld);
@@ -352,10 +359,10 @@ namespace Service.Save
             byte[] read = await _backend.ReadAllBytesAsync(PathFor("slot1"), CancellationToken.None);
             CollectionAssert.AreEqual(s_LocalBytes, read);
             CollectionAssert.AreEqual(s_LocalBytes, _remote.Entries[KeyFor("slot1")].Bytes);
-        }
+        });
 
-        [Test]
-        public async Task ReadAllBytesAsync_LocalWins_IgnoresNewerRemote()
+        [UnityTest]
+        public IEnumerator ReadAllBytesAsync_LocalWins_IgnoresNewerRemote() => WaitForTask(async () =>
         {
             _backend.Policy = ESaveSyncPolicy.LocalWins;
             WriteMirror("slot1", s_LocalBytes, s_TimeOld);
@@ -364,10 +371,10 @@ namespace Service.Save
             byte[] read = await _backend.ReadAllBytesAsync(PathFor("slot1"), CancellationToken.None);
             CollectionAssert.AreEqual(s_LocalBytes, read);
             CollectionAssert.AreEqual(s_LocalBytes, File.ReadAllBytes(PathFor("slot1")));
-        }
+        });
 
-        [Test]
-        public async Task ReadAllBytesAsync_CloudWins_ReturnsRemoteAndRefreshesMirror()
+        [UnityTest]
+        public IEnumerator ReadAllBytesAsync_CloudWins_ReturnsRemoteAndRefreshesMirror() => WaitForTask(async () =>
         {
             _backend.Policy = ESaveSyncPolicy.CloudWins;
             WriteMirror("slot1", s_LocalBytes, s_TimeNew);
@@ -376,10 +383,10 @@ namespace Service.Save
             byte[] read = await _backend.ReadAllBytesAsync(PathFor("slot1"), CancellationToken.None);
             CollectionAssert.AreEqual(s_RemoteBytes, read);
             CollectionAssert.AreEqual(s_RemoteBytes, File.ReadAllBytes(PathFor("slot1")));
-        }
+        });
 
-        [Test]
-        public async Task ReadAllBytesAsync_CloudWins_Offline_FallsBackToMirror()
+        [UnityTest]
+        public IEnumerator ReadAllBytesAsync_CloudWins_Offline_FallsBackToMirror() => WaitForTask(async () =>
         {
             _backend.Policy = ESaveSyncPolicy.CloudWins;
             WriteMirror("slot1", s_LocalBytes, s_TimeNew);
@@ -390,10 +397,10 @@ namespace Service.Save
             byte[] read = await _backend.ReadAllBytesAsync(PathFor("slot1"), CancellationToken.None);
             CollectionAssert.AreEqual(s_LocalBytes, read);
             Assert.IsTrue(_capturedLogs.Exists(entry => entry.Level == ELogLevel.Warning));
-        }
+        });
 
-        [Test]
-        public async Task ReadAllBytesAsync_Custom_ResolverDecides()
+        [UnityTest]
+        public IEnumerator ReadAllBytesAsync_Custom_ResolverDecides() => WaitForTask(async () =>
         {
             _backend.Policy = ESaveSyncPolicy.Custom;
             var resolver = new FixedResolver { Decision = ESaveSyncDecision.UseRemote };
@@ -408,10 +415,10 @@ namespace Service.Save
             WriteMirror("slot1", s_LocalBytes, s_TimeNew);
             read = await _backend.ReadAllBytesAsync(PathFor("slot1"), CancellationToken.None);
             CollectionAssert.AreEqual(s_LocalBytes, read);
-        }
+        });
 
-        [Test]
-        public async Task ReadAllBytesAsync_CustomWithoutResolver_FallsBackToLatestWithWarning()
+        [UnityTest]
+        public IEnumerator ReadAllBytesAsync_CustomWithoutResolver_FallsBackToLatestWithWarning() => WaitForTask(async () =>
         {
             _backend.Policy = ESaveSyncPolicy.Custom;
             WriteMirror("slot1", s_LocalBytes, s_TimeOld);
@@ -420,10 +427,10 @@ namespace Service.Save
             ExpectWarningLogForUtf();
             byte[] read = await _backend.ReadAllBytesAsync(PathFor("slot1"), CancellationToken.None);
             CollectionAssert.AreEqual(s_RemoteBytes, read);
-        }
+        });
 
-        [Test]
-        public async Task EnumerateFilesAsync_Custom_PassesRemoteSizeAndVersionFromListing()
+        [UnityTest]
+        public IEnumerator EnumerateFilesAsync_Custom_PassesRemoteSizeAndVersionFromListing() => WaitForTask(async () =>
         {
             // 枚举裁决：远端条目仅有元信息（无 Bytes）——SizeBytes/Version 必须原样进入裁决器
             _backend.Policy = ESaveSyncPolicy.Custom;
@@ -438,10 +445,10 @@ namespace Service.Save
             Assert.AreEqual(s_RemoteBytes.LongLength, resolver.LastRemote.SizeBytes, "远端尺寸须取枚举清单 SizeBytes（不得因 Bytes 为 null 恒 0）");
             Assert.AreEqual(9L, resolver.LastRemote.Version, "远端修订号须原样传入裁决器");
             Assert.AreEqual(s_LocalBytes.LongLength, resolver.LastLocal.SizeBytes);
-        }
+        });
 
-        [Test]
-        public async Task ReadAllBytesAsync_RemoteOnly_DownloadsToMirror()
+        [UnityTest]
+        public IEnumerator ReadAllBytesAsync_RemoteOnly_DownloadsToMirror() => WaitForTask(async () =>
         {
             _remote.Seed(KeyFor("slot1"), s_RemoteBytes, s_TimeNew);
 
@@ -449,21 +456,21 @@ namespace Service.Save
             CollectionAssert.AreEqual(s_RemoteBytes, read);
             Assert.IsTrue(File.Exists(PathFor("slot1")));
             Assert.AreEqual(s_TimeNew, File.GetLastWriteTimeUtc(PathFor("slot1")));
-        }
+        });
 
-        [Test]
-        public async Task ReadAllBytesAsync_BothMissing_ReturnsNull()
+        [UnityTest]
+        public IEnumerator ReadAllBytesAsync_BothMissing_ReturnsNull() => WaitForTask(async () =>
         {
             byte[] read = await _backend.ReadAllBytesAsync(PathFor("missing"), CancellationToken.None);
             Assert.IsNull(read);
-        }
+        });
 
         #endregion
 
         #region 枚举与同步原语 [ENUMERATION / SYNC PRIMITIVES]
 
-        [Test]
-        public async Task EnumerateFilesAsync_Latest_UnionPicksNewer()
+        [UnityTest]
+        public IEnumerator EnumerateFilesAsync_Latest_UnionPicksNewer() => WaitForTask(async () =>
         {
             WriteMirror("slot-local-only", s_LocalBytes, s_TimeOld);
             WriteMirror("slot-both", s_LocalBytes, s_TimeOld);
@@ -481,10 +488,10 @@ namespace Service.Save
             }
 
             CollectionAssert.AreEquivalent(new[] { "slot-local-only", "slot-both", "slot-remote-only" }, names);
-        }
+        });
 
-        [Test]
-        public async Task EnumerateFilesAsync_Offline_FallsBackToMirror()
+        [UnityTest]
+        public IEnumerator EnumerateFilesAsync_Offline_FallsBackToMirror() => WaitForTask(async () =>
         {
             WriteMirror("slot1", s_LocalBytes, s_TimeNew);
             _remote.Seed(KeyFor("slot2"), s_RemoteBytes, s_TimeNew);
@@ -494,7 +501,7 @@ namespace Service.Save
             SaveFileInfo[] files = await _backend.EnumerateFilesAsync(_directoryPath, ".sav", CancellationToken.None);
             Assert.AreEqual(1, files.Length);
             Assert.AreEqual("slot1", files[0].FileName);
-        }
+        });
 
         [Test]
         public void SyncPrimitives_OperateOnMirrorOnly()
@@ -549,8 +556,8 @@ namespace Service.Save
 
         #region 版本通道裁决（去时钟化） [VERSION-CHANNEL RESOLUTION]
 
-        [Test]
-        public async Task ReadAllBytesAsync_Latest_RemoteNewerByVersion_Downloads_DespiteLocalClockAhead()
+        [UnityTest]
+        public IEnumerator ReadAllBytesAsync_Latest_RemoteNewerByVersion_Downloads_DespiteLocalClockAhead() => WaitForTask(async () =>
         {
             // 远端 v5（旧远端时间戳）；镜像时间戳被前拨（客户端时钟超前）——时间戳裁决会误判本地新，版本通道必须纠正
             _remote.Seed(KeyFor("slot1"), s_RemoteBytes, s_TimeOld, version: 5L);
@@ -561,10 +568,10 @@ namespace Service.Save
 
             CollectionAssert.AreEqual(s_RemoteBytes, read, "远端 v5 > 镜像已同步 v4 → 下载（客户端时钟偏移不参与裁决）");
             Assert.AreEqual(5L, ReadMirrorVersionSidecar(PathFor("slot1")), "下载后镜像版本推进到 v5");
-        }
+        });
 
-        [Test]
-        public async Task ReadAllBytesAsync_Latest_InSyncVersion_CleanMirror_NoTransfer()
+        [UnityTest]
+        public IEnumerator ReadAllBytesAsync_Latest_InSyncVersion_CleanMirror_NoTransfer() => WaitForTask(async () =>
         {
             _remote.Seed(KeyFor("slot1"), s_RemoteBytes, s_TimeNew, version: 5L);
             WriteMirror("slot1", s_LocalBytes, s_TimeNew);
@@ -575,10 +582,10 @@ namespace Service.Save
             CollectionAssert.AreEqual(s_LocalBytes, read, "版本相等且镜像干净 → 不下载");
             Assert.AreEqual(5L, _remote.Entries[KeyFor("slot1")].Version, "镜像干净 → 不上传（远端版本不变）");
             CollectionAssert.AreEqual(s_RemoteBytes, _remote.Entries[KeyFor("slot1")].Bytes);
-        }
+        });
 
-        [Test]
-        public async Task ReadAllBytesAsync_Latest_InSyncVersion_DirtyMirror_Uploads()
+        [UnityTest]
+        public IEnumerator ReadAllBytesAsync_Latest_InSyncVersion_DirtyMirror_Uploads() => WaitForTask(async () =>
         {
             // 干净对齐 v5 后镜像被本地改写（同步原语直通不更新 sidecar → mtime 失配 = 脏）
             byte[] newLocalBytes = { 7, 7, 7 };
@@ -596,10 +603,10 @@ namespace Service.Save
             CollectionAssert.AreEqual(newLocalBytes, _remote.Entries[KeyFor("slot1")].Bytes, "脏镜像应回传远端");
             Assert.AreEqual(6L, _remote.Entries[KeyFor("slot1")].Version, "远端分配新修订号");
             Assert.AreEqual(6L, ReadMirrorVersionSidecar(path), "上传后镜像版本推进");
-        }
+        });
 
-        [Test]
-        public async Task ReadAllBytesAsync_Latest_NoVersionChannel_FallsBackToTimestamp()
+        [UnityTest]
+        public IEnumerator ReadAllBytesAsync_Latest_NoVersionChannel_FallsBackToTimestamp() => WaitForTask(async () =>
         {
             // 远端不提供版本号（0）——回退时间戳裁决（远端时间戳新者优先）
             _remote.Seed(KeyFor("slot1"), s_RemoteBytes, s_TimeNew);
@@ -609,14 +616,14 @@ namespace Service.Save
 
             CollectionAssert.AreEqual(s_RemoteBytes, read, "无版本通道时保持时间戳裁决语义");
             Assert.AreEqual(0L, ReadMirrorVersionSidecar(PathFor("slot1")), "无版本后端不产生 sidecar");
-        }
+        });
 
         #endregion
 
         #region 前缀下推与回传冷却 [PREFIX PUSH-DOWN / UPLOAD COOLDOWN]
 
-        [Test]
-        public async Task EnumerateFilesAsync_PassesDirectoryPrefixToStore()
+        [UnityTest]
+        public IEnumerator EnumerateFilesAsync_PassesDirectoryPrefixToStore() => WaitForTask(async () =>
         {
             WriteMirror("slot1", s_LocalBytes, s_TimeNew);
             _remote.Seed(KeyFor("slot2"), s_RemoteBytes, s_TimeNew);
@@ -624,10 +631,10 @@ namespace Service.Save
             await _backend.EnumerateFilesAsync(_directoryPath, ".sav", CancellationToken.None);
 
             Assert.AreEqual(TestFolder + "/", _remote.LastEnumeratePrefix, "枚举必须下推目录前缀（服务端过滤接入点）");
-        }
+        });
 
-        [Test]
-        public async Task ReadAllBytesAsync_MirrorOnly_FailingUpload_CooldownSuppressesRetryStorm()
+        [UnityTest]
+        public IEnumerator ReadAllBytesAsync_MirrorOnly_FailingUpload_CooldownSuppressesRetryStorm() => WaitForTask(async () =>
         {
             // 镜像独有 + 远端读可达但写持续失败：冷却期内读不再额外触发镜像独有补传
             // （每次读仍各有一次 backfill 重放尝试——重放是独立机制，冷却只抑制读触发的补传）
@@ -649,7 +656,7 @@ namespace Service.Save
             _backend.UploadRetryCooldown = TimeSpan.Zero;
             await _backend.ReadAllBytesAsync(PathFor("slot1"), CancellationToken.None);
             Assert.AreEqual(afterSecondRead + 2, _remote.WriteCallCount, "冷却过期后恢复镜像独有补传尝试");
-        }
+        });
 
         #endregion
     }
