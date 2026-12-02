@@ -31,6 +31,7 @@ namespace Moirai.Atropos.UGUIGenerator
     /// <summary>
     /// 默认标识符格式化器实现。
     /// </summary>
+    [ProviderDisplay("默认标识符格式化器")]
     public sealed class DefaultUIIdentifierFormatter : IUIIdentifierFormatter
     {
         private static readonly HashSet<string> s_CSharpKeywords = new HashSet<string>(StringComparer.Ordinal)
@@ -50,7 +51,7 @@ namespace Moirai.Atropos.UGUIGenerator
         public string GetPrivateComponentName(string regexName, string componentName, EBindType bindType)
         {
             var endPrefix = bindType == EBindType.ListCom ? "List" : string.Empty;
-            var endNameIndex = componentName.IndexOf(UIGeneratorSettings.ComCheckEndName, StringComparison.Ordinal);
+            var endNameIndex = componentName.IndexOf(UGUIGeneratorSettings.ComCheckEndName, StringComparison.Ordinal);
             var componentSuffix = endNameIndex >= 0 ? componentName.Substring(endNameIndex + 1) : componentName;
             var fieldName = $"m_{NormalizeIdentifier(regexName)}{NormalizeIdentifier(componentSuffix)}{endPrefix}";
             return MakeSafeIdentifier(string.IsNullOrWhiteSpace(fieldName) ? "m_Component" : fieldName);
@@ -79,7 +80,7 @@ namespace Moirai.Atropos.UGUIGenerator
             // 实例段只用于 window 侧字段区分（见 UIBindDataCollector.CollectWidget）。
             // 窗口根名不含 @，本拆分对其无影响。
             var rawName = targetObject.name;
-            var endNameIndex = rawName.IndexOf(UIGeneratorSettings.ComCheckEndName, StringComparison.Ordinal);
+            var endNameIndex = rawName.IndexOf(UGUIGeneratorSettings.ComCheckEndName, StringComparison.Ordinal);
             if (endNameIndex >= 0)
             {
                 rawName = rawName.Substring(0, endNameIndex);

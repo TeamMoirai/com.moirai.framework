@@ -18,7 +18,7 @@ namespace Moirai.Atropos.UGUIGenerator
                 return;
             }
 
-            var uiScriptConfigs = UIGeneratorSettings.UIScriptGenerateConfigs;
+            var uiScriptConfigs = UGUIGeneratorSettings.UIScriptGenerateConfigs;
             if (uiScriptConfigs == null || uiScriptConfigs.Count == 0)
             {
                 Debug.Log("没有UI生成配置 请前往UISettingWindow添加");
