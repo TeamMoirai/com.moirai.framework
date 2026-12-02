@@ -1420,7 +1420,7 @@ namespace Moirai.Atropos.PackageManager
         }
 
         /// <summary>
-        /// 开发工具页：反向同步落点，以及把已装插件写回本地 git 的动作。
+        /// 开发工具页：反向同步文件夹设置，以及把已装插件写回本地 git 的动作。
         /// </summary>
         [Serializable]
         private sealed class DevToolsModel
@@ -1435,8 +1435,7 @@ namespace Moirai.Atropos.PackageManager
             [ShowInInspector, LabelText("说明"), DisplayAsString(false)]
             internal string Description =>
                 "把 Packages 下已装插件的改动反向写回本地 git 工作树：目标目录下的 <id>/ 等于分支里的插件目录。" +
-                "同步按镜像走，覆盖同名文件并删除多出的文件；安装时生成的根 package.json 及其 .meta 不参与。" +
-                "同步落点里的 ~ 表示省略的工程绝对路径前缀，箭头后是相对项目 Assets 的路径。";
+                "同步按镜像走，覆盖同名文件并删除多出的文件；安装时生成的根 package.json 及其 .meta 不参与。";
 
             [ShowInInspector, LabelText("反向同步文件夹")]
             [FolderPath(AbsolutePath = true)]
@@ -1449,9 +1448,6 @@ namespace Moirai.Atropos.PackageManager
 
             [ShowInInspector, LabelText("已装插件"), DisplayAsString(false)]
             internal string InstalledSummary => DescribeInstalled();
-
-            [ShowInInspector, LabelText("同步落点"), DisplayAsString(false)]
-            internal string SyncTargets => DescribeTargets();
 
             [Button("保存设置")]
             private void Save()
@@ -1484,91 +1480,6 @@ namespace Moirai.Atropos.PackageManager
                 return parts.Count == 0 ? "账本里还没有已装插件。" : string.Join("\n", parts);
             }
 
-            private string DescribeTargets()
-            {
-                string root = _window?._cache?.reverseSyncFolder;
-                if (string.IsNullOrEmpty(root)) return "先设置反向同步文件夹。";
-
-                List<InstalledPluginData> installed = _window?._state?.installed;
-                if (installed == null || installed.Count == 0) return "—";
-
-                var parts = new List<string>(installed.Count);
-                for (int i = 0; i < installed.Count; i++)
-                {
-                    InstalledPluginData entry = installed[i];
-                    if (entry == null || string.IsNullOrEmpty(entry.id)) continue;
-
-                    string source = _window?._installer?.InstallFolderPath(entry.id) ?? "<未就绪>";
-                    parts.Add($"{entry.id}：{CollapseToPackages(source)} → {DescribeTargetPath(root, entry.id)}");
-                }
-
-                return parts.Count == 0 ? "—" : string.Join("\n", parts);
-            }
-
-            /// <summary>
-            /// 把安装目录收敛成从 <c>Packages/</c> 起的形状：前面的工程绝对路径用 ~ 省略。
-            /// </summary>
-            private static string CollapseToPackages(string path)
-            {
-                string normalized = (path ?? string.Empty).Replace('\\', '/');
-                int index = normalized.LastIndexOf("/Packages/", StringComparison.OrdinalIgnoreCase);
-                return index < 0 ? normalized : "~" + normalized.Substring(index);
-            }
-
-            /// <summary>
-            /// 同步落点相对项目 <c>Assets/</c> 的路径；路径形状不合法时退回插件目录名。
-            /// </summary>
-            private static string DescribeTargetPath(string root, string pluginId)
-            {
-                try
-                {
-                    return RelativeToAssets(Path.Combine(root, pluginId));
-                }
-                catch (Exception)
-                {
-                    return pluginId + "/";
-                }
-            }
-
-            /// <summary>
-            /// 从项目 <c>Assets/</c> 出发表示目标路径；跨盘符时交出绝对路径。
-            /// </summary>
-            private static string RelativeToAssets(string path)
-            {
-                string assetsRoot = Path.GetFullPath(Path.Combine(Directory.GetCurrentDirectory(), "Assets"))
-                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-                string fullPath = Path.GetFullPath(path)
-                    .TrimEnd(Path.DirectorySeparatorChar, Path.AltDirectorySeparatorChar);
-
-                string[] baseParts = assetsRoot.Replace('\\', '/').Split('/');
-                string[] targetParts = fullPath.Replace('\\', '/').Split('/');
-
-                // 不同盘符算不出相对路径，原样交出绝对路径
-                if (!string.Equals(baseParts[0], targetParts[0], StringComparison.OrdinalIgnoreCase))
-                {
-                    return fullPath.Replace('\\', '/');
-                }
-
-                int common = 0;
-                while (common < baseParts.Length && common < targetParts.Length
-                       && string.Equals(baseParts[common], targetParts[common], StringComparison.OrdinalIgnoreCase))
-                {
-                    common++;
-                }
-
-                var parts = new List<string>(baseParts.Length + targetParts.Length);
-                for (int i = common; i < baseParts.Length; i++)
-                {
-                    if (baseParts[i].Length > 0) parts.Add("..");
-                }
-
-                for (int i = common; i < targetParts.Length; i++)
-                {
-                    if (targetParts[i].Length > 0) parts.Add(targetParts[i]);
-                }
-
-                return parts.Count == 0 ? "." : string.Join("/", parts);
-            }
         }
 
         /// <summary>
