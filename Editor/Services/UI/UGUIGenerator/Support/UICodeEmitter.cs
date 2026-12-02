@@ -197,7 +197,7 @@ namespace Moirai.Atropos.UGUIGenerator
                 return string.Empty;
             }
 
-            var eventConfigs = UIGeneratorSettings.UIEventBindingConfigs;
+            var eventConfigs = UGUIGeneratorSettings.UIEventBindingConfigs;
             if (eventConfigs == null || eventConfigs.Count == 0)
             {
                 return string.Empty;
@@ -240,7 +240,7 @@ namespace Moirai.Atropos.UGUIGenerator
                 return string.Empty;
             }
 
-            var eventConfigs = UIGeneratorSettings.UIEventBindingConfigs;
+            var eventConfigs = UGUIGeneratorSettings.UIEventBindingConfigs;
             if (eventConfigs == null || eventConfigs.Count == 0)
             {
                 return string.Empty;
@@ -317,13 +317,13 @@ namespace Moirai.Atropos.UGUIGenerator
             var eventHandlers = GenerateWindowEventHandlers(uiBindData, publicNameFactory);
 
             var content = new StringBuilder();
-            content.AppendLine("using Moirai.Atropos.UI;");
+            content.AppendLine("using Moirai.Atropos.UI.Contracts;");
             content.AppendLine("using UnityEngine;");
             content.AppendLine();
             content.AppendLine($"namespace {nameSpace}");
             content.AppendLine("{");
             content.AppendLine("\t[Window(EUILayer.UI)]");
-            content.AppendLine($"\tpublic partial class {className} : UGUIWindow");
+            content.AppendLine($"\tpublic partial class {className} : UIWindow");
             content.AppendLine("\t{");
 
             if (!string.IsNullOrEmpty(eventHandlers))
@@ -348,7 +348,7 @@ namespace Moirai.Atropos.UGUIGenerator
                 return string.Empty;
             }
 
-            var eventConfigs = UIGeneratorSettings.UIEventBindingConfigs;
+            var eventConfigs = UGUIGeneratorSettings.UIEventBindingConfigs;
             if (eventConfigs == null || eventConfigs.Count == 0)
             {
                 return string.Empty;
