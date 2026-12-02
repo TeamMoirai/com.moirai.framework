@@ -1,0 +1,13 @@
+{
+  "id": "uitk",
+  "name": "UIToolkit",
+  "function": "UI",
+  "description": "Moirai UI 的 UIToolkit 后端插件：把 UITK 视图桥接进 UI 服务（IUIBackend/UIWindow 体系，命名空间 Moirai.Atropos.UI.*）。前置：工程已装 com.moirai.framework 2.0.0+（UI 实现位于 Runtime/Services/UI，单程序集 Moirai.Atropos）；UIToolkit 为 Unity 2022.3 内置模块，无额外 UPM 依赖。",
+  "author": "Team Moirai",
+  "version": "0.1.0",
+  "minUnityVersion": "2022.3.0",
+  "minFrameworkVersion": "2.0.0",
+  "tags": [],
+  "dependencies": [],
+  "upmDependencies": []
+}
