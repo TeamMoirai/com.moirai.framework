@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
@@ -802,8 +803,8 @@ namespace Service.Save
             Assert.IsFalse(existed, "缺档删除应返回 false（NotFound 语义显式化）");
         }
 
-        [Test]
-        public async Task TryDeleteSaveAsync_ReflectsExistence()
+        [UnityTest]
+        public IEnumerator TryDeleteSaveAsync_ReflectsExistence() => WaitForTask(async () =>
         {
             var paths = Paths("slot");
             _handler.SaveBlockCore(paths, SaveServiceDefaults.MAIN_BLOCK_KEY, new SaveData { Gold = 1, PlayerName = "Moirai" }, SaveBackendIds.JSON, 1, CancellationToken.None);
@@ -814,7 +815,7 @@ namespace Service.Save
             Assert.IsTrue(existed, "已存在的存档异步删除应返回 true");
             Assert.IsFalse(missing, "缺档二次删除应返回 false");
             Assert.IsFalse(File.Exists(paths.SaveFilePath), "删除后存档应不存在");
-        }
+        });
 
         [Test]
         public void TryDeleteSaveFolder_ReflectsDirectoryExistence()
@@ -978,6 +979,12 @@ namespace Service.Save
         }
 
         #endregion
+
+        /// <summary>
+        /// EditMode 无 SynchronizationContext：UniTask/Task 续体落线程池必败（NUnit 报 non-void return value 或主线程违例）。
+        /// 统一经 <c>[UnityTest]</c> 协程泵 <c>UniTask.ToCoroutine</c> 执行 async 主体；断言异常原样上抛。
+        /// </summary>
+        private static IEnumerator WaitForTask(Func<UniTask> body) => UniTask.ToCoroutine(async () => await body());
 
         /// <summary>
         /// 向缓冲区写入 v1 旧格式（28 字节）文件头字节。

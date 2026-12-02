@@ -13,7 +13,7 @@ using static Moirai.Atropos.LogHandler;
 namespace Service.Save
 {
     /// <summary>
-    /// 密钥提供方测试：静态密钥（V2 语义等价）、口令注入、HKDF 按用户派生，以及加密处理器经 <see cref="ISaveKeyProvider"/> 密钥来源的全链路往返。
+    /// 密钥提供方测试：静态密钥（新语义等价）、口令注入、HKDF 按用户派生，以及加密处理器经 <see cref="ISaveKeyProvider"/> 密钥来源的全链路往返。
     /// </summary>
     /// <remarks>
     /// 处理器密钥提供方注入经 internal 属性 <c>KeyProvider</c>（测试程序集在 <c>InternalsVisibleTo</c> 白名单内）； <br />

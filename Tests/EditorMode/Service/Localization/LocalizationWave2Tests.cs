@@ -1,4 +1,5 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -6,6 +7,7 @@ using Cysharp.Threading.Tasks;
 using Moirai.Atropos.Localization;
 using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
+using UnityEngine.TestTools;
 
 namespace Service.Localization
 {
@@ -20,6 +22,12 @@ namespace Service.Localization
         private static readonly Language English = Language.English;
         private static readonly Language Chinese = Language.ChineseSimplified;
         private static readonly Language Japanese = Language.Japanese;
+
+        /// <summary>
+        /// EditMode 无 SynchronizationContext：UniTask/Task 续体落线程池必败（NUnit 报 non-void return value 或主线程违例）。
+        /// 统一经 <c>[UnityTest]</c> 协程泵 <c>UniTask.ToCoroutine</c> 执行 async 主体；断言异常原样上抛。
+        /// </summary>
+        private static IEnumerator WaitForTask(Func<UniTask> body) => UniTask.ToCoroutine(async () => await body());
 
         private readonly List<LocalizationServiceHandler> _handlers = new List<LocalizationServiceHandler>(2);
         private string _originalEditorLanguage;
@@ -73,8 +81,8 @@ namespace Service.Localization
 
         #region 异步批加载 [ASYNC BATCH LOADING]
 
-        [Test]
-        public async Task LoadAsync_CompletesLoadAndResolvesLanguage()
+        [UnityTest]
+        public IEnumerator LoadAsync_CompletesLoadAndResolvesLanguage() => WaitForTask(async () =>
         {
             var handler = Track(new AsyncProbeHandler());
             handler.Languages.AddRange(new[] { English, Chinese });
@@ -86,10 +94,10 @@ namespace Service.Localization
             Assert.IsFalse(handler.IsLoading);
             Assert.AreEqual(1, handler.AsyncLoadCallCount);
             Assert.AreNotEqual("ui.title", handler.GetTextFromIdLanguage("ui.title", null));
-        }
+        });
 
-        [Test]
-        public async Task LoadAsync_InFlight_DeduplicatesAndDefersSyncQueries()
+        [UnityTest]
+        public IEnumerator LoadAsync_InFlight_DeduplicatesAndDefersSyncQueries() => WaitForTask(async () =>
         {
             var handler = Track(new AsyncProbeHandler());
             handler.Languages.AddRange(new[] { English, Chinese });
@@ -114,10 +122,10 @@ namespace Service.Localization
             Assert.IsFalse(handler.IsLoading);
             Assert.IsTrue(handler.IsDataLoaded);
             Assert.AreNotEqual("ui.title", handler.GetTextFromIdLanguage("ui.title", null));
-        }
+        });
 
-        [Test]
-        public async Task LoadAsync_WhenSourceKeepsFailing_StaysNotReadyAndRetries()
+        [UnityTest]
+        public IEnumerator LoadAsync_WhenSourceKeepsFailing_StaysNotReadyAndRetries() => WaitForTask(async () =>
         {
             var handler = Track(new AsyncProbeHandler());
             // 数据源全空：异步加载完成后仍是未就绪，且允许再次 LoadAsync 重试
@@ -134,7 +142,7 @@ namespace Service.Localization
 
             Assert.AreEqual(2, handler.AsyncLoadCallCount, "失败后必须允许再次加载");
             Assert.IsTrue(handler.IsDataLoaded);
-        }
+        });
 
         #endregion
 

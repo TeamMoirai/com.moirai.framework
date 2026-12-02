@@ -8,6 +8,7 @@ using Moirai.Atropos;
 using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 using static Moirai.Atropos.LogHandler;
 
 namespace Foundation.Utility
@@ -243,8 +244,8 @@ namespace Foundation.Utility
             Assert.Throws<ArithmeticException>(() => task.GetAwaiter().GetResult());
         }
 
-        [Test]
-        public async Task PostAsync_AwaitedWorkStaysOnMainThreadChain()
+        [UnityTest]
+        public IEnumerator PostAsync_AwaitedWorkStaysOnMainThreadChain() => WaitForTask(async () =>
         {
             var gate = new TaskCompletionSource<bool>(
 #if UNITY_2023_1_OR_NEWER
@@ -266,7 +267,7 @@ namespace Foundation.Utility
             await task;
 
             Assert.IsTrue(resumedOnMain, "await 续体应驻留主线程（未使用 ConfigureAwait(false)）");
-        }
+        });
 
         #endregion
 
@@ -577,8 +578,8 @@ namespace Foundation.Utility
             Assert.AreEqual(0, MainThreadDispatcher.PendingAwaiterCount);
         }
 
-        [Test]
-        public async Task PostAsync_ShutdownCancellation_CarriesCallerToken()
+        [UnityTest]
+        public IEnumerator PostAsync_ShutdownCancellation_CarriesCallerToken() => WaitForTask(async () =>
         {
             using var cts = new CancellationTokenSource();
 
@@ -594,7 +595,13 @@ namespace Foundation.Utility
             {
                 Assert.AreEqual(cts.Token, oce.CancellationToken, "停机取消应回传调用方令牌以支持异常过滤器匹配");
             }
-        }
+        });
+
+        /// <summary>
+        /// EditMode 无 SynchronizationContext：UniTask/Task 续体落线程池必败（NUnit 报 non-void return value 或主线程违例）。
+        /// 统一经 <c>[UnityTest]</c> 协程泵 <c>UniTask.ToCoroutine</c> 执行 async 主体；断言异常原样上抛。
+        /// </summary>
+        private static IEnumerator WaitForTask(Func<UniTask> body) => UniTask.ToCoroutine(async () => await body());
 
         [Test]
         public void PostAsync_AsyncFunc_SyncThrow_FaultsTask_NeverStaysPending()
