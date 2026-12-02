@@ -32,9 +32,9 @@ com.moirai.framework.plugin/
 
 ## 当前插件清单
 
-除 `pipeline`（vendored 自官方 `com.unity.pipeline`）外，其余各支全部自 `com.moirai.framework` 迁出：类型名与命名空间逐字不变，框架侧只留默认/内置后端。装好插件后在对应 settings 的 Provider 下拉里重选后端。
+除 `pipeline`（vendored 自官方 `com.unity.pipeline`）外，其余各支自 `com.moirai.framework` 迁出或新写：迁出支类型名与命名空间逐字不变，框架侧只留默认/内置后端；`uitk`/`fairygui` 为 UI 后端插件新写（框架只带 UGUI 内置后端）。装好插件后在对应 settings 的 Provider 下拉里重选后端。
 
-下表按清单的 `function` 字段分组，覆盖全部 16 个插件目录：
+下表按清单的 `function` 字段分组，覆盖全部 18 个插件目录：
 
 | 分组 | 插件 id | 程序集 | 宏 | UPM 依赖 | 停止提供（`maxUnityVersion`） |
 |---|---|---|---|---|---|
@@ -51,6 +51,8 @@ com.moirai.framework.plugin/
 | 补间 | `litmotion` | `Moirai.Plugin.LitMotion` | `LITMOTION_INSTALLED`（自动） | com.annulusgames.lit-motion 1.0.0、com.cysharp.unitask 2.5.11 | — |
 | 补间 | `primetween` | `Moirai.Plugin.PrimeTween` | `PRIME_TWEEN_INSTALLED`（手写） | com.kyrylokuzyk.primetween 1.4.11 | — |
 | 资源 | `addressables` | `Moirai.Plugin.Addressables` | `ADDRESSABLES_INSTALLED`（自动） | com.unity.addressables 2.10.3 | — |
+| UI | `uitk` | `Moirai.Atropos.UI.UITK` | — | — | — |
+| UI | `fairygui` | `Moirai.Atropos.UI.FairyGUI` | — | — | — |
 | 音频 | `fmod` | `Moirai.Plugin.Fmod` | `FMOD_INSTALLED`（手写） | — | — |
 | 音频 | `wwise` | `Moirai.Plugin.Wwise` | `WWISE_INSTALLED`（手写） | — | — |
 | AI 辅助 | `pipeline` | `Unity.Pipeline.*`（5 个装配） | — | com.unity.nuget.mono-cecil 1.11.6、com.unity.nuget.newtonsoft-json 3.0.2 | `6000.0.0`（Unity 6.x 整批拒装，改用官方注册表同名包） |
