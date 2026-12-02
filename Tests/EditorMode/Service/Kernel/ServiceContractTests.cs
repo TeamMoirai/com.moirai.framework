@@ -13,7 +13,6 @@ using Res = Moirai.Atropos.Asset;
 using Sav = Moirai.Atropos.Save;
 using Scn = Moirai.Atropos.Scene;
 using Tim = Moirai.Atropos.Timer;
-using UIm = Moirai.Atropos.UI;
 
 namespace Service.Kernel
 {
@@ -51,7 +50,6 @@ namespace Service.Kernel
             Tim.TimerService.Internal_UseHandler(null);
             Proc.ProcedureService.Internal_UseHandler(null);
             OPo.ObjectPoolService.Internal_UseHandler(null);
-            UIm.UIService.Internal_ResetHandlerSlots();
         }
 
         [Test]
@@ -143,13 +141,6 @@ namespace Service.Kernel
         }
 
         [Test]
-        public void UI_FacadeDegradesGracefully()
-        {
-            Assert.IsFalse(UIm.UIService.IsValid);
-            Assert.IsNull(UIm.UIService.CurrentModal);
-        }
-
-        [Test]
         public void ConfigTable_FacadeDegradesGracefully()
         {
             // 注：s_Handler 为跨用例静态状态——同域内更早的会话可能已懒加载本处理器
@@ -185,7 +176,6 @@ namespace Service.Kernel
             typeof(Tim.TimerService),
             typeof(OPo.ObjectPoolService),
             typeof(Loc.LocalizationService),
-            typeof(UIm.UIService),
             typeof(Scn.DefaultSceneHandler),
             typeof(Aud.UnityAudioHandler),
             typeof(Inp.InputService),
