@@ -1,0 +1,154 @@
+using System.Collections;
+using System.Threading;
+using Cysharp.Threading.Tasks;
+using NUnit.Framework;
+using Moirai.Atropos.UI.Binding;
+using Moirai.Atropos.UI.Contracts;
+using Moirai.Atropos.UI.Core;
+using Moirai.Atropos.UI.Runtime;
+using Moirai.Atropos.UI.UGUI;
+using UnityEngine;
+using UnityEngine.TestTools;
+using UnityEngine.UI;
+
+namespace Moirai.Atropos.UI.Tests.PlayMode.Binding
+{
+    public sealed class GeneratedPrefabBindingWorkflowTests
+    {
+        private const string PREFAB_RESOURCE = "BindingProbe";
+        private const string WINDOW_ID = "bindingProbe";
+
+        [UnityTest]
+        public IEnumerator Prefab_生成Binder_属性命令绑定与退绑生效() => UniTask.ToCoroutine(async () =>
+        {
+            var prefab = Resources.Load<GameObject>(PREFAB_RESOURCE);
+            Assert.IsNotNull(prefab, "测试 Prefab 必须位于 Resources。");
+            var instance = Object.Instantiate(prefab);
+            try
+            {
+                var binder = instance.GetComponent<BindingProbeBinder>();
+                Assert.IsNotNull(binder);
+                var text = instance.transform.Find("Text@Name").GetComponent<Text>();
+                var button = instance.transform.Find("Button@Submit").GetComponent<Button>();
+                var viewModel = new BindingProbeViewModel();
+                using var context = new BindingContext();
+
+                binder.BindProperties(context, viewModel);
+                binder.BindCommands(context, viewModel);
+                Assert.AreEqual("hero", text.text);
+
+                viewModel.Name.Value = "knight";
+                Assert.AreEqual("knight", text.text);
+
+                button.onClick.Invoke();
+                Assert.AreEqual(1, viewModel.SubmitCount);
+
+                binder.UnbindAll(context);
+                viewModel.Name.Value = "parked";
+                button.onClick.Invoke();
+                Assert.AreEqual("knight", text.text, "退绑后源变化不得继续写视图。");
+                Assert.AreEqual(1, viewModel.SubmitCount, "退绑后点击监听必须摘除。");
+            }
+            finally
+            {
+                Object.Destroy(instance);
+                await UniTask.Yield();
+            }
+        });
+
+        [UnityTest]
+        public IEnumerator Window_真实Prefab_关闭停放与重开保持绑定() => UniTask.ToCoroutine(async () =>
+        {
+            UIWindowRegistry.ResetForTests();
+            UIWindowRegistry.Register(typeof(BindingProbeWindow),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 10, -1f),
+                () => new BindingProbeWindow());
+            var service = new UIServiceBuilder()
+                .WithBackend(new UGUIBackendFactory(LoadProbePrefab))
+                .Build();
+            try
+            {
+                var first = await service.OpenAsync<BindingProbeWindow, UIEmptyArgs>(
+                    WINDOW_ID, default, default, CancellationToken.None);
+                Assert.IsTrue(first.IsSuccess);
+                var window = (BindingProbeWindow)first.Window;
+                var root = ((UGUIView)window.View).Root;
+                var text = root.transform.Find("Text@Name").GetComponent<Text>();
+                window.ViewModel.Name.Value = "opened";
+                Assert.AreEqual("opened", text.text);
+
+                await service.CloseAsync(first.WindowHandle, default, CancellationToken.None);
+                Assert.AreEqual(EUIWindowState.Parked, window.Runtime.State);
+                Assert.IsFalse(root.activeSelf);
+
+                var second = await service.OpenAsync<BindingProbeWindow, UIEmptyArgs>(
+                    WINDOW_ID, default, default, CancellationToken.None);
+                Assert.IsTrue(second.IsSuccess);
+                Assert.AreSame(window, second.Window);
+                Assert.IsTrue(root.activeSelf);
+                Assert.AreEqual("opened", text.text, "停放重开必须恢复当前 ViewModel 绑定值。");
+            }
+            finally
+            {
+                service.ShutdownForTests();
+                UIWindowRegistry.ResetForTests();
+            }
+        });
+
+        private static UniTask<GameObject> LoadProbePrefab(UIViewLoadRequest request, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            var prefab = Resources.Load<GameObject>(PREFAB_RESOURCE);
+            return UniTask.FromResult(Object.Instantiate(prefab));
+        }
+    }
+
+    public sealed class BindingProbeWindow : UIWindow, IUIWindow<UIEmptyArgs>
+    {
+        public BindingProbeViewModel ViewModel { get; } = new BindingProbeViewModel();
+        public BindingProbeBinder Binder { get; private set; }
+
+        public void SetArgs(UIEmptyArgs args)
+        {
+        }
+
+        public void OnViewReady(IUIView view)
+        {
+            Binder = (view as UGUIView)?.Root?.GetComponent<BindingProbeBinder>();
+            if (Binder == null)
+            {
+                throw new UIException(EUIErrorCode.LoadFailed,
+                    $"UIOPEN: 探针视图缺少 {nameof(BindingProbeBinder)}。");
+            }
+        }
+
+        public void BindView(IUIView view, IBindingScope scope)
+        {
+            var context = (BindingContext)scope;
+            Binder.BindProperties(context, ViewModel);
+            Binder.BindCommands(context, ViewModel);
+        }
+
+        public void OnOpened()
+        {
+        }
+
+        public void OnClosing()
+        {
+        }
+
+        public void OnParked()
+        {
+        }
+
+        public void OnDestroyed()
+        {
+            Binder = null;
+        }
+
+        public void OnOpenFailed()
+        {
+            Binder = null;
+        }
+    }
+}

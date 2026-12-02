@@ -1,7 +1,7 @@
 ﻿using System;
 using System.Collections.Generic;
 using System.Linq;
-using Moirai.Atropos.UI;
+using Moirai.Atropos.UI.UGUI;
 using UnityEngine;
 
 namespace Moirai.Atropos.UGUIGenerator
@@ -65,7 +65,7 @@ namespace Moirai.Atropos.UGUIGenerator
             }
 
             // 使用字典查找替代列表遍历
-            var componentTypeName = UIGeneratorSettings.UIElementRegexConfigs
+            var componentTypeName = UGUIGeneratorSettings.UIElementRegexConfigs
                 ?.Where(pair => !string.IsNullOrEmpty(pair?.UIElementRegex))
                 .OrderByDescending(pair => pair.UIElementRegex.Length) // 长前缀优先匹配
                 .FirstOrDefault(pair => uiName.StartsWith(pair.UIElementRegex, StringComparison.Ordinal))
@@ -95,7 +95,7 @@ namespace Moirai.Atropos.UGUIGenerator
 
         private static bool ShouldSkipChild(Transform child)
         {
-            var keywords = UIGeneratorSettings.ExcludeKeywords;
+            var keywords = UGUIGeneratorSettings.ExcludeKeywords;
             return keywords?.Any(k =>
                 !string.IsNullOrEmpty(k) &&
                 child.name.IndexOf(k, StringComparison.OrdinalIgnoreCase) >= 0) == true;
@@ -103,14 +103,14 @@ namespace Moirai.Atropos.UGUIGenerator
 
         private static bool IsArrayComponent(string componentName)
         {
-            var splitName = UIGeneratorSettings.ArrayComSplitName;
+            var splitName = UGUIGeneratorSettings.ArrayComSplitName;
             return !string.IsNullOrEmpty(splitName) &&
                    componentName.StartsWith(splitName, StringComparison.Ordinal);
         }
 
         private static void ProcessArrayComponent(Transform child, Transform root, List<UIBindData> bindData)
         {
-            var splitCode = UIGeneratorSettings.ArrayComSplitName;
+            var splitCode = UGUIGeneratorSettings.ArrayComSplitName;
             if (!TryGetArrayComponentGroupName(child.name, splitCode, out var groupName))
             {
                 return;
@@ -167,8 +167,8 @@ namespace Moirai.Atropos.UGUIGenerator
         {
             if (node == null) return;
 
-            if (node.name.Contains(UIGeneratorSettings.ComCheckEndName, StringComparison.Ordinal) &&
-                node.name.Contains(UIGeneratorSettings.ComCheckSplitName, StringComparison.Ordinal))
+            if (node.name.Contains(UGUIGeneratorSettings.ComCheckEndName, StringComparison.Ordinal) &&
+                node.name.Contains(UGUIGeneratorSettings.ComCheckSplitName, StringComparison.Ordinal))
             {
                 Debug.LogWarning($"{node.name} child component cannot contain rule definition symbols!");
                 return;
@@ -183,7 +183,7 @@ namespace Moirai.Atropos.UGUIGenerator
 
             // Widget 多实例根节点语法 {ClassName}@{InstanceTag}：字段名 = m_{类名}{实例段}，
             // 同类多实例各自拿到独立字段（如 m_TotemEnergyWidget0/1/2）；无 @ 的单实例走原名。
-            var endNameIndex = node.name.IndexOf(UIGeneratorSettings.ComCheckEndName, StringComparison.Ordinal);
+            var endNameIndex = node.name.IndexOf(UGUIGeneratorSettings.ComCheckEndName, StringComparison.Ordinal);
             var classPrefix = endNameIndex >= 0 ? node.name.Substring(0, endNameIndex) : string.Empty;
             var keyName = GetPrivateComponentName(classPrefix, node.name, EBindType.Widget);
             if (bindData.Exists(data => data.Name == keyName))
@@ -215,7 +215,7 @@ namespace Moirai.Atropos.UGUIGenerator
 
         private static List<Transform> OrderArrayNodes(List<Transform> arrayNode)
         {
-            var splitCode = UIGeneratorSettings.ArrayComSplitName;
+            var splitCode = UGUIGeneratorSettings.ArrayComSplitName;
             return arrayNode
                 .Select(node => new { Node = node, Index = ExtractArrayIndex(node.name, splitCode) })
                 .OrderBy(x => x.Index ?? int.MaxValue)
@@ -300,21 +300,21 @@ namespace Moirai.Atropos.UGUIGenerator
         {
             if (string.IsNullOrEmpty(name)) return null;
 
-            if (string.IsNullOrEmpty(UIGeneratorSettings.ComCheckEndName) || !name.Contains(UIGeneratorSettings.ComCheckEndName))
+            if (string.IsNullOrEmpty(UGUIGeneratorSettings.ComCheckEndName) || !name.Contains(UGUIGeneratorSettings.ComCheckEndName))
                 return null;
 
-            var endIndex = name.IndexOf(UIGeneratorSettings.ComCheckEndName, StringComparison.Ordinal);
+            var endIndex = name.IndexOf(UGUIGeneratorSettings.ComCheckEndName, StringComparison.Ordinal);
             if (endIndex <= 0) return null;
 
             var comStr = name.Substring(0, endIndex);
-            var split = UIGeneratorSettings.ComCheckSplitName ?? "#";
+            var split = UGUIGeneratorSettings.ComCheckSplitName ?? "#";
 
             return comStr.Split(new[] { split }, StringSplitOptions.RemoveEmptyEntries);
         }
 
         private static string GetPrivateComponentName(string regexName, string componentName, EBindType bindType)
         {
-            var formatter = UIGeneratorSettings.IdentifierFormatter;
+            var formatter = UGUIGeneratorSettings.IdentifierFormatter;
             return formatter?.GetPrivateComponentName(regexName, componentName, bindType) ?? componentName;
         }
 

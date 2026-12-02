@@ -1,0 +1,209 @@
+using System;
+using System.Collections.Generic;
+using Moirai.Atropos.UI.Contracts;
+using Moirai.Atropos.UI.Core;
+using Moirai.Atropos.UI.UGUI;
+
+namespace Moirai.Atropos.UI.Runtime
+{
+    /// <summary>
+    /// UI 服务构建器：收集后端工厂并构造实例化 <see cref="UIService"/>。
+    /// </summary>
+    /// <remarks>
+    /// 支持 App 作用域装配与隔离测试实例（<see cref="UIFakeBackend"/>）；不触碰全局静态门面。
+    /// </remarks>
+    public sealed class UIServiceBuilder
+    {
+        /// <summary>后端工厂集合。</summary>
+        private readonly List<IUIBackendFactory> _factories = new List<IUIBackendFactory>();
+
+        /// <summary>绑定作用域工厂；空值使用生产 BindingContext。</summary>
+        private Func<IBindingScope> _bindingScopeFactory;
+
+        /// <summary>集合绑定增量落地器；空值走 SetItemCount 水位回退。</summary>
+        private Moirai.Atropos.UI.Binding.ICollectionBindDispatcher _collectionDispatcher;
+
+        /// <summary>默认后端标识；空值取初始化顺序首个。</summary>
+        private string _defaultBackendId;
+
+        /// <summary>登记一个后端工厂。</summary>
+        /// <param name="factory">后端工厂。</param>
+        /// <returns>构建器本身。</returns>
+        public UIServiceBuilder WithBackend(IUIBackendFactory factory)
+        {
+            if (factory == null)
+            {
+                throw new System.ArgumentNullException(nameof(factory));
+            }
+
+            _factories.Add(factory);
+            return this;
+        }
+
+        /// <summary>登记内置 UGUI 后端，并幂等写入公开登记目录。</summary>
+        /// <returns>构建器本身。</returns>
+        public UIServiceBuilder WithUGUI()
+        {
+            RegisterCatalogOnce(UGUIBackendDescriptor.BACKEND_ID,
+                new UGUIBackendDescriptor(), new UGUIBackendFactory());
+            return WithBackend(new UGUIBackendFactory());
+        }
+
+        /// <summary>登记假后端（测试与隔离验证用），并幂等写入公开登记目录。</summary>
+        /// <param name="capabilities">假后端声明的能力矩阵。</param>
+        /// <returns>构建器本身。</returns>
+        public UIServiceBuilder WithFakeBackend(EUIBackendCapability capabilities)
+        {
+            var descriptor = new UIFakeBackendDescriptor(capabilities);
+            var factory = new UIFakeBackendFactory(new UIFakeBackend(descriptor));
+            RegisterCatalogOnce(descriptor.Id, descriptor, factory);
+            return WithBackend(factory);
+        }
+
+        /// <summary>
+        /// 按配置资产装配：读取 <c>UIServiceSettings.m_EnabledHandlers</c> 逐支注入后端，并采用其默认后端标识。
+        /// </summary>
+        /// <remarks>
+        /// 与旧服务一致：启用清单为空立即抬错；空槽位抬错；同一后端重复声明只装配一次。
+        /// 显式 <see cref="WithBackend"/> 先于本方法调用时保留显式注入，避免覆盖隔离测试装配。
+        /// </remarks>
+        /// <param name="settings">配置资产；空值抛异常。</param>
+        /// <returns>构建器本身。</returns>
+        public UIServiceBuilder WithSettings(UIServiceSettings settings)
+        {
+            if (settings == null)
+            {
+                throw new ArgumentNullException(nameof(settings));
+            }
+
+            WithEnabledHandlers(settings.EnabledHandlers);
+            if (string.IsNullOrEmpty(_defaultBackendId))
+            {
+                _defaultBackendId = settings.DefaultBackendId;
+            }
+
+            return this;
+        }
+
+        /// <summary>
+        /// 按启用清单逐支注入后端工厂；清单为空、含空项或重复标识时抬错。
+        /// </summary>
+        /// <param name="handlers">后端驱动者清单。</param>
+        /// <returns>构建器本身。</returns>
+        public UIServiceBuilder WithEnabledHandlers(IEnumerable<UIBackendHandler> handlers)
+        {
+            if (handlers == null)
+            {
+                throw new UIException(EUIErrorCode.InvalidRequest,
+                    "UISERVICE: 后端启用清单为空引用；请在 UIServiceSettings 中至少启用一支后端。");
+            }
+
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            var count = 0;
+            foreach (var handler in handlers)
+            {
+                if (handler == null)
+                {
+                    throw new UIException(EUIErrorCode.InvalidRequest,
+                        $"UISERVICE: 后端启用清单第 {count + 1} 项为空槽位，不允许空项。");
+                }
+
+                count++;
+                var id = handler.BackendId;
+                if (string.IsNullOrEmpty(id))
+                {
+                    throw new UIException(EUIErrorCode.InvalidRequest,
+                        $"UISERVICE: 后端启用清单第 {count} 项标识为空。");
+                }
+
+                if (!seen.Add(id))
+                {
+                    continue;
+                }
+
+                var factory = handler.CreateFactory();
+                if (factory == null)
+                {
+                    throw new UIException(EUIErrorCode.BackendUnavailable,
+                        $"UISERVICE: 后端 '{id}' 的驱动者未返回工厂。");
+                }
+
+                RegisterCatalogOnce(id, handler.Descriptor, factory);
+                _factories.Add(factory);
+            }
+
+            if (count == 0)
+            {
+                throw new UIException(EUIErrorCode.InvalidRequest,
+                    "UISERVICE: 没有启用任何 UI 后端；请在 UIServiceSettings.m_EnabledHandlers 中至少列一支。");
+            }
+
+            return this;
+        }
+
+        /// <summary>指定默认后端标识，覆盖"初始化顺序首个"的解析口径。</summary>
+        /// <param name="backendId">默认后端标识。</param>
+        /// <returns>构建器本身。</returns>
+        public UIServiceBuilder WithDefaultBackendId(string backendId)
+        {
+            _defaultBackendId = backendId;
+            return this;
+        }
+
+        /// <summary>
+        /// 从公开登记目录装配全部后端（按 InitializePriority 升序），用于组合根只依赖目录的场景。
+        /// </summary>
+        /// <param name="required">过滤所需能力；默认不过滤。</param>
+        /// <returns>构建器本身。</returns>
+        public UIServiceBuilder WithCatalogBackends(EUIBackendCapability required = EUIBackendCapability.None)
+        {
+            var registrations = new List<UIBackendCatalog.UIBackendRegistration>(UIBackendCatalog.RegisteredCount);
+            UIBackendCatalog.ExportOrderedRegistrations(registrations);
+            for (var i = 0; i < registrations.Count; i++)
+            {
+                var registration = registrations[i];
+                if (UIBackendCatalog.HasCapabilities(registration.Descriptor.Capabilities, required))
+                {
+                    _factories.Add(registration.Factory);
+                }
+            }
+
+            return this;
+        }
+
+        /// <summary>幂等登记到公开目录：已登记时跳过，避免测试内多次构建同 id 抛异常。</summary>
+        private static void RegisterCatalogOnce(string backendId, IUIBackendDescriptor descriptor,
+            IUIBackendFactory factory)
+        {
+            if (!UIBackendCatalog.TryGet(backendId, out _, out _))
+            {
+                UIBackendCatalog.Register(backendId, descriptor, factory);
+            }
+        }
+
+        /// <summary>登记绑定作用域工厂，用于隔离测试或宿主定制。</summary>
+        public UIServiceBuilder WithBindingScopeFactory(Func<IBindingScope> factory)
+        {
+            _bindingScopeFactory = factory ?? throw new ArgumentNullException(nameof(factory));
+            return this;
+        }
+
+        /// <summary>
+        /// 注入集合绑定增量落地器；未显式设置绑定作用域工厂时，默认 BindingContext 会携带该落地器。
+        /// </summary>
+        /// <param name="dispatcher">集合落地器。</param>
+        /// <returns>构建器本身。</returns>
+        public UIServiceBuilder WithCollectionDispatcher(Moirai.Atropos.UI.Binding.ICollectionBindDispatcher dispatcher)
+        {
+            _collectionDispatcher = dispatcher;
+            return this;
+        }
+
+        /// <summary>构造 UI 服务实例。</summary>
+        /// <returns>新的 UI 服务。</returns>
+        public UIService Build()
+        {
+            return new UIService(_factories, _bindingScopeFactory, _defaultBackendId, _collectionDispatcher);
+        }
+    }
+}

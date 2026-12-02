@@ -88,7 +88,7 @@ namespace Service.Kernel
                 // 豁免 1：实现某 ProviderHandlerHost 契约接口的 ServiceBase 派生类（settings 选型驱动）
                 if (IsServiceHandlerBackend(type, providerContracts))
                     continue;
-                // 豁免 2：UI 双轨家族基座派生类（UIService.RegisterEnabledHandlers 认轨注册，无 ProviderHandlerHost 绑定）
+                // 豁免 2：UI 服务家族（Moirai.Atropos.UI.Runtime.UIService，由项目侧组合根经 UIServiceBuilder 注册，框架不内置）。
                 if (IsUiTrackHandler(type))
                     continue;
 
@@ -100,11 +100,10 @@ namespace Service.Kernel
                 + string.Join(", ", violators));
         }
 
-        /// <summary>UI 双轨后端判据：UIServiceHandler 家族基座（ServiceBase 派生）的派生类。</summary>
+        /// <summary>UI 服务判据：<see cref="Moirai.Atropos.UI.Runtime.UIService"/> 及其派生类。</summary>
         private static bool IsUiTrackHandler(Type type)
         {
-            var uiFamily = typeof(Moirai.Atropos.UI.IUIService).Assembly.GetType("Moirai.Atropos.UI.UIServiceHandler");
-            return uiFamily != null && uiFamily.IsAssignableFrom(type);
+            return typeof(Moirai.Atropos.UI.Runtime.UIService).IsAssignableFrom(type);
         }
 
         private static Type FindTypeInLoadedAssemblies(string fullName)

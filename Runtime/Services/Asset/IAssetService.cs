@@ -318,9 +318,12 @@ namespace Moirai.Atropos.Asset
         int GetAssetInfos(AssetInfo[] results, int startIndex, int maxCount);
     }
 
+#if UNITY_EDITOR
     /// <summary>
     /// 资源后端的 internal 诊断回调面：租约来源诊断的参数类型（<see cref="AssetLeaseSourceInfo"/>）是 internal，不进公共契约。
     /// </summary>
+    /// <remarks>诊断类型本身仅编辑器存在（见 <see cref="AssetLeaseSourceInfo"/> 的 UNITY_EDITOR 守卫），本接口必须同守卫，
+    /// 否则玩家构建剥掉类型后接口仍在，实现类的接口挂载即 CS0246/CS0535。</remarks>
     internal interface IAssetLeaseDiagnostics
     {
         /// <summary>
@@ -328,4 +331,5 @@ namespace Moirai.Atropos.Asset
         /// </summary>
         int GetLeaseSourceInfos(AssetLeaseSourceInfo[] results, int startIndex, int maxCount, out int outstandingCount, out int sourcedCount);
     }
+#endif
 }

@@ -1,4 +1,4 @@
-using Moirai.Atropos.UI;
+using Moirai.Atropos.UI.UGUI;
 using UnityEditor;
 using UnityEngine;
 

@@ -7,7 +7,7 @@
     <IsRoslynComponent>true</IsRoslynComponent>
     <GenerateDocumentationFile>false</GenerateDocumentationFile>
     <AssemblyName>UIWindowCodegen</AssemblyName>
-    <RootNamespace>Moirai.Atropos.SourceGenerators</RootNamespace>
+    <RootNamespace>Moirai.Atropos.UI.SourceGenerators</RootNamespace>
     <EnforceExtendedAnalyzerRules>true</EnforceExtendedAnalyzerRules>
     <NoWarn>RS2008</NoWarn>
     <OutputPath>..\..</OutputPath>

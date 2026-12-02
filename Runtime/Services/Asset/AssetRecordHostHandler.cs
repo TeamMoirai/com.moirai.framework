@@ -18,7 +18,10 @@ namespace Moirai.Atropos.Asset
     /// 「派生后端接缝」那组 <c>protected internal</c> 成员取用内核能力，签名里不出现内核类型。
     /// </remarks>
     [Serializable]
-    public abstract class AssetRecordHostHandler : AssetServiceHandler, IAssetRecordHost, IAssetLeaseDiagnostics
+    public abstract class AssetRecordHostHandler : AssetServiceHandler, IAssetRecordHost
+#if UNITY_EDITOR
+        , IAssetLeaseDiagnostics
+#endif
     {
         #region 记录内核 [RECORD KERNEL]
 

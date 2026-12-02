@@ -23,16 +23,16 @@ namespace Moirai.Atropos.UGUIGenerator
         
         private static bool EnsureGenerationStrategyReady()
         {
-            return UIGeneratorSettings.IdentifierFormatter != null &&
-                   UIGeneratorSettings.ResourcePathResolver != null &&
-                   UIGeneratorSettings.ScriptCodeEmitter != null &&
-                   UIGeneratorSettings.ScriptFileWriter != null;
+            return UGUIGeneratorSettings.IdentifierFormatter != null &&
+                   UGUIGeneratorSettings.ResourcePathResolver != null &&
+                   UGUIGeneratorSettings.ScriptCodeEmitter != null &&
+                   UGUIGeneratorSettings.ScriptFileWriter != null;
         }
 
         private static bool EnsureVariableGenerationStrategyReady()
         {
-            return UIGeneratorSettings.IdentifierFormatter != null &&
-                   UIGeneratorSettings.ScriptCodeEmitter != null;
+            return UGUIGeneratorSettings.IdentifierFormatter != null &&
+                   UGUIGeneratorSettings.ScriptCodeEmitter != null;
         }
 
         private static void CollectBindData(Transform root)
@@ -42,12 +42,12 @@ namespace Moirai.Atropos.UGUIGenerator
 
         private static string GetPrivateComponentName(string regexName, string componentName, EBindType bindType)
         {
-            return UIGeneratorSettings.IdentifierFormatter.GetPrivateComponentName(regexName, componentName, bindType);
+            return UGUIGeneratorSettings.IdentifierFormatter.GetPrivateComponentName(regexName, componentName, bindType);
         }
 
         private static string GetPublicComponentName(string variableName)
         {
-            return UIGeneratorSettings.IdentifierFormatter.GetPublicComponentName(variableName);
+            return UGUIGeneratorSettings.IdentifierFormatter.GetPublicComponentName(variableName);
         }
 
         private static void ResetCollectedBindData()
@@ -112,7 +112,7 @@ namespace Moirai.Atropos.UGUIGenerator
             {
                 ResetCollectedBindData();
                 CollectBindData(targetObject.transform);
-                variableContent = UIGeneratorSettings.ScriptCodeEmitter.GetVariableContent(s_UIBindData, GetPublicComponentName);
+                variableContent = UGUIGeneratorSettings.ScriptCodeEmitter.GetVariableContent(s_UIBindData, GetPublicComponentName);
             }
             finally
             {
@@ -177,7 +177,7 @@ namespace Moirai.Atropos.UGUIGenerator
 
 #ReferenceNameSpace#
 using Moirai.Atropos;
-using Moirai.Atropos.UI;
+using Moirai.Atropos.UI.UGUI;
 
 namespace #ClassNameSpace#
 {
@@ -205,37 +205,37 @@ namespace #ClassNameSpace#
                 .Replace("#ClassNameSpace#", context.ScriptGenerateData.NameSpace)
                 .Replace("#ClassName#", context.ClassName)
                 .Replace("#Variable#", GetVariableContent(context))
-                .Replace("#Controller#", UIGeneratorSettings.ScriptCodeEmitter.GetControllerContent(context.ClassName, context.BindData, GetPublicComponentName));
+                .Replace("#Controller#", UGUIGeneratorSettings.ScriptCodeEmitter.GetControllerContent(context.ClassName, context.BindData, GetPublicComponentName));
         }
 
         private static string GetClassGenerateName(GameObject targetObject, UIScriptGenerateData scriptGenerateData)
         {
-            return UIGeneratorSettings.IdentifierFormatter.GetClassName(targetObject);
+            return UGUIGeneratorSettings.IdentifierFormatter.GetClassName(targetObject);
         }
 
         private static bool CheckCanGenerate(UIGenerationContext context)
         {
-            return UIGeneratorSettings.ResourcePathResolver.CanGenerate(context.TargetObject, context.ScriptGenerateData);
+            return UGUIGeneratorSettings.ResourcePathResolver.CanGenerate(context.TargetObject, context.ScriptGenerateData);
         }
 
         private static string GetResourceSavePath(UIGenerationContext context)
         {
-            return UIGeneratorSettings.ResourcePathResolver.GetResourcePath(context.TargetObject, context.ScriptGenerateData);
+            return UGUIGeneratorSettings.ResourcePathResolver.GetResourcePath(context.TargetObject, context.ScriptGenerateData);
         }
 
         private static string GetReferenceNamespace(UIGenerationContext context)
         {
-            return UIGeneratorSettings.ScriptCodeEmitter.GetReferenceNamespaces(s_UIBindData);
+            return UGUIGeneratorSettings.ScriptCodeEmitter.GetReferenceNamespaces(s_UIBindData);
         }
 
         private static string GetVariableContent(UIGenerationContext context)
         {
-            return UIGeneratorSettings.ScriptCodeEmitter.GetVariableContent(s_UIBindData, GetPublicComponentName);
+            return UGUIGeneratorSettings.ScriptCodeEmitter.GetVariableContent(s_UIBindData, GetPublicComponentName);
         }
 
         private static void WriteScriptContent(UIGenerationContext context, string scriptContent)
         {
-            var windowContent = UIGeneratorSettings.ScriptCodeEmitter.GetWindowContent(
+            var windowContent = UGUIGeneratorSettings.ScriptCodeEmitter.GetWindowContent(
                 context.ClassName,
                 context.ScriptGenerateData.NameSpace,
                 context.BindData,
@@ -245,10 +245,10 @@ namespace #ClassNameSpace#
             if (File.Exists(windowFilePath))
             {
                 var existingContent = File.ReadAllText(windowFilePath);
-                windowContent = UIGeneratorSettings.ScriptCodeEmitter.PatchWindowContent(existingContent, windowContent);
+                windowContent = UGUIGeneratorSettings.ScriptCodeEmitter.PatchWindowContent(existingContent, windowContent);
             }
 
-            UIGeneratorSettings.ScriptFileWriter.Write(context.TargetObject, context.ClassName, scriptContent, context.ScriptGenerateData, windowContent);
+            UGUIGeneratorSettings.ScriptFileWriter.Write(context.TargetObject, context.ClassName, scriptContent, context.ScriptGenerateData, windowContent);
         }
 
         [DidReloadScripts]
