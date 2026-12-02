@@ -185,8 +185,24 @@ namespace Moirai.Atropos.Asset
 
         #region 属性 [PROPERTIES]
 
-        /// <summary>是否已经初始化。</summary>
-        public static bool IsInitialized => s_Handler is IService service && GameServices.IsReady(service);
+        /// <summary>是否已经初始化（判据同时覆盖服务生命周期与后端自身的就绪口径）。</summary>
+        /// <remarks>
+        /// 服务态 Initialized 不代表后端可用：YooAsset 包在 <c>InitializePackageAsync</c> 里才就绪，
+        /// 正式引导前的窗口期（如 PlayMode 测试环境）服务已装配而包未初始化，
+        /// 只查生命周期会让同步读路径误走 <see cref="RequireHandler"/> 而炸在包未就绪上。
+        /// </remarks>
+        public static bool IsInitialized
+        {
+            get
+            {
+                if (s_Handler is not IService service || !GameServices.IsReady(service))
+                {
+                    return false;
+                }
+
+                return s_Handler is AssetServiceHandler handler && handler.IsInitialized;
+            }
+        }
 
         /// <summary>默认资源包名称。</summary>
         public static string DefaultPackageName
