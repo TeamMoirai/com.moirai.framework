@@ -21,7 +21,7 @@ var service = new UIServiceBuilder()
     .Build();
 ```
 
-两条启用路径等价：扩展方法 `WithFairyGUI()`（内部幂等登记 `UIBackendCatalog`），或设置资产启用清单列 `CatalogBackendHandler("fairygui")`。
+设置资产的启用清单直接列 `FairyGUIBackendHandler`（`ProviderDropdown` + `SerializeReference` 选取），框架按配置懒装配；`WithFairyGUI()` 仅作为隔离测试/代码装配快捷入口，不依赖后端目录登记。
 
 ## 与 UGUI/UITK 混用
 

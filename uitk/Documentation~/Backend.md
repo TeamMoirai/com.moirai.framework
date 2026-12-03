@@ -38,7 +38,7 @@ var service = new UIServiceBuilder()
 await service.OpenAsync<SettingsWindow, EmptyArgs>("settings", default, default, ct);
 ```
 
-两条启用路径等价：扩展方法 `WithUITK()`（内部幂等登记 `UIBackendCatalog`），或设置资产启用清单列 `CatalogBackendHandler("uitk")`。
+设置资产的启用清单直接列 `UITKBackendHandler`（`ProviderDropdown` + `SerializeReference` 选取），框架按配置懒装配；`WithUITK()` 仅作为隔离测试/代码装配快捷入口，不依赖后端目录登记。
 
 生产窗口必须配置有效的 UXML `AssetLocation`；隔离测试可通过 `UITKBackendFactory` 注入内容装载器与 `PanelSettings`。当前能力矩阵只声明窗口、文本、图片、按钮、输入、列表和安全区。
 
