@@ -8,7 +8,7 @@ using Moirai.Atropos.UI.UITK;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
-using Object = UnityEngine.Object;
+using UObject = UnityEngine.Object;
 
 namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
 {
@@ -31,7 +31,7 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
             _host = null;
             if (_panelSettings != null)
             {
-                Object.Destroy(_panelSettings);
+                UObject.Destroy(_panelSettings);
                 _panelSettings = null;
             }
         }
@@ -59,7 +59,7 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
             Assert.IsFalse(_host.Root.transform.IsChildOf(uguiRoot),
                 "UITK 宿主必须独立于 UGUI 根节点。");
 
-            Object.Destroy(uguiRoot.gameObject);
+            UObject.Destroy(uguiRoot.gameObject);
             yield break;
         }
 
@@ -123,6 +123,21 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
             view.Park();
 
             Assert.IsFalse(document.enabled, "停放应禁用文档壳。");
+        });
+
+        [UnityTest]
+        public IEnumerator View_Park再显示_视图根重新挂回当前文档根() => UniTask.ToCoroutine(async () =>
+        {
+            _host.Initialize();
+            var view = (UITKView)await _host.CreateView(new UIViewLoadRequest("probe", "uitk", "UIT/probe"),
+                CancellationToken.None);
+
+            view.Park();
+            view.SetVisible(true);
+
+            Assert.IsNotNull(view.Root.panel, "重开后面板必须重新挂载。");
+            Assert.AreSame(view.Document.rootVisualElement, view.Root.parent);
+            _host.Shutdown();
         });
 
         [UnityTest]

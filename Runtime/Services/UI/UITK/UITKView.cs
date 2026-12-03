@@ -1,7 +1,7 @@
 using Moirai.Atropos.UI.Contracts;
 using UnityEngine;
 using UnityEngine.UIElements;
-using Object = UnityEngine.Object;
+using UObject = UnityEngine.Object;
 
 namespace Moirai.Atropos.UI.UITK
 {
@@ -71,6 +71,26 @@ namespace Moirai.Atropos.UI.UITK
             {
                 _document.enabled = true;
             }
+
+            ReattachRoot();
+        }
+
+        /// <summary>UIDocument 禁用后重启用会重建根元素，把视图根重新挂回当前文档根。</summary>
+        private void ReattachRoot()
+        {
+            if (_root == null || _document == null)
+            {
+                return;
+            }
+
+            var documentRoot = _document.rootVisualElement;
+            if (documentRoot == null || _root.parent == documentRoot)
+            {
+                return;
+            }
+
+            _root.RemoveFromHierarchy();
+            documentRoot.Add(_root);
         }
 
         /// <summary>设置逻辑深度：写入当前窗口独立文档的 sortingOrder。</summary>
@@ -159,7 +179,7 @@ namespace Moirai.Atropos.UI.UITK
 
         /// <summary>按 Editor/Player 上下文销毁文档壳。</summary>
         /// <param name="target">目标对象。</param>
-        private static void DestroyObject(Object target)
+        private static void DestroyObject(UObject target)
         {
             if (target == null)
             {
@@ -168,11 +188,11 @@ namespace Moirai.Atropos.UI.UITK
 
             if (Application.isPlaying)
             {
-                Object.Destroy(target);
+                UObject.Destroy(target);
             }
             else
             {
-                Object.DestroyImmediate(target);
+                UObject.DestroyImmediate(target);
             }
         }
     }
