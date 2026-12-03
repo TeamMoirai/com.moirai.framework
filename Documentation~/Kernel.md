@@ -2,7 +2,7 @@
 
 > 框架的服务化基座：以统一服务世界（`ServiceWorld`）管理所有子服务的构造、生命周期、轮询与作用域，并由 `GameApp`（静态外观，不含 MonoBehaviour）经 PlayerLoop 驱动。
 
-`@Service` 是整个框架的服务基础设施。各功能服务的后端 handler 为继承 `ServiceBase` 的普通 C# 类，注册进容器实现契约（依赖通过 `[ServiceDependency(typeof(...))]` 特性声明）；静态门面（`AudioService`/`UIService` 等）是容器实例的公共缓存与高层封装；世界构建为两阶段——`GameServices.RegisterService<T>(scope, service)` 仅将服务入图，组合根统一调用 `GameServices.Default.InitializeAsync()` 按依赖图拓扑排序驱动全部 `OnInit`（缺失依赖/循环依赖 fail-fast，初始化顺序与注册顺序无关）；运行时（世界已初始化后）注册的服务立即初始化。非服务代码通过各服务的静态外观访问（如 `AudioService.Xxx()`、`UIService.Xxx()`、`AssetService.Xxx()`），动态服务查找统一走 `GameServices.GetRequiredService<T>()` 等静态方法。服务支持 App/Scene/Gameplay 三级作用域，跨作用域通过内联 3 槽绑定值类型 struct 实现 O(1) 查找（Gameplay > Scene > App 优先级），场景卸载时自动清理场景与玩法级服务。`ServiceWorld` 可实例化（`new ServiceWorld()`）——测试与沙盒场景可构造隔离世界，不触碰 `GameServices.Default`。
+`@Service` 是整个框架的服务基础设施。各功能服务的后端 handler 为继承 `ServiceBase` 的普通 C# 类，注册进容器实现契约（依赖通过 `[ServiceDependency(typeof(...))]` 特性声明）；静态门面（`AudioService`/`SaveService` 等）是容器实例的公共缓存与高层封装（UI 服务为例外：实例化服务 `UIService`，无静态门面，见 `Documentation~/UI.md`）；世界构建为两阶段——`GameServices.RegisterService<T>(scope, service)` 仅将服务入图，组合根统一调用 `GameServices.Default.InitializeAsync()` 按依赖图拓扑排序驱动全部 `OnInit`（缺失依赖/循环依赖 fail-fast，初始化顺序与注册顺序无关）；运行时（世界已初始化后）注册的服务立即初始化。非服务代码通过各服务的静态外观访问（如 `AudioService.Xxx()`、`AssetService.Xxx()`），动态服务查找统一走 `GameServices.GetRequiredService<T>()` 等静态方法。服务支持 App/Scene/Gameplay 三级作用域，跨作用域通过内联 3 槽绑定值类型 struct 实现 O(1) 查找（Gameplay > Scene > App 优先级），场景卸载时自动清理场景与玩法级服务。`ServiceWorld` 可实例化（`new ServiceWorld()`）——测试与沙盒场景可构造隔离世界，不触碰 `GameServices.Default`。
 
 ## 核心特性
 
@@ -58,9 +58,8 @@
 ## 快速上手
 
 ```csharp
-// 1. 业务代码通过静态外观访问框架服务
+// 1. 业务代码通过静态外观访问框架服务（UI 为实例服务，见 Documentation~/UI.md）
 TimerService.Delay(1f, () => Debug.Log("1s"));
-UIService.ShowUI<MainWindow>("main");
 AssetService.LoadAsset<Sprite>("Assets/AssetRaw/UI/icon.png");
 
 // 2. 定义自定义服务——依赖通过 [ServiceDependency] 特性声明，OnInit 中经上下文解析注入
@@ -129,9 +128,9 @@ GameServices.ShutdownContainer(EServiceScopeKind.Gameplay);
 
 读写路径分级容错：读路径 `s_Handler?.` 优雅降级（未就绪返回默认值，不抛）；写路径 `RequireHandler` 不触发懒加载、未就绪抛 `GameException`（fail-fast）。
 
-默认处理器经 `[ProviderHandlerHost]` 第二构造参数声明，由 `ProviderHandlerHostGenerator` 生成 `CreateDefaultHandler` 兜底工厂（非法声明编译期报 MA1003：接口契约的后端须继承 `ServiceBase`，`FrameworkHandler` 派生**不再放行**——服务侧只有一条经容器的装配路径，生成代码不再按实例类型运行期分派）；懒加载优先读 settings，未配置回退声明默认——**不按已安装包自动优选**，切换后端一律在 settings 里显式选择（引擎宏分派的宿主如 `InputService` 保留手写工厂）。自定义后端：继承家族基座覆写 → 在 `XxxSettings` 的 Provider 下拉框中切换。空壳基座（无共享实现的 `XxxServiceHandler`）已删除；有真实共享实现或被插件继承的家族基座保留（`AssetRecordHostHandler` 链、`SaveServiceHandler`、`MiddlewareAudioHandler`、`LocalizationServiceHandler`、`UIServiceHandler`）。
+默认处理器经 `[ProviderHandlerHost]` 第二构造参数声明，由 `ProviderHandlerHostGenerator` 生成 `CreateDefaultHandler` 兜底工厂（非法声明编译期报 MA1003：接口契约的后端须继承 `ServiceBase`，`FrameworkHandler` 派生**不再放行**——服务侧只有一条经容器的装配路径，生成代码不再按实例类型运行期分派）；懒加载优先读 settings，未配置回退声明默认——**不按已安装包自动优选**，切换后端一律在 settings 里显式选择（引擎宏分派的宿主如 `InputService` 保留手写工厂）。自定义后端：继承家族基座覆写 → 在 `XxxSettings` 的 Provider 下拉框中切换。空壳基座（无共享实现的 `XxxServiceHandler`）已删除；有真实共享实现或被插件继承的家族基座保留（`AssetRecordHostHandler` 链、`SaveServiceHandler`、`MiddlewareAudioHandler`、`LocalizationServiceHandler`）。
 
-**UI 双轨多缓存例外（终态口径）**：`UGUIHandler`/`UITKHandler : UIServiceHandler : ServiceBase, IUIService, IServiceTickable` 由组合根 `UIService.RegisterEnabledHandlers()` 按目录关停档降序注册（契约 = 各自具体类型，宿主轨最先注册），容器反序拆除 = 档位升序收口（宿主轨最后拆根）；门面 `UIService` 是**多缓存**（每启用后端一槽）+ 跨轨开关分派（`RequireOwningTrack`）+ 共享栈排序（`SharedLedger`）。`IUIService` 定位为后端能力契约 + 门面多缓存引用类型，**不承诺容器可解析**；UI 消费方（Input/Procedure 等）直订门面静态事件、调门面静态开窗——终态而非过渡态。
+**UI 服务例外（终态口径）**：`UIService : ServiceBase, IUIService, IServiceTickable` 为**实例化服务**（无静态门面），由项目组合根经 `GameApp.onServicesComposing` 以 `UIServiceBuilder` 构建注册；后端经构建器/`UIServiceSettings` 启用清单装配。详见 `Documentation~/UI.md`。
 
 ### 生命周期状态机
 
@@ -238,13 +237,14 @@ public class BattleService : ServiceBase
 // （settings 解析 → 注册进容器 → 缓存回填）
 BuiltinServiceRegistration.RegisterAll(GameServices.Default);   // 仅入图，顺序无关
 
-// UIService 双轨多缓存：handler 按目录关停档降序注册（契约 = 各自具体类型，宿主轨最先），容器反序拆除 = 档位升序收口
-UIService.RegisterEnabledHandlers();
+// UI 服务为例外：项目组合根经 GameApp.onServicesComposing 以 UIServiceBuilder 构建注册（实例服务，无静态门面）
+GameApp.onServicesComposing += () => GameServices.RegisterService(EServiceScopeKind.App,
+    new UIServiceBuilder().WithSettings(UIServiceSettings.Instance).Build());
 
 await GameServices.Default.InitializeAsync();                    // 按 [ServiceDependency] 拓扑序统一驱动 OnInit
 ```
 
-内置服务进清单的来路是 `[ProviderHandlerHost]` 的接口契约宿主：源生成器收集 static 宿主，生成的程序集级 `BuiltinServiceRegistration.RegisterAll(ServiceWorld)` 逐个发射 `WarmHandler` 预热（settings 解析出的后端经容器登记契约绑定，与运行期懒链同一条装配序列）。项目侧自建服务**不进清单**——在自己的装配点（如 `GameApp.onServicesComposing` 订阅方）显式调用 `GameServices.RegisterService`（实例由项目创建，作用域与轮询能力随声明），或把门面挂 `[ProviderHandlerHost]` 走 settings 后端选型。`[ServiceDependency]` 声明在世界初始化的拓扑排序期校验并排序（缺失依赖 fail-fast，与注册顺序无关）；接口目标须为某宿主自报的契约接口，特例注册的服务（UIService 双轨）以具体后端类型声明。组合根尚未跑到就被访问服务时，静态 API 的懒链**判红而不自举**（见「懒加载装配窗口」）。自定义服务的后端实现可在对应 `XxxSettings` 的 Inspector 中通过 Provider 下拉框替换。
+内置服务进清单的来路是 `[ProviderHandlerHost]` 的接口契约宿主：源生成器收集 static 宿主，生成的程序集级 `BuiltinServiceRegistration.RegisterAll(ServiceWorld)` 逐个发射 `WarmHandler` 预热（settings 解析出的后端经容器登记契约绑定，与运行期懒链同一条装配序列）。项目侧自建服务**不进清单**——在自己的装配点（如 `GameApp.onServicesComposing` 订阅方）显式调用 `GameServices.RegisterService`（实例由项目创建，作用域与轮询能力随声明），或把门面挂 `[ProviderHandlerHost]` 走 settings 后端选型。`[ServiceDependency]` 声明在世界初始化的拓扑排序期校验并排序（缺失依赖 fail-fast，与注册顺序无关）；接口目标须为某宿主自报的契约接口。组合根尚未跑到就被访问服务时，静态 API 的懒链**判红而不自举**（见「懒加载装配窗口」）。自定义服务的后端实现可在对应 `XxxSettings` 的 Inspector 中通过 Provider 下拉框替换。
 
 ### 后端异步生命周期
 
@@ -428,7 +428,7 @@ await GameServices.ShutdownAsync();
 ## 注意事项
 
 - `GameServices` 仅允许主线程调用（编辑器/开发构建由断言强制，发布构建不参与编译）；后台线程/异步回调请通过 `MainThreadDispatcher` 的 `Post`/`Send` 切回主线程。隔离世界（`new ServiceWorld()`）不做该断言，可跨线程用于并行测试。
-- 消费政策三车道（详见「ProviderHandlerHost 服务架构」）：游戏业务代码走门面静态 API（如 `AudioService.Play(...)`、`UIService.ShowUI<T>()`）；框架服务互调走 `Context` 契约注入；动态服务查找统一走 `GameServices.GetRequiredService<T>()` / `TryGetService<T>()`。
+- 消费政策三车道（详见「ProviderHandlerHost 服务架构」）：游戏业务代码走门面静态 API（如 `AudioService.Play(...)`；UI 服务为例外的实例服务，走 `UIService` 实例方法）；框架服务互调走 `Context` 契约注入；动态服务查找统一走 `GameServices.GetRequiredService<T>()` / `TryGetService<T>()`。
 - `GameServices.GetRequiredService<T>()` 未注册时抛出 `GameException`；`GetService<T>()` 返回 null；`TryGetService<T>()` 返回 bool。
 - 同一作用域重复注册同契约幂等跳过（返回既有实例），嵌套依赖链重复注册免疫；以不同实例抢占已占用契约按 `DuplicateContractPolicy` 处置（开发默认告警、发布静默、可配 Throw）。注意 `Warn`/`Skip` 下**被丢弃的那个实例不会被框架关闭**——它从未入图，框架无从接管其生命周期。
 - 单个服务在轮询中抛异常：编辑器与开发构建记录后立即上抛（fail-fast）；发布构建记录后隔离续跑，不影响同帧其他服务。同一服务在同一轮询类别连续失败达到阈值（默认 300）即被摘除出该轮询列表并汇总告警一次（熔断）；服务条目保留、重新注册即完全重置。阈值挂在世界上（`ServiceWorld.TickFailureTripThreshold`，框架内部可调，不对外暴露），隔离世界各持一份、互不污染。
