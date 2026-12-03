@@ -2,7 +2,7 @@ using NUnit.Framework;
 using Moirai.Atropos.UI.UITK;
 using UnityEngine;
 using UnityEngine.UIElements;
-using Object = UnityEngine.Object;
+using UObject = UnityEngine.Object;
 
 namespace Moirai.Atropos.UI.Tests.EditorMode.UITK
 {
@@ -25,6 +25,28 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UITK
         }
 
         [Test]
+        public void Initialize_存在场景UI根_宿主挂到该根下()
+        {
+            var root = new GameObject("UIRoot");
+            root.AddComponent<Moirai.Atropos.UI.UGUI.UGUIRootBinding>().Internal_Bind();
+            var panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
+            var host = new UITKHost(new UITKBackendDescriptor(), null, panelSettings);
+            try
+            {
+                Assert.IsTrue(host.Initialize().IsSuccess);
+                Assert.AreSame(root.transform, host.Root.transform.parent);
+            }
+            finally
+            {
+                host.Shutdown();
+                UObject.DestroyImmediate(root);
+                UObject.DestroyImmediate(panelSettings);
+                Moirai.Atropos.SingletonMono<Moirai.Atropos.UI.UGUI.UGUIRootBinding>
+                    .ResetStaticsForDomainReload();
+            }
+        }
+
+        [Test]
         public void Shutdown_EditMode_不销毁外部面板配置()
         {
             var panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
@@ -41,7 +63,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UITK
             finally
             {
                 host.Shutdown();
-                Object.DestroyImmediate(panelSettings);
+                UObject.DestroyImmediate(panelSettings);
             }
         }
     }
