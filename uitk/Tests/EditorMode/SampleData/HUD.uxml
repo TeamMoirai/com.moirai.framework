@@ -1,8 +1,0 @@
-<ui:UXML xmlns:ui="UnityEngine.UIElements" xmlns:engine="UnityEngine.UIElements" xmlns:editor="UnityEditor.UIElements" noNamespaceSchemaLocation="../../UIElementsSchema/UIElements.xsd" editor-extension-mode="False">
-    <ui:Label text="Player Name" name="NameLabel" />
-    <ui:Button text="Use Item" name="UseButton" />
-    <ui:TextField label="Title" name="TitleInput" />
-    <ui:ListView name="ItemsList" />
-    <engine:Image name="IconImage" />
-    <ui:VisualElement name="Spacer" />
-</ui:UXML>
