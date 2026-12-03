@@ -4,6 +4,7 @@ using Moirai.Atropos.UI.Core;
 using Moirai.Atropos.UI.Binding;
 using Moirai.Atropos.UI.UGUI;
 using Moirai.Atropos.UI.UGUI.Binding;
+using UnityEngine;
 
 namespace Moirai.Atropos.UI.Runtime
 {
@@ -37,11 +38,14 @@ namespace Moirai.Atropos.UI.Runtime
     [Serializable]
     public sealed class UGUIBackendHandler : UIBackendHandler
     {
+        [Tooltip("宿主接入模式：Auto 优先认领场景 UGUIRootBinding 的 Canvas（3D/统一 UI 根），缺失时回退 OwnRoot。")]
+        [SerializeField] private EUIHostMode m_HostMode = EUIHostMode.Auto;
+
         /// <inheritdoc />
         public override string BackendId => UGUIBackendDescriptor.BACKEND_ID;
 
         /// <inheritdoc />
-        public override IUIBackendDescriptor Descriptor => new UGUIBackendDescriptor();
+        public override IUIBackendDescriptor Descriptor => new UGUIBackendDescriptor(m_HostMode);
 
         /// <inheritdoc />
         public override IUIBackendFactory CreateFactory() => new UGUIBackendFactory();

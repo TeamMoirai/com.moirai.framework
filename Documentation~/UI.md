@@ -1,6 +1,6 @@
 # UI 服务
 
-> 商业化 UI 框架：纯 C# Core（窗口栈、模态压制、页面导航、开/关窗协调器）+ 公开后端契约 + 零反射窗口注册 + MVVM 绑定源生成。内置 UGUI 后端；UIToolkit / FairyGUI 为可选后端插件。
+> 商业化 UI 框架：纯 C# Core（窗口栈、模态压制、页面导航、开/关窗协调器）+ 公开后端契约 + 零反射窗口注册 + MVVM 绑定源生成。内置 UGUI 与 UIToolkit 后端；FairyGUI 为可选后端插件。
 
 UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos`（无独立 asmdef，层界由目录约定与源码级守卫承接）。分层约束保留为代码评审口径：Contracts/Core 不引入 Unity 渲染类型，开/关窗主干、窗口栈、导航不依赖呈现层，可在 IL2CPP 玩家域裸跑。
 
@@ -12,6 +12,7 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 | `Moirai.Atropos.UI.Core` | `IUIService` 契约与懒加载宿主 `UIServiceHost`、窗口状态机、共享栈、模态租约、导航、开/关窗协调器、后端目录与解析器 |
 | `Moirai.Atropos.UI.Runtime` | 服务组合根（`UIService`）、构建器、假后端测试替身 |
 | `Moirai.Atropos.UI.UGUI` | 内置 UGUI Host（自建 Canvas/Camera/Raycaster）、视图状态落地、控件适配与一键生成 |
+| `Moirai.Atropos.UI.UITK` | 内置 UIToolkit 后端：独立 Host、视图状态落地、控件桥与 UXML 收集 |
 | `Moirai.Atropos.UI.Binding` | MVVM 绑定：ViewModel、可观察属性/集合、命令、`BindingContext` |
 | `Moirai.Atropos.UI.Controls` | 控件契约接口（`ITextView`/`IImageView`/`IButtonView`/`IInputView`/`IListView`） |
 | `Moirai.Atropos.UI` | 跨模块便利查询 `UIAccess` 与 `UIRootBinding` |
@@ -74,8 +75,8 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 |---------|------|
 | `UIService` | 服务组合根（`ServiceBase` + `IUIService` + `IServiceTickable`）：开/关窗、查询、系统返回、导航、诊断、后端生命周期 |
 | `UIServiceHost` | 懒加载宿主：首次取用按 `UIServiceSettings` 构建并注册 `IUIService`；已注入实例优先，不参与组合根预热 |
-| `UIServiceBuilder` | 组装构建器：`WithUGUI()`/`WithBackend(factory)`/`WithFakeBackend(capabilities)`/`WithSettings(settings)`/`WithEnabledHandlers(handlers)`/`WithDefaultBackendId(id)`/`WithBindingScopeFactory(factory)`/`WithCollectionDispatcher(dispatcher)` → `Build()` |
-| `UIBackendHandler` | 可序列化的「启用哪支后端」配置项（内置 `UGUIBackendHandler`，插件各自提供具体子类）：封装 `BackendId` / `Descriptor` / `CreateFactory()` / `CreateCollectionDispatcher()`；由 `UIServiceSettings.EnabledHandlers` 消费，**首项即默认后端** |
+| `UIServiceBuilder` | 组装构建器：`WithUGUI()`/`WithUITK()`/`WithBackend(factory)`/`WithFakeBackend(capabilities)`/`WithSettings(settings)`/`WithEnabledHandlers(handlers)`/`WithDefaultBackendId(id)`/`WithBindingScopeFactory(factory)`/`WithCollectionDispatcher(dispatcher)` → `Build()` |
+| `UIBackendHandler` | 可序列化的「启用哪支后端」配置项（内置 `UGUIBackendHandler`（含 `HostMode`）/`UITKBackendHandler`，插件各自提供具体子类）：封装 `BackendId` / `Descriptor` / `CreateFactory()` / `CreateCollectionDispatcher()`；由 `UIServiceSettings.EnabledHandlers` 消费，**首项即默认后端** |
 | `UIServiceSettings` | 框架配置资产（`FrameworkSettings<UIServiceSettings>`，统一由 `Assets/Settings/Framework/Resources/UIServiceSettings.asset` 加载）：启用清单、内置资源窗父目录；不另设默认后端字段 |
 | `UIFakeBackend` / `UIFakeBackendFactory` / `UIFakeView` | 假后端测试替身：可注入能力矩阵与装载失败 |
 
@@ -83,7 +84,7 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 
 | 类型 | 说明 |
 |---------|------|
-| `UGUIBackend` / `UGUIBackendDescriptor` / `UGUIBackendFactory` | 内置 UGUI 后端（标识 `ugui`，全量能力矩阵）；描述符可指定宿主接入模式 |
+| `UGUIBackend` / `UGUIBackendDescriptor` / `UGUIBackendFactory` | 内置 UGUI 后端（标识 `ugui`，全量能力矩阵）；默认 `Auto`：存在场景 `UGUIRootBinding` 时认领其 Canvas 与相机，缺失时回退 `OwnRoot` |
 | `UGUIHost` | 独立宿主：自建 Canvas/Camera/Raycaster/安全区，不依赖旧 `UIService.UIRoot` |
 | `UGUIView` | 视图状态落地：可见性 → 根节点 + Canvas 启用态，深度 → `sortingOrder`，可交互 → Raycaster + CanvasGroup |
 | `UIBindComponent` | 绑定组件基座：生成 Binder 派生它；Widget 根节点以此识别 |
@@ -91,6 +92,16 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 | `UGUIListView` | 列表控件：数量水位 + 项容器占位（虚拟化与数据由 DataDisplay 承担） |
 | `UGUICollectionBindDispatcher` | 集合绑定增量落地器 |
 | `UIRootBinding` | UI 根节点标记（`UIAccess.UIRoot` 取它） |
+
+### UITK（`Moirai.Atropos.UI.UITK`）
+
+| 类型 | 说明 |
+|---------|------|
+| `UITKBackend` / `UITKBackendDescriptor` / `UITKBackendFactory` / `UITKBackendHandler` | 内置 UIToolkit 后端（标识 `uitk`；窗口/文本/图片/按钮/输入/列表/安全区） |
+| `UITKHost` | 独立宿主：自建 `UIDocument` + `PanelSettings`；UXML 经 `Resources` 或 `AssetService` 装载 |
+| `UITKView` | 视图状态落地：显隐、深度（`sortingOrder`）、交互拾取、停放与销毁 |
+| `UITKTextView` / `UITKImageView` / `UITKButtonView` / `UITKInputView` / `UITKListView` | UITK 元素到控件契约的桥接 |
+| `UXMLCollector`（`Moirai.Atropos.UI.UITK.Editor`） | 按元素名与类型收集可绑定元素，与 UGUI 生成工作流共用 `UIBindData` 形状 |
 
 ### Binding（`Moirai.Atropos.UI.Binding`）
 
@@ -278,7 +289,8 @@ Loading -> Ready -> Opening -> Opened -> Closing -> Parked / Destroyed
 - `UIBackendCatalog` 公开自注册：第三方后端无需改动框架即可登记；不传工厂时 `UIService` 按初始化优先级升序消费目录。
 - 解析失败不创建实例：空 Id → `InvalidRequest`、未注册 → `BackendUnavailable`、能力缺失 → `BackendCapabilityMissing`。
 - 每后端独立拥有 Host/Camera/Stage/输入拾取/安全区/关停；Core 只消费统一命中结果。多后端共存时必须只有一支 `OwnRoot`（自动升格为合成根），其余 `SharedRoot`（挂合成根）或 `Overlay`（只叠渲染，不受模态压制）。
-- 可选 UIToolkit / FairyGUI 后端经 Framework Package Manager 从 `com.moirai.framework.plugin` 插件仓库安装（`ui-uitk` / `ui-fairygui`）。
+- UGUI 默认 `Auto`：主场景存在 `UGUIRootBinding` 时认领其 `Canvas` 与相机（3D UI/统一缩放/拾取配置随场景走），缺失时回退 `OwnRoot`；`UGUIBackendHandler` 的 `HostMode` 可显式覆盖。
+- FairyGUI 后端经 Framework Package Manager 从 `com.moirai.framework.plugin` 插件仓库安装（`ui-fairygui`）；UIToolkit 已随框架内置。
 
 ### MVVM 绑定
 

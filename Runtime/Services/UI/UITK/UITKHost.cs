@@ -1,0 +1,241 @@
+using System;
+using System.Threading;
+using Cysharp.Threading.Tasks;
+using Moirai.Atropos.Asset;
+using Moirai.Atropos.UI.Contracts;
+using Moirai.Atropos.UI.Core;
+using UnityEngine;
+using UnityEngine.UIElements;
+using Object = UnityEngine.Object;
+
+namespace Moirai.Atropos.UI.UITK
+{
+    /// <summary>
+    /// UITK 独立窗口宿主：自建根对象与共享面板配置，每个视图持有独立 UIDocument。
+    /// </summary>
+    public sealed class UITKHost : IUIHost
+    {
+        /// <summary>视图内容装载器；生产默认走 Moirai AssetService/Resources。</summary>
+        private readonly Func<UIViewLoadRequest, CancellationToken, UniTask<VisualElement>> _viewLoader;
+
+        /// <summary>宿主根对象。</summary>
+        private GameObject _root;
+
+        /// <summary>共享面板配置。</summary>
+        private PanelSettings _panelSettings;
+
+        /// <summary>面板配置是否由宿主创建。</summary>
+        private readonly bool _ownsPanelSettings;
+
+        /// <summary>构造 UITK 宿主。</summary>
+        /// <param name="descriptor">UITK 后端描述符。</param>
+        public UITKHost(UITKBackendDescriptor descriptor)
+            : this(descriptor, null, null)
+        {
+        }
+
+        /// <summary>构造 UITK 宿主，可注入内容装载器与面板配置。</summary>
+        /// <param name="descriptor">UITK 后端描述符。</param>
+        /// <param name="viewLoader">视图内容装载器；空值使用生产装载器。</param>
+        /// <param name="panelSettings">共享面板配置；空值由宿主创建。</param>
+        public UITKHost(UITKBackendDescriptor descriptor,
+            Func<UIViewLoadRequest, CancellationToken, UniTask<VisualElement>> viewLoader,
+            PanelSettings panelSettings)
+        {
+            if (descriptor == null)
+            {
+                throw new ArgumentNullException(nameof(descriptor));
+            }
+
+            _viewLoader = viewLoader ?? LoadViewContentAsync;
+            _panelSettings = panelSettings;
+            _ownsPanelSettings = panelSettings == null;
+        }
+
+        /// <summary>获取共享面板配置；未初始化为 <c>null</c>。</summary>
+        public PanelSettings PanelSettings => _panelSettings;
+
+        /// <summary>获取宿主根对象；未初始化为 <c>null</c>。</summary>
+        public GameObject Root => _root;
+
+        /// <summary>初始化宿主根与面板配置；幂等。</summary>
+        /// <returns>初始化结果。</returns>
+        public UIHostInitializeResult Initialize()
+        {
+            if (_root != null)
+            {
+                return new UIHostInitializeResult(EUIErrorCode.None);
+            }
+
+            if (_panelSettings == null)
+            {
+                if (!_ownsPanelSettings)
+                {
+                    return new UIHostInitializeResult(EUIErrorCode.BackendUnavailable);
+                }
+
+                _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
+            }
+
+            _root = new GameObject("Moirai.Atropos.UITKHost");
+            return new UIHostInitializeResult(EUIErrorCode.None);
+        }
+
+        /// <summary>创建视图：每窗独立文档壳，真实装载内容并应用独立排序。</summary>
+        /// <param name="request">视图装载请求。</param>
+        /// <param name="ct">取消令牌。</param>
+        /// <returns>装载完成的视图。</returns>
+        public async UniTask<UITKView> CreateView(UIViewLoadRequest request, CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            if (_root == null)
+            {
+                var result = Initialize();
+                if (!result.IsSuccess)
+                {
+                    throw new UIException(result.ErrorCode, "UIHOST: UITK 面板配置不可用。");
+                }
+            }
+
+            var content = await _viewLoader(request, ct);
+            ct.ThrowIfCancellationRequested();
+            if (content == null)
+            {
+                throw new UIException(EUIErrorCode.ViewAssetMissing,
+                    $"UIHOST: 视图资产缺失 '{request.AssetLocation}'。");
+            }
+
+            content.style.flexGrow = 1f;
+            var shell = new GameObject(request.WindowId, typeof(RectTransform));
+            shell.transform.SetParent(_root.transform, false);
+            shell.SetActive(false);
+            var document = shell.AddComponent<UIDocument>();
+            document.panelSettings = _panelSettings;
+            document.sortingOrder = 0;
+            shell.SetActive(true);
+
+            var documentRoot = document.rootVisualElement;
+            if (documentRoot == null)
+            {
+                DestroyObject(shell);
+                throw new UIException(EUIErrorCode.LoadFailed,
+                    $"UIHOST: UITK 文档根未就绪 '{request.WindowId}'。");
+            }
+
+            var viewRoot = new VisualElement { name = request.WindowId };
+            viewRoot.style.flexGrow = 1f;
+            viewRoot.style.display = DisplayStyle.Flex;
+            viewRoot.Add(content);
+            var pickingElement = CreatePickingElement(request.WindowId + "_Picking");
+            viewRoot.Add(pickingElement);
+            documentRoot.Add(viewRoot);
+            return new UITKView(shell, viewRoot, pickingElement, document);
+        }
+
+        /// <summary>创建默认放行内容、关闭交互时拦截底层的拾取层。</summary>
+        /// <param name="name">拾取层名称。</param>
+        /// <returns>拾取层。</returns>
+        private static VisualElement CreatePickingElement(string name)
+        {
+            var element = new VisualElement { name = name };
+            element.style.display = DisplayStyle.Flex;
+            element.style.position = Position.Absolute;
+            element.style.top = 0f;
+            element.style.right = 0f;
+            element.style.bottom = 0f;
+            element.style.left = 0f;
+            element.pickingMode = PickingMode.Ignore;
+            return element;
+        }
+
+        /// <summary>生产内容装载器：内置资源走 Resources，其余走 Moirai AssetService。</summary>
+        /// <param name="request">视图装载请求。</param>
+        /// <param name="ct">取消令牌。</param>
+        /// <returns>实例化后的视图内容；资产缺失时返回 <c>null</c>。</returns>
+        private static async UniTask<VisualElement> LoadViewContentAsync(UIViewLoadRequest request,
+            CancellationToken ct)
+        {
+            ct.ThrowIfCancellationRequested();
+            VisualTreeAsset tree;
+            if (request.FromResources)
+            {
+                tree = Resources.Load<VisualTreeAsset>(request.AssetLocation);
+            }
+            else
+            {
+                tree = await AssetService.TryLoadAssetAsync<VisualTreeAsset>(request.AssetLocation, ct);
+            }
+
+            ct.ThrowIfCancellationRequested();
+            return tree != null ? tree.Instantiate() : null;
+        }
+
+        /// <summary>应用宿主级安全区边距到全部已创建视图。</summary>
+        /// <param name="left">左侧安全边距。</param>
+        /// <param name="top">顶部安全边距。</param>
+        /// <param name="right">右侧安全边距。</param>
+        /// <param name="bottom">底部安全边距。</param>
+        public void ApplySafeArea(float left, float top, float right, float bottom)
+        {
+            if (_root == null)
+            {
+                return;
+            }
+
+            for (var i = 0; i < _root.transform.childCount; i++)
+            {
+                var document = _root.transform.GetChild(i).GetComponent<UIDocument>();
+                var root = document != null ? document.rootVisualElement : null;
+                if (root == null || root.childCount == 0)
+                {
+                    continue;
+                }
+
+                var viewRoot = root[0];
+                viewRoot.style.marginLeft = left;
+                viewRoot.style.marginTop = top;
+                viewRoot.style.marginRight = right;
+                viewRoot.style.marginBottom = bottom;
+            }
+        }
+
+        /// <summary>关停宿主并销毁全部宿主对象。</summary>
+        public void Shutdown()
+        {
+            if (_root != null)
+            {
+                DestroyObject(_root);
+                _root = null;
+            }
+
+            if (_panelSettings != null)
+            {
+                if (_ownsPanelSettings)
+                {
+                    DestroyObject(_panelSettings);
+                }
+
+                _panelSettings = null;
+            }
+        }
+
+        /// <summary>按 Editor/Player 上下文销毁宿主对象。</summary>
+        /// <param name="target">目标对象。</param>
+        private static void DestroyObject(Object target)
+        {
+            if (target == null)
+            {
+                return;
+            }
+
+            if (Application.isPlaying)
+            {
+                Object.Destroy(target);
+            }
+            else
+            {
+                Object.DestroyImmediate(target);
+            }
+        }
+    }
+}

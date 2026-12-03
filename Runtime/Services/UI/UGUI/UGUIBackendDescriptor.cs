@@ -11,10 +11,10 @@ namespace Moirai.Atropos.UI.UGUI
         public const string BACKEND_ID = "ugui";
 
         /// <summary>
-        /// 构造 UGUI 后端描述符：全量能力，默认优先级。
+        /// 构造 UGUI 后端描述符：全量能力，默认场景优先（<see cref="EUIHostMode.Auto"/>）。
         /// </summary>
         public UGUIBackendDescriptor()
-            : this(EUIHostMode.OwnRoot)
+            : this(EUIHostMode.Auto)
         {
         }
 
@@ -22,8 +22,9 @@ namespace Moirai.Atropos.UI.UGUI
         /// 构造 UGUI 后端描述符，并指定宿主接入模式。
         /// </summary>
         /// <param name="hostMode">
-        /// 宿主接入模式：<see cref="EUIHostMode.OwnRoot"/> 自带相机与 Canvas 根（单后端默认）；
-        /// <see cref="EUIHostMode.SharedRoot"/> 不建相机、挂到合成根；<see cref="EUIHostMode.Overlay"/> 只叠渲染。
+        /// 宿主接入模式：<see cref="EUIHostMode.Auto"/> 优先认领场景 <c>UGUIRootBinding</c> 的画布，缺失时回退
+        /// <see cref="EUIHostMode.OwnRoot"/>；<see cref="EUIHostMode.OwnRoot"/> 自带相机与画布；
+        /// <see cref="EUIHostMode.SharedRoot"/> 挂到合成根；<see cref="EUIHostMode.Overlay"/> 只叠渲染。
         /// </param>
         public UGUIBackendDescriptor(EUIHostMode hostMode)
             : base(BACKEND_ID, "UGUI",

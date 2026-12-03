@@ -16,7 +16,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
         {
             var source = new GameObject("LoadedView", typeof(RectTransform));
             var request = default(UIViewLoadRequest);
-            var host = new UGUIHost(new UGUIBackendDescriptor(), (received, ct) =>
+            var host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.OwnRoot), (received, ct) =>
             {
                 request = received;
                 return UniTask.FromResult(source);
@@ -39,7 +39,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
         public System.Collections.IEnumerator SetVisible_停放后恢复_根节点与Canvas同时激活() => UniTask.ToCoroutine(async () =>
         {
             var source = new GameObject("LoadedView", typeof(RectTransform));
-            var host = new UGUIHost(new UGUIBackendDescriptor(),
+            var host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.OwnRoot),
                 (received, ct) => UniTask.FromResult(source));
             try
             {
@@ -62,7 +62,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
         [UnityTest]
         public System.Collections.IEnumerator CreateView_装载器返回空_抛视图资产缺失() => UniTask.ToCoroutine(async () =>
         {
-            var host = new UGUIHost(new UGUIBackendDescriptor(),
+            var host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.OwnRoot),
                 (received, ct) => UniTask.FromResult<GameObject>(null));
             UIException error = null;
 
