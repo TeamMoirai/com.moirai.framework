@@ -3,16 +3,16 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos.Asset;
 using Moirai.Atropos.UI.Contracts;
-using Moirai.Atropos.UI.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
-using Object = UnityEngine.Object;
+using UObject = UnityEngine.Object;
 
 namespace Moirai.Atropos.UI.UITK
 {
     /// <summary>
     /// UITK 独立窗口宿主：自建根对象与共享面板配置，每个视图持有独立 UIDocument。
     /// </summary>
+    // ReSharper disable once InconsistentNaming
     public sealed class UITKHost : IUIHost
     {
         /// <summary>视图内容装载器；生产默认走 Moirai AssetService/Resources。</summary>
@@ -113,9 +113,25 @@ namespace Moirai.Atropos.UI.UITK
                 _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
             }
 
-            _root = new GameObject("Moirai.Atropos.UITKHost");
+            _root = new GameObject("UITKHost");
             _root.layer = _uiLayer;
+            TryAttachToSceneRoot();
             return new UIHostInitializeResult(EUIErrorCode.None);
+        }
+
+        /// <summary>场景存在 UI 根时把宿主挂到该根下统一编组；缺失时保持自建根。</summary>
+        private void TryAttachToSceneRoot()
+        {
+            if (_root == null || _root.transform.parent != null)
+            {
+                return;
+            }
+
+            var sceneRoot = UIAccess.UIRoot;
+            if (sceneRoot != null)
+            {
+                _root.transform.SetParent(sceneRoot, false);
+            }
         }
 
         /// <summary>创建视图：每窗独立文档壳，真实装载内容并应用独立排序。</summary>
@@ -134,6 +150,7 @@ namespace Moirai.Atropos.UI.UITK
                 }
             }
 
+            TryAttachToSceneRoot();
             var content = await _viewLoader(request, ct);
             ct.ThrowIfCancellationRequested();
             if (content == null)
@@ -259,7 +276,7 @@ namespace Moirai.Atropos.UI.UITK
 
         /// <summary>按 Editor/Player 上下文销毁宿主对象。</summary>
         /// <param name="target">目标对象。</param>
-        private static void DestroyObject(Object target)
+        private static void DestroyObject(UObject target)
         {
             if (target == null)
             {
@@ -268,11 +285,11 @@ namespace Moirai.Atropos.UI.UITK
 
             if (Application.isPlaying)
             {
-                Object.Destroy(target);
+                UObject.Destroy(target);
             }
             else
             {
-                Object.DestroyImmediate(target);
+                UObject.DestroyImmediate(target);
             }
         }
     }
