@@ -10,7 +10,7 @@
 
 ## 后端能力
 
-- 宿主：全局 `GRoot.inst`/`Stage.inst`；场景存在 `UIAccess.UIRoot`（主场景 `UGUIRootBinding`）时把 Stage 挂到该根下统一编组，缺失时保持全局根。
+- 宿主：全局 `GRoot.inst`/`Stage.inst`；默认 `Auto` 下把 Stage 挂到 `UIRootBinding` 三档解析出的 UI 根（已挂绑定 → 同名 `UIRoot` 场景根 → 自建兜底）下统一编组，`OwnRoot` 保持全局根不挂。
 - 视图：`AssetLocation` 按 `包路径#组件名` 装载（如 `UI/Basics#Main`）；不含 `#` 时包路径为 `AssetLocation`、组件名为窗口标识。包经 `UIPackage.AddPackage(path)` 从 Resources 或编辑器包路径加载。
 - 配置表可填 Unity 资产路径（`Assets/.../Resources/UI/Basics_fui.bytes`）：宿主会归一成 Resources 相对路径；组件名先精确匹配，再按不区分大小写回退，兼容全小写窗口标识。
 - 窗口行为：显隐、交互压制、逻辑深度（按深度重排 `GRoot` 子项并写 `sortingOrder`）、停放与销毁。

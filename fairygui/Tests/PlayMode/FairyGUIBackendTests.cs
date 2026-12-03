@@ -5,7 +5,6 @@ using FairyGUI;
 using NUnit.Framework;
 using Moirai.Atropos.UI.Contracts;
 using Moirai.Atropos.UI.FairyGUI.Controls;
-using Moirai.Atropos.UI.UGUI;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UObject = UnityEngine.Object;
@@ -33,7 +32,7 @@ namespace Moirai.Atropos.UI.FairyGUI.Tests.PlayMode
             GameObject created = null;
             if (sceneRoot == null)
             {
-                created = new GameObject("UIRoot", typeof(UGUIRootBinding));
+                created = new GameObject("UIRoot", typeof(UIRootBinding));
                 sceneRoot = created.transform;
             }
 

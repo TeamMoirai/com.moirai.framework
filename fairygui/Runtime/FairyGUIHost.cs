@@ -12,8 +12,9 @@ namespace Moirai.Atropos.UI.FairyGUI
     /// FairyGUI 宿主：使用全局 GRoot/Stage，承载窗口视图并按逻辑深度排序。
     /// </summary>
     /// <remarks>
-    /// 场景存在 <c>UIAccess.UIRoot</c> 时把 Stage 挂到该根下统一编组；缺失时保持全局根。<br />
-    /// FairyGUI 的 Stage 为 DontDestroyOnLoad 全局单例，关停只释放视图并从场景根摘除 Stage。
+    /// UI 根经 <c>UIRootBinding</c> 三档解析（绑定 → 同名场景根 → 兜底新建），Stage 挂到该根下统一编组；
+    /// 宿主接入模式为 <c>OwnRoot</c> 时不挂根，保持全局 Stage。<br />
+    /// FairyGUI 的 Stage 为 DontDestroyOnLoad 全局单例，关停只释放视图并从 UI 根摘除 Stage。
     /// </remarks>
     public sealed class FairyGUIHost : IUIHost
     {
@@ -160,7 +161,9 @@ namespace Moirai.Atropos.UI.FairyGUI
             _stage = null;
         }
 
-        /// <summary>把 Stage 挂到场景 UI 根下统一编组。</summary>
+        /// <summary>
+        /// 按宿主接入模式把 Stage 挂到 UI 根下统一编组：Auto 缺根时兜底新建，SharedRoot/Overlay 只认领，OwnRoot 不挂。
+        /// </summary>
         private void TryAttachToSceneRoot()
         {
             if (_stage == null || _stage.gameObject == null)
@@ -168,7 +171,14 @@ namespace Moirai.Atropos.UI.FairyGUI
                 return;
             }
 
-            var sceneRoot = UIAccess.UIRoot;
+            if (_descriptor.HostMode == EUIHostMode.OwnRoot)
+            {
+                return;
+            }
+
+            var sceneRoot = _descriptor.HostMode == EUIHostMode.Auto
+                ? UIRootBinding.ResolveOrCreate()
+                : UIRootBinding.TryResolve();
             if (sceneRoot == null)
             {
                 return;
@@ -176,7 +186,7 @@ namespace Moirai.Atropos.UI.FairyGUI
 
             if (_stage.gameObject.transform.parent != sceneRoot)
             {
-                // FairyGUI Stage 用世界坐标映射到自有相机；挂到场景 UI 根时必须保持世界变换，
+                // FairyGUI Stage 用世界坐标映射到自有相机；挂到 UI 根时必须保持世界变换，
                 // 否则父节点的位移/缩放会把整个 UI 推出相机视野。
                 _stage.gameObject.transform.SetParent(sceneRoot, true);
             }
