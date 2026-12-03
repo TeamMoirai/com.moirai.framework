@@ -6,7 +6,7 @@ using Moirai.Atropos.UI.Contracts;
 using Moirai.Atropos.UI.UGUI;
 using UnityEngine;
 using UnityEngine.TestTools;
-using Object = UnityEngine.Object;
+using UObject = UnityEngine.Object;
 
 namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
 {
@@ -56,10 +56,10 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
             finally
             {
                 host.Shutdown();
-                Object.DestroyImmediate(sceneRoot);
+                UObject.DestroyImmediate(sceneRoot);
                 if (camera != null)
                 {
-                    Object.DestroyImmediate(camera.gameObject);
+                    UObject.DestroyImmediate(camera.gameObject);
                 }
             }
         });
@@ -90,12 +90,12 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
                 host.Shutdown();
                 if (sceneRoot != null)
                 {
-                    Object.DestroyImmediate(sceneRoot);
+                    UObject.DestroyImmediate(sceneRoot);
                 }
 
                 if (camera != null)
                 {
-                    Object.DestroyImmediate(camera.gameObject);
+                    UObject.DestroyImmediate(camera.gameObject);
                 }
             }
         });
@@ -182,7 +182,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
             var binding = UGUIRootBinding.TryGetInstance();
             if (binding != null)
             {
-                Object.DestroyImmediate(binding.gameObject);
+                UObject.DestroyImmediate(binding.gameObject);
             }
 
             Moirai.Atropos.SingletonMono<UGUIRootBinding>.ResetStaticsForDomainReload();
