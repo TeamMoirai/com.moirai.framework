@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using Moirai.Atropos.Attributes;
+using Sirenix.OdinInspector;
 using UnityEngine;
 
 namespace Moirai.Atropos.UI.Runtime
@@ -18,8 +20,12 @@ namespace Moirai.Atropos.UI.Runtime
         [Tooltip("启用哪几支后端就列哪几支：UIServiceBuilder.WithSettings 按这份清单逐支注入；首项即默认后端。清单为空则构建当场报错。")]
         [ProviderDropdown]
         [SerializeReference] private UIBackendHandler[] m_EnabledHandlers = { new UGUIBackendHandler() };
-
+        
+        [Tooltip("所有 UI 宿主对象与视图预制体统一使用的层；须被 UI 相机 culling mask 包含，默认 UI(5)。")]
+        [SerializeField, Layer] private int m_UILayer = 5;
+        
         [Tooltip("内置资源窗（fromResources 档）在 Resources 下的父目录：开窗标识按它拼出地址；留空即原样使用。")]
+        [FolderPath(ParentFolder = "Assets/Resources")]
         [SerializeField] private string m_ResourcesFolder = string.Empty;
 
         /// <summary>获取启用中的后端清单（只读视图）。</summary>
@@ -28,10 +34,25 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>获取内置资源窗在 Resources 下的父目录。</summary>
         public string ResourcesFolder => m_ResourcesFolder ?? string.Empty;
 
+        /// <summary>获取所有 UI 对象统一使用的层。</summary>
+        public int UILayer => m_UILayer;
+
+        #region 测试 [Tests]
+        
         /// <summary>仅供测试：覆盖启用清单，避免依赖磁盘资产。</summary>
-        public void OverrideEnabledHandlersForTests(UIBackendHandler[] handlers)
+        internal void OverrideEnabledHandlersForTests(UIBackendHandler[] handlers)
         {
             m_EnabledHandlers = handlers;
         }
+
+        /// <summary>仅供测试：覆盖统一 UI 层。</summary>
+        /// <param name="layer">层索引 0-31。</param>
+        internal void OverrideUILayerForTests(int layer)
+        {
+            m_UILayer = layer < 0 ? 0 : layer > 31 ? 31 : layer;
+        }
+        
+        #endregion
+        
     }
 }

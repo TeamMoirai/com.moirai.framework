@@ -10,7 +10,7 @@ namespace Moirai.Atropos.UI.UGUI
     /// <summary>
     /// UGUI 后端：初始化独立宿主、装载视图并负责关停。
     /// </summary>
-    public sealed class UGUIBackend : IUIBackend
+    public sealed class UGUIBackend : IUIBackend, IUILayerAware
     {
         /// <summary>后端描述符。</summary>
         private readonly UGUIBackendDescriptor _descriptor;
@@ -32,6 +32,9 @@ namespace Moirai.Atropos.UI.UGUI
 
         /// <summary>后端级交互压制位。</summary>
         private bool _interactionBlocked;
+
+        /// <summary>所有 UI 对象统一使用的层。</summary>
+        private int _uiLayer = 5;
 
         /// <summary>
         /// 构造 UGUI 后端。
@@ -78,6 +81,16 @@ namespace Moirai.Atropos.UI.UGUI
         /// <summary>获取后端描述符。</summary>
         public IUIBackendDescriptor Descriptor => _descriptor;
 
+        /// <inheritdoc />
+        public void SetUILayer(int layer)
+        {
+            _uiLayer = layer < 0 ? 0 : layer > 31 ? 31 : layer;
+            if (_host != null)
+            {
+                _host.UILayer = _uiLayer;
+            }
+        }
+
         /// <summary>初始化后端：创建并初始化宿主。</summary>
         /// <returns>初始化结果错误码。</returns>
         public EUIErrorCode Initialize()
@@ -85,6 +98,7 @@ namespace Moirai.Atropos.UI.UGUI
             if (_host == null)
             {
                 _host = new UGUIHost(_descriptor, _viewLoader, _uiCullingMask, _uiClearFlags, _uiCameraDepth);
+                _host.UILayer = _uiLayer;
             }
 
             return _host.Initialize().ErrorCode;

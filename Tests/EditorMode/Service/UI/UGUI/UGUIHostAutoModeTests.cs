@@ -31,16 +31,23 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
         public IEnumerator Auto_存在场景根_认领Canvas与相机() => UniTask.ToCoroutine(async () =>
         {
             var sceneRoot = CreateSceneRoot(out var canvas, out var camera);
-            var host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.Auto), LoadProbeView);
+            var host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.Auto), LoadProbeView)
+            {
+                UILayer = 7
+            };
             try
             {
                 Assert.AreEqual(EUIErrorCode.None, host.Initialize().ErrorCode);
                 Assert.AreSame(canvas, host.CanvasRoot);
                 Assert.AreSame(camera, host.UICamera);
+                Assert.AreEqual(7, canvas.gameObject.layer);
+                Assert.AreEqual(7, host.SafeAreaRoot.gameObject.layer);
 
                 var view = await host.CreateView(new UIViewLoadRequest("probe", "ugui", "UI/probe"),
                     CancellationToken.None);
                 Assert.IsTrue(view.Root.transform.IsChildOf(host.SafeAreaRoot));
+                Assert.AreEqual(7, view.Root.layer);
+                Assert.AreEqual(7, view.Root.transform.GetChild(0).gameObject.layer);
 
                 host.Shutdown();
                 Assert.IsTrue(canvas != null, "认领的 UICanvas 归场景所有，关停不得销毁。");
@@ -74,6 +81,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
 
                 Assert.AreSame(canvas, host.CanvasRoot);
                 Assert.IsTrue(view.Root.transform.IsChildOf(host.SafeAreaRoot));
+                Assert.AreEqual(5, canvas.gameObject.layer);
+                Assert.AreEqual(5, view.Root.layer);
+                Assert.AreEqual(5, view.Root.transform.GetChild(0).gameObject.layer);
             }
             finally
             {
@@ -106,6 +116,35 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
                 Assert.AreEqual("UGUIHost", host.CanvasRoot.name);
                 Assert.IsNotNull(host.UICamera);
                 Assert.IsTrue(view.Root.transform.IsChildOf(host.SafeAreaRoot));
+                Assert.AreEqual(5, host.CanvasRoot.gameObject.layer);
+                Assert.AreEqual(5, host.SafeAreaRoot.gameObject.layer);
+                Assert.AreEqual(5, view.Root.layer);
+                Assert.AreEqual(5, view.Root.transform.GetChild(0).gameObject.layer);
+            }
+            finally
+            {
+                host.Shutdown();
+            }
+        });
+
+        [UnityTest]
+        public IEnumerator UILayer_自建画布_宿主与视图统一到指定层() => UniTask.ToCoroutine(async () =>
+        {
+            var host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.OwnRoot), LoadProbeView)
+            {
+                UILayer = 7
+            };
+            try
+            {
+                Assert.AreEqual(EUIErrorCode.None, host.Initialize().ErrorCode);
+                var view = await host.CreateView(new UIViewLoadRequest("probe", "ugui", "UI/probe"),
+                    CancellationToken.None);
+
+                Assert.AreEqual(7, host.CanvasRoot.gameObject.layer);
+                Assert.AreEqual(7, host.SafeAreaRoot.gameObject.layer);
+                Assert.AreEqual(7, view.Root.layer);
+                Assert.AreEqual(7, view.Root.transform.GetChild(0).gameObject.layer);
+                Assert.AreNotEqual(0, host.UICamera.cullingMask & (1 << 7));
             }
             finally
             {
@@ -132,7 +171,10 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
         private static UniTask<GameObject> LoadProbeView(UIViewLoadRequest request, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
-            return UniTask.FromResult(new GameObject("ProbeView", typeof(RectTransform)));
+            var root = new GameObject("ProbeView", typeof(RectTransform));
+            var child = new GameObject("Child", typeof(RectTransform));
+            child.transform.SetParent(root.transform, false);
+            return UniTask.FromResult(root);
         }
 
         private static void ResetBinding()

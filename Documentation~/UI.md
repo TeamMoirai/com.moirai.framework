@@ -47,7 +47,8 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 | `RouteAttribute` | 路由特性：`[Route(routeId, windowType, viewModelType, argsType)]`；ViewModel 类型可暂缺 |
 | `UIOpenRequest<TArgs>` | 动态路由请求：路由标识 + 可选显式后端 + 强类型参数（`TArgs : IUIParameterSet`） |
 | `UIEmptyArgs` | 空参数集（`IUIParameterSet`） |
-| `IUIView` / `IUIHost` / `IUIBackend` / `IUIBackendFactory` / `IUIBackendDescriptor` | 后端契约族：视图状态落地、宿主、后端生命周期、工厂与描述符 |
+| `IUIBackendDescriptor` / `EUIBackendCapability` / `EUIHostMode` / `IUILayerAware` | 后端契约族：能力位、宿主接入模式与 UI 层下发接缝 |
+| `IUIView` / `IUIHost` / `IUIBackend` / `IUIBackendFactory` | 后端视图状态落地、宿主、后端生命周期与工厂 |
 | `EUIBackendCapability` | 后端能力位（Window/Text/Image/Button/Input/List/DragDrop/Tooltip/KeyboardNavigation/GamepadNavigation/SafeArea/Transition/Pooling/Diagnostics） |
 | `EUIHostMode` | 宿主接入模式：`OwnRoot` 自带相机与 Canvas 根、`SharedRoot` 挂合成根、`Overlay` 只叠渲染不参与拾取 |
 | `UIDepth` | 深度合成口径：逻辑深度 = 层级 × 2000 + 层内序 × 100（`LAYER_DEEP`/`WINDOW_DEEP`，与旧版同值） |
@@ -77,7 +78,7 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 | `UIServiceHost` | 懒加载宿主：首次取用按 `UIServiceSettings` 构建并注册 `IUIService`；已注入实例优先，不参与组合根预热 |
 | `UIServiceBuilder` | 组装构建器：`WithUGUI()`/`WithUITK()`/`WithBackend(factory)`/`WithFakeBackend(capabilities)`/`WithSettings(settings)`/`WithEnabledHandlers(handlers)`/`WithDefaultBackendId(id)`/`WithBindingScopeFactory(factory)`/`WithCollectionDispatcher(dispatcher)` → `Build()` |
 | `UIBackendHandler` | 可序列化的「启用哪支后端」配置项（内置 `UGUIBackendHandler`（含 `HostMode`）/`UITKBackendHandler`，插件各自提供具体子类）：封装 `BackendId` / `Descriptor` / `CreateFactory()` / `CreateCollectionDispatcher()`；由 `UIServiceSettings.EnabledHandlers` 消费，**首项即默认后端** |
-| `UIServiceSettings` | 框架配置资产（`FrameworkSettings<UIServiceSettings>`，统一由 `Assets/Settings/Framework/Resources/UIServiceSettings.asset` 加载）：启用清单、内置资源窗父目录；不另设默认后端字段 |
+| `UIServiceSettings` | 框架配置资产（`FrameworkSettings<UIServiceSettings>`，统一由 `Assets/Settings/Framework/Resources/UIServiceSettings.asset` 加载）：启用清单、内置资源窗父目录、统一 UI 层（`UILayer`，默认 UI(5)）；不另设默认后端字段 |
 | `UIFakeBackend` / `UIFakeBackendFactory` / `UIFakeView` | 假后端测试替身：可注入能力矩阵与装载失败 |
 
 ### UGUI（`Moirai.Atropos.UI.UGUI`）
@@ -97,7 +98,7 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 
 | 类型 | 说明 |
 |---------|------|
-| `UITKBackend` / `UITKBackendDescriptor` / `UITKBackendFactory` / `UITKBackendHandler` | 内置 UIToolkit 后端（标识 `uitk`；窗口/文本/图片/按钮/输入/列表/安全区） |
+| `UITKBackend` / `UITKBackendDescriptor` / `UITKBackendFactory` / `UITKBackendHandler` | 内置 UIToolkit 后端（标识 `uitk`；窗口/文本/图片/按钮/输入/列表/安全区）；共享 `PanelSettings` 由 handler 配置，层由服务级 `UILayer` 统一下发 |
 | `UITKHost` | 独立宿主：自建 `UIDocument` + `PanelSettings`；UXML 经 `Resources` 或 `AssetService` 装载 |
 | `UITKView` | 视图状态落地：显隐、深度（`sortingOrder`）、交互拾取、停放与销毁 |
 | `UITKTextView` / `UITKImageView` / `UITKButtonView` / `UITKInputView` / `UITKListView` | UITK 元素到控件契约的桥接 |
@@ -290,6 +291,7 @@ Loading -> Ready -> Opening -> Opened -> Closing -> Parked / Destroyed
 - 解析失败不创建实例：空 Id → `InvalidRequest`、未注册 → `BackendUnavailable`、能力缺失 → `BackendCapabilityMissing`。
 - 每后端独立拥有 Host/Camera/Stage/输入拾取/安全区/关停；Core 只消费统一命中结果。多后端共存时必须只有一支 `OwnRoot`（自动升格为合成根），其余 `SharedRoot`（挂合成根）或 `Overlay`（只叠渲染，不受模态压制）。
 - UGUI 默认 `Auto`：主场景存在 `UGUIRootBinding` 时认领其 `Canvas` 与相机（3D UI/统一缩放/拾取配置随场景走），缺失时回退 `OwnRoot`；`UGUIBackendHandler` 的 `HostMode` 可显式覆盖。
+- 所有 UI 对象统一使用 `UIServiceSettings.UILayer`（默认 `UI(5)`，须被 UI 相机 `cullingMask` 包含）：UGUI 视图加载时递归设置宿主画布/安全区/视图预制体到该层，UITK 宿主根与文档壳同样使用；后端实现 `IUILayerAware` 即可接收服务级层下发。
 - FairyGUI 后端经 Framework Package Manager 从 `com.moirai.framework.plugin` 插件仓库安装（`ui-fairygui`）；UIToolkit 已随框架内置。
 
 ### MVVM 绑定

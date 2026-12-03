@@ -13,6 +13,8 @@
 - `#### UI`
   - ⚠ UIToolkit 后端并入框架内置（程序集 `Moirai.Atropos`，命名空间不变）：移除 `com.moirai.framework.plugin.uitk`，`UIServiceBuilder.WithUITK()` 改为内置方法，settings 中原指向插件程序集的 `UITKBackendHandler` 需在 Provider 下拉里重新选择。
   - ⚠ UGUI 后端默认宿主模式改为 `Auto`：主场景存在 `UGUIRootBinding` 时认领其 Canvas 与相机，缺失时回退 `OwnRoot`；`UGUIBackendHandler` 新增 `HostMode` 可显式选择。
+  - ⚠ UITK 宿主新增 UI 层与共享 `PanelSettings` 配置：宿主/文档壳默认放到 `UI(5)` 层（须被 UI 相机 culling mask 包含），`PanelSettings` 须带主题样式表，否则运行期不渲染。
+  - ⚠ UI 层收敛为 `UIServiceSettings.UILayer` 统一配置（默认 `UI(5)`）：服务在下发后统一设置 UGUI 宿主/安全区/视图预制体与 UITK 宿主/文档壳；`UGUIBackendHandler`/`UITKBackendHandler` 不再各自持有层字段。
 
 ### Fixed
 

@@ -42,6 +42,9 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>已初始化的后端实例。</summary>
         private readonly List<IUIBackend> _backends = new List<IUIBackend>();
 
+        /// <summary>所有 UI 对象统一使用的层。</summary>
+        private readonly int _uiLayer;
+
         /// <summary>栈内是否存在模态窗；用于向后端转发交互压制（变化时才调）。</summary>
         private bool _isInteractionBlocked;
 
@@ -82,10 +85,12 @@ namespace Moirai.Atropos.UI.Runtime
         /// <param name="bindingScopeFactory">绑定作用域工厂；空值使用生产 BindingContext。</param>
         /// <param name="defaultBackendId">默认后端标识；空值取初始化优先级最高者。</param>
         /// <param name="collectionDispatcher">集合绑定增量落地器；空值时集合绑定走水位回退。</param>
+        /// <param name="uiLayer">所有 UI 对象统一使用的层；默认 UI(5)。</param>
         public UIService(IEnumerable<IUIBackendFactory> backendFactories,
             Func<IBindingScope> bindingScopeFactory = null, string defaultBackendId = null,
-            ICollectionBindDispatcher collectionDispatcher = null)
+            ICollectionBindDispatcher collectionDispatcher = null, int uiLayer = 5)
         {
+            _uiLayer = uiLayer < 0 ? 0 : uiLayer > 31 ? 31 : uiLayer;
             _backendFactories = backendFactories != null
                 ? new List<IUIBackendFactory>(backendFactories)
                 : new List<IUIBackendFactory>();
@@ -382,6 +387,11 @@ namespace Moirai.Atropos.UI.Runtime
             for (var i = 0; i < _backendFactories.Count; i++)
             {
                 var backend = _backendFactories[i].Create();
+                if (backend is IUILayerAware layerAware)
+                {
+                    layerAware.SetUILayer(_uiLayer);
+                }
+
                 var error = backend.Initialize();
                 if (error != EUIErrorCode.None)
                 {

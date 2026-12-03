@@ -75,6 +75,16 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         }
 
         [Test]
+        public void UILayer_默认UI层_可被测试覆盖()
+        {
+            var settings = ScriptableObject.CreateInstance<Moirai.Atropos.UI.Runtime.UIServiceSettings>();
+
+            Assert.AreEqual(5, settings.UILayer);
+            settings.OverrideUILayerForTests(7);
+            Assert.AreEqual(7, settings.UILayer);
+        }
+
+        [Test]
         public void Instance_框架配置加载_返回非空()
         {
             var settings = Moirai.Atropos.UI.Runtime.UIServiceSettings.Instance;

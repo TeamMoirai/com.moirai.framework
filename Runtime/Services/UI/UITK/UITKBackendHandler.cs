@@ -2,13 +2,21 @@ using System;
 using Moirai.Atropos.UI.Contracts;
 using Moirai.Atropos.UI.Core;
 using Moirai.Atropos.UI.Runtime;
+using UnityEngine;
+using UnityEngine.UIElements;
 
 namespace Moirai.Atropos.UI.UITK
 {
-    /// <summary>启用内置 UITK 后端的配置项：供 UIServiceSettings 的 SerializeReference 清单直接引用。</summary>
+    /// <summary>
+    /// 启用内置 UITK 后端的配置项：供 UIServiceSettings 的 SerializeReference 清单直接引用。
+    /// </summary>
     [Serializable]
+    // ReSharper disable once InconsistentNaming
     public sealed class UITKBackendHandler : UIBackendHandler
     {
+        [Tooltip("UITK 共享面板配置；须带主题样式表（如 UnityDefaultRuntimeTheme），空值由宿主创建无主题实例，运行期不渲染。")]
+        [SerializeField] private PanelSettings m_PanelSettings;
+
         /// <inheritdoc />
         public override string BackendId => UITKBackendDescriptor.BACKEND_ID;
 
@@ -16,9 +24,7 @@ namespace Moirai.Atropos.UI.UITK
         public override IUIBackendDescriptor Descriptor => new UITKBackendDescriptor();
 
         /// <inheritdoc />
-        public override IUIBackendFactory CreateFactory() => new UITKBackendFactory();
-
-        /// <inheritdoc />
-        public override Moirai.Atropos.UI.Binding.ICollectionBindDispatcher CreateCollectionDispatcher() => null;
+        public override IUIBackendFactory CreateFactory() =>
+            new UITKBackendFactory(null, m_PanelSettings);
     }
 }

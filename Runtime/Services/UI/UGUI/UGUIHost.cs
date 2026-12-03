@@ -33,6 +33,33 @@ namespace Moirai.Atropos.UI.UGUI
         /// <summary>UI 相机是否归本宿主所有；认领场景画布时为假，关停不得销毁。</summary>
         private bool _ownsCamera;
 
+        /// <summary>所有 UI 对象统一使用的层。</summary>
+        private int _uiLayer = 5;
+
+        /// <summary>获取或设置所有 UI 对象统一使用的层；须被 UI 相机 culling mask 包含。</summary>
+        public int UILayer
+        {
+            get => _uiLayer;
+            set
+            {
+                _uiLayer = value < 0 ? 0 : value > 31 ? 31 : value;
+                if (_canvasRoot != null)
+                {
+                    _canvasRoot.gameObject.layer = _uiLayer;
+                }
+
+                if (_safeAreaRoot != null)
+                {
+                    _safeAreaRoot.gameObject.layer = _uiLayer;
+                }
+
+                if (_uiCamera != null && _ownsCamera)
+                {
+                    _uiCamera.cullingMask |= 1 << _uiLayer;
+                }
+            }
+        }
+
         /// <summary>安全区节点。</summary>
         private RectTransform _safeAreaRoot;
 
@@ -176,10 +203,12 @@ namespace Moirai.Atropos.UI.UGUI
                 _uiCamera.clearFlags = _uiClearFlags;
                 _uiCamera.cullingMask = _uiCullingMask;
                 _uiCamera.depth = _uiCameraDepth;
+                _uiCamera.cullingMask |= 1 << _uiLayer;
                 _ownsCamera = true;
             }
 
             var canvasObject = new GameObject(isOwnRoot ? "UGUIHost" : "UGUIHost(" + _descriptor.Id + ")");
+            canvasObject.layer = _uiLayer;
             _canvasRoot = canvasObject.AddComponent<Canvas>();
             _canvasRoot.renderMode = isOwnRoot ? RenderMode.ScreenSpaceCamera : RenderMode.ScreenSpaceOverlay;
             _canvasRoot.worldCamera = _uiCamera;
@@ -213,21 +242,34 @@ namespace Moirai.Atropos.UI.UGUI
 
             _canvasRoot = adopted;
             _ownsCanvasRoot = false;
+            adopted.gameObject.layer = _uiLayer;
             _uiCamera = adopted.worldCamera;
             _ownsCamera = false;
             EnsureSafeAreaUnder(adopted.transform);
             return true;
         }
 
+        /// <summary>把视图根及其全部子物体统一到指定层。</summary>
+        /// <param name="transform">视图根。</param>
+        /// <param name="layer">目标层。</param>
+        private static void ApplyLayerRecursively(Transform transform, int layer)
+        {
+            transform.gameObject.layer = layer;
+            for (var i = 0; i < transform.childCount; i++)
+            {
+                ApplyLayerRecursively(transform.GetChild(i), layer);
+            }
+        }
+
         /// <summary>在指定父级下创建（或复用）宿主安全区节点。</summary>
         private void EnsureSafeAreaUnder(Transform parent)
-        {
-            if (_safeAreaRoot != null)
+        {            if (_safeAreaRoot != null)
             {
                 return;
             }
 
             var safeAreaObject = new GameObject("SafeArea", typeof(RectTransform));
+            safeAreaObject.layer = _uiLayer;
             _safeAreaRoot = (RectTransform)safeAreaObject.transform;
             _safeAreaRoot.SetParent(parent, false);
             _safeAreaRoot.anchorMin = Vector2.zero;
@@ -320,6 +362,7 @@ namespace Moirai.Atropos.UI.UGUI
             }
 
             viewObject.name = request.WindowId;
+            ApplyLayerRecursively(viewObject.transform, _uiLayer);
             rect.SetParent(_safeAreaRoot, false);
             rect.anchorMin = Vector2.zero;
             rect.anchorMax = Vector2.one;
