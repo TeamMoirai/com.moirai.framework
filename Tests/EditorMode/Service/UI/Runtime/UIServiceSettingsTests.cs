@@ -1,8 +1,11 @@
+using System.Reflection;
+using Moirai.Atropos;
 using NUnit.Framework;
 using Moirai.Atropos.UI.Contracts;
 using Moirai.Atropos.UI.Core;
 using Moirai.Atropos.UI.Runtime;
 using Moirai.Atropos.UI.UGUI;
+using Moirai.Atropos.UI.UGUI.Binding;
 using UnityEngine;
 
 namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
@@ -65,14 +68,31 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         }
 
         [Test]
-        public void Instance_缺资产时回退代码默认_不为空()
+        public void UGUIBackendHandler_配置自带集合落地器()
         {
-            Moirai.Atropos.UI.Runtime.UIServiceSettings.ResetForTests();
+            Assert.IsInstanceOf<UGUICollectionBindDispatcher>(
+                new UGUIBackendHandler().CreateCollectionDispatcher());
+        }
+
+        [Test]
+        public void Instance_框架配置加载_返回非空()
+        {
             var settings = Moirai.Atropos.UI.Runtime.UIServiceSettings.Instance;
 
             Assert.IsNotNull(settings);
-            Assert.AreEqual(1, settings.EnabledHandlers.Count);
-            Assert.IsInstanceOf<UGUIBackendHandler>(settings.EnabledHandlers[0]);
+            Assert.IsNotNull(settings.EnabledHandlers);
+        }
+
+        [Test]
+        public void Settings_框架配置元数据_与内置服务一致()
+        {
+            var type = typeof(Moirai.Atropos.UI.Runtime.UIServiceSettings);
+            var attribute = type.GetCustomAttribute<FrameworkSettingAttribute>();
+
+            Assert.IsTrue(typeof(FrameworkSettings<Moirai.Atropos.UI.Runtime.UIServiceSettings>).IsAssignableFrom(type));
+            Assert.IsNotNull(attribute);
+            Assert.AreEqual("[服务]UI设置", attribute.Title);
+            Assert.AreEqual(-470, attribute.Order);
         }
 
         private static Moirai.Atropos.UI.Runtime.UIServiceSettings CreateSettings(params UIBackendHandler[] handlers)

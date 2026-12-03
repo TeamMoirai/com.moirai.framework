@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos.Input;
 using Moirai.Atropos.UI.Contracts;
+using Moirai.Atropos.UI.Core;
 using Moirai.Atropos.UI.Runtime;
 using Moirai.Atropos.UI.UGUI;
 using UnityEngine;
@@ -17,12 +18,15 @@ namespace Moirai.Atropos.UI
     /// </remarks>
     public static class UIAccess
     {
-        /// <summary>当前 UI 服务；未装配完成时返回 null。</summary>
+        /// <summary>当前 UI 服务；首次读取可按配置懒装配，未就绪时返回 null。</summary>
         public static UIService Service
         {
             get
             {
-                GameServices.TryGetService<UIService>(out var service);
+                var service = UIServiceHost.Current;
+                if (service != null) return service;
+
+                GameServices.TryGetService<UIService>(out service);
                 return service;
             }
         }
@@ -32,8 +36,8 @@ namespace Moirai.Atropos.UI
         public static bool IsInteractionBlockedByModal =>
             InputService.PreventInteractionUI || Service?.CurrentModal != null;
 
-        /// <summary>UI 根节点（UIRootBinding 所在物体）；未登记时为 null。</summary>
-        public static Transform UIRoot => UIRootBinding.TryGetInstance()?.transform;
+        /// <summary>UI 根节点（UGUIRootBinding 所在物体）；未登记时为 null。</summary>
+        public static Transform UIRoot => UGUIRootBinding.TryGetInstance()?.transform;
 
         /// <summary>当前 UI 相机：优先取 UGUI 后端宿主相机，回退主相机。</summary>
         public static Camera UICamera

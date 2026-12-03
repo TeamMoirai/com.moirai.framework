@@ -117,7 +117,8 @@ namespace Service.Kernel
             return null;
         }
 
-        /// <summary>全部 [ProviderHandlerHost] 接口契约宿主自报的契约接口类型集合。</summary>
+        /// <summary>全部 static [ProviderHandlerHost] 接口契约宿主自报的契约接口类型集合。</summary>
+        /// <remarks>非 static 宿主刻意不参与组合根预热（如 UI 服务按需从配置懒装配），故不进入本清单。</remarks>
         private static HashSet<Type> CollectProviderContractInterfaces()
         {
             var contracts = new HashSet<Type>();
@@ -125,6 +126,10 @@ namespace Service.Kernel
             {
                 var attr = type.GetCustomAttribute<ProviderHandlerHostAttribute>();
                 if (attr?.HandlerType == null || !attr.HandlerType.IsInterface)
+                    continue;
+
+                // static class 在反射里表现为 abstract + sealed；非 static 宿主为懒装配入口，不预热。
+                if (!type.IsAbstract || !type.IsSealed)
                     continue;
 
                 contracts.Add(attr.HandlerType);
