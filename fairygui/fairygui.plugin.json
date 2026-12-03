@@ -2,7 +2,7 @@
   "id": "fairygui",
   "name": "FairyGUI",
   "function": "UI",
-  "description": "Moirai UI 的 FairyGUI 后端插件：把 FairyGUI 视图桥接进 UI 服务（IUIBackend/UIWindow 体系，命名空间 Moirai.Atropos.UI.*）。前置：工程已装 com.moirai.framework 2.0.0+（UI 实现位于 Runtime/Services/UI，单程序集 Moirai.Atropos），且已装入 FairyGUI SDK 源码包。",
+  "description": "Moirai UI 的 FairyGUI 后端插件：GRoot/Stage 宿主、UIPackage 视图、控件适配与 Samples~ 设计模式示例。前置：工程已装 com.moirai.framework 2.0.0+（UI 实现位于 Runtime/Services/UI，单程序集 Moirai.Atropos），且已装入 FairyGUI SDK 源码包。",
   "author": "Team Moirai",
   "version": "0.1.0",
   "minUnityVersion": "2022.3.0",

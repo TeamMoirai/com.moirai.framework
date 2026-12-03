@@ -26,7 +26,7 @@ namespace Moirai.Atropos
         private readonly ZLoggerOptions _options;
         private readonly ZLoggerBypassUnityDebugProcessor _processor;
 
-        public ZLoggerBypassUnityDebugLoggerProvider(ZLoggerOptions options, UnityEngine.ILogHandler unityHandler)
+        public ZLoggerBypassUnityDebugLoggerProvider(ZLoggerOptions options, ILogHandler unityHandler)
         {
             _options = options;
             _processor = new ZLoggerBypassUnityDebugProcessor(options, unityHandler);
@@ -58,10 +58,10 @@ namespace Moirai.Atropos
         private readonly IZLoggerFormatter _formatter;
         private readonly UnityEngine.ILogger _unityLogger;
 
-        public ZLoggerBypassUnityDebugProcessor(ZLoggerOptions options, UnityEngine.ILogHandler unityHandler)
+        public ZLoggerBypassUnityDebugProcessor(ZLoggerOptions options, ILogHandler unityHandler)
         {
             _formatter = options.CreateFormatter();
-            _unityLogger = new UnityEngine.Logger(unityHandler);
+            _unityLogger = new Logger(unityHandler);
         }
 
         public ValueTask DisposeAsync() => default;

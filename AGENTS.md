@@ -111,6 +111,15 @@ com.moirai.framework.plugin/
 
 根 `package.json` 的 `dependencies` 为空；每个插件在自身 manifest 的 `upmDependencies` 声明 UPM 依赖，外部 SDK 由使用方另行安装。
 
+
+## 示例（Samples~）
+
+插件示例统一放在 `<id>/Samples~/`，不在宿主工程 `Assets/` 下维护副本，也不为示例改宿主配置表、设置资产或启动界面。
+
+- `Samples~/` 内保留文件和子目录 `.meta`，目录本身无 `.meta`；不放 `.asmdef` / `.asmref`。
+- 示例自包含：不引用宿主 `Assets/` 的资源或配置；需要运行时由示例自建 UI/服务装配。
+- 参考 `character-controller-pro` 的 `Samples~/` 组织方式；导入方式是带 `.meta` 复制到工程 `Assets/`。
+
 ## 提交纪律
 
 提交信息两段式：subject 一行 `type(scope): 中文摘要` + 至多 3 行细则（细则落点 `.claude/skills/moirai-plugin-conventions/references/release.md`）；按显式路径暂存，提交后 `git show --name-only` 复核。

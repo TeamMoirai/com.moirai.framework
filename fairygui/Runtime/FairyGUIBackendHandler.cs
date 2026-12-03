@@ -17,8 +17,5 @@ namespace Moirai.Atropos.UI.FairyGUI
 
         /// <inheritdoc />
         public override IUIBackendFactory CreateFactory() => new FairyGUIBackendFactory();
-
-        /// <inheritdoc />
-        public override Moirai.Atropos.UI.Binding.ICollectionBindDispatcher CreateCollectionDispatcher() => null;
     }
 }
