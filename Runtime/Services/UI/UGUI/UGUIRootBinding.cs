@@ -6,15 +6,14 @@ namespace Moirai.Atropos.UI.UGUI
     /// UI 根绑定：挂在充当 UI 根的场景物体上，标记 UI 后端宿主位置并提供共享画布。
     /// </summary>
     /// <remarks>
-    /// 单例语义：先到先得，后到的整物体销毁；<see cref="TryGetInstance"/> 只取值，不自动创建。<br />
+    /// 单例语义：先到先得，后到的整物体销毁；<see cref="SingletonMono{T}.TryGetInstance"/> 只取值，不自动创建。<br />
     /// 时序：基类 <c>Awake</c> 完成登记；UI 后端在首个 tick 取用，取不到则挂起续等。
     /// </remarks>
     [DisallowMultipleComponent]
-    public sealed class UIRootBinding : SingletonMono<UIRootBinding>
+    public sealed class UGUIRootBinding : SingletonMono<UGUIRootBinding>
     {
         /// <summary>UI 根使用的画布（如 UIRoot 下的 UICanvas）；供 UI 宿主认领，继承其统一预设置。</summary>
-        [SerializeField]
-        private Canvas m_Canvas;
+        [SerializeField] private Canvas m_Canvas;
 
         /// <summary>UI 根使用的画布；未指定时为 <c>null</c>（消费方按需兜底）。</summary>
         public Canvas Canvas => m_Canvas;

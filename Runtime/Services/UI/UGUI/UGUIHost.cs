@@ -32,7 +32,7 @@ namespace Moirai.Atropos.UI.UGUI
         /// <summary>安全区节点。</summary>
         private RectTransform _safeAreaRoot;
 
-        /// <summary>视图资产装载器；生产默认走 Moirai AssetService/Resources。</summary>
+        /// <summary>视图资产装载器；生产默认走 AssetService/Resources。</summary>
         private readonly Func<UIViewLoadRequest, CancellationToken, UniTask<GameObject>> _viewLoader;
 
         /// <summary>认领的 EventSystem（归 UIRoot/场景所有，关停时不得销毁）。</summary>
@@ -106,7 +106,7 @@ namespace Moirai.Atropos.UI.UGUI
         /// </summary>
         /// <remarks>
         /// <see cref="EUIHostMode.OwnRoot"/> 自建相机与画布；<see cref="EUIHostMode.SharedRoot"/>/<see cref="EUIHostMode.Overlay"/>
-        /// 认领 <see cref="UIRootBinding"/> 序列化引用指定的画布（继承其统一预设置，如 3D 效果、缩放与拾取配置），
+        /// 认领 <see cref="UGUIRootBinding"/> 序列化引用指定的画布（继承其统一预设置，如 3D 效果、缩放与拾取配置），
         /// UIRoot 尚未实例化时留待 <see cref="CreateView"/> 惰性认领，此时本方法正常返回（不算失败）。
         /// </remarks>
         /// <returns>初始化结果。</returns>
@@ -132,7 +132,9 @@ namespace Moirai.Atropos.UI.UGUI
             return new UIHostInitializeResult(EUIErrorCode.None);
         }
 
-        /// <summary>确保画布根就绪：OwnRoot 自建；SharedRoot/Overlay 认领 UICanvas，UIRoot 缺席时兜底自建 Overlay 画布。</summary>
+        /// <summary>
+        /// 确保画布根就绪：OwnRoot 自建；SharedRoot/Overlay 认领 UICanvas，UIRoot 缺席时兜底自建 Overlay 画布。
+        /// </summary>
         private void EnsureCanvasReady()
         {
             if (_safeAreaRoot != null)
@@ -154,13 +156,15 @@ namespace Moirai.Atropos.UI.UGUI
             ApplyCurrentSafeArea();
         }
 
-        /// <summary>自建相机与画布根（OwnRoot 为 ScreenSpaceCamera，其余模式为 ScreenSpaceOverlay）。</summary>
+        /// <summary>
+        /// 自建相机与画布根（OwnRoot 为 ScreenSpaceCamera，其余模式为 ScreenSpaceOverlay）。
+        /// </summary>
         private void BuildOwnedCanvas()
         {
             var isOwnRoot = _descriptor.HostMode == EUIHostMode.OwnRoot;
             if (isOwnRoot)
             {
-                var cameraObject = new GameObject("Moirai.Atropos.UI.UICamera");
+                var cameraObject = new GameObject("UICamera");
                 _uiCamera = cameraObject.AddComponent<Camera>();
                 _uiCamera.orthographic = true;
                 _uiCamera.clearFlags = _uiClearFlags;
@@ -168,7 +172,7 @@ namespace Moirai.Atropos.UI.UGUI
                 _uiCamera.depth = _uiCameraDepth;
             }
 
-            var canvasObject = new GameObject(isOwnRoot ? "Moirai.Atropos.UI.UGUIHost" : "Moirai.Atropos.UI.UGUIHost(" + _descriptor.Id + ")");
+            var canvasObject = new GameObject(isOwnRoot ? "UGUIHost" : "UGUIHost(" + _descriptor.Id + ")");
             _canvasRoot = canvasObject.AddComponent<Canvas>();
             _canvasRoot.renderMode = isOwnRoot ? RenderMode.ScreenSpaceCamera : RenderMode.ScreenSpaceOverlay;
             _canvasRoot.worldCamera = _uiCamera;
@@ -183,17 +187,17 @@ namespace Moirai.Atropos.UI.UGUI
         }
 
         /// <summary>
-        /// 认领 <see cref="UIRootBinding"/> 指定的画布作为宿主画布根。
+        /// 认领 <see cref="UGUIRootBinding"/> 指定的画布作为宿主画布根。
         /// </summary>
         /// <remarks>
-        /// 认领制——宿主不自建画布，画布由 UIRootBinding 的 <c>m_Canvas</c> 序列化引用直接指定，
+        /// 认领制——宿主不自建画布，画布由 UGUIRootBinding 的 <c>m_Canvas</c> 序列化引用直接指定，
         /// 窗口挂在其下以继承统一预设置（缩放器、拾取、3D 效果等）；安全区节点由宿主在认领画布下自建。
         /// UIRoot 未实例化或未指定画布时返回 false（可稍后重试，UIRoot 缺席时由调用方兜底自建）。
         /// </remarks>
         /// <returns>是否认领成功。</returns>
         private bool TryAdoptSharedCanvas()
         {
-            var rootBinding = UIRootBinding.TryGetInstance();
+            var rootBinding = UGUIRootBinding.TryGetInstance();
             var adopted = rootBinding != null ? rootBinding.Canvas : null;
             if (adopted == null)
             {
@@ -214,7 +218,7 @@ namespace Moirai.Atropos.UI.UGUI
                 return;
             }
 
-            var safeAreaObject = new GameObject("Moirai.Atropos.UI.SafeArea", typeof(RectTransform));
+            var safeAreaObject = new GameObject("SafeArea", typeof(RectTransform));
             _safeAreaRoot = (RectTransform)safeAreaObject.transform;
             _safeAreaRoot.SetParent(parent, false);
             _safeAreaRoot.anchorMin = Vector2.zero;
@@ -224,10 +228,10 @@ namespace Moirai.Atropos.UI.UGUI
         }
 
         /// <summary>
-        /// 认领场景既有 EventSystem：优先取 <see cref="UIRootBinding"/> 绑定 UI 根下的实例，其次场景全局既有实例。
+        /// 认领场景既有 EventSystem：优先取 <see cref="UGUIRootBinding"/> 绑定 UI 根下的实例，其次场景全局既有实例。
         /// </summary>
         /// <remarks>
-        /// 认领制——宿主绝不自建 EventSystem（UIRoot 子级自带 EventSystem，由旧服务经 UIRootBinding 登记）。
+        /// 认领制——宿主绝不自建 EventSystem（UIRoot 子级自带 EventSystem，由旧服务经 UGUIRootBinding 登记）。
         /// 时序：宿主 Initialize 早于 UIRoot 实例化时此处取不到，留待 <see cref="CreateView"/> 惰性重试；
         /// EventSystem 是全局单例，晚认领不影响既有画布的事件投递。
         /// 键盘/手柄导航由 Core 的 <see cref="UIInputCoordinator"/> 统一裁决（要求顶层焦点目标 + 可交互态），
@@ -241,7 +245,7 @@ namespace Moirai.Atropos.UI.UGUI
                 return;
             }
 
-            var rootBinding = UIRootBinding.TryGetInstance();
+            var rootBinding = UGUIRootBinding.TryGetInstance();
             if (rootBinding != null)
             {
                 _existingEventSystem = rootBinding.GetComponentInChildren<EventSystem>(true);
@@ -254,7 +258,9 @@ namespace Moirai.Atropos.UI.UGUI
             _existingEventSystem = Object.FindAnyObjectByType<EventSystem>();
         }
 
-        /// <summary>按当前屏幕安全区刷新宿主偏移；分辨率变化或窗口尺寸变化时可重复调用。</summary>
+        /// <summary>
+        /// 按当前屏幕安全区刷新宿主偏移；分辨率变化或窗口尺寸变化时可重复调用。
+        /// </summary>
         public void ApplyCurrentSafeArea()
         {
             var safe = Screen.safeArea;
@@ -346,7 +352,9 @@ namespace Moirai.Atropos.UI.UGUI
             _views.Remove(view);
         }
 
-        /// <summary>生产视图装载器：内置资源走 Resources，其余走 Moirai AssetService。</summary>
+        /// <summary>
+        /// 生产视图装载器：内置资源走 Resources，其余走 AssetService。
+        /// </summary>
         private static UniTask<GameObject> LoadViewAssetAsync(UIViewLoadRequest request, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
@@ -410,7 +418,7 @@ namespace Moirai.Atropos.UI.UGUI
         }
 
         /// <summary>按 Editor/Player 上下文销毁宿主对象。</summary>
-        private static void DestroyObject(UnityEngine.Object target)
+        private static void DestroyObject(Object target)
         {
             if (target == null)
             {

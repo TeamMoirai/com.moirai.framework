@@ -139,7 +139,7 @@ namespace Moirai.Atropos.UI.UGUI
         }
 
         /// <summary>按 Editor/Player 上下文销毁视图根节点。</summary>
-        private static void DestroyObject(UnityEngine.Object target)
+        private static void DestroyObject(Object target)
         {
             if (target == null)
             {
