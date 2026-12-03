@@ -27,7 +27,11 @@ namespace Moirai.Atropos.UI.UGUI
         private Canvas _canvasRoot;
 
         /// <summary>UI 相机。</summary>
+        /// <summary>UI 相机；OwnRoot 或 Auto 自建画布时为本宿主创建，认领场景根时为场景画布相机。</summary>
         private Camera _uiCamera;
+
+        /// <summary>UI 相机是否归本宿主所有；认领场景画布时为假，关停不得销毁。</summary>
+        private bool _ownsCamera;
 
         /// <summary>安全区节点。</summary>
         private RectTransform _safeAreaRoot;
@@ -105,9 +109,10 @@ namespace Moirai.Atropos.UI.UGUI
         /// 初始化宿主：创建 UI 相机、Canvas 根（含 Raycaster 与缩放器）与安全区节点；幂等。
         /// </summary>
         /// <remarks>
-        /// <see cref="EUIHostMode.OwnRoot"/> 自建相机与画布；<see cref="EUIHostMode.SharedRoot"/>/<see cref="EUIHostMode.Overlay"/>
-        /// 认领 <see cref="UGUIRootBinding"/> 序列化引用指定的画布（继承其统一预设置，如 3D 效果、缩放与拾取配置），
-        /// UIRoot 尚未实例化时留待 <see cref="CreateView"/> 惰性认领，此时本方法正常返回（不算失败）。
+        /// <see cref="EUIHostMode.OwnRoot"/> 自建相机与画布；<see cref="EUIHostMode.Auto"/>/<see cref="EUIHostMode.SharedRoot"/>/
+        /// <see cref="EUIHostMode.Overlay"/> 认领 <see cref="UGUIRootBinding"/> 序列化引用指定的画布（继承其统一预设置，如 3D 效果、缩放与拾取配置）。
+        /// Auto/SharedRoot/Overlay 在 UIRoot 尚未实例化时不建画布，留待 <see cref="CreateView"/> 惰性认领；
+        /// Auto 在此仍取不到时回退 OwnRoot，SharedRoot/Overlay 回退叠层画布。
         /// </remarks>
         /// <returns>初始化结果。</returns>
         public UIHostInitializeResult Initialize()
@@ -133,7 +138,7 @@ namespace Moirai.Atropos.UI.UGUI
         }
 
         /// <summary>
-        /// 确保画布根就绪：OwnRoot 自建；SharedRoot/Overlay 认领 UICanvas，UIRoot 缺席时兜底自建 Overlay 画布。
+        /// 确保画布根就绪：OwnRoot 自建；Auto/SharedRoot/Overlay 认领 UICanvas，缺失时兜底自建画布。
         /// </summary>
         private void EnsureCanvasReady()
         {
@@ -148,7 +153,7 @@ namespace Moirai.Atropos.UI.UGUI
             }
             else if (!TryAdoptSharedCanvas())
             {
-                // UIRoot 缺席（测试/独立应用）：回退自建 Overlay 画布，保持宿主可用。
+                // UIRoot 缺席（测试/独立应用）：Auto 回退 OwnRoot，其余模式回退 Overlay 画布。
                 BuildOwnedCanvas();
             }
 
@@ -161,7 +166,8 @@ namespace Moirai.Atropos.UI.UGUI
         /// </summary>
         private void BuildOwnedCanvas()
         {
-            var isOwnRoot = _descriptor.HostMode == EUIHostMode.OwnRoot;
+            var isOwnRoot = _descriptor.HostMode == EUIHostMode.OwnRoot
+                || _descriptor.HostMode == EUIHostMode.Auto;
             if (isOwnRoot)
             {
                 var cameraObject = new GameObject("UICamera");
@@ -170,6 +176,7 @@ namespace Moirai.Atropos.UI.UGUI
                 _uiCamera.clearFlags = _uiClearFlags;
                 _uiCamera.cullingMask = _uiCullingMask;
                 _uiCamera.depth = _uiCameraDepth;
+                _ownsCamera = true;
             }
 
             var canvasObject = new GameObject(isOwnRoot ? "UGUIHost" : "UGUIHost(" + _descriptor.Id + ")");
@@ -206,6 +213,8 @@ namespace Moirai.Atropos.UI.UGUI
 
             _canvasRoot = adopted;
             _ownsCanvasRoot = false;
+            _uiCamera = adopted.worldCamera;
+            _ownsCamera = false;
             EnsureSafeAreaUnder(adopted.transform);
             return true;
         }
@@ -263,6 +272,11 @@ namespace Moirai.Atropos.UI.UGUI
         /// </summary>
         public void ApplyCurrentSafeArea()
         {
+            if (_safeAreaRoot == null)
+            {
+                return;
+            }
+
             var safe = Screen.safeArea;
             var width = Screen.width;
             var height = Screen.height;
@@ -409,8 +423,13 @@ namespace Moirai.Atropos.UI.UGUI
 
             if (_uiCamera != null)
             {
-                DestroyObject(_uiCamera.gameObject);
+                if (_ownsCamera)
+                {
+                    DestroyObject(_uiCamera.gameObject);
+                }
+
                 _uiCamera = null;
+                _ownsCamera = false;
             }
 
             // 认领的 EventSystem 归 UIRoot/场景所有，此处只清引用不销毁对象。

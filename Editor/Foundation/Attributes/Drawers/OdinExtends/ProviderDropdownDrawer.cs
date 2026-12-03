@@ -258,31 +258,20 @@ namespace Moirai.Atropos
 
         private static void SetFoldout(string key, bool value) => s_Foldouts[key] = value;
 
-        /// <summary>内置 inspector 折叠三角图标（按需取一次）。</summary>
-        private static Texture s_ArrowCollapsed;
-        private static Texture s_ArrowExpanded;
-
         /// <summary>
-        /// 行首展开箭头：点击切换并绘制内置 inspector 折叠三角。不用 <c>EditorGUI.Foldout</c>——
-        /// hierarchyMode 下其绘制区与点击区几何错位，窄 rect 时可见三角落在点击区外（嵌套行收起失效的根因）。
+        /// 行首展开箭头：Odin SDF 实心小三角（与 ＋/✕ 幽灵图标同源），点击切换展开状态。
+        /// 不使用 <c>EditorGUI.Foldout</c> 与 Unity 内置 foldout 位图——按钮矩形即点击区，窄列下不存在几何错位，观感也与抽屉内其余图标一致。
         /// </summary>
         private static void DrawFoldoutArrow(Rect arrowRect, string foldKey, bool defaultExpanded)
         {
             bool open = GetFoldout(foldKey, defaultExpanded);
-            Event evt = Event.current;
-            if (evt.type == EventType.MouseDown && evt.button == 0 && arrowRect.Contains(evt.mousePosition))
+            if (SirenixEditorGUI.SDFIconButton(arrowRect,
+                    open ? SdfIconType.CaretDownFill : SdfIconType.CaretRightFill,
+                    SirenixGUIStyles.IconButton))
             {
                 SetFoldout(foldKey, !open);
-                open = !open;
-                evt.Use();
                 GUIHelper.RequestRepaint();
             }
-
-            if (evt.type != EventType.Repaint) return;
-            if (s_ArrowCollapsed == null) s_ArrowCollapsed = EditorGUIUtility.IconContent("IN foldout").image;
-            if (s_ArrowExpanded == null) s_ArrowExpanded = EditorGUIUtility.IconContent("IN foldout on").image;
-            Texture tex = open ? s_ArrowExpanded : s_ArrowCollapsed;
-            if (tex != null) GUI.DrawTexture(arrowRect, tex, ScaleMode.ScaleToFit);
         }
 
         /// <summary>
@@ -330,25 +319,29 @@ namespace Moirai.Atropos
         /// 绘制下拉行（SerializedProperty 驱动）：<paramref name="applySelection"/> 收到缓存索引（0=None），
         /// <paramref name="currentOverride"/> 只覆写显示文字。
         /// </summary>
-        /// <returns>foldout 展开状态（string 模式恒为 true）。</returns>
+        /// <param name="reserveFoldout">是否在行首预留箭头列；集合元素行恒预留，各元素字段左缘才一致。</param>
+        /// <param name="canExpand">是否可展开；为假时箭头列留白且行首点击不收展。</param>
+        /// <returns>foldout 展开状态（string 模式与不可展开行恒为 true）。</returns>
         private bool DrawRow(Rect position, SerializedProperty property, GUIContent label,
-            ProviderOptions options, bool reserveFoldout, Action<SerializedProperty, int> applySelection,
-            GUIContent currentOverride = null)
+            ProviderOptions options, bool reserveFoldout, bool canExpand,
+            Action<SerializedProperty, int> applySelection, GUIContent currentOverride = null)
         {
             int cacheIndex = FindCurrentIndex(options.Cache, property);
             _unityFoldKey ??= FoldoutKey(property);
-            return DrawRowCore(position, label, options, reserveFoldout, _unityFoldKey,
+            return DrawRowCore(position, label, options, reserveFoldout, canExpand, _unityFoldKey,
                 options.CacheToLocal(cacheIndex), i => applySelection(property, options.LocalToCache(i)),
                 currentOverride);
         }
 
         /// <summary>
         /// 下拉行核心绘制（不依赖 SerializedProperty），两条驱动路径共用；索引均为本地索引。
-        /// 展开箭头行首左置并跟随字段缩进；箭头与标签区点击收展（同 Unity foldout），popup 区点击归类型切换；
-        /// 标签为空时跳过 <c>PrefixLabel</c>，字段区占满整行。
+        /// <paramref name="reserveFoldout"/> 在行首预留箭头列，字段右移一列；<paramref name="canExpand"/>
+        /// 为真时绘制箭头并允许行首点击收展，为假时箭头列留白。popup 区点击归类型切换；
+        /// 标签为空时跳过 <c>PrefixLabel</c>，字段区占满箭头列之后的整行。
         /// </summary>
-        private static bool DrawRowCore(Rect position, GUIContent label, ProviderOptions options, bool reserveFoldout,
-            string foldKey, int currentLocalIndex, Action<int> onSelectedLocal, GUIContent currentOverride = null)
+        private static bool DrawRowCore(Rect position, GUIContent label, ProviderOptions options,
+            bool reserveFoldout, bool canExpand, string foldKey, int currentLocalIndex,
+            Action<int> onSelectedLocal, GUIContent currentOverride = null)
         {
             float lineH = EditorGUIUtility.singleLineHeight;
             bool hasLabelText = label != null && !string.IsNullOrEmpty(label.text);
@@ -358,10 +351,14 @@ namespace Moirai.Atropos
             bool open = true;
             if (reserveFoldout)
             {
-                // 箭头偏移与 PrefixLabel 的标签偏移同源（indentLevel × 18），右缘正好贴住标签左缘
-                arrowRect = new Rect(position.x + EditorGUI.indentLevel * 18f, position.y, FOLDOUT_W, lineH);
-                DrawFoldoutArrow(arrowRect, foldKey, true);
-                open = GetFoldout(foldKey);
+                // 箭头落在预留列内：行矩形本身不带缩进偏移（EditorGUILayout.GetControlRect 不套 indentLevel），
+                // 再叠加 indentLevel × 18 会落进字段区、被下拉框盖住
+                arrowRect = new Rect(position.x, position.y, FOLDOUT_W, lineH);
+                if (canExpand)
+                {
+                    DrawFoldoutArrow(arrowRect, foldKey, true);
+                    open = GetFoldout(foldKey);
+                }
                 content = new Rect(position.x + FOLDOUT_W, position.y, position.width - FOLDOUT_W, lineH);
             }
 
@@ -369,11 +366,11 @@ namespace Moirai.Atropos
                 ? EditorGUI.PrefixLabel(new Rect(content.x, content.y, content.width, lineH), label)
                 : content;
 
-            if (reserveFoldout)
+            if (reserveFoldout && canExpand)
             {
-                // 行首到字段控件之前点击收展；箭头区已被 DrawFoldoutArrow 消费，popup 区归类型切换
-                Rect labelClickRect = new Rect(position.x, position.y,
-                    Mathf.Max(0f, fieldRect.x - position.x), lineH);
+                // 箭头本身是按钮；其右侧到字段控件之间的标签区点击同样收展（popup 区归类型切换）
+                Rect labelClickRect = new Rect(arrowRect.xMax, position.y,
+                    Mathf.Max(0f, fieldRect.x - arrowRect.xMax), lineH);
                 if (Event.current.type == EventType.MouseDown && Event.current.button == 0
                     && labelClickRect.Contains(Event.current.mousePosition))
                 {
@@ -482,7 +479,7 @@ namespace Moirai.Atropos
             {
                 Rect rowRect = EditorGUILayout.GetControlRect(
                     true, EditorGUIUtility.singleLineHeight, GUILayout.ExpandWidth(true));
-                DrawRow(rowRect, prop, rowLabel ?? GUIContent.none, opts, false,
+                DrawRow(rowRect, prop, rowLabel ?? GUIContent.none, opts, false, false,
                     (p, i) =>
                     {
                         ApplySelectionWithUndo(p, i, opts.Cache);
@@ -509,7 +506,7 @@ namespace Moirai.Atropos
             Rect row = EditorGUILayout.GetControlRect(
                 true, EditorGUIUtility.singleLineHeight, GUILayout.ExpandWidth(true));
             bool open = DrawRow(row, prop, rowLabel ?? GUIContent.none, opts,
-                hasChildren, (p, i) =>
+                hasChildren, hasChildren, (p, i) =>
                 {
                     ApplySelectionWithUndo(p, i, opts.Cache);
                     Property.Update(true); // 类型切换后强制重解析值与子属性
@@ -532,7 +529,8 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 集合宿主下的元素行（Unity 属性路径）：头行与子属性绘制委托给 <see cref="DrawElementBox"/>；元素行不显示标签，类型下拉占满整行。
+        /// 集合宿主下的元素行（Unity 属性路径）：头行与子属性绘制委托给 <see cref="DrawElementBox"/>；
+        /// 元素行不显示标签，类型下拉占满箭头列之后的整行。箭头列恒预留——字段左缘不随元素是否有子字段变化。
         /// </summary>
         private void DrawManagedElement(SerializedProperty prop, ProviderOptions opts,
             bool hasChildren, bool hasOdinChildren)
@@ -542,7 +540,7 @@ namespace Moirai.Atropos
                 {
                     Rect row = EditorGUILayout.GetControlRect(
                         true, EditorGUIUtility.singleLineHeight, GUILayout.ExpandWidth(true));
-                    return DrawRow(row, prop, GUIContent.none, opts, hasChildren,
+                    return DrawRow(row, prop, GUIContent.none, opts, true, hasChildren,
                         (p, i) =>
                         {
                             ApplySelectionWithUndo(p, i, opts.Cache);
@@ -627,7 +625,7 @@ namespace Moirai.Atropos
                 Rect rowRect = EditorGUILayout.GetControlRect(
                     true, EditorGUIUtility.singleLineHeight, GUILayout.ExpandWidth(true));
                 int currentLocal = opts.CacheToLocal(cache.IndexOfName(valueEntry.WeakSmartValue as string));
-                DrawRowCore(rowRect, rowLabel, opts, false, foldKey,
+                DrawRowCore(rowRect, rowLabel, opts, false, false, foldKey,
                     currentLocal, i => ApplyValue(opts, opts.LocalToCache(i)),
                     UnknownNameLabel(cache, valueEntry.WeakSmartValue as string));
                 return;
@@ -647,7 +645,7 @@ namespace Moirai.Atropos
                             true, EditorGUIUtility.singleLineHeight, GUILayout.ExpandWidth(true));
                         int currentCacheIndex = valueEntry.WeakSmartValue == null
                             ? 0 : cache.IndexOfType(valueEntry.WeakSmartValue.GetType());
-                        return DrawRowCore(row, GUIContent.none, opts, hasChildren, foldKey,
+                        return DrawRowCore(row, GUIContent.none, opts, true, hasChildren, foldKey,
                             opts.CacheToLocal(currentCacheIndex), i => ApplyValue(opts, opts.LocalToCache(i)));
                     },
                     hasChildren ? (Action)(() => DrawChildrenWithOdin()) : null);
@@ -659,7 +657,7 @@ namespace Moirai.Atropos
                 true, EditorGUIUtility.singleLineHeight, GUILayout.ExpandWidth(true));
             int fallbackCacheIndex = valueEntry.WeakSmartValue == null
                 ? 0 : cache.IndexOfType(valueEntry.WeakSmartValue.GetType());
-            bool fallbackOpen = DrawRowCore(fallbackRow, rowLabel, opts, hasChildren, foldKey,
+            bool fallbackOpen = DrawRowCore(fallbackRow, rowLabel, opts, hasChildren, hasChildren, foldKey,
                 opts.CacheToLocal(fallbackCacheIndex), i => ApplyValue(opts, opts.LocalToCache(i)));
 
             if (!hasChildren || !fallbackOpen) return;

@@ -18,7 +18,7 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UGUI
         [SetUp]
         public void SetUp()
         {
-            _host = new UGUIHost(new UGUIBackendDescriptor(), LoadProbeView);
+            _host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.OwnRoot), LoadProbeView);
         }
 
         [TearDown]
@@ -118,7 +118,7 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UGUI
         [UnityTest]
         public IEnumerator Backend_装载视图_返回IUIView() => UniTask.ToCoroutine(async () =>
         {
-            var backend = new UGUIBackend(new UGUIBackendDescriptor(), LoadProbeView);
+            var backend = new UGUIBackend(new UGUIBackendDescriptor(EUIHostMode.OwnRoot), LoadProbeView);
             Assert.AreEqual(EUIErrorCode.None, backend.Initialize());
 
             var view = await backend.LoadViewAsync(new UIViewLoadRequest("probe", "ugui", "UI/probe"), CancellationToken.None);

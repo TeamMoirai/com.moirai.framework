@@ -8,6 +8,12 @@
 
 架构评审落地：发布保障与故障可观测性一批。
 
+### Changed
+
+- `#### UI`
+  - ⚠ UIToolkit 后端并入框架内置（程序集 `Moirai.Atropos`，命名空间不变）：移除 `com.moirai.framework.plugin.uitk`，`UIServiceBuilder.WithUITK()` 改为内置方法，settings 中原指向插件程序集的 `UITKBackendHandler` 需在 Provider 下拉里重新选择。
+  - ⚠ UGUI 后端默认宿主模式改为 `Auto`：主场景存在 `UGUIRootBinding` 时认领其 Canvas 与相机，缺失时回退 `OwnRoot`；`UGUIBackendHandler` 新增 `HostMode` 可显式选择。
+
 ### Fixed
 
 - `#### Save`

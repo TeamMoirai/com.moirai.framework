@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Moirai.Atropos.UI.Contracts;
 using Moirai.Atropos.UI.Core;
 using Moirai.Atropos.UI.UGUI;
+using Moirai.Atropos.UI.UITK;
 
 namespace Moirai.Atropos.UI.Runtime
 {
@@ -47,6 +48,15 @@ namespace Moirai.Atropos.UI.Runtime
             RegisterCatalogOnce(UGUIBackendDescriptor.BACKEND_ID,
                 new UGUIBackendDescriptor(), new UGUIBackendFactory());
             return WithBackend(new UGUIBackendFactory());
+        }
+
+        /// <summary>登记内置 UITK 后端，并幂等写入公开登记目录。</summary>
+        /// <returns>构建器本身。</returns>
+        public UIServiceBuilder WithUITK()
+        {
+            RegisterCatalogOnce(UITKBackendDescriptor.BACKEND_ID,
+                new UITKBackendDescriptor(), new UITKBackendFactory());
+            return WithBackend(new UITKBackendFactory());
         }
 
         /// <summary>登记假后端（测试与隔离验证用），并幂等写入公开登记目录。</summary>

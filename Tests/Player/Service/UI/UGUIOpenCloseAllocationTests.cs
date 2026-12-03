@@ -32,7 +32,7 @@ namespace Moirai.Atropos.UI.Tests.Player
             System.Func<UIViewLoadRequest, CancellationToken, UniTask<GameObject>> loader =
                 (request, ct) => UniTask.FromResult(new GameObject(request.WindowId, typeof(RectTransform)));
             _service = new UIServiceBuilder()
-                .WithBackend(new UGUIBackendFactory(loader))
+                .WithBackend(new UGUIBackendFactory(new UGUIBackendDescriptor(EUIHostMode.OwnRoot), loader))
                 .WithDefaultBackendId(UGUIBackendDescriptor.BACKEND_ID)
                 .Build();
         }

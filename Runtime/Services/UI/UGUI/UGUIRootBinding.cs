@@ -25,5 +25,15 @@ namespace Moirai.Atropos.UI.UGUI
         {
             CheckMultipleInstance();
         }
+
+        /// <summary>
+        /// 登记为当前 UI 根并指定共享画布（供测试与代码装配使用）。
+        /// </summary>
+        /// <param name="canvas">共享画布。</param>
+        internal void Internal_Bind(Canvas canvas)
+        {
+            m_Canvas = canvas;
+            CheckMultipleInstance();
+        }
     }
 }

@@ -5,11 +5,13 @@ namespace Moirai.Atropos.UI.Contracts
     /// </summary>
     /// <remarks>
     /// 多后端共存时必须只有一支后端拥有清屏相机；其余后端要么挂到合成根（<see cref="SharedRoot"/>），
-    /// 要么只叠渲染不参与拾取（<see cref="Overlay"/>）。单后端场景三种模式行为一致。
+    /// 要么只叠渲染不参与拾取（<see cref="Overlay"/>）。<br />
+    /// <see cref="Auto"/> 以场景根为准：存在 <c>UGUIRootBinding</c> 时认领其画布，缺失时回退 <see cref="OwnRoot"/>。
     /// </remarks>
+    // ReSharper disable once InconsistentNaming
     public enum EUIHostMode : byte
     {
-        /// <summary>自带相机与 Canvas 根（现状）；首支 OwnRoot 后端自动升格为合成根。</summary>
+        /// <summary>自带相机与 Canvas 根；首支 OwnRoot 后端自动升格为合成根。</summary>
         OwnRoot = 0,
 
         /// <summary>不自建相机，视图根挂到合成根的 Canvas 下（嵌套 Canvas + overrideSorting）。</summary>
@@ -17,6 +19,9 @@ namespace Moirai.Atropos.UI.Contracts
 
         /// <summary>只叠渲染、不参与拾取、不受模态压制（特效 UI、调试叠层）。</summary>
         Overlay = 2,
+
+        /// <summary>场景优先：认领 UGUIRootBinding 的 Canvas 与相机；场景根缺失时回退 OwnRoot。</summary>
+        Auto = 3,
     }
 
     /// <summary>
