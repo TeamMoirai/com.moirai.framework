@@ -8,7 +8,7 @@ using Moirai.Atropos.UI.Core;
 using UnityEngine;
 using UnityEngine.EventSystems;
 using UnityEngine.UI;
-using Object = UnityEngine.Object;
+using UObject = UnityEngine.Object;
 
 namespace Moirai.Atropos.UI.UGUI
 {
@@ -207,7 +207,7 @@ namespace Moirai.Atropos.UI.UGUI
                 _ownsCamera = true;
             }
 
-            var canvasObject = new GameObject(isOwnRoot ? "UGUIHost" : "UGUIHost(" + _descriptor.Id + ")");
+            var canvasObject = new GameObject("UGUIHost" + (isOwnRoot ? "" : "(" + _descriptor.Id + ")"));
             canvasObject.layer = _uiLayer;
             _canvasRoot = canvasObject.AddComponent<Canvas>();
             _canvasRoot.renderMode = isOwnRoot ? RenderMode.ScreenSpaceCamera : RenderMode.ScreenSpaceOverlay;
@@ -306,7 +306,7 @@ namespace Moirai.Atropos.UI.UGUI
                 }
             }
 
-            _existingEventSystem = Object.FindAnyObjectByType<EventSystem>();
+            _existingEventSystem = UObject.FindAnyObjectByType<EventSystem>();
         }
 
         /// <summary>
@@ -418,7 +418,7 @@ namespace Moirai.Atropos.UI.UGUI
             if (request.FromResources)
             {
                 var prefab = Resources.Load<GameObject>(request.AssetLocation);
-                return UniTask.FromResult(prefab != null ? Object.Instantiate(prefab) : null);
+                return UniTask.FromResult(prefab != null ? UObject.Instantiate(prefab) : null);
             }
 
             return AssetService.LoadGameObjectAsync(request.AssetLocation, cancellationToken: ct);
@@ -480,7 +480,7 @@ namespace Moirai.Atropos.UI.UGUI
         }
 
         /// <summary>按 Editor/Player 上下文销毁宿主对象。</summary>
-        private static void DestroyObject(Object target)
+        private static void DestroyObject(UObject target)
         {
             if (target == null)
             {
@@ -489,11 +489,11 @@ namespace Moirai.Atropos.UI.UGUI
 
             if (Application.isPlaying)
             {
-                Object.Destroy(target);
+                UObject.Destroy(target);
             }
             else
             {
-                Object.DestroyImmediate(target);
+                UObject.DestroyImmediate(target);
             }
         }
     }
