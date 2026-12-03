@@ -31,6 +31,8 @@
 
 ### Added
 
+- `#### 文档`
+  - UI 文档收敛为单一 `Documentation~/UI.md`（五段结构，与其他模块一致）：并入 QuickStart / Architecture / Binding / BindingWorkflow / BindingDiagnostics 五篇，删除 `Documentation~/UI/` 子目录与模块级 CHANGELOG；同步修正 `.agent/commands/new-ui.md`（旧 `UGUIWindow`/`UIWidget`/静态门面 API 已随 UI v2 退场）与 Samples 的文档指针。
 - `#### Kernel`
   - 服务诊断信息与拦截器接入熔断状态（见 Fixed）。
 - `#### Foundation`

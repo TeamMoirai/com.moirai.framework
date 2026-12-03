@@ -110,7 +110,6 @@ com.moirai.framework/
 ```csharp
 // 服务访问 — 静态门面（ProviderHandlerHost 源生成）：容器实例缓存 + 高层封装，懒链兜底注册
 AssetService.LoadLease<Sprite>("Assets/AssetRaw/UI/icon.png");
-UIService.ShowUI<MainWindow>("MainWindow");
 TimerService.Delay(1f, () => Debug.Log("1s"));
 
 // 动态服务查找

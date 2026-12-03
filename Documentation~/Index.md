@@ -20,7 +20,7 @@
 |------|------|
 | [Kernel](Kernel.md) | 服务系统基座：`ServiceWorld` 服务世界、`GameServices` 注册/查找/作用域、`[ServiceDependency]` 依赖拓扑初始化 |
 | [Asset](Asset.md) | 基于 YooAsset 的资源管理：同步/异步加载、引用计数、加密、子精灵 |
-| [UI](UI/README.md) | 商业化 UI 框架：栈式窗口、多后端、模态压制、导航、MVVM 绑定代码生成（详见 `UI/` 目录：Architecture / QuickStart / Binding） |
+| [UI](UI.md) | 商业化 UI 框架：栈式窗口、多后端、模态压制、导航、MVVM 绑定代码生成 |
 | [Audio](Audio.md) | 音频系统：分类管理、AudioAgent 代理播放、混音器、淡入淡出、句柄控制 |
 | [Localization](Localization.md) | 本地化：文本/图片/音频/Timeline 多类型注入、Google 翻译集成 |
 | [ConfigTable](ConfigTable.md) | Luban 配置表集成：表加载与懒加载访问、转表工具链 |

@@ -1,6 +1,6 @@
-﻿# 创建新 UI
+# 创建新 UI
 
-在 Moirai Framework 的 UI 服务中新建一个窗口（uGUI 轨派生 `UGUIWindow`，对象模型基类是 `UIWindow`）或控件（`UIWidget`）。
+在 Moirai Framework 的 UI 服务（实例服务 `UIService`，命名空间 `Moirai.Atropos.UI.*`）中新建一个窗口（派生 `UIWindow`）或可复用控件。
 
 ## 参数
 - $UI_NAME: UI 名称（如 `MainMenu`、`SettingsPanel`、`BattleHUD`）
@@ -11,69 +11,100 @@ UI 脚本住在游戏侧程序集，不在框架包内：
 
 ```
 <游戏程序集>/UI/
-├── Windows/<UI_NAME>.cs          # 派生 UGUIWindow（uGUI 轨窗口基类）
-└── Widgets/<Name>Widget.cs       # 派生 UIWidget（按需）
+└── Windows/<UI_NAME>.cs          # 派生 UIWindow（[Window] 必标）
 Assets/.../UI/Prefabs/<UI_NAME>.prefab
 ```
 
 ## 窗口骨架
 
 ```csharp
-using Moirai.Atropos.UI;
+using Moirai.Atropos.UI.Contracts;
 
-[Window(EUILayer.UI, "UI/<UI_NAME>")]             // 层级 + 资源地址；fromResources: true 时走 Resources
-public class <UI_NAME> : UGUIWindow
+[Window(EUILayer.UI)]                              // 层级（Bottom/UI/Popup/Tips/System）+ 可选 fromResources/fullScreen/hideTimeToClose/modal/cacheTimeToDestroy
+public sealed class <UI_NAME> : UIWindow, IUIWindow<<UI_NAME>Args>
 {
-    protected override void OnCreate() { }               // 实例化后一次
-    protected override void BindMemberProperty() { }     // 接收绑定生成器写回的字段
-    protected override void RegisterEvent() { }
-    protected override void UnregisterEvent() { }
-    protected override void OnRefresh() { }              // 每次打开时
-    protected override void OnUpdate() { }               // 全屏窗口的逐帧逻辑
-    protected override void OnClose() { }
+    // 生命周期钩子按需实现（接口方法，由 Core 按状态机时序调用）：
+    public void SetArgs(<UI_NAME>Args args) { }                  // 参数写入：视图装载前 / 停放重开时
+    public void OnViewReady(IUIView view) { }                    // 后端视图装载完成、绑定作用域创建前
+    public void BindView(IUIView view, IBindingScope scope) { }  // 绑定作用域创建后：建立 ViewModel 与视图绑定
+    public void OnOpened() { }                                   // 开启完成或停放复用后
+    public void OnClosing() { }                                  // 进入关闭流程
+    public void OnParked() { }                                   // 停放、绑定解绑后
+    public void OnDestroyed() { }                                // 视图与绑定释放后
+    public void OnOpenFailed() { }                               // 开窗装载或绑定失败、资源回滚后
+}
+
+public readonly struct <UI_NAME>Args : IUIParameterSet { /* 只读开窗参数 */ }
+```
+
+- 生命周期钩子名以 `Runtime/Services/UI/Contracts/IUIWindowLifecycle.cs` 与 `IUIWindow.cs` 为准——框架里没有 `UIForm`/`UIFormLogic`，也没有旧 UI 的 `UGUIWindow`/`UIWidget`/`OnCreate`/`OnUpdate` 一族。
+- 无参数窗口可不实现 `IUIWindow<TArgs>`，只派生 `UIWindow`（开窗用 `UIEmptyArgs`）。
+- `BindView` 里把 `scope` 断言为 `BindingContext` 后调用生成绑定入口（见下）。
+
+## 节点命名与一键生成（Prefab 侧）
+
+Prefab 内按节点命名约定声明控件，选中 Prefab（或场景根节点）→ 菜单 **GameObject/UI Binding/Generate or Refresh**：
+
+| 节点名 | 生成字段 | 契约 |
+|---|---|---|
+| `Text@Name` | `NameLabel` | `ITextView` |
+| `Image@Icon` | `IconImage` | `IImageView` |
+| `Button@Submit` | `SubmitButton` | `IButtonView` |
+| `Input@Title` | `TitleInput` | `IInputView` |
+| `List@Items` | `ItemsList` | `IListView` |
+| `TextCom@Title0` / `Title1` | `TitleLabels`（按尾号排序数组合并） | `ITextView[]` |
+| `{Widget类}@Tag` | `{Tag}Widget`（具体类型序列化引用） | Widget 类型 |
+
+- 生成 `<UI_NAME>Binder.g.cs`（与 Prefab 同目录）：partial 类（派生 `UIBindComponent`）+ 具体组件 `SerializeField` + 契约字段 + `Awake` 适配器初始化；**刷新只覆盖 .g 文件**，用户 partial 永不丢失。
+- `[ViewModel(typeof(...))]` 由用户补在同名 partial Binder 类上；补齐后 `UIBindingCodegen` 编译期产出 `BindProperties/BindCommands/BindCollections/UnbindAll` 四段入口。
+- 脚本重载后自动把 Binder 挂到目标根节点并回写序列化引用；重复刷新幂等。
+- 生成菜单内部经 `UIBindingValidator` 校验；编译期诊断 `UIBINDG001-009` 见 `Documentation~/UI.md`。
+- 旧 `GameObject/ScriptGenerator/生成绑定代码` 菜单（`UIScriptGeneratorHelper`）发射已删除的 `ScriptGenerator()` 虚覆写，产物**编译不过**，不要使用；发射器 `UICodeEmitter` 仍留在仓库属清理待办。
+
+## 窗口接绑定（BindView 骨架）
+
+```csharp
+public void OnViewReady(IUIView view)
+{
+    Binder = (view as UGUIView)?.Root?.GetComponent<<UI_NAME>Binder>();
+    // Binder 缺失时抛 UIException(EUIErrorCode.LoadFailed, ...) 让开窗走结构化失败回滚。
+}
+
+public void BindView(IUIView view, IBindingScope scope)
+{
+    var context = (BindingContext)scope;
+    Binder.BindProperties(context, ViewModel);
+    Binder.BindCommands(context, ViewModel);
 }
 ```
 
-生命周期方法名以 `Runtime/Services/UI/Objects/UIBase.cs` 与 `Objects/UIWindow.cs` 为准——框架里没有 `UIForm` / `UIFormLogic` 这一族，也没有 `[UIForm]` 特性。
-
 ## Widget 控件（可复用组件）
 
-**Window 是容器**（整窗预制体，栈序/显隐/缓存生命周期归 `UIService`）；**Widget 是可复用组件**（同一 widget 类在一个窗口内可挂多实例，随宿主窗口泵驱动 `OnUpdate`，随窗回收）。两者走同一条 Binder 生成链路，差别只在挂点层级与生命周期归属。
-
-### 节点语法与命名
-
-- **Widget 根节点**：`{WidgetClassName}@{InstanceTag}`（如 `TotemEnergyWidget@0`）。生成类名取 **@ 前段**——多实例共享一个类与一份 `<Class>.g.cs`；实例段只用于 window 侧字段区分（`m_{Class}{Instance}`，如 `m_TotemEnergyWidget0`）。单实例 widget 可省 `@` 段，直接用类名（同窗口「根名==类名==文件名」三同规则）。
-- **内部节点**：与窗口同款 `{ComDef1#ComDef2}@{Suffix}` / `*Com@Group*N`（数组）语法，收集进 **widget 自己的 binder**；window 收集器在 widget 根停递归（`EBindType.Widget`）——window 的 binder 只拿到 widget-typed 字段（类型 = widget binder 类），**永不触及 widget 内部字段**，widget 与 window 的字段名空间互不冲突。
-- 手写 `{WidgetClassName}.cs`（`sealed partial class ... : UIWidget`）先于生成存在；生成器补 `_binder`、访问器与事件声明（`ScriptGenerator()` 覆写经 `gameObject.GetComponent<{Class}Binder>()` 拉起，挂点即创建根）。
-
-### 生成流程
-
-1. 进宿主 prefab 的 Prefab Stage，选中 widget 根节点 → 右键 `GameObject/ScriptGenerator/生成绑定代码`（或直调 `UIScriptGeneratorHelper.GenerateUIBindScript(节点, config)`）。
-2. recompile：`[DidReloadScripts] BindUIScript` 按**层级路径**（子节点相对 prefab 根的 child-index 链）回绑该实例的 binder 字段。
-3. 多实例：对每个实例节点重跑第 1 步——g.cs 内容不变时 writer 短路直调 `BindUIScript()`，就地绑当前实例。
-4. window 侧最后重生成一次：widget 根被收集为 widget-typed 字段，窗口经 `_totemEnergyWidget0.gameObject` 等访问器拿挂点创建控件（`new XxxWidget(...).Create(this, 挂点)`）；更新泵与回收由 `UIWidget` 子件清单自动接办。
-
-### 口径
-
-- 按名/按路径查找（`transform.Find` / `FindChildComponent` 一族）**已从框架删除弃用**：一切节点引用走 binder 生成面（见 `coding.md` 的 Unity 引擎条款）。
-- widget 内部 `Btn@` 的事件声明生成在 `<Class>.g.cs` 的 partial 里，由手写 partial 实现；数组（`*` 语法）不生成事件，控件在 `OnCreate` 自挂并按索引闭包分发。
-- EditorMode 测试：搭镜像节点树 → `AddComponent<{Class}Binder>()` + `SerializedObject` 赋字段 → widget 测试挂点（`CreateBase + ScriptGenerator() + OnCreate`）直连，不经窗口创建链。
+- Widget 是挂 `UIBindComponent` 派生组件（自身 Binder）的子视图根：外层窗口的收集器在 Widget 根**停止递归**，window 的 Binder 只拿到 Widget 类型序列化引用，永不触及 Widget 内部字段。
+- Widget 自建 Binder 与 `BindingContext`，多实例回绑把各实例组件经 `UGUIControlAdapterFactory.TryCreate` 接入各自上下文。
+- 生成流程与窗口同款：选中 Widget 根节点走 **GameObject/UI Binding/Generate or Refresh**。
 
 ## 打开与关闭
 
 ```csharp
-UIService.ShowUIAsync<<UI_NAME>>(userData: args);
-var window = await UIService.ShowUIAsyncAwait<<UI_NAME>>();
+// 异步开窗：结构化结果，预期失败不抛异常。
+UIOpenResult result = await service.OpenAsync<<UI_NAME>, <UI_NAME>Args>("<ui_name>", args, default, ct);
+if (result.IsSuccess) { UIWindowHandle handle = result.WindowHandle; }
 
-UIService.HideUI<<UI_NAME>>();     // 隐藏但保留实例
-UIService.CloseUI<<UI_NAME>>();    // 关闭，是否留缓存实例由 WindowAttribute 决定
+// 同步开窗（要求后端同步完成装载；假后端/已缓存窗口满足）。
+UIWindowHandle handle = service.ShowUISync<<UI_NAME>, <UI_NAME>Args>("<ui_name>", args);
+
+await service.CloseAsync(handle, default, ct);   // 永久停放档（cacheTimeToDestroy < 0）保留实例，重开零装载
 ```
+
+- 服务经 `UIServiceBuilder` 组装后注册进 `GameServices`（组合根 `GameApp.onServicesComposing`）；跨模块便利查询走 `UIAccess`（`UIAccess.Close("id")` / `UIAccess.IsInteractionBlockedByModal` 等）。
+- `[Window]` 决定层级、全屏、模态档与缓存时长；查询走 `service.HasWindow("id")` / `GetWindow("id")` / `GetTopWindow()`。
 
 ## 要点
 
-- `[Window]` 决定层级（`Bottom=0` / `UI=1` / `Popup=2` / `Tips=3` / `System=4`）、是否全屏、自动隐藏与缓存时长；查询走 `UIService.HasWindow<T>` / `GetWindow<T>` / `GetTopWindow()`。
-- 组件引用不手写 `transform.Find`（按名/按路径查找 API 已从框架删除弃用）：窗口与 Widget 一律挂 `UIBindComponent` 走生成器产出字段（窗口：根节点右键 `GameObject/ScriptGenerator/生成绑定代码`；Widget：见上方 Widget 节的子节点流程；发射器实现见 `Editor/Services/UI/UGUIGenerator/Support/UICodeEmitter.cs`）。
-- 模态与交互压制读 `UIService.CurrentModal` / `IsBlockedByModal(GameObject)`，不要另立一套"锁屏"标志。
+- 组件引用不手写 `transform.Find`（按名/按路径查找 API 已从框架删除）：一切节点引用走 Binder 生成面（收集器见 `Runtime/Services/UI/UGUI/Binding/UIBindDataCollector.cs`）。
+- 模态与交互压制读 `service.CurrentModal` / `UIAccess.IsBlockedByModal(gameObject)`，不要另立一套「锁屏」标志。
+- 系统返回（返回键/ESC）每帧调一次 `service.HandleSystemBack()`：先关顶层非路由模态，再导航 Back。
 - 动到 UI 公开面时同步 `Documentation~/UI.md` 与 `CHANGELOG.md`，口径见 `AGENTS.md` 的「提交时的文档与 CHANGELOG」。
 
-请告诉我要创建什么界面，我按上面的形状生成窗口类与预制体侧的绑定清单。
+请告诉我要创建什么界面，我按上面的形状生成窗口类、生命周期钩子与预制体侧的节点命名清单。
