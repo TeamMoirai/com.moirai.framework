@@ -13,13 +13,14 @@ using UObject = UnityEngine.Object;
 namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
 {
     /// <summary>
-    /// UITK 独立 Host/窗口测试：Host 自建 UIDocument + PanelSettings，不依赖 UGUI 根节点。
+    /// UITK 独立 Host/窗口测试：Host 自建 UIDocument + PanelSettings，宿主根挂到 UI 根下统一编组。
     /// </summary>
     public sealed class UITKWindowTests
     {
         [SetUp]
         public void SetUp()
         {
+            UIRootBinding.Internal_ResetForTests();
             _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
             _host = new UITKHost(new UITKBackendDescriptor(), LoadProbeView, _panelSettings);
         }
@@ -34,6 +35,14 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
                 UObject.Destroy(_panelSettings);
                 _panelSettings = null;
             }
+
+            var registered = UIRootBinding.TryResolve();
+            if (registered != null)
+            {
+                UObject.Destroy(registered.gameObject);
+            }
+
+            UIRootBinding.Internal_ResetForTests();
         }
 
         private UITKHost _host;
@@ -51,15 +60,14 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
         }
 
         [UnityTest]
-        public IEnumerator CreateHost_不依赖UGUI根节点()
+        public IEnumerator CreateHost_挂到UI根下统一编组()
         {
-            var uguiRoot = new GameObject("UIRoot").transform;
             _host.Initialize();
 
-            Assert.IsFalse(_host.Root.transform.IsChildOf(uguiRoot),
-                "UITK 宿主必须独立于 UGUI 根节点。");
-
-            UObject.Destroy(uguiRoot.gameObject);
+            var sceneRoot = UIRootBinding.TryResolve();
+            Assert.IsNotNull(sceneRoot, "Auto 模式下宿主解析必须给出 UI 根。");
+            Assert.AreSame(sceneRoot, _host.Root.transform.parent,
+                "UITK 宿主须挂到 UI 根下与 UGUI 统一编组。");
             yield break;
         }
 

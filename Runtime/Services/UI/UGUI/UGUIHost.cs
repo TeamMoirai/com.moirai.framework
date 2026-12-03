@@ -13,9 +13,10 @@ using UObject = UnityEngine.Object;
 namespace Moirai.Atropos.UI.UGUI
 {
     /// <summary>
-    /// UGUI 独立窗口宿主：自建 Canvas、GraphicRaycaster、Camera 与安全区节点，不依赖旧 UIService.UIRoot。
+    /// UGUI 独立窗口宿主：按 HostMode 认领 UI 根下的画布，或自建 Canvas、GraphicRaycaster、Camera 与安全区节点。
     /// </summary>
     /// <remarks>
+    /// UI 根经 <see cref="UIRootBinding"/> 三档解析（绑定 → 同名场景根 → 兜底新建），宿主不持有任何按名连线。
     /// 视图根挂在安全区节点下；深度由各视图自持 Canvas 的 sortingOrder 承载。
     /// </remarks>
     public sealed class UGUIHost : IUIHost
@@ -66,7 +67,7 @@ namespace Moirai.Atropos.UI.UGUI
         /// <summary>视图资产装载器；生产默认走 AssetService/Resources。</summary>
         private readonly Func<UIViewLoadRequest, CancellationToken, UniTask<GameObject>> _viewLoader;
 
-        /// <summary>认领的 EventSystem（归 UIRoot/场景所有，关停时不得销毁）。</summary>
+        /// <summary>认领的 EventSystem（归 UI 根/场景所有，关停时不得销毁）。</summary>
         private EventSystem _existingEventSystem;
 
         /// <summary>Canvas 根是否为本宿主自建（认领 UICanvas 时为 false，关停时不得销毁）。</summary>
@@ -137,9 +138,9 @@ namespace Moirai.Atropos.UI.UGUI
         /// </summary>
         /// <remarks>
         /// <see cref="EUIHostMode.OwnRoot"/> 自建相机与画布；<see cref="EUIHostMode.Auto"/>/<see cref="EUIHostMode.SharedRoot"/>/
-        /// <see cref="EUIHostMode.Overlay"/> 认领 <see cref="UGUIRootBinding"/> 序列化引用指定的画布（继承其统一预设置，如 3D 效果、缩放与拾取配置）。
-        /// Auto/SharedRoot/Overlay 在 UIRoot 尚未实例化时不建画布，留待 <see cref="CreateView"/> 惰性认领；
-        /// Auto 在此仍取不到时回退 OwnRoot，SharedRoot/Overlay 回退叠层画布。
+        /// <see cref="EUIHostMode.Overlay"/> 认领 <see cref="UIRootBinding"/> 解析出的 UI 根下的画布（继承其统一预设置，如 3D 效果、缩放与拾取配置）。
+        /// Auto/SharedRoot/Overlay 在 UI 根尚未就绪时不建画布，留待 <see cref="CreateView"/> 惰性认领；
+        /// 本阶段只查不建——Auto 兜底新建停在 <see cref="EnsureCanvasReady"/>，免得空场景里的 Initialize 就凭空立起一个根。
         /// </remarks>
         /// <returns>初始化结果。</returns>
         public UIHostInitializeResult Initialize()
@@ -155,7 +156,7 @@ namespace Moirai.Atropos.UI.UGUI
             }
             else
             {
-                TryAdoptSharedCanvas();
+                TryAdoptSharedCanvas(false);
             }
 
             EnsureEventSystem();
@@ -165,7 +166,7 @@ namespace Moirai.Atropos.UI.UGUI
         }
 
         /// <summary>
-        /// 确保画布根就绪：OwnRoot 自建；Auto/SharedRoot/Overlay 认领 UICanvas，缺失时兜底自建画布。
+        /// 确保画布根就绪：OwnRoot 自建；Auto 认领 UI 根下的画布并在根缺席时兜底建根；SharedRoot/Overlay 只认领不建根。
         /// </summary>
         private void EnsureCanvasReady()
         {
@@ -178,9 +179,9 @@ namespace Moirai.Atropos.UI.UGUI
             {
                 BuildOwnedCanvas();
             }
-            else if (!TryAdoptSharedCanvas())
+            else if (!TryAdoptSharedCanvas(_descriptor.HostMode == EUIHostMode.Auto))
             {
-                // UIRoot 缺席（测试/独立应用）：Auto 回退 OwnRoot，其余模式回退 Overlay 画布。
+                // UI 根下没有画布（测试/独立应用）：画布自建，Auto 已先把根立起来承载它。
                 BuildOwnedCanvas();
             }
 
@@ -189,7 +190,7 @@ namespace Moirai.Atropos.UI.UGUI
         }
 
         /// <summary>
-        /// 自建相机与画布根（OwnRoot 为 ScreenSpaceCamera，其余模式为 ScreenSpaceOverlay）。
+        /// 自建相机与画布根（OwnRoot 为 ScreenSpaceCamera 且留在场景顶层，其余模式为 ScreenSpaceOverlay 并挂到 UI 根下）。
         /// </summary>
         private void BuildOwnedCanvas()
         {
@@ -219,22 +220,39 @@ namespace Moirai.Atropos.UI.UGUI
             canvasObject.AddComponent<GraphicRaycaster>();
             _ownsCanvasRoot = true;
 
+            // 挂父级要在 Canvas 就位之后：Canvas 要求 RectTransform，先挂会把普通 Transform 塞进 UI 链。
+            var canvasParent = ResolveOwnedCanvasParent();
+            if (canvasParent != null)
+            {
+                _canvasRoot.transform.SetParent(canvasParent, false);
+            }
+
             EnsureSafeAreaUnder(_canvasRoot.transform);
         }
 
         /// <summary>
-        /// 认领 <see cref="UGUIRootBinding"/> 指定的画布作为宿主画布根。
+        /// 取自建画布的父级：OwnRoot 留场景顶层，其余模式挂到已解析的 UI 根下统一编组。
+        /// </summary>
+        /// <returns>父级变换；无 UI 根或 OwnRoot 模式为 <c>null</c>。</returns>
+        private Transform ResolveOwnedCanvasParent()
+        {
+            return _descriptor.HostMode == EUIHostMode.OwnRoot ? null : UIRootBinding.TryResolve();
+        }
+
+        /// <summary>
+        /// 认领 UI 根下的画布作为宿主画布根。
         /// </summary>
         /// <remarks>
-        /// 认领制——宿主不自建画布，画布由 UGUIRootBinding 的 <c>m_Canvas</c> 序列化引用直接指定，
+        /// 认领制——宿主不自建画布，画布由 <see cref="UIRootBinding"/> 解析出的 UI 根**向下找**得到，
         /// 窗口挂在其下以继承统一预设置（缩放器、拾取、3D 效果等）；安全区节点由宿主在认领画布下自建。
-        /// UIRoot 未实例化或未指定画布时返回 false（可稍后重试，UIRoot 缺席时由调用方兜底自建）。
+        /// UI 根上没有可认领的画布时返回 false（Auto 可稍后重试，仍取不到由调用方兜底自建）。
         /// </remarks>
+        /// <param name="createRootIfMissing">UI 根三档全空时是否新建兜底根（仅 Auto 传真）。</param>
         /// <returns>是否认领成功。</returns>
-        private bool TryAdoptSharedCanvas()
+        private bool TryAdoptSharedCanvas(bool createRootIfMissing)
         {
-            var rootBinding = UGUIRootBinding.TryGetInstance();
-            var adopted = rootBinding != null ? rootBinding.Canvas : null;
+            var root = createRootIfMissing ? UIRootBinding.ResolveOrCreate() : UIRootBinding.TryResolve();
+            var adopted = root != null ? root.GetComponentInChildren<Canvas>(true) : null;
             if (adopted == null)
             {
                 return false;
@@ -279,11 +297,11 @@ namespace Moirai.Atropos.UI.UGUI
         }
 
         /// <summary>
-        /// 认领场景既有 EventSystem：优先取 <see cref="UGUIRootBinding"/> 绑定 UI 根下的实例，其次场景全局既有实例。
+        /// 认领场景既有 EventSystem：优先取 <see cref="UIRootBinding"/> 解析出的 UI 根下的实例，其次场景全局既有实例。
         /// </summary>
         /// <remarks>
-        /// 认领制——宿主绝不自建 EventSystem（UIRoot 子级自带 EventSystem，由旧服务经 UGUIRootBinding 登记）。
-        /// 时序：宿主 Initialize 早于 UIRoot 实例化时此处取不到，留待 <see cref="CreateView"/> 惰性重试；
+        /// 认领制——宿主绝不自建 EventSystem（UI 根子级自带 EventSystem，由宿主侧经 UIRootBinding 登记）。
+        /// 时序：宿主 Initialize 早于 UI 根就绪时此处取不到，留待 <see cref="CreateView"/> 惰性重试；
         /// EventSystem 是全局单例，晚认领不影响既有画布的事件投递。
         /// 键盘/手柄导航由 Core 的 <see cref="UIInputCoordinator"/> 统一裁决（要求顶层焦点目标 + 可交互态），
         /// 两条通道不会重复触发：InputModule 只在有 EventSystem 选中对象时投递 Submit/Navigate，
@@ -296,14 +314,10 @@ namespace Moirai.Atropos.UI.UGUI
                 return;
             }
 
-            var rootBinding = UGUIRootBinding.TryGetInstance();
-            if (rootBinding != null)
+            _existingEventSystem = UIRootBinding.FindInRoot<EventSystem>();
+            if (_existingEventSystem != null)
             {
-                _existingEventSystem = rootBinding.GetComponentInChildren<EventSystem>(true);
-                if (_existingEventSystem != null)
-                {
-                    return;
-                }
+                return;
             }
 
             _existingEventSystem = UObject.FindAnyObjectByType<EventSystem>();
@@ -344,7 +358,7 @@ namespace Moirai.Atropos.UI.UGUI
             ct.ThrowIfCancellationRequested();
             EnsureCanvasReady();
 
-            // UIRoot 可能晚于宿主初始化才实例化：每次建视图前惰性重认领 EventSystem（幂等）。
+            // UI 根可能晚于宿主初始化才就绪：每次建视图前惰性重认领 EventSystem（幂等）。
             EnsureEventSystem();
 
             var viewObject = await _viewLoader(request, ct);
@@ -449,7 +463,7 @@ namespace Moirai.Atropos.UI.UGUI
         {
             if (_canvasRoot != null)
             {
-                // 认领的 UICanvas 归 UIRoot 所有，只销毁本宿主自建的安全区节点。
+                // 认领的 UICanvas 归 UI 根所有，只销毁本宿主自建的安全区节点。
                 if (_ownsCanvasRoot)
                 {
                     DestroyObject(_canvasRoot.gameObject);

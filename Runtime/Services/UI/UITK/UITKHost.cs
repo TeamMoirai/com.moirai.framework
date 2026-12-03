@@ -15,6 +15,9 @@ namespace Moirai.Atropos.UI.UITK
     // ReSharper disable once InconsistentNaming
     public sealed class UITKHost : IUIHost
     {
+        /// <summary>后端描述符；宿主接入模式决定要不要挂到 UI 根下。</summary>
+        private readonly UITKBackendDescriptor _descriptor;
+
         /// <summary>视图内容装载器；生产默认走 Moirai AssetService/Resources。</summary>
         private readonly Func<UIViewLoadRequest, CancellationToken, UniTask<VisualElement>> _viewLoader;
 
@@ -82,6 +85,7 @@ namespace Moirai.Atropos.UI.UITK
                 throw new ArgumentNullException(nameof(descriptor));
             }
 
+            _descriptor = descriptor;
             _viewLoader = viewLoader ?? LoadViewContentAsync;
             _panelSettings = panelSettings;
             _ownsPanelSettings = panelSettings == null;
@@ -119,7 +123,9 @@ namespace Moirai.Atropos.UI.UITK
             return new UIHostInitializeResult(EUIErrorCode.None);
         }
 
-        /// <summary>场景存在 UI 根时把宿主挂到该根下统一编组；缺失时保持自建根。</summary>
+        /// <summary>
+        /// 按宿主接入模式把自有根挂到 UI 根下统一编组：Auto 缺根时兜底新建，SharedRoot/Overlay 只认领，OwnRoot 不挂。
+        /// </summary>
         private void TryAttachToSceneRoot()
         {
             if (_root == null || _root.transform.parent != null)
@@ -127,7 +133,14 @@ namespace Moirai.Atropos.UI.UITK
                 return;
             }
 
-            var sceneRoot = UIAccess.UIRoot;
+            if (_descriptor.HostMode == EUIHostMode.OwnRoot)
+            {
+                return;
+            }
+
+            var sceneRoot = _descriptor.HostMode == EUIHostMode.Auto
+                ? UIRootBinding.ResolveOrCreate()
+                : UIRootBinding.TryResolve();
             if (sceneRoot != null)
             {
                 _root.transform.SetParent(sceneRoot, false);

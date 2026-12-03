@@ -38,7 +38,7 @@ namespace Moirai.Atropos.UI.Runtime
     [Serializable]
     public sealed class UGUIBackendHandler : UIBackendHandler
     {
-        [Tooltip("宿主接入模式：Auto 优先认领场景 UGUIRootBinding 的 Canvas（3D/统一 UI 根），缺失时回退 OwnRoot。")]
+        [Tooltip("宿主接入模式：Auto 按 UIRootBinding 的三档解析认领 UI 根（绑定 → 同名场景根 → 自建兜底）并取根下的 Canvas，OwnRoot 自带相机与画布且完全不碰 UI 根。")]
         [SerializeField] private EUIHostMode m_HostMode = EUIHostMode.Auto;
 
         /// <inheritdoc />
