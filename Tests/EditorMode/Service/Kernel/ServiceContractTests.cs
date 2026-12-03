@@ -50,6 +50,7 @@ namespace Service.Kernel
             Tim.TimerService.Internal_UseHandler(null);
             Proc.ProcedureService.Internal_UseHandler(null);
             OPo.ObjectPoolService.Internal_UseHandler(null);
+            Moirai.Atropos.UI.Core.UIServiceHost.Internal_UseHandler(null);
         }
 
         [Test]

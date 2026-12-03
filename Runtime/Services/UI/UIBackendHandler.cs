@@ -1,8 +1,9 @@
 using System;
 using Moirai.Atropos.UI.Contracts;
 using Moirai.Atropos.UI.Core;
+using Moirai.Atropos.UI.Binding;
 using Moirai.Atropos.UI.UGUI;
-using UnityEngine;
+using Moirai.Atropos.UI.UGUI.Binding;
 
 namespace Moirai.Atropos.UI.Runtime
 {
@@ -20,12 +21,16 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>获取本配置项对应的后端标识。</summary>
         public abstract string BackendId { get; }
 
-        /// <summary>获取后端描述符（登记公开目录用，不创建后端实例）。</summary>
+        /// <summary>获取后端描述符（标识与能力矩阵，供装配与诊断使用，不创建后端实例）。</summary>
         public abstract IUIBackendDescriptor Descriptor { get; }
 
         /// <summary>构造该后端的工厂。</summary>
         /// <returns>后端工厂；不得为空。</returns>
         public abstract IUIBackendFactory CreateFactory();
+
+        /// <summary>构造该后端专属的集合绑定增量落地器；默认返回 null，走 SetItemCount 水位回退。</summary>
+        /// <returns>集合落地器；无专属实现时返回 null。</returns>
+        public virtual Binding.ICollectionBindDispatcher CreateCollectionDispatcher() => null;
     }
 
     /// <summary>启用内置 UGUI 后端的配置项。</summary>
@@ -40,56 +45,9 @@ namespace Moirai.Atropos.UI.Runtime
 
         /// <inheritdoc />
         public override IUIBackendFactory CreateFactory() => new UGUIBackendFactory();
-    }
-
-    /// <summary>
-    /// 按公开登记目录中的后端标识启用后端：第三方后端无需新增 handler 子类即可进入启用清单。
-    /// </summary>
-    [Serializable]
-    public sealed class CatalogBackendHandler : UIBackendHandler
-    {
-        [SerializeField] private string m_BackendId = string.Empty;
-
-        /// <summary>构造空标识的目录后端配置项（供 Unity 序列化）。</summary>
-        public CatalogBackendHandler()
-        {
-        }
-
-        /// <summary>构造目录后端配置项。</summary>
-        /// <param name="backendId">后端标识。</param>
-        public CatalogBackendHandler(string backendId)
-        {
-            m_BackendId = backendId;
-        }
 
         /// <inheritdoc />
-        public override string BackendId => m_BackendId;
-
-        /// <inheritdoc />
-        public override IUIBackendDescriptor Descriptor
-        {
-            get
-            {
-                if (!UIBackendCatalog.TryGet(m_BackendId, out var descriptor, out _))
-                {
-                    throw new UIException(EUIErrorCode.BackendUnavailable,
-                        $"UISERVICE: 启用清单中的后端 '{m_BackendId}' 未在 UIBackendCatalog 登记。");
-                }
-
-                return descriptor;
-            }
-        }
-
-        /// <inheritdoc />
-        public override IUIBackendFactory CreateFactory()
-        {
-            if (!UIBackendCatalog.TryGet(m_BackendId, out _, out var factory))
-            {
-                throw new UIException(EUIErrorCode.BackendUnavailable,
-                    $"UISERVICE: 启用清单中的后端 '{m_BackendId}' 未在 UIBackendCatalog 登记。");
-            }
-
-            return factory;
-        }
+        public override ICollectionBindDispatcher CreateCollectionDispatcher()
+            => new UGUICollectionBindDispatcher();
     }
 }

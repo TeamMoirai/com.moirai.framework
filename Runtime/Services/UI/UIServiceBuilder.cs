@@ -21,7 +21,7 @@ namespace Moirai.Atropos.UI.Runtime
         private Func<IBindingScope> _bindingScopeFactory;
 
         /// <summary>集合绑定增量落地器；空值走 SetItemCount 水位回退。</summary>
-        private Moirai.Atropos.UI.Binding.ICollectionBindDispatcher _collectionDispatcher;
+        private Binding.ICollectionBindDispatcher _collectionDispatcher;
 
         /// <summary>默认后端标识；空值取初始化顺序首个。</summary>
         private string _defaultBackendId;
@@ -33,7 +33,7 @@ namespace Moirai.Atropos.UI.Runtime
         {
             if (factory == null)
             {
-                throw new System.ArgumentNullException(nameof(factory));
+                throw new ArgumentNullException(nameof(factory));
             }
 
             _factories.Add(factory);
@@ -61,11 +61,11 @@ namespace Moirai.Atropos.UI.Runtime
         }
 
         /// <summary>
-        /// 按配置资产装配：读取 <c>UIServiceSettings.m_EnabledHandlers</c> 逐支注入后端，并采用其默认后端标识。
+        /// 按配置资产装配：读取 <c>UIServiceSettings.m_EnabledHandlers</c> 逐支注入后端，默认后端取清单首项。
         /// </summary>
         /// <remarks>
-        /// 与旧服务一致：启用清单为空立即抬错；空槽位抬错；同一后端重复声明只装配一次。
-        /// 显式 <see cref="WithBackend"/> 先于本方法调用时保留显式注入，避免覆盖隔离测试装配。
+        /// 与旧服务一致：启用清单为空立即抬错；空槽位抬错；同一后端重复声明只装配一次。 <br />
+        /// 显式 <see cref="WithBackend"/> / <see cref="WithDefaultBackendId"/> 先于本方法调用时保留显式注入，避免覆盖隔离测试装配。
         /// </remarks>
         /// <param name="settings">配置资产；空值抛异常。</param>
         /// <returns>构建器本身。</returns>
@@ -76,17 +76,11 @@ namespace Moirai.Atropos.UI.Runtime
                 throw new ArgumentNullException(nameof(settings));
             }
 
-            WithEnabledHandlers(settings.EnabledHandlers);
-            if (string.IsNullOrEmpty(_defaultBackendId))
-            {
-                _defaultBackendId = settings.DefaultBackendId;
-            }
-
-            return this;
+            return WithEnabledHandlers(settings.EnabledHandlers);
         }
 
         /// <summary>
-        /// 按启用清单逐支注入后端工厂；清单为空、含空项或重复标识时抬错。
+        /// 按启用清单逐支注入后端工厂与集合落地器；清单为空、含空项或重复标识时抬错。
         /// </summary>
         /// <param name="handlers">后端驱动者清单。</param>
         /// <returns>构建器本身。</returns>
@@ -99,6 +93,7 @@ namespace Moirai.Atropos.UI.Runtime
             }
 
             var seen = new HashSet<string>(StringComparer.Ordinal);
+            Binding.ICollectionBindDispatcher configDispatcher = null;
             var count = 0;
             foreach (var handler in handlers)
             {
@@ -130,6 +125,17 @@ namespace Moirai.Atropos.UI.Runtime
 
                 RegisterCatalogOnce(id, handler.Descriptor, factory);
                 _factories.Add(factory);
+
+                // 配置驱动的路径：dispatcher 由 handler 自带；显式 WithCollectionDispatcher 已设置时不覆盖。
+                if (_collectionDispatcher == null && configDispatcher == null)
+                {
+                    configDispatcher = handler.CreateCollectionDispatcher();
+                }
+            }
+
+            if (_collectionDispatcher == null)
+            {
+                _collectionDispatcher = configDispatcher;
             }
 
             if (count == 0)
@@ -193,7 +199,7 @@ namespace Moirai.Atropos.UI.Runtime
         /// </summary>
         /// <param name="dispatcher">集合落地器。</param>
         /// <returns>构建器本身。</returns>
-        public UIServiceBuilder WithCollectionDispatcher(Moirai.Atropos.UI.Binding.ICollectionBindDispatcher dispatcher)
+        public UIServiceBuilder WithCollectionDispatcher(Binding.ICollectionBindDispatcher dispatcher)
         {
             _collectionDispatcher = dispatcher;
             return this;

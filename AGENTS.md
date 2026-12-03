@@ -83,6 +83,18 @@ com.moirai.framework/
 - **Obfuz** - 混淆虚拟机初始化（`OBFUZ_INSTALLED && ENABLE_OBFUZ` 门控）
 - **Utilities** - 工具类（算法、随机、JSON、Tween、日志 `LogUtility` 等；一个关注点一个子目录）
 
+## 框架配置首选形态（Settings + 懒加载）
+
+框架设置资产统一继承 `FrameworkSettings<T>` 并标注 `[FrameworkSetting(title, description, order)]`，只经基类 `Instance` 加载；不要在设置类里另造 `Resources.Load`、静态缓存或自定义 `ResetForTests`。编辑器缺资产时由基类自动创建到 `Assets/Settings/Framework/Resources/`，Player 下回退代码默认值。
+
+可插拔后端/策略用 `[SerializeReference]` 持有 `[Serializable]` 契约基类，并加 `[ProviderDropdown]`，由 Inspector 直接选取具体实现类；插件各自提供具体子类（参照 `UGUIBackendHandler` / `UITKBackendHandler` / `FairyGUIBackendHandler`），不引入按字符串 ID 查目录或额外登记层。
+
+配置项负责封装完整装配细节：`UIBackendHandler` 同时提供 `BackendId` / `Descriptor` / `CreateFactory()` / `CreateCollectionDispatcher()`。`XxxServiceHost` 只做“读设置 → 构建 → 注册”，不得引用任何具体后端命名空间或后端专属适配件；无专属落地器时返回 `null`，由绑定生成代码回退到 `IListView.SetItemCount` 水位语义。
+
+需要按配置装配的服务优先采用非 static `[ProviderHandlerHost(typeof(IXxxService))]` 懒加载宿主：`GetHandlerFromSettings` 从设置解析具体实例并交给生成链注册；测试、Mod 或宿主已提前注入 Handler / 契约注册时直接复用，不再按配置构建。非 static 宿主不进入 `BuiltinServiceRegistration` 预热清单，保持首次取用才装配。
+
+默认实现从启用清单首项推导，不在设置里另设“默认后端 ID / 默认策略 ID”字段；显式覆盖只放在构建器或测试入口（如 `WithDefaultBackendId`）。
+
 ## 编码规范
 
 细则（`### 命名规范`、`### XML 文档注释` 及其分级条款）的权威落点在 `.agent/skills/moirai-conventions/references/coding.md`，本文不复述第二套。

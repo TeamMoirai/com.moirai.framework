@@ -27,7 +27,8 @@ namespace Moirai.Atropos
                     // 第一阶段：仅入图，顺序无关
                     BuiltinServiceRegistration.RegisterAll(GameServices.Default);
 
-                    // UI 服务由项目侧组合根经 onServicesComposing 注册（UIServiceBuilder 构建），框架不再注册旧静态门面。
+                    // UI 服务保持懒装配：UIServiceHost 首次取用时按 UIServiceSettings 构建并注册 IUIService 契约。
+                    // 已由测试/Mod/宿主提前注入的实例直接复用，不经配置构建。
 
                     // 项目侧扩展点：此时入图的服务与内置服务一并参与拓扑排序
                     GameApp.InvokeServicesComposing();
