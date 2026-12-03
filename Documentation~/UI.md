@@ -292,7 +292,7 @@ Loading -> Ready -> Opening -> Opened -> Closing -> Parked / Destroyed
 - 每后端独立拥有 Host/Camera/Stage/输入拾取/安全区/关停；Core 只消费统一命中结果。多后端共存时必须只有一支 `OwnRoot`（自动升格为合成根），其余 `SharedRoot`（挂合成根）或 `Overlay`（只叠渲染，不受模态压制）。
 - UGUI 默认 `Auto`：主场景存在 `UGUIRootBinding` 时认领其 `Canvas` 与相机（3D UI/统一缩放/拾取配置随场景走），缺失时回退 `OwnRoot`；`UGUIBackendHandler` 的 `HostMode` 可显式覆盖。
 - 所有 UI 对象统一使用 `UIServiceSettings.UILayer`（默认 `UI(5)`，须被 UI 相机 `cullingMask` 包含）：UGUI 视图加载时递归设置宿主画布/安全区/视图预制体到该层，UITK 宿主根与文档壳同样使用；后端实现 `IUILayerAware` 即可接收服务级层下发。
-- FairyGUI 后端经 Framework Package Manager 从 `com.moirai.framework.plugin` 插件仓库安装（`ui-fairygui`）；UIToolkit 已随框架内置。
+- FairyGUI 后端经 Framework Package Manager 从 `com.moirai.framework.plugin` 插件仓库安装（`ui-fairygui`）：以全局 `GRoot`/`Stage` 为宿主，场景存在 `UIAccess.UIRoot` 时把 Stage 挂到该根下统一编组；视图按 `包路径#组件名` 从 `UIPackage` 装载；UIToolkit 已随框架内置。
 
 ### MVVM 绑定
 
