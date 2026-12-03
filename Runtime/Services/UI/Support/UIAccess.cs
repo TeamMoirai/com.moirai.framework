@@ -36,8 +36,8 @@ namespace Moirai.Atropos.UI
         public static bool IsInteractionBlockedByModal =>
             InputService.PreventInteractionUI || Service?.CurrentModal != null;
 
-        /// <summary>UI 根节点（UGUIRootBinding 所在物体）；未登记时为 null。</summary>
-        public static Transform UIRoot => UGUIRootBinding.TryGetInstance()?.transform;
+        /// <summary>UI 根节点（<see cref="UIRootBinding"/> 登记或同名场景根）；未就绪时为 null，不触发新建。</summary>
+        public static Transform UIRoot => UIRootBinding.TryResolve();
 
         /// <summary>当前 UI 相机：优先取 UGUI 后端宿主相机，回退主相机。</summary>
         public static Camera UICamera

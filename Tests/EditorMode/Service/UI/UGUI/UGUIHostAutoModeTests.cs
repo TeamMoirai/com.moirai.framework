@@ -11,7 +11,7 @@ using UObject = UnityEngine.Object;
 namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
 {
     /// <summary>
-    /// Auto 宿主模式：主场景 UGUIRootBinding 优先，缺失时回退 OwnRoot。
+    /// Auto 宿主模式：UI 根三档解析优先（绑定 → 同名场景根 → 兜底新建），OwnRoot 完全不碰 UI 根。
     /// </summary>
     public sealed class UGUIHostAutoModeTests
     {
@@ -101,7 +101,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
         });
 
         [UnityTest]
-        public IEnumerator Auto_无场景根_首次建视图时回退OwnRoot() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Auto_无场景根_首次建视图时自建画布与相机() => UniTask.ToCoroutine(async () =>
         {
             var host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.Auto), LoadProbeView);
             try
@@ -124,6 +124,75 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
             finally
             {
                 host.Shutdown();
+            }
+        });
+
+        [UnityTest]
+        public IEnumerator Auto_根下无画布_自建画布挂在根之下且关停保留根() => UniTask.ToCoroutine(async () =>
+        {
+            var root = new GameObject("UIRoot");
+            root.AddComponent<UIRootBinding>().Internal_Bind();
+            var host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.Auto), LoadProbeView);
+            try
+            {
+                host.Initialize();
+                Assert.IsNull(host.CanvasRoot, "根下没有画布时 Initialize 不抢先自建。");
+
+                await host.CreateView(new UIViewLoadRequest("probe", "ugui", "UI/probe"), CancellationToken.None);
+
+                Assert.IsNotNull(host.CanvasRoot);
+                Assert.AreSame(root.transform, host.CanvasRoot.transform.parent, "兜底画布须挂在 UI 根下统一编组。");
+                Assert.IsTrue(root.activeSelf);
+            }
+            finally
+            {
+                host.Shutdown();
+                UObject.DestroyImmediate(root);
+            }
+        });
+
+        [UnityTest]
+        public IEnumerator Auto_无绑定无同名根_兜底根承载自建画布() => UniTask.ToCoroutine(async () =>
+        {
+            var host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.Auto), LoadProbeView);
+            try
+            {
+                host.Initialize();
+                await host.CreateView(new UIViewLoadRequest("probe", "ugui", "UI/probe"), CancellationToken.None);
+
+                var fallbackRoot = UIRootBinding.TryResolve();
+                Assert.IsNotNull(fallbackRoot, "三档全空时必须自建兜底 UI 根。");
+                Assert.AreEqual(UIRootBinding.DEFAULT_ROOT_NAME, fallbackRoot.name);
+                Assert.AreSame(fallbackRoot, host.CanvasRoot.transform.parent);
+            }
+            finally
+            {
+                host.Shutdown();
+            }
+        });
+
+        [UnityTest]
+        public IEnumerator OwnRoot_已登记UI根_画布仍留场景顶层() => UniTask.ToCoroutine(async () =>
+        {
+            var sceneRoot = CreateSceneRoot(out _, out var camera);
+            var host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.OwnRoot), LoadProbeView);
+            try
+            {
+                host.Initialize();
+                await host.CreateView(new UIViewLoadRequest("probe", "ugui", "UI/probe"), CancellationToken.None);
+
+                Assert.AreNotSame(sceneRoot.transform, host.CanvasRoot.transform.parent,
+                    "OwnRoot 声明了不认领 UI 根，画布不得被挂到根下。");
+                Assert.IsNull(host.CanvasRoot.transform.parent);
+            }
+            finally
+            {
+                host.Shutdown();
+                UObject.DestroyImmediate(sceneRoot);
+                if (camera != null)
+                {
+                    UObject.DestroyImmediate(camera.gameObject);
+                }
             }
         });
 
@@ -164,7 +233,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
             canvas.renderMode = RenderMode.ScreenSpaceCamera;
             canvas.worldCamera = camera;
 
-            root.AddComponent<UGUIRootBinding>().Internal_Bind(canvas);
+            root.AddComponent<UIRootBinding>().Internal_Bind();
             return root;
         }
 
@@ -179,13 +248,13 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
 
         private static void ResetBinding()
         {
-            var binding = UGUIRootBinding.TryGetInstance();
-            if (binding != null)
+            var registered = UIRootBinding.TryResolve();
+            if (registered != null)
             {
-                UObject.DestroyImmediate(binding.gameObject);
+                UObject.DestroyImmediate(registered.gameObject);
             }
 
-            Moirai.Atropos.SingletonMono<UGUIRootBinding>.ResetStaticsForDomainReload();
+            UIRootBinding.Internal_ResetForTests();
         }
     }
 }

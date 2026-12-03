@@ -12,7 +12,10 @@
 
 - `#### UI`
   - ⚠ UIToolkit 后端并入框架内置（程序集 `Moirai.Atropos`，命名空间不变）：移除 `com.moirai.framework.plugin.uitk`，`UIServiceBuilder.WithUITK()` 改为内置方法，settings 中原指向插件程序集的 `UITKBackendHandler` 需在 Provider 下拉里重新选择。
-  - ⚠ UGUI 后端默认宿主模式改为 `Auto`：主场景存在 `UGUIRootBinding` 时认领其 Canvas 与相机，缺失时回退 `OwnRoot`；`UGUIBackendHandler` 新增 `HostMode` 可显式选择。
+  - ⚠ UGUI 根绑定改名并通用化：`UGUIRootBinding` → `UIRootBinding`（迁到 `Moirai.Atropos.UI`，`.cs.meta` 成对搬移、GUID 不变，场景与预制体的组件引用不断）；调用点与测试夹具按新类型名改，`UGUIBackendHandler` 的 `HostMode` 字段不变。
+  - ⚠ 删除 `UIRootBinding` 的 `m_Canvas` 序列化引用：宿主的 Canvas 与 EventSystem 一律从解析出的 UI 根向下查找，预制体上残留的 `m_Canvas` 连线被 Unity 忽略、下次保存自动清掉。
+  - ⚠ UI 后端父对象统一走 `UIRootBinding` 三档解析（已挂绑定 → 同名 `UIRoot` 的激活场景根 → 自建兜底），胜出者 `DontDestroyOnLoad`：UI 根与其下宿主/安全区跨场景存活；场景里再放第二个根时后到者只报警不被认领，也不被销毁。
+  - ⚠ UITK/FairyGUI 宿主接入模式默认由 `OwnRoot` 改为 `Auto`（此前配置写 `OwnRoot` 而宿主仍挂场景根）：`Auto` 挂 UI 根并在缺根时兜底新建，`OwnRoot` 才保持独立顶层根。
   - ⚠ UITK 宿主新增 UI 层与共享 `PanelSettings` 配置：宿主/文档壳默认放到 `UI(5)` 层（须被 UI 相机 culling mask 包含），`PanelSettings` 须带主题样式表，否则运行期不渲染。
   - ⚠ UI 层收敛为 `UIServiceSettings.UILayer` 统一配置（默认 `UI(5)`）：服务在下发后统一设置 UGUI 宿主/安全区/视图预制体与 UITK 宿主/文档壳；`UGUIBackendHandler`/`UITKBackendHandler` 不再各自持有层字段。
 

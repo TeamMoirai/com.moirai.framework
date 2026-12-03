@@ -1,4 +1,5 @@
 using NUnit.Framework;
+using Moirai.Atropos.UI.Contracts;
 using Moirai.Atropos.UI.UITK;
 using UnityEngine;
 using UnityEngine.UIElements;
@@ -8,6 +9,24 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UITK
 {
     public sealed class UITKHostLifecycleTests
     {
+        [SetUp]
+        public void SetUp()
+        {
+            UIRootBinding.Internal_ResetForTests();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            var registered = UIRootBinding.TryResolve();
+            if (registered != null)
+            {
+                UObject.DestroyImmediate(registered.gameObject);
+            }
+
+            UIRootBinding.Internal_ResetForTests();
+        }
+
         [Test]
         public void Shutdown_EditMode_立即销毁自有宿主对象()
         {
@@ -28,7 +47,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UITK
         public void Initialize_存在场景UI根_宿主挂到该根下()
         {
             var root = new GameObject("UIRoot");
-            root.AddComponent<Moirai.Atropos.UI.UGUI.UGUIRootBinding>().Internal_Bind();
+            root.AddComponent<UIRootBinding>().Internal_Bind();
             var panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
             var host = new UITKHost(new UITKBackendDescriptor(), null, panelSettings);
             try
@@ -41,8 +60,28 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UITK
                 host.Shutdown();
                 UObject.DestroyImmediate(root);
                 UObject.DestroyImmediate(panelSettings);
-                Moirai.Atropos.SingletonMono<Moirai.Atropos.UI.UGUI.UGUIRootBinding>
-                    .ResetStaticsForDomainReload();
+                UIRootBinding.Internal_ResetForTests();
+            }
+        }
+
+        [Test]
+        public void Initialize_OwnRoot_宿主保持场景顶层不挂UI根()
+        {
+            var root = new GameObject("UIRoot");
+            root.AddComponent<UIRootBinding>().Internal_Bind();
+            var panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
+            var host = new UITKHost(new UITKBackendDescriptor(EUIHostMode.OwnRoot), null, panelSettings);
+            try
+            {
+                Assert.IsTrue(host.Initialize().IsSuccess);
+                Assert.IsNull(host.Root.transform.parent, "OwnRoot 声明了不认领 UI 根。");
+            }
+            finally
+            {
+                host.Shutdown();
+                UObject.DestroyImmediate(root);
+                UObject.DestroyImmediate(panelSettings);
+                UIRootBinding.Internal_ResetForTests();
             }
         }
 
