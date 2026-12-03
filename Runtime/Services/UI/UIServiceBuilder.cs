@@ -27,6 +27,9 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>默认后端标识；空值取初始化顺序首个。</summary>
         private string _defaultBackendId;
 
+        /// <summary>所有 UI 对象统一使用的层。</summary>
+        private int _uiLayer = 5;
+
         /// <summary>登记一个后端工厂。</summary>
         /// <param name="factory">后端工厂。</param>
         /// <returns>构建器本身。</returns>
@@ -86,7 +89,17 @@ namespace Moirai.Atropos.UI.Runtime
                 throw new ArgumentNullException(nameof(settings));
             }
 
+            _uiLayer = settings.UILayer;
             return WithEnabledHandlers(settings.EnabledHandlers);
+        }
+
+        /// <summary>覆盖所有 UI 对象统一使用的层；须被 UI 相机 culling mask 包含。</summary>
+        /// <param name="layer">层索引 0-31。</param>
+        /// <returns>构建器本身。</returns>
+        public UIServiceBuilder WithUILayer(int layer)
+        {
+            _uiLayer = layer < 0 ? 0 : layer > 31 ? 31 : layer;
+            return this;
         }
 
         /// <summary>
@@ -219,7 +232,8 @@ namespace Moirai.Atropos.UI.Runtime
         /// <returns>新的 UI 服务。</returns>
         public UIService Build()
         {
-            return new UIService(_factories, _bindingScopeFactory, _defaultBackendId, _collectionDispatcher);
+            return new UIService(_factories, _bindingScopeFactory, _defaultBackendId, _collectionDispatcher,
+                _uiLayer);
         }
     }
 }

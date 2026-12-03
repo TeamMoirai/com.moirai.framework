@@ -10,7 +10,7 @@ namespace Moirai.Atropos.UI.UITK
     /// <summary>
     /// UITK 后端：独立 UI Toolkit 宿主（UIDocument + PanelSettings），不依赖 UGUI Root/Camera/EventSystem。
     /// </summary>
-    public sealed class UITKBackend : IUIBackend
+    public sealed class UITKBackend : IUIBackend, IUILayerAware
     {
         /// <summary>后端描述符。</summary>
         private readonly UITKBackendDescriptor _descriptor;
@@ -24,12 +24,18 @@ namespace Moirai.Atropos.UI.UITK
         /// <summary>视图内容装载器。</summary>
         private readonly Func<UIViewLoadRequest, CancellationToken, UniTask<VisualElement>> _viewLoader;
 
+        /// <summary>共享面板配置；空值由宿主创建。</summary>
+        private readonly PanelSettings _panelSettings;
+
+        /// <summary>宿主与文档壳所在层。</summary>
+        private int _uiLayer = 5;
+
         /// <summary>
         /// 构造 UITK 后端。
         /// </summary>
         /// <param name="descriptor">UITK 后端描述符。</param>
         public UITKBackend(UITKBackendDescriptor descriptor)
-            : this(descriptor, null)
+            : this(descriptor, null, null)
         {
         }
 
@@ -38,9 +44,31 @@ namespace Moirai.Atropos.UI.UITK
         /// <param name="viewLoader">视图内容装载器；空值使用生产装载器。</param>
         public UITKBackend(UITKBackendDescriptor descriptor,
             Func<UIViewLoadRequest, CancellationToken, UniTask<VisualElement>> viewLoader)
+            : this(descriptor, viewLoader, null)
+        {
+        }
+
+        /// <summary>构造 UITK 后端，可注入视图装载器与共享面板配置。</summary>
+        /// <param name="descriptor">后端描述符。</param>
+        /// <param name="viewLoader">视图内容装载器；空值使用生产装载器。</param>
+        /// <param name="panelSettings">共享面板配置；空值由宿主创建。</param>
+        public UITKBackend(UITKBackendDescriptor descriptor,
+            Func<UIViewLoadRequest, CancellationToken, UniTask<VisualElement>> viewLoader,
+            PanelSettings panelSettings)
         {
             _descriptor = descriptor ?? new UITKBackendDescriptor();
             _viewLoader = viewLoader;
+            _panelSettings = panelSettings;
+        }
+
+        /// <inheritdoc />
+        public void SetUILayer(int layer)
+        {
+            _uiLayer = layer < 0 ? 0 : layer > 31 ? 31 : layer;
+            if (_host != null)
+            {
+                _host.UILayer = _uiLayer;
+            }
         }
 
         /// <summary>获取后端描述符。</summary>
@@ -55,7 +83,7 @@ namespace Moirai.Atropos.UI.UITK
         {
             if (_host == null)
             {
-                _host = new UITKHost(_descriptor, _viewLoader, null);
+                _host = new UITKHost(_descriptor, _viewLoader, _panelSettings, _uiLayer);
             }
 
             return _host.Initialize().ErrorCode;

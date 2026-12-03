@@ -192,6 +192,19 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
         });
 
         [UnityTest]
+        public IEnumerator View_统一UI层_宿主与文档壳使用指定层() => UniTask.ToCoroutine(async () =>
+        {
+            var host = new UITKHost(new UITKBackendDescriptor(), LoadProbeView, _panelSettings, 7);
+            host.Initialize();
+            var view = (UITKView)await host.CreateView(new UIViewLoadRequest("probe", "uitk", "UIT/probe"),
+                CancellationToken.None);
+
+            Assert.AreEqual(7, host.Root.layer);
+            Assert.AreEqual(7, view.Document.gameObject.layer);
+            host.Shutdown();
+        });
+
+        [UnityTest]
         public IEnumerator CreateView_资产缺失_抛结构化失败() => UniTask.ToCoroutine(async () =>
         {
             var host = new UITKHost(new UITKBackendDescriptor(),

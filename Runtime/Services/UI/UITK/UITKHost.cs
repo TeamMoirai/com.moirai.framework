@@ -27,10 +27,33 @@ namespace Moirai.Atropos.UI.UITK
         /// <summary>面板配置是否由宿主创建。</summary>
         private readonly bool _ownsPanelSettings;
 
+        /// <summary>宿主与文档壳所在层。</summary>
+        private int _uiLayer;
+
+        /// <summary>获取或设置宿主与文档壳所在层；须被 UI 相机 culling mask 包含。</summary>
+        public int UILayer
+        {
+            get => _uiLayer;
+            set
+            {
+                _uiLayer = value < 0 ? 0 : value > 31 ? 31 : value;
+                if (_root == null)
+                {
+                    return;
+                }
+
+                _root.layer = _uiLayer;
+                for (var i = 0; i < _root.transform.childCount; i++)
+                {
+                    _root.transform.GetChild(i).gameObject.layer = _uiLayer;
+                }
+            }
+        }
+
         /// <summary>构造 UITK 宿主。</summary>
         /// <param name="descriptor">UITK 后端描述符。</param>
         public UITKHost(UITKBackendDescriptor descriptor)
-            : this(descriptor, null, null)
+            : this(descriptor, null, null, 5)
         {
         }
 
@@ -41,6 +64,18 @@ namespace Moirai.Atropos.UI.UITK
         public UITKHost(UITKBackendDescriptor descriptor,
             Func<UIViewLoadRequest, CancellationToken, UniTask<VisualElement>> viewLoader,
             PanelSettings panelSettings)
+            : this(descriptor, viewLoader, panelSettings, 5)
+        {
+        }
+
+        /// <summary>构造 UITK 宿主，可注入内容装载器、面板配置与 UI 层。</summary>
+        /// <param name="descriptor">UITK 后端描述符。</param>
+        /// <param name="viewLoader">视图内容装载器；空值使用生产装载器。</param>
+        /// <param name="panelSettings">共享面板配置；空值由宿主创建。</param>
+        /// <param name="uiLayer">宿主与文档壳所在层。</param>
+        public UITKHost(UITKBackendDescriptor descriptor,
+            Func<UIViewLoadRequest, CancellationToken, UniTask<VisualElement>> viewLoader,
+            PanelSettings panelSettings, int uiLayer)
         {
             if (descriptor == null)
             {
@@ -50,6 +85,7 @@ namespace Moirai.Atropos.UI.UITK
             _viewLoader = viewLoader ?? LoadViewContentAsync;
             _panelSettings = panelSettings;
             _ownsPanelSettings = panelSettings == null;
+            _uiLayer = uiLayer < 0 ? 0 : uiLayer > 31 ? 31 : uiLayer;
         }
 
         /// <summary>获取共享面板配置；未初始化为 <c>null</c>。</summary>
@@ -78,6 +114,7 @@ namespace Moirai.Atropos.UI.UITK
             }
 
             _root = new GameObject("Moirai.Atropos.UITKHost");
+            _root.layer = _uiLayer;
             return new UIHostInitializeResult(EUIErrorCode.None);
         }
 
@@ -107,6 +144,7 @@ namespace Moirai.Atropos.UI.UITK
 
             content.style.flexGrow = 1f;
             var shell = new GameObject(request.WindowId, typeof(RectTransform));
+            shell.layer = _uiLayer;
             shell.transform.SetParent(_root.transform, false);
             shell.SetActive(false);
             var document = shell.AddComponent<UIDocument>();
