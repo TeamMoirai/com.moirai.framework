@@ -1,0 +1,10 @@
+<ui:UXML xmlns:ui="UnityEngine.UIElements" editor-extension-mode="False">
+    <ui:VisualElement name="Root" style="flex-grow: 1; background-color: rgba(18, 20, 28, 0.96); padding: 48px; justify-content: center;">
+        <ui:Label text="Moirai 示例 · 设置（UITK MVVM）" style="font-size: 30px; -unity-font-style: bold; color: rgb(255, 255, 255); -unity-text-align: middle-center; margin-bottom: 24px;" />
+        <ui:Label name="InfoLabel" text="当前昵称：旅行者" style="font-size: 20px; color: rgb(200, 210, 232); -unity-text-align: middle-center; margin-bottom: 16px;" />
+        <ui:Label text="昵称" style="font-size: 18px; color: rgb(200, 210, 232); margin-bottom: 6px;" />
+        <ui:TextField name="NicknameInput" style="height: 44px; margin-bottom: 20px;" />
+        <ui:Button name="ApplyButton" text="保存" style="height: 48px; margin-bottom: 12px;" />
+        <ui:Button name="CancelButton" text="取消" style="height: 44px;" />
+    </ui:VisualElement>
+</ui:UXML>

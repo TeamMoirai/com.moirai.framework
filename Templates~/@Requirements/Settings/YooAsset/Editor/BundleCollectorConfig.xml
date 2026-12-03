@@ -1,0 +1,43 @@
+﻿<?xml version="1.0" encoding="utf-8"?>
+<root Version="1">
+  <Common ShowPackageView="false" ShowEditorAlias="true" UniqueBundleName="true" />
+  <Package PackageName="Default" PackageDesc="默认资源包" AutoAddressable="false" SupportExtensionless="true" LocationToLower="false" IncludeAssetGUID="true" AutoCollectShaders="true" IgnoreRuleName="CustomNormalIgnoreRule">
+    <Group GroupActiveRule="EnableGroup" GroupName="Actor" GroupDesc="角色" AssetTags="Actor">
+      <Collector CollectPath="Assets/AssetRaw/Default/Actor" CollectGUID="55bdfbe1ab1bc1245bb15237676185e4" CollectType="MainAssetCollector" AddressRule="AddressByFileName" PackRule="PackTopDirectory" FilterRule="CollectAll" UserData="" AssetTags="" />
+    </Group>
+    <Group GroupActiveRule="EnableGroup" GroupName="Audio" GroupDesc="音频" AssetTags="Audio">
+      <Collector CollectPath="Assets/AssetRaw/Default/Audio" CollectGUID="3992c0f3ac6c83a4e9e69868d1fe5480" CollectType="MainAssetCollector" AddressRule="AddressByFileName" PackRule="PackGroup" FilterRule="AudioFilter" UserData="" AssetTags="" />
+    </Group>
+    <Group GroupActiveRule="EnableGroup" GroupName="Config" GroupDesc="配置表" AssetTags="Config">
+      <Collector CollectPath="Assets/AssetRaw/Default/Config" CollectGUID="4afb25aff2a78f746a62956a1ebf33ce" CollectType="MainAssetCollector" AddressRule="AddressByFileName" PackRule="PackGroup" FilterRule="CollectAll" UserData="" AssetTags="PRELOAD" />
+    </Group>
+    <Group GroupActiveRule="DisableGroup" GroupName="DLL" GroupDesc="代码" AssetTags="DLL">
+      <Collector CollectPath="Assets/AssetRaw/Default/DLL" CollectGUID="659ccd64f10df8342b059835bab69789" CollectType="MainAssetCollector" AddressRule="AddressByFileName" PackRule="PackDirectory" FilterRule="CollectAll" UserData="" AssetTags="" />
+    </Group>
+    <Group GroupActiveRule="EnableGroup" GroupName="VFX" GroupDesc="特效" AssetTags="VFX">
+      <Collector CollectPath="Assets/AssetRaw/Default/VFX" CollectGUID="cc02618e91673eb479b1fa001fe08389" CollectType="DependAssetCollector" AddressRule="AddressByFileName" PackRule="PackTopDirectory" FilterRule="CollectAll" UserData="" AssetTags="" />
+    </Group>
+    <Group GroupActiveRule="EnableGroup" GroupName="Font" GroupDesc="字体" AssetTags="Font">
+      <Collector CollectPath="Assets/AssetRaw/Default/Font" CollectGUID="f1b1bb50777c0984baed6535168d78a9" CollectType="MainAssetCollector" AddressRule="AddressByFileName" PackRule="PackGroup" FilterRule="CollectAll" UserData="" AssetTags="" />
+    </Group>
+    <Group GroupActiveRule="EnableGroup" GroupName="Scene" GroupDesc="场景" AssetTags="Scene">
+      <Collector CollectPath="Assets/AssetRaw/Default/Scene" CollectGUID="3ea0c6b752a349b4a9de40f171dda725" CollectType="MainAssetCollector" AddressRule="AddressByFileName" PackRule="PackGroup" FilterRule="CollectAll" UserData="" AssetTags="" />
+    </Group>
+    <Group GroupActiveRule="EnableGroup" GroupName="Shader" GroupDesc="着色器" AssetTags="Shader">
+      <Collector CollectPath="Assets/AssetRaw/Default/Shader" CollectGUID="e98eec3a1de21674ca11503d7153010f" CollectType="StaticAssetCollector" AddressRule="AddressByFileName" PackRule="PackCollector" FilterRule="CollectShader" UserData="" AssetTags="" />
+      <Collector CollectPath="Assets/AssetRaw/Default/ShaderVariants" CollectGUID="3e44a4f502841554aa7c9bb2eff80b3a" CollectType="StaticAssetCollector" AddressRule="AddressByFileName" PackRule="PackCollector" FilterRule="CollectShaderVariants" UserData="" AssetTags="" />
+    </Group>
+    <Group GroupActiveRule="EnableGroup" GroupName="UI" GroupDesc="UI面板" AssetTags="UI">
+      <Collector CollectPath="Assets/AssetRaw/Default/UI/Atlas" CollectGUID="0369ae1f8f172af4798de1cde812416f" CollectType="MainAssetCollector" AddressRule="AddressByFileName" PackRule="PackCollector" FilterRule="CollectAll" UserData="" AssetTags="" />
+      <Collector CollectPath="Assets/AssetRaw/Default/UI/Texture" CollectGUID="5f1d76912b7e78c4584e6b3902976210" CollectType="StaticAssetCollector" AddressRule="AddressByFileName" PackRule="PackCollector" FilterRule="CollectAll" UserData="" AssetTags="" />
+      <Collector CollectPath="Assets/AssetRaw/Default/UI/Window" CollectGUID="00664f5244250674488584ade393ce75" CollectType="MainAssetCollector" AddressRule="AddressByFileName" PackRule="PackCollector" FilterRule="CollectAll" UserData="" AssetTags="" />
+    </Group>
+    <Group GroupActiveRule="EnableGroup" GroupName="Icon" GroupDesc="图标" AssetTags="">
+      <Collector CollectPath="Assets/AssetRaw/Default/Icon/Atlas" CollectGUID="f8102beda71563d4a98e86eb04d1eafc" CollectType="MainAssetCollector" AddressRule="AddressByFileName" PackRule="PackDirectory" FilterRule="CollectAll" UserData="" AssetTags="" />
+      <Collector CollectPath="Assets/AssetRaw/Default/Icon/Class" CollectGUID="62b96be7a3e4462449bcf1c8e9b7d959" CollectType="StaticAssetCollector" AddressRule="AddressByFileName" PackRule="PackDirectory" FilterRule="CollectAll" UserData="" AssetTags="" />
+      <Collector CollectPath="Assets/AssetRaw/Default/Icon/spritesheet.png" CollectGUID="c91cbd25d7d12f140adc738683482c4f" CollectType="MainAssetCollector" AddressRule="AddressByFileName" PackRule="PackDirectory" FilterRule="CollectAll" UserData="" AssetTags="" />
+    </Group>
+  </Package>
+  <Package PackageName="DLC1" PackageDesc="" AutoAddressable="false" SupportExtensionless="true" LocationToLower="false" IncludeAssetGUID="true" AutoCollectShaders="true" IgnoreRuleName="CustomNormalIgnoreRule" />
+  <Package PackageName="DLC2" PackageDesc="" AutoAddressable="false" SupportExtensionless="true" LocationToLower="false" IncludeAssetGUID="true" AutoCollectShaders="true" IgnoreRuleName="CustomNormalIgnoreRule" />
+</root>
