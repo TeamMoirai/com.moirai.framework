@@ -39,6 +39,11 @@ namespace Moirai.Atropos
         // 待初始化契约 → 服务（含多契约绑定；Initialize 时据此构建拓扑索引）
         private readonly Dictionary<Type, IService> _pendingContracts = new Dictionary<Type, IService>();
 
+        // 作用域订阅退订台账（EventBus.SubscribeScoped 登记）：kind → 退订动作列表（W7.7 实例级化）。
+        // 仅主线程读写：登记发生在订阅点、清空发生在容器关停（均主线程契约）；世界销毁只清理本世界登记。
+        private readonly Dictionary<EServiceScopeKind, List<Action>> _scopedUnsubscribers =
+            new Dictionary<EServiceScopeKind, List<Action>>(3);
+
         // UntrackPending 的批量摘键暂存（字典枚举期间不可改写自身）
         private readonly List<Type> _pendingContractScratch = new List<Type>();
 
@@ -855,6 +860,34 @@ namespace Moirai.Atropos
         #region 关闭 [SHUTDOWN]
 
         /// <summary>
+        /// 登记一枚作用域退订动作（<see cref="EventBus"/>.SubscribeScoped 的台账；世界销毁只清理本世界登记，W7.7 实例级化）。
+        /// </summary>
+        internal void RegisterScopedUnsubscriber(EServiceScopeKind kind, Action unsubscribe)
+        {
+            if (!_scopedUnsubscribers.TryGetValue(kind, out var list))
+            {
+                list = new List<Action>(4);
+                _scopedUnsubscribers.Add(kind, list);
+            }
+
+            list.Add(unsubscribe);
+        }
+
+        /// <summary>
+        /// 清空指定作用域的全部登记退订动作（幂等静默；容器关停钩子，不对业务暴露）。
+        /// </summary>
+        private void ClearScopedUnsubscribers(EServiceScopeKind kind)
+        {
+            if (!_scopedUnsubscribers.TryGetValue(kind, out var list)) return;
+
+            _scopedUnsubscribers.Remove(kind);
+            for (int i = list.Count - 1; i >= 0; i--)
+            {
+                list[i]();
+            }
+        }
+
+        /// <summary>
         /// 关闭指定作用域。服务按逆初始化序（依赖方先）关闭。
         /// </summary>
         /// <remarks>
@@ -871,7 +904,7 @@ namespace Moirai.Atropos
             }
 
             // 事件作用域台账最后清：关停体内的 OnShutdown 仍可发布事件，订阅清理在其之后
-            EventBus.ClearScope(kind);
+            ClearScopedUnsubscribers(kind);
         }
 
         /// <summary>
@@ -901,7 +934,7 @@ namespace Moirai.Atropos
             }
 
             // 事件作用域台账最后清（同 ShutdownScope）
-            EventBus.ClearScope(kind);
+            ClearScopedUnsubscribers(kind);
         }
 
         /// <summary>
@@ -916,7 +949,7 @@ namespace Moirai.Atropos
             {
                 _scopes[i]?.Dispose();
                 _scopes[i] = null;
-                EventBus.ClearScope((EServiceScopeKind)i);
+                ClearScopedUnsubscribers((EServiceScopeKind)i);
             }
 
             _bindingsByContract.Clear();
@@ -953,7 +986,7 @@ namespace Moirai.Atropos
                     _scopes[i] = null;
                 }
 
-                EventBus.ClearScope((EServiceScopeKind)i);
+                ClearScopedUnsubscribers((EServiceScopeKind)i);
             }
 
             _bindingsByContract.Clear();

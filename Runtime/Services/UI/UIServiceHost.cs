@@ -6,13 +6,15 @@ namespace Moirai.Atropos.UI.Core
     /// UI 服务懒加载宿主：首次取用时按 <see cref="UIServiceSettings"/> 装配并注册 <see cref="IUIService"/> 契约。
     /// </summary>
     /// <remarks>
-    /// 刻意声明为非 static 宿主：内置服务预热清单只收 static 接口契约宿主，UI 因此保持"首次取用才装配"的懒加载语义。 <br />
+    /// 刻意声明为非 static 宿主（方案 W7.4.4）：内置服务预热清单只收 static 接口契约宿主，UI 因此保持"首次取用才装配"的懒加载语义， <br />
+    /// 不进组合根预热——项目侧组合根经 <c>UIServiceBuilder</c> 注册的实例由懒链优先复用。 <br />
     /// 若测试、Mod 或宿主已提前注入服务（经 <see cref="Service"/> / <see cref="Internal_UseHandler"/> 或 GameServices 契约注册）， <br />
     /// 懒链直接复用既有实例，不再读取配置构建组合根。 <br />
+    /// 双契约：装配时除 <see cref="IUIService"/> 消费契约外，具体类型 <see cref="UIService"/> 作为兼容入口一并注册。 <br />
     /// <see cref="Handler"/> / <see cref="Internal_UseHandler"/> 等成员由 <c>ProviderHandlerHostGenerator</c> 生成。
     /// </remarks>
     [ProviderHandlerHost(typeof(IUIService))]
-    public static partial class UIServiceHost
+    public partial class UIServiceHost
     {
         /// <summary>当前 UI 服务：首次读取触发按配置懒装配；可直接换入测试或 Mod 提供的实现（经默认世界 App 绑定替换，W7.6 接缝语义）。</summary>
         public static IUIService Service

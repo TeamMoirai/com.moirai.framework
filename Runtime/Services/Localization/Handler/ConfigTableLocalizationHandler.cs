@@ -18,6 +18,10 @@ namespace Moirai.Atropos.Localization
     [ProviderDisplay(title: "配置表数据源", description: "默认：语言代码与文本字典读自 ConfigTableService 多语言表")]
     internal class ConfigTableLocalizationHandler : LocalizationServiceHandler
     {
+        /// <summary>配置表契约视图：经容器上下文解析兄弟服务（W7.5 依赖反转），未入图实例（编辑器预览）返回 null 走未就绪降级。</summary>
+        /// <remarks>降级语义与门面静态读一致：后端未注册时取数得空/null，由基类按「数据未就绪」保持重试；编辑器直读入口（ForEditor）不经此属性。</remarks>
+        private IConfigTableService ConfigTables => Context?.GetService<IConfigTableService>();
+
         /// <summary>
         /// 自报本数据源的语言：把配置表的自报序列原样交出来，非播放态也读得到。
         /// </summary>
@@ -29,24 +33,27 @@ namespace Moirai.Atropos.Localization
 #if UNITY_EDITOR
             if (!UnityEngine.Application.isPlaying) return ConfigTableService.GetLocalizationLanguageCodesForEditor();
 #endif
-            return ConfigTableService.GetLocalizationLanguageCodes();
+            return ConfigTables?.GetLocalizationLanguageCodes() ?? Array.Empty<string>();
         }
 
         /// <summary>是否走按语言列模式，完全由配置表处理器的自报决定。</summary>
         /// <remarks>本类不额外设门槛，避免出现「表已按语言分份、服务却整批常驻」的半启用状态。</remarks>
-        protected override bool SupportsPerLanguageLoad => ConfigTableService.SupportsPerLanguageLocalizationLoad;
+        protected override bool SupportsPerLanguageLoad => ConfigTables?.SupportsPerLanguageLocalizationLoad ?? false;
 
         /// <summary>
         /// 语言头即表自报的语言序列，列序与整批模式的列序同源（都出自 <see cref="ConfigTableService.GetLocalizationLanguageCodes"/>）。
         /// </summary>
         protected override IReadOnlyList<Language> LoadLanguageHeader()
-            => LocalizationService.ResolveLanguages(ConfigTableService.GetLocalizationLanguageCodes());
+        {
+            var tables = ConfigTables;
+            return LocalizationService.ResolveLanguages(tables?.GetLocalizationLanguageCodes() ?? Array.Empty<string>());
+        }
 
         /// <summary>
         /// 按语言取一列。返回 <c>null</c> 时基类按「未就绪」处理并保持重试。
         /// </summary>
         protected override Dictionary<string, string> LoadLanguageColumn(Language language)
-            => language == null ? null : ConfigTableService.GetLocalizedStringsByLanguage(language.Code);
+            => language == null ? null : ConfigTables?.GetLocalizedStringsByLanguage(language.Code);
 
         /// <summary>
         /// 从配置表加载一批词条：语言由表自报，列序即自报顺序。
@@ -54,8 +61,9 @@ namespace Moirai.Atropos.Localization
         /// <remarks>语言经外观共享的 <c>ResolveLanguages</c> 解析，与编辑器预览走同一条语言解析路径。</remarks>
         internal override LocalizationTextBatch LoadLocalizedTextBatch()
         {
-            var strings = ConfigTableService.GetAllLocalizedStrings();
-            var languages = LocalizationService.ResolveLanguages(ConfigTableService.GetLocalizationLanguageCodes());
+            var tables = ConfigTables;
+            var strings = tables?.GetAllLocalizedStrings();
+            var languages = LocalizationService.ResolveLanguages(tables?.GetLocalizationLanguageCodes() ?? Array.Empty<string>());
             return new LocalizationTextBatch(languages, strings, "config-table");
         }
 

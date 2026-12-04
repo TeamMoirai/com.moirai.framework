@@ -289,8 +289,8 @@ namespace Moirai.Atropos.Audio
                     AudioAgentHostPool.Warmup(InstanceRoot, AudioServiceSettings.AudioHostWarmupCount);
                 }
 
-                // 加载音频设置：初始化当帧写 AudioMixer 不生效，排到下一帧再应用
-                _timer.WaitFrame(1, AudioService.LoadSettings);
+                // 加载音频设置：初始化当帧写 AudioMixer 不生效，排到下一帧再应用；回调闭包本实例，不经自身门面静态转发（W7.5）
+                _timer.WaitFrame(1, ApplySettingsDeferred);
 
                 _debugger.RegisterDebuggerWindow("Profiler/Audio", new AudioServiceDebuggerWindow());
 
@@ -301,6 +301,22 @@ namespace Moirai.Atropos.Audio
             SceneManager.sceneLoaded += OnSceneLoaded;
         }
 
+        /// <summary>
+        /// 延迟应用音频设置（下一帧回调）：与门面静态 LoadSettings 同一取数路径，但闭包本实例，不绕自身门面静态转发。
+        /// </summary>
+        /// <remarks>初始化当帧写 AudioMixer 不生效，须排到下一帧再应用；经 <see cref="ITimerService"/> 的帧回调驱动（上下文解析的兄弟服务）。</remarks>
+        private void ApplySettingsDeferred()
+        {
+            LoadMasterSettings();
+
+            var categories = AudioCategories;
+            if (categories == null) return;
+
+            foreach (var category in categories)
+            {
+                category?.LoadSettings();
+            }
+        }
         /// <summary>
         /// 关闭音频处理器。由容器在关闭期驱动（注销/世界收口），或生成 setter 换后端时经条件注销触发。
         /// </summary>
