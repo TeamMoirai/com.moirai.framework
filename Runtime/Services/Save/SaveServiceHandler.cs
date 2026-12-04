@@ -20,7 +20,7 @@ namespace Moirai.Atropos.Save
     /// </remarks>
     [Serializable]
     [ServiceDependency(typeof(IDebuggerService))]
-    public abstract partial class SaveServiceHandler : ServiceBase, ISaveService, ISaveServiceBackend
+    public abstract partial class SaveServiceHandler : ServiceBase, ISaveService, ISaveServiceBackend, IAsyncShutdownService
     {
         /// <summary>存档数据根目录名（persistentDataPath 下）。源自 <see cref="SaveServiceDefaults"/>（中立宿主）。</summary>
         public const string DATA_FOLDER_NAME = SaveServiceDefaults.DATA_FOLDER_NAME;
@@ -30,6 +30,9 @@ namespace Moirai.Atropos.Save
 
         /// <summary>便捷单对象 API（Save/Load/TryLoad）映射的保留数据块。源自 <see cref="SaveServiceDefaults"/>（中立宿主）。</summary>
         public const string MAIN_BLOCK_KEY = SaveServiceDefaults.MAIN_BLOCK_KEY;
+
+        /// <summary>在途排空预算（方案 W4.6 初值：单个服务 2 秒，后续可由 GameAppSettings 配置）。</summary>
+        internal static readonly TimeSpan DRAIN_BUDGET = TimeSpan.FromSeconds(2);
 
         /// <summary>保留块键：槽位元数据块（JSON 后端）。源自 <see cref="SaveServiceDefaults"/>（中立宿主）。</summary>
         internal const string META_BLOCK_KEY = SaveServiceDefaults.META_BLOCK_KEY;
@@ -57,6 +60,15 @@ namespace Moirai.Atropos.Save
 
         [Tooltip("迁移回写：加载触发版本迁移成功后将迁移结果惰性回写存档（默认开）。关闭时迁移仅作用于当次加载的内存数据，同文件同会话不重复迁移（经会话级缓存），但存档文件保持旧版本。")]
         [SerializeField] private bool m_MigrationWriteBack = true;
+
+        /// <summary>异步关闭协作者：服务级取消令牌与在途跟踪的事实源（W4.1）。</summary>
+        private readonly AsyncShutdownCoordinator _shutdownCoordinator = new AsyncShutdownCoordinator();
+
+        /// <summary>排空预算覆盖接缝（仅供测试注入；非 null 时优先于 <see cref="DRAIN_BUDGET"/>）。</summary>
+        internal static TimeSpan? s_DrainBudgetForTests;
+
+        /// <summary>关闭协作者（partial 管线入口登记在途用；测试接缝由此取令牌）。</summary>
+        internal AsyncShutdownCoordinator ShutdownCoordinatorForTests => _shutdownCoordinator;
 
         /// <summary>存储后端（未配置时回退共享文件后端）。</summary>
         /// <remarks>
@@ -112,6 +124,31 @@ namespace Moirai.Atropos.Save
         /// </summary>
         /// <inheritdoc />
         public override int Priority => ServicePriorityOrder.MID_TIER;
+
+        /// <summary>
+        /// 异步关闭：先停止接收新块操作并取消服务令牌，再按预算排空在途；超时记 Fatal 后放行同步兜底（W4.1）。
+        /// </summary>
+        /// <remarks>
+        /// 完成后同步 <see cref="OnShutdown"/> 只负责清槽与调试面板收尾。幂等：重复调用直接返回。 <br />
+        /// 预算初值 2 秒（<see cref="DRAIN_BUDGET"/>，方案 W4.6）；测试可经 <see cref="s_DrainBudgetForTests"/> 覆写。
+        /// </remarks>
+        public async UniTask OnShutdownAsync()
+        {
+            if (_shutdownCoordinator.IsShutdownRequested)
+            {
+                return;
+            }
+
+            _shutdownCoordinator.RequestShutdown();
+            bool drained = await _shutdownCoordinator.WaitDrainAsync(s_DrainBudgetForTests ?? DRAIN_BUDGET);
+            if (!drained)
+            {
+                LogUtility.Fatal("[SaveService] Async shutdown drain budget exceeded ({0}s); pending operations are" +
+                                 " cancelled via the service token and sync cleanup proceeds. There is a chance of losing" +
+                                 " the last write that has not yet hit the disk.",
+                    (s_DrainBudgetForTests ?? DRAIN_BUDGET).TotalSeconds);
+            }
+        }
 
         /// <summary>
         /// 关闭存档处理器。由容器在关闭期驱动（注销/世界收口）：容器编排收尾随行。

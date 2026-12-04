@@ -33,27 +33,34 @@ namespace Moirai.Atropos.Save
         /// <returns>写入完成的异步任务；失败抛出 <see cref="GameException"/>（含路径上下文）。</returns>
         public UniTask SaveBlockAsync<T>(T data, string fileName, string key, string folderName = DEFAULT_FOLDER_NAME, ushort backend = SaveBackendIds.JSON, int dataVersion = 1, CancellationToken cancellationToken = default)
         {
+            // 入口刻意保持非 async：参数校验与关闭拒绝同步抛（fail-fast）——UniTask async 方法的同步段
+            // 异步会被 builder 吃进任务而不传播（与标准 Task 不同），async 化会破坏原契约。
             ValidateBlockData(data);
             ValidateBlockKey(key);
+            AsyncShutdownCoordinator.InFlightScope inFlight = _shutdownCoordinator.BeginOperation("SaveBlock");
             SavePaths paths = ResolveSavePaths(fileName, folderName);
-            GateScope scope = GateScope.EnterFile(paths);
-            return SaveBlockWithGateAsync(paths, key, data, backend, dataVersion, scope, cancellationToken);
+            CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken, _shutdownCoordinator.Token);
+            GateScope gate = GateScope.EnterFile(paths);
+            return SaveBlockWithGateAsync(paths, key, data, backend, dataVersion, gate, inFlight, linked);
         }
 
         /// <summary>
-        /// 持串行门执行块写入（先排队后进线程池；取消发生在排队期时不持门）。
+        /// 持串行门执行块写入（先排队后进线程池；取消发生在排队期时不持门；退出时释放在途登记与链接令牌源）。
         /// </summary>
-        private async UniTask SaveBlockWithGateAsync<T>(SavePaths paths, string key, T data, ushort backend, int dataVersion, GateScope scope, CancellationToken cancellationToken)
+        private async UniTask SaveBlockWithGateAsync<T>(SavePaths paths, string key, T data, ushort backend, int dataVersion, GateScope gate, AsyncShutdownCoordinator.InFlightScope inFlight, CancellationTokenSource linked)
         {
             try
             {
-                await scope.WaitAsync(cancellationToken);
+                await gate.WaitAsync(linked.Token);
                 // configureAwait: false —— Leave 在线程池续延执行，避免主线程被同步 gate.Wait() 阻死时无法归还信号量
-                await UniTask.RunOnThreadPool(() => SaveBlockCore(paths, key, data, backend, dataVersion, cancellationToken), configureAwait: false, cancellationToken: cancellationToken);
+                await UniTask.RunOnThreadPool(() => SaveBlockCore(paths, key, data, backend, dataVersion, linked.Token), configureAwait: false, linked.Token);
             }
             finally
             {
-                scope.Leave();
+                gate.Leave();
+                inFlight.Dispose();
+                linked.Dispose();
             }
         }
 
@@ -72,24 +79,29 @@ namespace Moirai.Atropos.Save
         public UniTask<T> LoadBlockAsync<T>(string fileName, string key, string folderName = DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
             ValidateBlockKey(key);
+            AsyncShutdownCoordinator.InFlightScope inFlight = _shutdownCoordinator.BeginOperation("LoadBlock");
             SavePaths paths = ResolveSavePaths(fileName, folderName);
-            GateScope scope = GateScope.EnterFile(paths);
-            return LoadBlockWithGateAsync<T>(paths, key, scope, cancellationToken);
+            CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken, _shutdownCoordinator.Token);
+            GateScope gate = GateScope.EnterFile(paths);
+            return LoadBlockWithGateAsync<T>(paths, key, gate, inFlight, linked);
         }
 
         /// <summary>
-        /// 持串行门执行块读取（与写路径互斥：不读到读-改-写进行中的旧档）。
+        /// 持串行门执行块读取（与写路径互斥：不读到读-改-写进行中的旧档；退出时释放在途登记与链接令牌源）。
         /// </summary>
-        private async UniTask<T> LoadBlockWithGateAsync<T>(SavePaths paths, string key, GateScope scope, CancellationToken cancellationToken)
+        private async UniTask<T> LoadBlockWithGateAsync<T>(SavePaths paths, string key, GateScope gate, AsyncShutdownCoordinator.InFlightScope inFlight, CancellationTokenSource linked)
         {
             try
             {
-                await scope.WaitAsync(cancellationToken);
-                return await UniTask.RunOnThreadPool(() => LoadBlockCore<T>(paths, key), configureAwait: false, cancellationToken: cancellationToken);
+                await gate.WaitAsync(linked.Token);
+                return await UniTask.RunOnThreadPool(() => LoadBlockCore<T>(paths, key), configureAwait: false, linked.Token);
             }
             finally
             {
-                scope.Leave();
+                gate.Leave();
+                inFlight.Dispose();
+                linked.Dispose();
             }
         }
 
@@ -105,28 +117,33 @@ namespace Moirai.Atropos.Save
         public UniTask<SaveResult<T>> TryLoadBlockAsync<T>(string fileName, string key, string folderName = DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
             ValidateBlockKey(key);
+            AsyncShutdownCoordinator.InFlightScope inFlight = _shutdownCoordinator.BeginOperation("TryLoadBlock");
             SavePaths paths = ResolveSavePaths(fileName, folderName);
-            GateScope scope = GateScope.EnterFile(paths);
-            return TryLoadBlockWithGateAsync<T>(paths, key, scope, cancellationToken);
+            CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(
+                cancellationToken, _shutdownCoordinator.Token);
+            GateScope gate = GateScope.EnterFile(paths);
+            return TryLoadBlockWithGateAsync<T>(paths, key, gate, inFlight, linked);
         }
 
         /// <summary>
-        /// 持串行门执行块读取（错误判别版）。
+        /// 持串行门执行块读取（错误判别版；退出时释放在途登记与链接令牌源）。
         /// </summary>
-        private async UniTask<SaveResult<T>> TryLoadBlockWithGateAsync<T>(SavePaths paths, string key, GateScope scope, CancellationToken cancellationToken)
+        private async UniTask<SaveResult<T>> TryLoadBlockWithGateAsync<T>(SavePaths paths, string key, GateScope gate, AsyncShutdownCoordinator.InFlightScope inFlight, CancellationTokenSource linked)
         {
             try
             {
-                await scope.WaitAsync(cancellationToken);
+                await gate.WaitAsync(linked.Token);
                 return await UniTask.RunOnThreadPool(() =>
                 {
                     SaveError error = TryLoadBlockCore<T>(paths, key, out T data);
                     return error == SaveError.None ? SaveResult<T>.Success(data) : SaveResult<T>.Failure(error);
-                }, configureAwait: false, cancellationToken: cancellationToken);
+                }, configureAwait: false, linked.Token);
             }
             finally
             {
-                scope.Leave();
+                gate.Leave();
+                inFlight.Dispose();
+                linked.Dispose();
             }
         }
 
