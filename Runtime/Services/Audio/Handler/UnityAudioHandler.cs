@@ -56,6 +56,8 @@ namespace Moirai.Atropos.Audio
         [NonSerialized] private Transform _instanceRoot;
         // 是否由本后端把 AudioListener 挂起：关停时必须解冻，否则带着后台状态退出会留下全局静音
         [NonSerialized] private bool _pausedByFramework;
+        // 前后台切换订阅句柄（OnInit 建立、OnShutdown 摘除；原门面静态债务迁入本后端实例）
+        [NonSerialized] private GameApp.Subscription _pauseSubscription;
         /// <inheritdoc />
         public Transform InstanceRoot { get => _instanceRoot; set => _instanceRoot = value; }
 
@@ -295,7 +297,7 @@ namespace Moirai.Atropos.Audio
                 _debugger.RegisterDebuggerWindow("Profiler/Audio", new AudioServiceDebuggerWindow());
 
                 // 移动端只有 OnApplicationPause 可靠（Focus 在桌面切窗时也会触发，不应据此静音）
-                AudioService.AttachPauseSubscription();
+                AttachPauseSubscription();
             }
 
             SceneManager.sceneLoaded += OnSceneLoaded;
@@ -367,7 +369,7 @@ namespace Moirai.Atropos.Audio
             if (Context != null)
             {
                 _debugger?.UnregisterDebuggerWindow("Profiler/Audio");
-                AudioService.DetachPauseSubscription();
+                DetachPauseSubscription();
                 AudioMixService.Shutdown();
                 AudioFault.Reset();
                 AudioWarnOnce.Reset();
@@ -441,6 +443,33 @@ namespace Moirai.Atropos.Audio
 
             AudioListener.pause = paused;
             _pausedByFramework = paused;
+        }
+
+        /// <summary>
+        /// 建立前后台切换订阅（OnInit 建立、OnShutdown 摘除，生命周期跟随本后端实例）。
+        /// </summary>
+        /// <remarks>移动端只有 OnApplicationPause 可靠（Focus 在桌面切窗时也会触发，不应据此静音）。</remarks>
+        private void AttachPauseSubscription()
+            => _pauseSubscription ??= GameApp.AddOnApplicationPauseListener(HandleApplicationPause);
+
+        /// <summary>摘除前后台切换订阅（<see cref="GameApp.Subscription.Dispose"/> 幂等）。</summary>
+        private void DetachPauseSubscription()
+        {
+            _pauseSubscription?.Dispose();
+            _pauseSubscription = null;
+        }
+
+        /// <summary>前后台切换回调：转发给本后端，异常隔离进 <see cref="AudioFault"/>，不打断事件源。</summary>
+        private void HandleApplicationPause(bool paused)
+        {
+            try
+            {
+                OnApplicationPaused(paused);
+            }
+            catch (Exception e)
+            {
+                AudioFault.Report($"{nameof(HandleApplicationPause)}", e);
+            }
         }
 
         /// <summary>

@@ -92,7 +92,6 @@ namespace Service.Kernel
         /// </summary>
         private static readonly Dictionary<string, HashSet<string>> s_LegacyFacadeStaticFields = new Dictionary<string, HashSet<string>>
         {
-            { "AudioService.cs", new HashSet<string> { "s_PauseSubscription" } },
             { "LocalizationService.cs", new HashSet<string> { "s_BakedConfig", "s_BakedConfigResolved", "s_PendingLocalizers" } },
             { "LocalizationService.Helper.cs", new HashSet<string> { "s_HasLoggedWarning" } },
             { "LocalizationService.Preview.cs", new HashSet<string> { "s_PreviewStore", "s_PreviewLanguageSetting", "s_PreviewFailed", "s_IsInvalidating" } },
