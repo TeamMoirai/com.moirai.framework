@@ -21,6 +21,9 @@ namespace Moirai.Atropos.Save
         /// <summary>版本链步数防御上限（注册校验已保证 To &gt; From 严格递增，此为防环兜底）。</summary>
         internal const int MaxChainSteps = 1024;
 
+        /// <summary>迁移遥测事件的域标识（W9.1：迁移是域级事件，非单契约）。</summary>
+        private const string MigrationDomain = "SaveService.Migration";
+
         /// <summary>迁移器注册表（写入持锁；读取经 <see cref="SnapshotMigrators"/> 数组快照）。</summary>
         private static readonly List<ISaveMigrator> s_Migrators = new List<ISaveMigrator>();
         private static readonly object s_RegistryLock = new object();
@@ -283,6 +286,8 @@ namespace Moirai.Atropos.Save
                 if (++steps > MaxChainSteps)
                 {
                     LogUtility.Error("[SaveService] Save migration chain exceeds the step cap ({0}), path: {1}.", MaxChainSteps, paths.SaveFilePath);
+                    GameServices.ReportTelemetry(new TelemetryEvent(
+                        ETelemetryEventKind.SaveMigrationResult, MigrationDomain, (int)SaveError.MigrationFailed, DateTime.UtcNow.Ticks));
                     return SaveError.MigrationFailed;
                 }
 
@@ -290,6 +295,8 @@ namespace Moirai.Atropos.Save
                 if (stepError != SaveError.None)
                 {
                     LogUtility.Error("[SaveService] Save migration chain broken, path: {0}, from version: {1}, error: {2}.", paths.SaveFilePath, stepVersion, stepError);
+                    GameServices.ReportTelemetry(new TelemetryEvent(
+                        ETelemetryEventKind.SaveMigrationResult, MigrationDomain, (int)stepError, DateTime.UtcNow.Ticks));
                     return stepError;
                 }
 
@@ -303,6 +310,8 @@ namespace Moirai.Atropos.Save
                     if (runError != SaveError.None)
                     {
                         LogUtility.Error("[SaveService] Save migrator '{0}' failed, path: {1}, detail: {2}.", migrator.GetType().FullName, paths.SaveFilePath, context.ErrorDetail);
+                        GameServices.ReportTelemetry(new TelemetryEvent(
+                            ETelemetryEventKind.SaveMigrationResult, MigrationDomain, (int)runError, DateTime.UtcNow.Ticks));
                         return runError;
                     }
 
@@ -312,6 +321,10 @@ namespace Moirai.Atropos.Save
 
                 stepVersion = nextVersion;
             }
+
+            // W9.1 必须上报事件：存档迁移结果（DetailCode = SaveError，0 = 成功；通道未注册时空操作）
+            GameServices.ReportTelemetry(new TelemetryEvent(
+                ETelemetryEventKind.SaveMigrationResult, MigrationDomain, 0, DateTime.UtcNow.Ticks));
 
             // 元数据块 upsert：版本推进 + 审计历史（回写/后续合并写由处理器决定）
             metadata ??= new SaveMetadata();
