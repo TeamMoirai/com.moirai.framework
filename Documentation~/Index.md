@@ -52,6 +52,7 @@
 | [Testing](Testing.md) | 测试规范：分层归属、用例规范、运行通道、覆盖率统计（只针对 Runtime 公共 API，非发布门禁）、发布出口准则 |
 | [PackageManager](PackageManager.md) | 分支作包源的插件包管理器：按目录稀疏检出装卸、外部依赖归属台账、依赖闭包规划 |
 | [CodeComments](CodeComments.md) | 文档注释规范：`summary` 一句话、`remarks` 放调用方不变量、叙述禁入、`example` 用法示例 |
+| [Threading](Threading.md) | 线程模型硬规则：门面与 Handler 公共 API 主线程限调用、后台线程经 `MainThreadDispatcher` 切回、后端回调亲和性（W9.3） |
 
 ---
 [« 返回主 README](../README.md)
