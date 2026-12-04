@@ -22,7 +22,7 @@ namespace Moirai.Atropos.UI.Runtime
     /// UI 服务组合根（命名空间 <c>Moirai.Atropos.UI.Runtime</c>），旧静态门面已删除。<br />
     /// 组合根只做装配：开窗/关窗主干在 <see cref="UIOpenCoordinator"/>/<see cref="UICloseCoordinator"/>，栈与模态在 <see cref="UIWindowLedger"/>。
     /// </remarks>
-    public sealed class UIService : ServiceBase, IUIService, IServiceTickable
+    public sealed class UIService : ServiceBase, IUIService, IServiceTickable, IAsyncShutdownService
     {
         /// <summary>共享窗口栈。</summary>
         private readonly UIWindowLedger _ledger = new UIWindowLedger();
@@ -65,6 +65,9 @@ namespace Moirai.Atropos.UI.Runtime
 
         /// <summary>服务关停取消源。</summary>
         private readonly CancellationTokenSource _shutdownCancellation = new CancellationTokenSource();
+
+        /// <summary>异步关闭阶段已启动（与同步关停门分离，避免异步阶段置位后同步兑底被跳过）。</summary>
+        private bool _asyncShutdownStarted;
 
         /// <summary>服务是否已关停。</summary>
         private bool _isShutdown;
@@ -306,6 +309,27 @@ namespace Moirai.Atropos.UI.Runtime
                 DebuggerService.RegisterDebuggerWindow(DebugWindowPath, new UIDebuggerWindow(this));
                 _debugWindowRegistered = true;
             }
+        }
+
+        /// <summary>
+        /// 异步关闭（方案 W4.2）：取消在途 UI 异步操作并给已取消续体一个主线程窗口收尾，再放行同步兑底。
+        /// </summary>
+        /// <remarks>
+        /// 取消 <c>_shutdownCancellation</c> 后，在途转场/异步加载的续体可能在后续帧才回到主线程；一帧 Yield 让它们先完成资源释放与退订， <br />
+        /// 随后的同步 <see cref="OnShutdown"/>（关窗、停后端）再接管。同步关停门 <c>_isShutdown</c> 不在此置位——异步阶段未完成时兑底必须照常执行。
+        /// </remarks>
+        public async UniTask OnShutdownAsync()
+        {
+            if (_isShutdown || _asyncShutdownStarted)
+            {
+                return;
+            }
+
+            _asyncShutdownStarted = true;
+            _shutdownCancellation.Cancel();
+
+            // 已取消续体的收尾窗口：仅让一帧，不等待动画完成（那由同步兑底的既有路径处理）
+            await UniTask.Yield();
         }
 
         /// <inheritdoc />
