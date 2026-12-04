@@ -90,6 +90,7 @@ namespace Moirai.Atropos.HybridCLR
         [MenuItem("HybridCLR/Build/BuildAssets And CopyTo AssemblyTextAssetPath")]
         public static void BuildAndCopyDlls()
         {
+            Moirai.Atropos.Editor.SerializationCompatibilityGate.Run();
             BuildTarget target = EditorUserBuildSettings.activeBuildTarget;
             CompileDllCommand.CompileDll(target);
             CopyAOTHotUpdateDlls(target);
@@ -97,6 +98,7 @@ namespace Moirai.Atropos.HybridCLR
 
         public static void BuildAndCopyDlls(BuildTarget target)
         {
+            Moirai.Atropos.Editor.SerializationCompatibilityGate.Run();
             CompileDllCommand.CompileDll(target);
             CopyAOTHotUpdateDlls(target);
         }

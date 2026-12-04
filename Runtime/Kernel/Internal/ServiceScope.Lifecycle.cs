@@ -202,7 +202,8 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 单个服务的异步关闭阶段：按预算等待 <c>OnShutdownAsync</c>；超时记 Fatal，其它异常记 Error，两者都不阻断后续同步兜底。
+        /// 单个服务的异步关闭阶段：按预算等待 <c>OnShutdownAsync</c>；超时记 Fatal，其它异常记 Error，两者都不阻断后续同步兜底。 <br />
+        /// 等待结束后统一冲刷主线程回调队列：在途操作排空时入队的回调先于同步 <c>OnShutdown</c> 派发，杜绝关闭后回调。
         /// </summary>
         private static async UniTask ShutdownAsyncPhaseAsync(IService service, ShutdownBudget budget,
             System.Diagnostics.Stopwatch stopwatch)
@@ -239,6 +240,11 @@ namespace Moirai.Atropos
             catch (Exception ex)
             {
                 LogUtility.Error("Service '{0}' OnShutdownAsync failed:\n{1}", service.GetType().FullName, ex);
+            }
+            finally
+            {
+                // 排空（或放弃等待）后冲刷：工作线程入队的主线程回调平时要等下一次帧泵，会落在同步收尾之后
+                MainThreadDispatcher.FlushPending();
             }
         }
 

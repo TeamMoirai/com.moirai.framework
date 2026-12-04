@@ -73,5 +73,35 @@ namespace Service.Serialization
                                           t.StartsWith("Tests.", System.StringComparison.Ordinal)),
                 "测试程序集中的桩类型不得进入生产基线（AOT 无需保留，改名也不该被守卫）");
         }
+
+        [Test]
+        public void CollectSaveBackends_IncludesBuiltInJsonSerializer()
+        {
+            var backends = SerializationManifestScanner.CollectSaveBackends();
+
+            var json = backends.FirstOrDefault(b => b.TypeName == "Moirai.Atropos.Save.JsonSaveSerializer");
+            Assert.IsNotNull(json, "内置 JSON 后端应经 [RegisterSerializer] 被采集");
+            Assert.AreEqual((int)Moirai.Atropos.Save.SaveBackendIds.JSON, json.BackendId, "内置后端 ID 应实例化读出");
+            Assert.IsFalse(backends.Any(b => b.TypeName.StartsWith("Service.", System.StringComparison.Ordinal)),
+                "测试程序集的 [RegisterSerializer] 桩不得进入清单");
+        }
+
+        [Test]
+        public void CollectSaveDataTypes_ExcludesTestAssemblyDeclarations()
+        {
+            var dataTypes = SerializationManifestScanner.CollectSaveDataTypes();
+
+            Assert.IsFalse(dataTypes.Any(d => d.TypeName.StartsWith("Service.", System.StringComparison.Ordinal)),
+                "测试程序集的 [SaveData] 声明不得进入清单");
+        }
+
+        [Test]
+        public void CollectSaveMigrators_ExcludesTestAssemblyStubs()
+        {
+            var migrators = SerializationManifestScanner.CollectSaveMigrators();
+
+            Assert.IsFalse(migrators.Any(m => m.TypeName.StartsWith("Service.", System.StringComparison.Ordinal)),
+                "测试程序集的迁移器桩不得进入清单");
+        }
     }
 }

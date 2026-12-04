@@ -59,16 +59,103 @@ namespace Moirai.Atropos.Save
         [SerializeField] private bool m_MigrationWriteBack = true;
 
         /// <summary>异步关闭协作者：服务级取消令牌与在途跟踪的事实源（W4.1）。</summary>
-        private readonly AsyncShutdownCoordinator _shutdownCoordinator = new AsyncShutdownCoordinator();
+        /// <remarks>随 <see cref="OnInit"/> 的复活轮换：已关闭实例重新装配时换新实例，滞留的旧在途操作只计入旧协作者。</remarks>
+        private AsyncShutdownCoordinator _shutdownCoordinator = new AsyncShutdownCoordinator();
 
         /// <summary>关闭协作者（partial 管线入口登记在途用；测试接缝由此取令牌）。</summary>
         internal AsyncShutdownCoordinator ShutdownCoordinatorForTests => _shutdownCoordinator;
 
-        /// <summary>存储后端（未配置时回退共享文件后端）。</summary>
+        #region 关闭协调 [ASYNC SHUTDOWN]
+
+        /// <summary>
+        /// 登记在途并链接服务令牌后执行异步管线——处理器全部异步入口的统一收口。
+        /// </summary>
+        /// <remarks>
+        /// 入口刻意保持非 async：关闭后的登记拒绝须同步抛出（fail-fast）——UniTask async 方法的同步段异常会被 builder 吃进任务而不传播。 <br />
+        /// <paramref name="operation"/> 在调用线程同步启动：路径解析等主线程专属前置必须写在它的同步段内。
+        /// </remarks>
+        /// <param name="operationName">操作名（拒绝异常的定位用）。</param>
+        /// <param name="cancellationToken">调用方取消令牌（与服务令牌链接后交给管线）。</param>
+        /// <param name="operation">异步管线（入参为链接后的令牌）。</param>
+        /// <returns>管线任务；退出时在途登记与链接令牌源一并释放。</returns>
+        private UniTask RunTrackedAsync(string operationName, CancellationToken cancellationToken, Func<CancellationToken, UniTask> operation)
+        {
+            AsyncShutdownCoordinator.InFlightScope inFlight = _shutdownCoordinator.BeginOperation(operationName);
+            return RunTrackedCoreAsync(_shutdownCoordinator.Token, inFlight, cancellationToken, operation);
+        }
+
+        /// <summary>带返回值的在途管线收口，语义同无返回值重载。</summary>
+        private UniTask<T> RunTrackedAsync<T>(string operationName, CancellationToken cancellationToken, Func<CancellationToken, UniTask<T>> operation)
+        {
+            AsyncShutdownCoordinator.InFlightScope inFlight = _shutdownCoordinator.BeginOperation(operationName);
+            return RunTrackedCoreAsync(_shutdownCoordinator.Token, inFlight, cancellationToken, operation);
+        }
+
+        /// <summary>在途管线的唯一退出路径：链接令牌随管线创建与弃置，在途登记在管线结束（完成/失败/取消）后释放。</summary>
+        private static async UniTask RunTrackedCoreAsync(CancellationToken serviceToken, AsyncShutdownCoordinator.InFlightScope inFlight,
+            CancellationToken cancellationToken, Func<CancellationToken, UniTask> operation)
+        {
+            CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, serviceToken);
+            try
+            {
+                await operation(linked.Token);
+            }
+            finally
+            {
+                inFlight.Dispose();
+                linked.Dispose();
+            }
+        }
+
+        /// <summary>带返回值的在途管线退出路径，语义同无返回值重载。</summary>
+        private static async UniTask<T> RunTrackedCoreAsync<T>(CancellationToken serviceToken, AsyncShutdownCoordinator.InFlightScope inFlight,
+            CancellationToken cancellationToken, Func<CancellationToken, UniTask<T>> operation)
+        {
+            CancellationTokenSource linked = CancellationTokenSource.CreateLinkedTokenSource(cancellationToken, serviceToken);
+            try
+            {
+                return await operation(linked.Token);
+            }
+            finally
+            {
+                inFlight.Dispose();
+                linked.Dispose();
+            }
+        }
+
+        /// <summary>
+        /// 切到线程池执行写路径的工作线程段：服务令牌已取消则不启动；执行后不复核令牌——过了提交点并完成的工作如实回报结果。
+        /// </summary>
+        /// <remarks>
+        /// 读路径仍走 <c>UniTask.RunOnThreadPool</c>（收尾复核令牌）：关闭中读回的数据不交给调用方。 <br />
+        /// 续体落在线程池，串行门的 <c>Leave</c> 不得假设主线程。
+        /// </remarks>
+        private static async UniTask RunWriteOnThreadPool(Action action, CancellationToken linkedToken)
+        {
+            await UniTask.SwitchToThreadPool();
+            linkedToken.ThrowIfCancellationRequested();
+            action();
+        }
+
+        /// <summary>带返回值的写路径线程池段，语义同无返回值重载。</summary>
+        private static async UniTask<T> RunWriteOnThreadPool<T>(Func<T> func, CancellationToken linkedToken)
+        {
+            await UniTask.SwitchToThreadPool();
+            linkedToken.ThrowIfCancellationRequested();
+            return func();
+        }
+
+        #endregion 关闭协调 [ASYNC SHUTDOWN]
+
+        /// <summary>存储后端（未配置时回退共享文件后端）；设值入口供测试与代码装配注入。</summary>
         /// <remarks>
         /// 严禁在核心管线惰性触达 <see cref="SaveServiceSettings"/>（<c>Resources.Load</c> 仅限主线程，工作线程触达即崩）。
         /// </remarks>
-        internal SaveStorageBackend StorageBackend => m_StorageBackend ?? FileSaveStorageBackend.s_Default;
+        internal SaveStorageBackend StorageBackend
+        {
+            get => m_StorageBackend ?? FileSaveStorageBackend.s_Default;
+            set => m_StorageBackend = value;
+        }
 
         #region 能力契约实现 [ISaveServiceBackend]
 
@@ -167,6 +254,12 @@ namespace Moirai.Atropos.Save
         /// </summary>
         protected override void OnInit()
         {
+            // 复活（已关闭实例重新装配）：换一份新的关闭协作者——旧实例的令牌已取消、登记已封口，滞留的旧在途操作只计入旧实例
+            if (_shutdownCoordinator.IsShutdownRequested)
+            {
+                _shutdownCoordinator = new AsyncShutdownCoordinator();
+            }
+
             if (Context != null)
             {
                 SaveService.OnHandlerInitialized(Context.GetRequiredService<IDebuggerService>());

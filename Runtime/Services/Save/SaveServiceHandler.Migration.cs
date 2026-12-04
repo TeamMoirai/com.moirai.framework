@@ -53,20 +53,20 @@ namespace Moirai.Atropos.Save
         /// <returns>迁移结果（错误码）。</returns>
         public UniTask<SaveError> MigrateSaveAsync(string fileName, string folderName = DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
-            SavePaths paths = ResolveSavePaths(fileName, folderName);
-            GateScope scope = GateScope.EnterFile(paths);
-            return MigrateSaveWithGateAsync(paths, scope, cancellationToken);
+            return RunTrackedAsync("MigrateSave", cancellationToken,
+                linked => MigrateSaveWithGateAsync(ResolveSavePaths(fileName, folderName), linked));
         }
 
         /// <summary>
         /// 持串行门执行显式迁移。
         /// </summary>
-        private async UniTask<SaveError> MigrateSaveWithGateAsync(SavePaths paths, GateScope scope, CancellationToken cancellationToken)
+        private async UniTask<SaveError> MigrateSaveWithGateAsync(SavePaths paths, CancellationToken linkedToken)
         {
+            GateScope scope = GateScope.EnterFile(paths);
             try
             {
-                await scope.WaitAsync(cancellationToken);
-                return await UniTask.RunOnThreadPool(() => MigrateSaveCore(paths, cancellationToken), configureAwait: false, cancellationToken: cancellationToken);
+                await scope.WaitAsync(linkedToken);
+                return await RunWriteOnThreadPool(() => MigrateSaveCore(paths, linkedToken), linkedToken);
             }
             finally
             {
@@ -231,7 +231,8 @@ namespace Moirai.Atropos.Save
         /// <returns>写入完成的异步任务。</returns>
         internal UniTask WriteScreenshotAsync(SavePaths paths, byte[] pngBytes, CancellationToken cancellationToken)
         {
-            return StorageBackend.WriteAtomicAsync(ResolveScreenshotPath(paths), pngBytes, cancellationToken);
+            string screenshotPath = ResolveScreenshotPath(paths);
+            return RunTrackedAsync("WriteScreenshot", cancellationToken, linked => StorageBackend.WriteAtomicAsync(screenshotPath, pngBytes, linked));
         }
 
         /// <summary>

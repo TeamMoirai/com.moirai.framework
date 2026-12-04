@@ -30,19 +30,19 @@ namespace Moirai.Atropos.Save
                 return UniTask.CompletedTask;
             }
 
-            GateScope scope = GateScope.EnterFile(paths);
-            return UpsertRawBlocksWithGateAsync(paths, additions, scope, cancellationToken);
+            return RunTrackedAsync("UpsertRawBlocks", cancellationToken, linked => UpsertRawBlocksWithGateAsync(paths, additions, linked));
         }
 
         /// <summary>
         /// 持串行门执行组件块合并写回。
         /// </summary>
-        private async UniTask UpsertRawBlocksWithGateAsync(SavePaths paths, List<SaveBlockEntry> additions, GateScope scope, CancellationToken cancellationToken)
+        private async UniTask UpsertRawBlocksWithGateAsync(SavePaths paths, List<SaveBlockEntry> additions, CancellationToken linkedToken)
         {
+            GateScope scope = GateScope.EnterFile(paths);
             try
             {
-                await scope.WaitAsync(cancellationToken);
-                await UniTask.RunOnThreadPool(() =>
+                await scope.WaitAsync(linkedToken);
+                await RunWriteOnThreadPool(() =>
                 {
                     // 坏块在写回时自然剔除（数据已不可读），健康块保留
                     SaveError readError = ReadContainerOrEmpty(paths, out List<SaveBlockEntry> existingBlocks, out List<SaveBlockError> blockErrors);
@@ -54,16 +54,16 @@ namespace Moirai.Atropos.Save
                     }
 
                     // 写入自愈：旧版本档先迁移到当前版本再合并组件块
-                    MigrateBlocksForWrite(paths, ref existingBlocks, blockErrors, cancellationToken);
+                    MigrateBlocksForWrite(paths, ref existingBlocks, blockErrors, linkedToken);
                     List<SaveBlockEntry> mergedBlocks = SaveBlockComposer.UpsertAll(existingBlocks, additions);
-                    WriteContainerFile(paths, mergedBlocks, cancellationToken);
+                    WriteContainerFile(paths, mergedBlocks, linkedToken);
                     for (int i = 0; i < additions.Count; i++)
                     {
                         SaveService.RaiseBlockSaved(paths.FileName, paths.FolderName, additions[i].Key, additions[i].Backend, additions[i].Bytes.Length);
                     }
 
                     SaveService.RaiseSlotChanged(SaveSlotChangedEvent.ESaveSlotChangeKind.Saved, paths.FileName, paths.FolderName);
-                }, configureAwait: false, cancellationToken: cancellationToken);
+                }, linkedToken);
             }
             finally
             {
@@ -79,8 +79,7 @@ namespace Moirai.Atropos.Save
         /// <returns>键 → 块载荷字典；缺档/损坏（已记录日志）返回空字典。</returns>
         internal UniTask<Dictionary<string, byte[]>> ReadRawBlocksAsync(SavePaths paths, CancellationToken cancellationToken)
         {
-            GateScope scope = GateScope.EnterFile(paths);
-            return ReadRawBlocksWithGateAsync(paths, scope, cancellationToken);
+            return RunTrackedAsync("ReadRawBlocks", cancellationToken, linked => ReadRawBlocksWithGateAsync(paths, linked));
         }
 
         /// <summary>
@@ -137,11 +136,12 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 持串行门执行组件块读取。
         /// </summary>
-        private async UniTask<Dictionary<string, byte[]>> ReadRawBlocksWithGateAsync(SavePaths paths, GateScope scope, CancellationToken cancellationToken)
+        private async UniTask<Dictionary<string, byte[]>> ReadRawBlocksWithGateAsync(SavePaths paths, CancellationToken linkedToken)
         {
+            GateScope scope = GateScope.EnterFile(paths);
             try
             {
-                await scope.WaitAsync(cancellationToken);
+                await scope.WaitAsync(linkedToken);
                 return await UniTask.RunOnThreadPool(() =>
                 {
                     // 组件恢复只取健康块——坏块对应组件保持现状（部分恢复），坏块明细记告警日志并逐块触发失败事件
@@ -152,7 +152,7 @@ namespace Moirai.Atropos.Save
                     }
 
                     // 迁移总线前置（组件块同样参与文件级版本链——迁移器可改名组件块键/重写 KVT 记录）
-                    SaveError migrationError = MigrateBlocksIfNeeded(paths, ref blocks, blockErrors, forceWriteBack: false, cancellationToken);
+                    SaveError migrationError = MigrateBlocksIfNeeded(paths, ref blocks, blockErrors, forceWriteBack: false, linkedToken);
                     if (migrationError != SaveError.None)
                     {
                         SaveService.RaiseLoadFailed(paths.FileName, paths.FolderName, null, SaveFailedEvent.ESaveFailureStage.Migrate, migrationError);
@@ -174,7 +174,7 @@ namespace Moirai.Atropos.Save
                     }
 
                     return result;
-                }, configureAwait: false, cancellationToken: cancellationToken);
+                }, configureAwait: false, cancellationToken: linkedToken);
             }
             finally
             {
@@ -196,19 +196,19 @@ namespace Moirai.Atropos.Save
                 return UniTask.CompletedTask;
             }
 
-            GateScope scope = GateScope.EnterFile(paths);
-            return DeleteRawBlocksWithGateAsync(paths, keys, scope, cancellationToken);
+            return RunTrackedAsync("DeleteRawBlocks", cancellationToken, linked => DeleteRawBlocksWithGateAsync(paths, keys, linked));
         }
 
         /// <summary>
         /// 持串行门执行组件块删除。
         /// </summary>
-        private async UniTask DeleteRawBlocksWithGateAsync(SavePaths paths, List<string> keys, GateScope scope, CancellationToken cancellationToken)
+        private async UniTask DeleteRawBlocksWithGateAsync(SavePaths paths, List<string> keys, CancellationToken linkedToken)
         {
+            GateScope scope = GateScope.EnterFile(paths);
             try
             {
-                await scope.WaitAsync(cancellationToken);
-                await UniTask.RunOnThreadPool(() =>
+                await scope.WaitAsync(linkedToken);
+                await RunWriteOnThreadPool(() =>
                 {
                     SaveError readError = ReadContainerOrEmpty(paths, out List<SaveBlockEntry> existingBlocks, out List<SaveBlockError> blockErrors);
                     if (readError != SaveError.None)
@@ -217,7 +217,7 @@ namespace Moirai.Atropos.Save
                     }
 
                     // 删除触发的整档重写同样先自愈迁移
-                    MigrateBlocksForWrite(paths, ref existingBlocks, blockErrors, cancellationToken);
+                    MigrateBlocksForWrite(paths, ref existingBlocks, blockErrors, linkedToken);
 
                     List<SaveBlockEntry> mergedBlocks = existingBlocks;
                     for (int i = 0; i < keys.Count; i++)
@@ -242,8 +242,8 @@ namespace Moirai.Atropos.Save
                         return;
                     }
 
-                    WriteContainerFile(paths, mergedBlocks, cancellationToken);
-                }, configureAwait: false, cancellationToken: cancellationToken);
+                    WriteContainerFile(paths, mergedBlocks, linkedToken);
+                }, linkedToken);
             }
             finally
             {
@@ -273,19 +273,20 @@ namespace Moirai.Atropos.Save
                 return UniTask.CompletedTask;
             }
 
-            GateScope scope = GateScope.EnterFile(paths);
-            return MergeRawBlocksWithGateAsync(paths, additions, removals, removalResolver, scope, cancellationToken);
+            return RunTrackedAsync("MergeRawBlocks", cancellationToken,
+                linked => MergeRawBlocksWithGateAsync(paths, additions, removals, removalResolver, linked));
         }
 
         /// <summary>
         /// 持串行门执行单趟合并写回（读档 → 迁移 → 双通道删除 → upsert → 写回；整档事件序列与分步管线语义对齐）。
         /// </summary>
-        private async UniTask MergeRawBlocksWithGateAsync(SavePaths paths, List<SaveBlockEntry> additions, List<string> removals, Func<Dictionary<string, byte[]>, List<string>> removalResolver, GateScope scope, CancellationToken cancellationToken)
+        private async UniTask MergeRawBlocksWithGateAsync(SavePaths paths, List<SaveBlockEntry> additions, List<string> removals, Func<Dictionary<string, byte[]>, List<string>> removalResolver, CancellationToken linkedToken)
         {
+            GateScope scope = GateScope.EnterFile(paths);
             try
             {
-                await scope.WaitAsync(cancellationToken);
-                await UniTask.RunOnThreadPool(() =>
+                await scope.WaitAsync(linkedToken);
+                await RunWriteOnThreadPool(() =>
                 {
                     // 坏块在写回时自然剔除（数据已不可读），健康块保留
                     SaveError readError = ReadContainerOrEmpty(paths, out List<SaveBlockEntry> existingBlocks, out List<SaveBlockError> blockErrors);
@@ -297,7 +298,7 @@ namespace Moirai.Atropos.Save
                     }
 
                     // 写入自愈：旧版本档先迁移到当前版本再合并
-                    MigrateBlocksForWrite(paths, ref existingBlocks, blockErrors, cancellationToken);
+                    MigrateBlocksForWrite(paths, ref existingBlocks, blockErrors, linkedToken);
 
                     List<SaveBlockEntry> mergedBlocks = existingBlocks;
                     List<string> resolvedRemovals = removalResolver?.Invoke(ToBlockDictionary(existingBlocks));
@@ -337,7 +338,7 @@ namespace Moirai.Atropos.Save
                         return;
                     }
 
-                    WriteContainerFile(paths, mergedBlocks, cancellationToken);
+                    WriteContainerFile(paths, mergedBlocks, linkedToken);
                     if (additions != null)
                     {
                         for (int i = 0; i < additions.Count; i++)
@@ -347,7 +348,7 @@ namespace Moirai.Atropos.Save
                     }
 
                     SaveService.RaiseSlotChanged(SaveSlotChangedEvent.ESaveSlotChangeKind.Saved, paths.FileName, paths.FolderName);
-                }, configureAwait: false, cancellationToken: cancellationToken);
+                }, linkedToken);
             }
             finally
             {
