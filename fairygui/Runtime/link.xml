@@ -1,0 +1,8 @@
+<linker>
+  <!--
+    FairyGUI 后端 Whole Program 裁剪保护：FairyGUIBackendHandler 经 [SerializeReference]
+    配置持有，运行期由框架按程序集扫描实例化。高 Managed Stripping 下若不保留，
+    该类型会被裁掉导致设置资产引用读成 null。
+  -->
+  <assembly fullname="Moirai.Atropos.UI.FairyGUI" preserve="all" />
+</linker>

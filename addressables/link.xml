@@ -1,0 +1,7 @@
+<linker>
+  <!--
+    Addressables 后端裁剪保护：AddressableHandler 经 [SerializeReference] 配置持有，
+    运行期按程序集扫描实例化。避免高 Managed Stripping 下后端类型被裁掉。
+  -->
+  <assembly fullname="Moirai.Plugin.Addressables" preserve="all" />
+</linker>
