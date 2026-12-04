@@ -16,8 +16,8 @@ namespace Service.Save
     /// </summary>
     /// <remarks>
     /// 三条判据：
-    /// ① 非家族后端（实现契约但不实现 ISaveServiceBackend 能力契约）调用门面能力 API 时 fail-fast 带迁移指引，
-    ///    不是 <see cref="InvalidCastException"/>——红在真实缺陷（强转）上；
+    /// ① 非家族后端（实现契约但不实现能力契约）调用门面能力 API 时按未就绪同款降级（W8.3 编译期化：不再 fail-fast 抛异常），
+    ///    且不得触发契约成员分发（BareSaveBackend 28 个成员全部 throw 桩，误分发即炸——护栏保持）；
     /// ② 家族后端（派生 SaveServiceHandler）同 API 正常往返——能力协商绿路回归护栏；
     /// ③ 读路径 peek 站点（实体/组件恢复）对能力缺失后端降级不抛，语义等价于未就绪降级。
     /// 判据经生成器发射的静态槽接缝 <c>SaveService.Internal_UseHandler</c> 注入，不触容器。
@@ -97,26 +97,15 @@ namespace Service.Save
         }
 
         [Test]
-        public void Facade_WhenBackendLacksCapability_FailsFastWithActionableMessage()
+        public void Facade_WhenBackendLacksCapability_DegradesWithWarningWithoutThrowing()
         {
             SaveService.Internal_UseHandler(new BareSaveBackend());
 
-            try
-            {
-                // 扩展 SaveBlock（SaveServiceHandler.Blocks.cs:146 的重载）不在契约——正是 v2 立论的裂缝符号
-                SaveService.SaveBlock(new SaveData { Gold = 1, PlayerName = "cap" }, "slot", SaveService.MAIN_BLOCK_KEY);
-                Assert.Fail("Expected GameException from capability negotiation, but no exception was thrown.");
-            }
-            catch (GameException exception)
-            {
-                // fail-fast 且消息含能力契约名与迁移指引——不是 InvalidCastException
-                StringAssert.Contains("ISaveServiceBackend", exception.Message);
-                StringAssert.Contains("SaveServiceHandler", exception.Message);
-            }
-            catch (InvalidCastException exception)
-            {
-                Assert.Fail($"Capability negotiation leaked InvalidCastException (cast not eliminated): {exception.Message}");
-            }
+            // W8.3 编译期化：SaveBlock（同步块写可选能力）缺失时按未就绪同款降级——会话级告警 + 跳过，不再抛 GameException； <br />
+            // BareSaveBackend 的契约成员全部 throw 桩：若门面误走契约分发（强转/直接调用），本行必炸——护栏保持
+            Assert.DoesNotThrow(() =>
+                SaveService.SaveBlock(new SaveData { Gold = 1, PlayerName = "cap" }, "slot", SaveService.MAIN_BLOCK_KEY),
+                "能力缺失必须按未就绪同款降级（W8.3：移除运行期 is 判断后抛异常的主路径）");
         }
 
         [Test]

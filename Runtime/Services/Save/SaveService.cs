@@ -61,23 +61,20 @@ namespace Moirai.Atropos.Save
 #endif
 
         /// <summary>
-        /// 门面能力协商（require 语义）：需要 <see cref="ISaveServiceBackend"/> 能力的 API 入口统一经此取用。
+        /// 门面可选能力协商（方案 W8.3 编译期化）：核心契约（<see cref="ISaveServiceBackend"/>）由接入方实现时编译期强制；
+        /// 可选能力（<see cref="ISaveBackendScreenshotCapability"/> / <see cref="ISaveBackendSyncBlockWriteCapability"/>）
+        /// 经本口运行期协商，缺失按未就绪同款降级（会话级告警 + 跳过），不再抛异常。
         /// </summary>
-        /// <remarks>
-        /// 门面需要的是能力（原始块读写/存储后端/写时查询），不是家族基座谱系——能力缺失 fail-fast 并给出迁移指引， <br />
-        /// 不再以 <see cref="InvalidCastException"/> 裸崩。内建路径：派生 <see cref="SaveServiceHandler"/>； <br />
-        /// 框架友元程序集可直接实现该 internal 契约接入自定义后端。
-        /// </remarks>
-        /// <param name="handler">已就绪的契约处理器。</param>
-        /// <param name="apiName">调用点 API 名（进入错误消息定位）。</param>
-        /// <returns>能力视图。</returns>
-        private static ISaveServiceBackend RequireBackend(ISaveService handler, string apiName)
+        /// <typeparam name="TCapability">能力契约类型（internal 接口）。</typeparam>
+        /// <param name="handler">契约处理器。</param>
+        /// <param name="capability">能力视图；协商失败为 null。</param>
+        /// <returns>能力可用返回 <c>true</c>。</returns>
+        internal static bool TryGetCapability<THandler, TCapability>(THandler handler, out TCapability capability)
+            where THandler : class
+            where TCapability : class
         {
-            return handler as ISaveServiceBackend
-                ?? throw new GameException(StringUtility.Format(
-                    "SaveService.{0}: 后端 '{1}' 未实现 ISaveServiceBackend 能力契约（门面内部能力：原始块读写/存储后端/写时查询）。" +
-                    "内建路径：派生 SaveServiceHandler；框架友元程序集可直接实现该 internal 契约。",
-                    apiName, handler?.GetType().FullName));
+            capability = handler as TCapability;
+            return capability != null;
         }
 
         /// <summary>
@@ -218,8 +215,14 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         public static void SaveBlock<T>(T data, string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME)
         {
-            RequireBackend(RequireHandler(), nameof(SaveBlock))
-                .SaveBlock(data, fileName, key, folderName, ResolveBackend<T>(), ResolveDataVersion<T>());
+            if (TryGetCapability(RequireHandler(), out ISaveBackendSyncBlockWriteCapability capability))
+            {
+                capability.SaveBlock(data, fileName, key, folderName, ResolveBackend<T>(), ResolveDataVersion<T>());
+                return;
+            }
+
+            // W8.3：同步块写为可选能力，缺失按未就绪同款降级（会话级告警 + 跳过），不再抛异常
+            WarnCapabilityMissingOnce(nameof(SaveBlock));
         }
 
         /// <summary>
@@ -402,7 +405,13 @@ namespace Moirai.Atropos.Save
         /// <returns>写入完成的异步任务。</returns>
         public static async UniTask SaveComponentsAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
-            ISaveServiceBackend backend = RequireBackend(RequireHandler(), nameof(SaveComponentsAsync));
+            if (!TryGetCapability(RequireHandler(), out ISaveServiceBackend backend))
+            {
+                // W8.3：核心能力缺失按未就绪同款降级（会话级告警 + 跳过），不再抛异常
+                WarnCapabilityMissingOnce(nameof(SaveComponentsAsync));
+                return;
+            }
+
             List<SaveBlockEntry> entries = CaptureComponentsToEntries(fileName, folderName);
             if (entries.Count == 0)
             {
@@ -583,9 +592,17 @@ namespace Moirai.Atropos.Save
         /// <param name="metadata">槽位元数据。</param>
         /// <param name="fileName">文件名（自动追加配置的扩展名）。</param>
         /// <param name="folderName">文件夹名称。</param>
-        public static void SaveMetadata(SaveMetadata metadata, string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
-            RequireBackend(RequireHandler(), nameof(SaveMetadata))
-                .SaveBlock(metadata, fileName, SaveServiceDefaults.META_BLOCK_KEY, folderName, SaveBackendIds.JSON, 1);
+        public static void SaveMetadata(SaveMetadata metadata, string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME)
+        {
+            if (TryGetCapability(RequireHandler(), out ISaveBackendSyncBlockWriteCapability capability))
+            {
+                capability.SaveBlock(metadata, fileName, SaveServiceDefaults.META_BLOCK_KEY, folderName, SaveBackendIds.JSON, 1);
+                return;
+            }
+
+            // W8.3：同步块写为可选能力，缺失按未就绪同款降级（会话级告警 + 跳过），不再抛异常
+            WarnCapabilityMissingOnce(nameof(SaveMetadata));
+        }
 
         /// <summary>
         /// 从存档文件读取槽位元数据（在调用线程执行，阻塞直至完成）。

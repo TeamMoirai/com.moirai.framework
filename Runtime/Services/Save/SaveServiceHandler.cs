@@ -20,7 +20,7 @@ namespace Moirai.Atropos.Save
     /// </remarks>
     [Serializable]
     [ServiceDependency(typeof(IDebuggerService))]
-    public abstract partial class SaveServiceHandler : ServiceBase, ISaveService, ISaveServiceBackend, IAsyncShutdownService
+    public abstract partial class SaveServiceHandler : ServiceBase, ISaveService, ISaveServiceBackend, ISaveBackendScreenshotCapability, ISaveBackendSyncBlockWriteCapability, IAsyncShutdownService
     {
         /// <summary>存档数据根目录名（persistentDataPath 下）。源自 <see cref="SaveServiceDefaults"/>（中立宿主）。</summary>
         public const string DATA_FOLDER_NAME = SaveServiceDefaults.DATA_FOLDER_NAME;
@@ -176,10 +176,10 @@ namespace Moirai.Atropos.Save
         bool ISaveServiceBackend.TryGetSaveWriteTimeUtc(SavePaths paths, out DateTime writeTimeUtc)
             => TryGetSaveWriteTimeUtc(paths, out writeTimeUtc);
 
-        UniTask ISaveServiceBackend.WriteScreenshotAsync(SavePaths paths, byte[] pngBytes, CancellationToken cancellationToken)
+        UniTask ISaveBackendScreenshotCapability.WriteScreenshotAsync(SavePaths paths, byte[] pngBytes, CancellationToken cancellationToken)
             => WriteScreenshotAsync(paths, pngBytes, cancellationToken);
 
-        void ISaveServiceBackend.SaveBlock<T>(T data, string fileName, string key, string folderName, ushort backend, int dataVersion)
+        void ISaveBackendSyncBlockWriteCapability.SaveBlock<T>(T data, string fileName, string key, string folderName, ushort backend, int dataVersion)
             => SaveBlock(data, fileName, key, folderName, backend, dataVersion);
 
         #endregion 能力契约实现 [ISaveServiceBackend]
