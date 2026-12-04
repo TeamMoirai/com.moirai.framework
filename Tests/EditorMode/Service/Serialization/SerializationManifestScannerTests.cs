@@ -27,5 +27,26 @@ namespace Service.Serialization
 
             CollectionAssert.AreEqual(types, types.Distinct().OrderBy(t => t, System.StringComparer.Ordinal));
         }
+
+        [Test]
+        public void CollectAssemblies_IncludesFrameworkAndExcludesTests()
+        {
+            var assemblies = SerializationManifestScanner.CollectRequiredAssemblies();
+
+            CollectionAssert.Contains(assemblies, "Moirai.Atropos",
+                "生产类型所在程序集应被采集");
+            Assert.IsFalse(assemblies.Any(a => a.IndexOf("Tests", System.StringComparison.Ordinal) >= 0),
+                "测试程序集不应进入 AOT 覆盖要求");
+        }
+
+        [Test]
+        public void CollectDeclaredTypes_ExcludesTestAssemblyTypes()
+        {
+            var types = SerializationManifestScanner.CollectDeclaredTypes();
+
+            Assert.IsFalse(types.Any(t => t.StartsWith("Service.", System.StringComparison.Ordinal) ||
+                                          t.StartsWith("Tests.", System.StringComparison.Ordinal)),
+                "测试程序集中的桩类型不得进入生产基线（AOT 无需保留，改名也不该被守卫）");
+        }
     }
 }

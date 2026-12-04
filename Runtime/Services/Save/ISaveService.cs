@@ -1,5 +1,3 @@
-using System;
-using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 
@@ -20,141 +18,140 @@ namespace Moirai.Atropos.Save
     public interface ISaveService
     {
         /// <summary>
-        /// <summary>
         /// 仅限主线程调用（在调用线程执行完整管线，阻塞直至完成）；同步备份适用于退出前落盘等低频场景。
         /// </summary>
         public void CreateBackup(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME);
-        /// <summary>
+
         /// <summary>
         /// 仅限主线程调用（在调用线程执行，阻塞直至完成）；删除整档目录，低频运维操作。
         /// </summary>
         public void DeleteAllSaveFiles();
-        /// <summary>
+
         /// <summary>
         /// IO 与删除在工作线程执行；取消令牌协作式生效。
         /// </summary>
         public UniTask DeleteAllSaveFilesAsync(CancellationToken cancellationToken = default);
-        /// <summary>
+
         /// <summary>
         /// 仅限主线程调用（在调用线程执行，阻塞直至完成）；删除最后一块时整档移除。
         /// </summary>
         public void DeleteBlock(string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME);
-        /// <summary>
+
         /// <summary>
         /// IO 在工作线程执行；取消令牌协作式生效。
         /// </summary>
         public UniTask DeleteBlockAsync(string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default);
-        /// <summary>
+
         /// <summary>
         /// 仅限主线程调用（在调用线程执行，阻塞直至完成；含删除退避重试）。
         /// </summary>
         public void DeleteSave(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME);
-        /// <summary>
+
         /// <summary>
         /// IO 与删除退避重试在工作线程执行；取消令牌协作式生效。
         /// </summary>
         public UniTask DeleteSaveAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default);
-        /// <summary>
+
         /// <summary>
         /// 仅限主线程调用（在调用线程执行，阻塞直至完成）。
         /// </summary>
         public void DeleteSaveFolder(string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME);
-        /// <summary>
+
         /// <summary>
         /// IO 在工作线程执行；取消令牌协作式生效。
         /// </summary>
         public UniTask DeleteSaveFolderAsync(string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default);
-        /// <summary>
+
         /// <summary>
         /// 仅限主线程调用（触达 persistentDataPath 与设置实例）。
         /// </summary>
         public string DetermineSavePath(string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME);
-        /// <summary>
+
         /// <summary>
         /// 仅限主线程调用（本地镜像探测，零 IO 阻塞；云远端存在性须经异步 API 族裁决）。
         /// </summary>
         public bool FileExists(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME);
-        /// <summary>
+
         /// <summary>
         /// 仅限主线程调用（在调用线程解析容器，阻塞直至完成）。
         /// </summary>
         public SaveBlockInfo[] GetBlockInfos(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME);
-        /// <summary>
+
         /// <summary>
         /// 仅限主线程调用（在调用线程枚举目录并排序，阻塞直至完成）；大数据量槽位枚举用 <see cref="GetSaveFilesAsync"/>。
         /// </summary>
         public SaveFileInfo[] GetSaveFiles(string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME);
-        /// <summary>
+
         /// <summary>
         /// 枚举与排序在工作线程执行；缺目录/处理器未就绪返回空数组。
         /// </summary>
         public UniTask<SaveFileInfo[]> GetSaveFilesAsync(string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default);
-        /// <summary>
+
         /// <summary>
         /// 仅限主线程调用（在调用线程执行迁移管线，阻塞直至完成）；迁移链长或档大时用 <see cref="MigrateSaveAsync"/>。
         /// </summary>
         public SaveError MigrateSave(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME);
-        /// <summary>
+
         /// <summary>
         /// 迁移管线在工作线程执行；取消令牌协作式生效。
         /// </summary>
         public UniTask<SaveError> MigrateSaveAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default);
-        /// <summary>
+
         /// <summary>
         /// 仅限主线程调用（在调用线程执行，阻塞直至完成）。
         /// </summary>
         public void RestoreBackup(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME);
-        /// <summary>
+
         /// <summary>
         /// 仅限主线程调用（在调用线程执行，阻塞直至完成）。
         /// </summary>
         public bool TryDeleteAllSaveFiles();
-        /// <summary>
+
         /// <summary>
         /// IO 在工作线程执行；取消令牌协作式生效。
         /// </summary>
         public UniTask<bool> TryDeleteAllSaveFilesAsync(CancellationToken cancellationToken = default);
-        /// <summary>
+
         /// <summary>
         /// 仅限主线程调用（在调用线程执行，阻塞直至完成；含删除退避重试）。
         /// </summary>
         public bool TryDeleteSave(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME);
-        /// <summary>
+
         /// <summary>
         /// IO 与删除退避重试在工作线程执行；取消令牌协作式生效。
         /// </summary>
         public UniTask<bool> TryDeleteSaveAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default);
-        /// <summary>
+
         /// <summary>
         /// 仅限主线程调用（在调用线程执行，阻塞直至完成）。
         /// </summary>
         public bool TryDeleteSaveFolder(string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME);
-        /// <summary>
+
         /// <summary>
         /// IO 在工作线程执行；取消令牌协作式生效。
         /// </summary>
         public UniTask<bool> TryDeleteSaveFolderAsync(string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default);
-        /// <summary>
+
         /// <summary>
         /// 序列化与 IO 在工作线程执行；同文件写路径串行排队；取消令牌协作式生效。
         /// </summary>
         public UniTask SaveBlockAsync<T>(T data, string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, ushort backend = SaveBackendIds.JSON, int dataVersion = 1, CancellationToken cancellationToken = default);
-        /// <summary>
+
         /// <summary>
         /// IO 与反序列化在工作线程执行；取消令牌协作式生效。
         /// </summary>
         public UniTask<T> LoadBlockAsync<T>(string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default);
-        /// <summary>
+
         /// <summary>
         /// IO 与反序列化在工作线程执行；取消令牌协作式生效。
         /// </summary>
         public UniTask<SaveResult<T>> TryLoadBlockAsync<T>(string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default);
-        /// <summary>
+
         /// <summary>
         /// 仅限主线程调用（在调用线程执行完整管线，阻塞直至完成）；块大或热路径用 <see cref="LoadBlockAsync"/>。
         /// </summary>
         public T LoadBlock<T>(string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME);
-        /// <summary>
+
         /// <summary>
         /// 仅限主线程调用（在调用线程执行完整管线，阻塞直至完成）；块大或热路径用 <see cref="TryLoadBlockAsync"/>。
         /// </summary>

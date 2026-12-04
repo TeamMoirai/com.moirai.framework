@@ -47,6 +47,65 @@ namespace Service.Serialization
         }
 
         [Test]
+        public void CollectDeclarations_GroupsAssembliesAcrossFiles()
+        {
+            string tempDir = System.IO.Path.Combine(System.IO.Path.GetTempPath(),
+                "moirai-linkxml-" + System.Guid.NewGuid().ToString("N"));
+            System.IO.Directory.CreateDirectory(tempDir);
+            try
+            {
+                string a = System.IO.Path.Combine(tempDir, "a", "link.xml");
+                string b = System.IO.Path.Combine(tempDir, "b", "link.xml");
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(a));
+                System.IO.Directory.CreateDirectory(System.IO.Path.GetDirectoryName(b));
+                System.IO.File.WriteAllText(a,
+                    "<linker><assembly fullname=\"Moirai.Atropos\" preserve=\"all\"/></linker>");
+                System.IO.File.WriteAllText(b,
+                    "<linker><assembly fullname=\"Moirai.Lachesis\" preserve=\"all\"/></linker>");
+
+                IReadOnlyList<LinkXmlCoverageParser.AssemblyCoverage> declarations =
+                    LinkXmlCoverageParser.CollectDeclarations(new[] { a, b });
+
+                Assert.AreEqual(2, declarations.Count);
+                bool hasAtropos = false;
+                bool hasLachesis = false;
+                foreach (LinkXmlCoverageParser.AssemblyCoverage d in declarations)
+                {
+                    hasAtropos |= d.AssemblyName == "Moirai.Atropos";
+                    hasLachesis |= d.AssemblyName == "Moirai.Lachesis";
+                }
+
+                Assert.IsTrue(hasAtropos, "应收集到 Moirai.Atropos 的声明");
+                Assert.IsTrue(hasLachesis, "应收集到 Moirai.Lachesis 的声明");
+            }
+            finally
+            {
+                if (System.IO.Directory.Exists(tempDir))
+                {
+                    System.IO.Directory.Delete(tempDir, true);
+                }
+            }
+        }
+
+        [Test]
+        public void ScanProjectLinkXml_FindsFrameworkCoverage()
+        {
+            IReadOnlyList<string> paths = LinkXmlCoverageParser.FindProjectLinkXmlPaths();
+
+            Assert.IsNotEmpty(paths, "工程内应存在 link.xml");
+            bool frameworkCovered = false;
+            foreach (string path in paths)
+            {
+                if (path.Replace('\\', '/').EndsWith("/com.moirai.framework/Runtime/link.xml"))
+                {
+                    frameworkCovered = true;
+                }
+            }
+
+            Assert.IsTrue(frameworkCovered, "应发现 framework 的 Runtime/link.xml");
+        }
+
+        [Test]
         public void FindUncovered_OnlyXmlFilesCount()
         {
             var declarations = new[]

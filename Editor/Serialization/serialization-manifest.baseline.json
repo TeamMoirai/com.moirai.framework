@@ -2,7 +2,6 @@
     "m_Version": 2,
     "m_GeneratedAt": "2026-12-04",
     "m_Types": [
-        "Kernel.GameSettings.RecordingSettingHandler",
         "Moirai.Atropos.Asset.AddressableHandler",
         "Moirai.Atropos.Asset.AssetServiceSettings",
         "Moirai.Atropos.Asset.YooAssetHandler",
@@ -46,27 +45,6 @@
         "Moirai.Atropos.UnityObjectHandler",
         "Moirai.Atropos.ZLoggerHandler",
         "Moirai.Atropos.ZStringHandler",
-        "Moirai.GameProto.Config.LubanHandler",
-        "Service.Audio.AudioBusFadeParityTests+ParityHandler",
-        "Service.Audio.AudioMiddlewareBackendFailurePlayModeTests+FailureHandler",
-        "Service.Audio.AudioMiddlewareBankRtpcTests+ContractHandler",
-        "Service.Audio.AudioMiddlewareEventMapTests+EventMapHandler",
-        "Service.Audio.AudioMiddlewareMixPlayModeTests+MixHandler",
-        "Service.Audio.AudioMiddlewarePitchTests+ContractHandler",
-        "Service.Audio.AudioServiceStressPlayModeTests+StressHandler",
-        "Service.Audio.AudioTrackPauseFlagTests+PauseFlagHandler",
-        "Service.Audio.AudioVolumeParityTests+ParityHandler",
-        "Service.Input.InputRebindPlayModeTests+InMemorySettingHandler",
-        "Service.Localization.L10nProbeHandler",
-        "Service.Localization.LocalizationWave2Tests+AsyncProbeHandler",
-        "Service.Localization.LocalizationWave2Tests+ConfigTableBridgeProbe",
-        "Service.Localization.LocalizationWave2Tests+PerLanguageProbeHandler",
-        "Service.Save.SaveFacadeCapabilityTests+BareSaveBackend",
-        "Service.Save.SaveSerializerRegistryTests+CustomBackendSerializer",
-        "Service.Save.SaveSerializerRegistryTests+LateBackendSerializer",
-        "Service.Save.SaveSerializerRegistryTests+StubSerializer",
-        "Service.Save.SaveSerializerSelfRegistrationTests+SelfRegisteredSerializer",
-        "Service.Save.SaveServiceSettingsDefaultSerializerTests+TestBackendSerializer",
-        "Tests.EditorMode.Service.Asset.AssetHandlerCapabilityTests+UnrelatedHandler"
+        "Moirai.GameProto.Config.LubanHandler"
     ]
 }

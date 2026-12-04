@@ -156,6 +156,28 @@ namespace Moirai.Atropos.Editor
     /// </summary>
     public sealed class SerializationBaselineBuildValidator : IPreprocessBuildWithReport
     {
+        /// <summary>AOT / 序列化基线的严格模式覆写变量（1 强制开严、0 强制关严）。</summary>
+        public const string STRICT_ENVIRONMENT_VARIABLE = "MOIRAI_SERIALIZATION_STRICT";
+
+        /// <summary>
+        /// 是否严格模式：环境变量优先，未设置时按构建档（非 Development 开严）。
+        /// </summary>
+        internal static bool IsStrict(BuildReport report)
+        {
+            string value = System.Environment.GetEnvironmentVariable(STRICT_ENVIRONMENT_VARIABLE);
+            if (!string.IsNullOrEmpty(value))
+            {
+                return value != "0";
+            }
+
+            if (report == null)
+            {
+                return true;
+            }
+
+            return (report.summary.options & BuildOptions.Development) == 0;
+        }
+
         /// <inheritdoc />
         public int callbackOrder => 101;
 
@@ -173,19 +195,56 @@ namespace Moirai.Atropos.Editor
                 return;
             }
 
+            var problems = new List<string>();
+
             IReadOnlyList<string> current = SerializationManifestScanner.CollectDeclaredTypes();
             IReadOnlyList<string> removed = SerializationBaselineGuard.FindUnprotectedRemovals(
                 baseline.Types, current, HasMovedFromMigration);
+            if (removed.Count > 0)
+            {
+                problems.Add("Baseline types removed without migration protection: " + string.Join(", ", removed));
+            }
 
-            if (removed.Count == 0)
+            IReadOnlyList<string> requiredAssemblies = SerializationManifestScanner.CollectRequiredAssemblies();
+            IReadOnlyList<string> linkXmlPaths = LinkXmlCoverageParser.FindProjectLinkXmlPaths();
+            IReadOnlyList<LinkXmlCoverageParser.AssemblyCoverage> declarations =
+                LinkXmlCoverageParser.CollectDeclarations(linkXmlPaths);
+            var covered = new HashSet<string>();
+            foreach (LinkXmlCoverageParser.AssemblyCoverage declaration in declarations)
+            {
+                covered.Add(declaration.AssemblyName);
+            }
+
+            var uncovered = new List<string>();
+            foreach (string assembly in requiredAssemblies)
+            {
+                if (!covered.Contains(assembly))
+                {
+                    uncovered.Add(assembly);
+                }
+            }
+
+            if (uncovered.Count > 0)
+            {
+                problems.Add("Assemblies with [SerializeReference] backends lack effective link.xml: " +
+                             string.Join(", ", uncovered));
+            }
+
+            if (problems.Count == 0)
             {
                 return;
             }
 
-            string detail = string.Join(", ", removed);
-            Debug.LogError("[SerializationBaseline] Baseline types removed without [MovedFrom]: " + detail);
-            throw new BuildFailedException(
-                "Serialization baseline types were removed without migration protection: " + detail);
+            string detail = string.Join(" | ", problems);
+            string message = "Serialization baseline / AOT coverage problem(s): " + detail;
+            if (!IsStrict(report))
+            {
+                Debug.LogWarning("[SerializationBaseline] " + message + " (dev build: warning only)");
+                return;
+            }
+
+            Debug.LogError("[SerializationBaseline] " + message);
+            throw new BuildFailedException(message);
         }
 
         /// <summary>

@@ -170,7 +170,8 @@ namespace Moirai.Atropos.Editor
                     {
                         if (candidate.IsAbstract || candidate.IsInterface ||
                             candidate.ContainsGenericParameters || string.IsNullOrEmpty(candidate.FullName) ||
-                            System.Attribute.IsDefined(candidate, typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute)))
+                            System.Attribute.IsDefined(candidate, typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute)) ||
+                            IsTestAssembly(candidate))
                         {
                             continue;
                         }
@@ -181,6 +182,83 @@ namespace Moirai.Atropos.Editor
             }
 
             return new System.Collections.Generic.List<string>(result);
+        }
+
+        /// <summary>
+        /// 采集序列化基线类型所属的生产程序集短名集合（AOT 覆盖门禁的输入）。
+        /// </summary>
+        /// <remarks>与 <see cref="CollectDeclaredTypes"/> 同源同判据，只是投影到程序集维度。</remarks>
+        public static IReadOnlyList<string> CollectRequiredAssemblies()
+        {
+            var assemblies = new System.Collections.Generic.SortedSet<string>(System.StringComparer.Ordinal);
+            var scannedFields = new System.Collections.Generic.HashSet<string>(System.StringComparer.Ordinal);
+
+            var allTypes = new System.Collections.Generic.HashSet<System.Type>();
+            foreach (System.Type t in UnityEditor.TypeCache.GetTypesWithAttribute<FrameworkSettingAttribute>())
+            {
+                allTypes.Add(t);
+            }
+
+            foreach (System.Type host in allTypes)
+            {
+                foreach (System.Reflection.FieldInfo field in host.GetFields(
+                    System.Reflection.BindingFlags.Instance |
+                    System.Reflection.BindingFlags.Public |
+                    System.Reflection.BindingFlags.NonPublic))
+                {
+                    if (!System.Attribute.IsDefined(field, typeof(SerializeReference)))
+                    {
+                        continue;
+                    }
+
+                    string fieldKey = host.FullName + "." + field.Name;
+                    if (!scannedFields.Add(fieldKey))
+                    {
+                        continue;
+                    }
+
+                    System.Type fieldType = field.FieldType;
+                    if (fieldType.IsArray)
+                    {
+                        fieldType = fieldType.GetElementType();
+                    }
+
+                    if (fieldType == null)
+                    {
+                        continue;
+                    }
+
+                    foreach (System.Type candidate in UnityEditor.TypeCache.GetTypesDerivedFrom(fieldType))
+                    {
+                        if (candidate.IsAbstract || candidate.IsInterface ||
+                            candidate.ContainsGenericParameters || string.IsNullOrEmpty(candidate.FullName) ||
+                            System.Attribute.IsDefined(candidate, typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute)) ||
+                            IsTestAssembly(candidate))
+                        {
+                            continue;
+                        }
+
+                        string assemblyName = candidate.Assembly.GetName().Name;
+                        if (!string.IsNullOrEmpty(assemblyName))
+                        {
+                            assemblies.Add(assemblyName);
+                        }
+                    }
+                }
+            }
+
+            return new System.Collections.Generic.List<string>(assemblies);
+        }
+
+        /// <summary>
+        /// 是否为测试程序集中的类型（测试桩只在 Editor 测试装配里存在，AOT 基线无需保留）。
+        /// </summary>
+        private static bool IsTestAssembly(System.Type type)
+        {
+            string assemblyName = type.Assembly.GetName().Name;
+            return !string.IsNullOrEmpty(assemblyName) &&
+                   (assemblyName.IndexOf(".Tests", System.StringComparison.Ordinal) >= 0 ||
+                    assemblyName.IndexOf("Tests.", System.StringComparison.Ordinal) >= 0);
         }
     }
 }

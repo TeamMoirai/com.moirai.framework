@@ -29,11 +29,6 @@ namespace Moirai.Atropos.Save
         [ProviderDropdown(typeof(ISaveSerializer), "Default Backend")]
         [SerializeReference] internal ISaveSerializer m_DefaultSerializer = new JsonSaveSerializer();
 
-        /// <summary>
-        /// 旧类型名字段：仅供编辑器一次性迁移到 <see cref="m_DefaultSerializer"/>，运行时不读取。迁移完成后删除。
-        /// </summary>
-        [SerializeField] internal string m_DefaultSerializerTypeName;
-
         /// <summary>默认序列化后端实例（直接取设置持有的引用，并确保该 ID 在 <see cref="SaveSerializerRegistry"/> 有主）。</summary>
         /// <remarks>
         /// 仅主线程触达：<see cref="FrameworkSettings{T}.Instance"/> 走 <c>Resources.Load</c>，工作线程调用即崩。 <br />
