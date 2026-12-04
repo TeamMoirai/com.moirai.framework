@@ -58,6 +58,53 @@ namespace Moirai.Atropos.Editor
 
             return removals;
         }
+
+        /// <summary>
+        /// 找出必需却为 null 的后端引用。
+        /// </summary>
+        /// <param name="findings">扫描到的 null 后端候选。</param>
+        /// <returns>应判为缺陷的引用集合。</returns>
+        public static IReadOnlyList<NullBackendFinding> FindNullBackends(IEnumerable<NullBackendFinding> findings)
+        {
+            if (findings == null)
+            {
+                throw new ArgumentNullException(nameof(findings));
+            }
+
+            var invalid = new List<NullBackendFinding>();
+            foreach (NullBackendFinding finding in findings)
+            {
+                if (finding != null && finding.IsRequired)
+                {
+                    invalid.Add(finding);
+                }
+            }
+
+            return invalid;
+        }
+    }
+
+    /// <summary>
+    /// 设置资产上的一处 null 后端引用（构造即表示字段读到了 null；<paramref name="isRequired"/> 决定是否判缺陷）。
+    /// </summary>
+    public sealed class NullBackendFinding
+    {
+        /// <summary>资产路径（相对工程根）。</summary>
+        public string AssetPath { get; }
+
+        /// <summary>字段路径（SerializedProperty.propertyPath）。</summary>
+        public string FieldPath { get; }
+
+        /// <summary>该后端是否为必需（可选后端允许为 null）。</summary>
+        public bool IsRequired { get; }
+
+        /// <summary>构造一处发现。</summary>
+        public NullBackendFinding(string assetPath, string fieldPath, bool isRequired)
+        {
+            AssetPath = assetPath;
+            FieldPath = fieldPath;
+            IsRequired = isRequired;
+        }
     }
 
     /// <summary>
