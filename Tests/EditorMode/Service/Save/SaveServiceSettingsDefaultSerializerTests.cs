@@ -3,26 +3,18 @@ using Moirai.Atropos;
 using Moirai.Atropos.Save;
 using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
-using static Moirai.Atropos.LogHandler;
 
 namespace Service.Save
 {
     /// <summary>
-    /// 默认序列化后端解析用例：配置名→实例→该 ID 在注册表里的主一一对上，含缓存、失败只报一次与空值回退。
+    /// 默认序列化后端用例：设置上直选的引用实例即读写主；引用为 null 时明确失败，不再按类型名解析或回退 JSON。
     /// </summary>
-    /// <remarks>
-    /// 配置字段走 <c>internal</c> 接缝读写，不用反射（本仓测试可见性口径）。 <br />
-    /// 日志判据走 <see cref="LogUtility.onMessageLogged"/>（Handler 无关），未处理日志由 <see cref="UtfLogExpect"/> 消除。 <br />
-    /// <see cref="TearDown"/> 还原配置名并注销测试 ID；解析缓存按配置名失效，故残留实例不会带给后续用例。
-    /// </remarks>
     public class SaveServiceSettingsDefaultSerializerTests
     {
         /// <summary>测试专用后端 ID（框架保留区之外）。</summary>
         private const ushort TestBackend = 1100;
 
-        /// <summary>
-        /// 测试专用序列化器：不带 <c>[Serializable]</c>，证明按类型名实例化不依赖引用序列化。
-        /// </summary>
+        /// <summary>测试专用序列化器（无 <c>[Serializable]</c>，不进 ProviderDropdown 候选）。</summary>
         private sealed class TestBackendSerializer : ISaveSerializer
         {
             public ushort BackendId => TestBackend;
@@ -38,85 +30,64 @@ namespace Service.Save
             }
         }
 
-        private string _previousTypeName;
-        private int _fatalCount;
+        private ISaveSerializer _previous;
 
         [SetUp]
         public void SetUp()
         {
-            _previousTypeName = SaveServiceSettings.Instance.m_DefaultSerializerTypeName;
-            _fatalCount = 0;
-            LogUtility.onMessageLogged += CaptureLog;
+            _previous = SaveServiceSettings.Instance.m_DefaultSerializer;
         }
 
         [TearDown]
         public void TearDown()
         {
-            LogUtility.onMessageLogged -= CaptureLog;
-            SaveServiceSettings.Instance.m_DefaultSerializerTypeName = _previousTypeName;
+            SaveServiceSettings.Instance.m_DefaultSerializer = _previous;
             SaveSerializerRegistry.Unregister(TestBackend);
         }
 
-        private void CaptureLog(ELogLevel level, string message, Exception exception)
+        [Test]
+        public void DefaultSerializer_ReturnsTheExactSerializedReferenceInstance()
         {
-            if (level == ELogLevel.Fatal)
-            {
-                _fatalCount++;
-            }
+            var expected = new TestBackendSerializer();
+            SaveServiceSettings.Instance.m_DefaultSerializer = expected;
+
+            Assert.AreSame(expected, SaveServiceSettings.DefaultSerializer, "默认后端直接取设置持有的引用，不再解析类型名");
+            Assert.AreEqual(TestBackend, SaveServiceSettings.DefaultBackend);
         }
 
         [Test]
-        public void DefaultBackend_RegistryServesConfiguredType_NotJustItself()
+        public void DefaultSerializer_NullReference_FailsFastWithFieldHint()
         {
-            string configured = SaveServiceSettings.Instance.m_DefaultSerializerTypeName;
-            Type expected = string.IsNullOrWhiteSpace(configured)
-                ? typeof(JsonSaveSerializer)
-                : AssemblyUtility.GetType(configured);
+            SaveServiceSettings.Instance.m_DefaultSerializer = null;
 
-            Assert.IsNotNull(expected, "前置：默认后端的配置名要能解析成类型");
-            ushort defaultId = SaveServiceSettings.DefaultBackend;
-            Assert.IsTrue(SaveSerializerRegistry.TryGet(defaultId, out ISaveSerializer serving),
+            GameException error = Assert.Throws<GameException>(
+                () => SaveServiceSettings.DefaultBackend.ToString());
+            StringAssert.Contains("m_DefaultSerializer", error.Message, "异常要指出配置资产与字段路径");
+        }
+
+        [Test]
+        public void DefaultBackend_RegistryServesConfiguredType()
+        {
+            ISaveSerializer configured = SaveServiceSettings.DefaultSerializer;
+            Assert.IsNotNull(configured, "前置：默认后端引用非 null");
+
+            Assert.IsTrue(SaveSerializerRegistry.TryGet(configured.BackendId, out ISaveSerializer serving),
                 "落盘 ID 必须在注册表有主，否则块写得出读不回");
-            Assert.AreEqual(expected, serving.GetType(), "读写用的实现必须是配置指名的那个");
+            Assert.AreEqual(configured.GetType(), serving.GetType());
         }
 
         [Test]
-        public void DefaultSerializer_ConfiguredCustomType_ResolvesOnceAndBecomesIdOwner()
+        public void DefaultSerializer_ConfiguredCustomType_BecomesIdOwner()
         {
             SaveSerializerRegistry.Unregister(TestBackend);
             Assert.IsFalse(SaveSerializerRegistry.TryGet(TestBackend, out _), "前置：该 ID 未被登记");
 
-            SaveServiceSettings.Instance.m_DefaultSerializerTypeName = typeof(TestBackendSerializer).FullName;
+            var serializer = new TestBackendSerializer();
+            SaveServiceSettings.Instance.m_DefaultSerializer = serializer;
 
-            ISaveSerializer serializer = SaveServiceSettings.DefaultSerializer;
-            Assert.AreEqual(typeof(TestBackendSerializer), serializer.GetType(), "类型名应解析成该实例");
-            Assert.AreSame(serializer, SaveServiceSettings.DefaultSerializer, "解析只做一次，第二次取缓存");
+            Assert.AreSame(serializer, SaveServiceSettings.DefaultSerializer);
             Assert.AreSame(serializer, SaveSerializerRegistry.GetRequired(TestBackend),
                 "配置的实例必须自己成为该 ID 的读写主");
-        }
-
-        [Test]
-        public void DefaultSerializer_EmptyTypeName_FallsBackToBuiltInJson()
-        {
-            SaveServiceSettings.Instance.m_DefaultSerializerTypeName = string.Empty;
-
-            Assert.AreEqual(typeof(JsonSaveSerializer), SaveServiceSettings.DefaultSerializer.GetType());
-            Assert.AreEqual(SaveBackendIds.JSON, SaveServiceSettings.DefaultBackend);
-            Assert.AreEqual(0, _fatalCount, "留空是出厂状态，不该报 Fatal");
-        }
-
-        [Test]
-        public void DefaultSerializer_UnresolvableTypeName_FallsBackToJsonAndReportsOnce()
-        {
-            SaveServiceSettings.Instance.m_DefaultSerializerTypeName = "No.Such.SaveSerializer";
-
-            UtfLogExpect.Error();
-            ISaveSerializer first = SaveServiceSettings.DefaultSerializer;
-            ISaveSerializer second = SaveServiceSettings.DefaultSerializer;
-
-            Assert.AreEqual(typeof(JsonSaveSerializer), first.GetType(), "解析不出要回退内置 JSON");
-            Assert.AreSame(first, second, "失败结果也要按配置名缓存，否则每存一块都新建一个实例");
-            Assert.AreEqual(1, _fatalCount, "同一份错配置只报一次 Fatal");
         }
     }
 }
