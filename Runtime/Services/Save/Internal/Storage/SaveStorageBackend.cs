@@ -15,10 +15,17 @@ namespace Moirai.Atropos.Save
     /// 实现必须为纯 .NET 逻辑（可在任意线程调用），禁止触达 Unity 主线程 API。
     /// </remarks>
     [Serializable]
-    public abstract class SaveStorageBackend : ISaveStorage
+    public abstract class SaveStorageBackend : ISaveStorage, ISaveIdempotentBackend
     {
         /// <summary>后端能力自描述（原子改名/真异步/尺寸上限/易失性）。</summary>
         public abstract SaveStorageCapabilities Capabilities { get; }
+
+        /// <inheritdoc />
+        /// <remarks>
+        /// 本地写经原子替换 / 日志位中转（<see cref="SaveStorageCapabilities.SupportsAtomicRename"/> 判据），
+        /// 同参数重复写入与单次写入终态一致，声明幂等；云镜像类派生按真实语义覆写。
+        /// </remarks>
+        public virtual bool IsWriteIdempotent => true;
 
         #region 同步原语 [SYNC PRIMITIVES]
 

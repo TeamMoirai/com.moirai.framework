@@ -53,6 +53,7 @@
 | [PackageManager](PackageManager.md) | 分支作包源的插件包管理器：按目录稀疏检出装卸、外部依赖归属台账、依赖闭包规划 |
 | [CodeComments](CodeComments.md) | 文档注释规范：`summary` 一句话、`remarks` 放调用方不变量、叙述禁入、`example` 用法示例 |
 | [Threading](Threading.md) | 线程模型硬规则：门面与 Handler 公共 API 主线程限调用、后台线程经 `MainThreadDispatcher` 切回、后端回调亲和性（W9.3） |
+| [IoResilience](IoResilience.md) | IO 类后端韧性边界：读写超时/重试口径、幂等声明（未声明按不幂等）、熔断复用与结果语义映射（W9.2） |
 
 ---
 [« 返回主 README](../README.md)
