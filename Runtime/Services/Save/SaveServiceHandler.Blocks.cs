@@ -243,6 +243,8 @@ namespace Moirai.Atropos.Save
         {
             cancellationToken.ThrowIfCancellationRequested();
 
+            SaveSerializerRegistry.EnsureNotDeprecated(backend, "SaveBlockCore");
+
             byte[] blockBytes;
             try
             {

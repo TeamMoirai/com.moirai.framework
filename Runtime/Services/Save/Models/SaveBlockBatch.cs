@@ -31,6 +31,7 @@ namespace Moirai.Atropos.Save
             ushort backend = SaveBlockDescriptor<T>.HasAttribute
                 ? SaveBlockDescriptor<T>.Backend
                 : SaveServiceSettings.DefaultBackend;
+            SaveSerializerRegistry.EnsureNotDeprecated(backend, "SaveBlockBatch.Add");
 
             _pending.Add(new PendingBlock(key, SaveBlockDescriptor<T>.Version, backend,
                                           () => SaveSerializerRegistry.GetRequired(backend).Serialize(data)));

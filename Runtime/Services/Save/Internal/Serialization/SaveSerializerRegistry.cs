@@ -25,6 +25,9 @@ namespace Moirai.Atropos.Save
         /// <summary>注册表读写门（读路径可能在异步管线工作线程，读写并发须互斥）。</summary>
         private static readonly object s_Gate = new object();
 
+        /// <summary>已废弃后端集合（W6.5：序列化器与读取工厂保留——历史块仍可读；新写入被禁，见 <see cref="EnsureNotDeprecated"/>）。</summary>
+        private static readonly HashSet<ushort> s_Deprecated = new HashSet<ushort>();
+
         /// <summary>
         /// 取后端实例：实例表命中直接返回，未命中时调用待决工厂建一次并回填。
         /// </summary>
@@ -244,7 +247,76 @@ namespace Moirai.Atropos.Save
                 // 两张表一起摘：只删实例的话，下一次查询会按工厂把它重新建出来
                 bool removedSerializer = s_Serializers.Remove(backendId);
                 bool removedPendingFactory = s_PendingFactories.Remove(backendId);
+                s_Deprecated.Remove(backendId);
                 return removedSerializer || removedPendingFactory;
+            }
+        }
+
+        #endregion
+
+        #region 废弃后端 [DEPRECATION]
+
+        /// <summary>
+        /// 废弃指定后端（W6.5）：保留序列化器与读取工厂（历史块仍可读），禁止新写入。
+        /// </summary>
+        /// <remarks>
+        /// 与 <see cref="Unregister"/> 的区别：注销连读取一并失效（仅适用于确认无历史块引用的动态后端）；废弃保留读取。 <br />
+        /// 框架占号后端与组件捕获格式（KEY_VALUE）由框架生命周期管理，不可废弃。
+        /// </remarks>
+        /// <param name="backendId">后端标识（须已注册）。</param>
+        /// <exception cref="GameException">后端未注册、属框架占号、或为 KEY_VALUE 组件捕获格式。</exception>
+        public static void MarkDeprecated(ushort backendId)
+        {
+            if (backendId == SaveBackendIds.KEY_VALUE)
+            {
+                throw new GameException(StringUtility.Format("Save backend '{0}' is the component-capture format and cannot be deprecated.",
+                    SaveBackendIds.DisplayName(backendId)));
+            }
+
+            if (IsFrameworkOwnedBackendId(backendId))
+            {
+                throw new GameException(StringUtility.Format("Save backend '{0}' is framework-owned and cannot be deprecated.",
+                    SaveBackendIds.DisplayName(backendId)));
+            }
+
+            lock (s_Gate)
+            {
+                if (!s_Serializers.ContainsKey(backendId) && !s_PendingFactories.ContainsKey(backendId))
+                {
+                    throw new GameException(StringUtility.Format("Save backend '{0}' is not registered; nothing to deprecate.",
+                        SaveBackendIds.DisplayName(backendId)));
+                }
+
+                s_Deprecated.Add(backendId);
+            }
+        }
+
+        /// <summary>
+        /// 指定后端是否已废弃（废弃后端历史块仍可读，新写入被禁）。
+        /// </summary>
+        /// <param name="backendId">后端标识。</param>
+        /// <returns>已废弃返回 <c>true</c>。</returns>
+        public static bool IsDeprecated(ushort backendId)
+        {
+            lock (s_Gate)
+            {
+                return s_Deprecated.Contains(backendId);
+            }
+        }
+
+        /// <summary>
+        /// 断言指定后端未废弃（写路径守卫；废弃后端 fail-fast 拒绝新写入）。
+        /// </summary>
+        /// <param name="backendId">后端标识。</param>
+        /// <param name="operation">调用点描述（错误信息上下文）。</param>
+        /// <exception cref="GameException">后端已废弃。</exception>
+        internal static void EnsureNotDeprecated(ushort backendId, string operation)
+        {
+            if (IsDeprecated(backendId))
+            {
+                throw new GameException(StringUtility.Format(
+                    "Save backend '{0}' is deprecated and no longer accepts new writes (operation: {1}); existing blocks remain readable.",
+                    SaveBackendIds.DisplayName(backendId), operation));
             }
         }
 
