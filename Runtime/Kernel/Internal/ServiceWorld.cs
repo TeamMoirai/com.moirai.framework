@@ -51,6 +51,7 @@ namespace Moirai.Atropos
         private bool _initialized;
         private bool _initializing;
         private bool _disposed;
+        private bool _shuttingDown;
 
         #endregion
 
@@ -61,6 +62,19 @@ namespace Moirai.Atropos
 
         /// <summary>世界是否正在初始化中（重入守卫——初始化循环内触发的新注册由外层循环接管）。</summary>
         internal bool IsInitializing => _initializing;
+
+        /// <summary>世界是否处于关闭中（作用域/世界销毁在途）。懒装配闸据此拒绝把后端注册回正在销毁的世界。</summary>
+        /// <remarks>单向标志：关停一经开始不再复位；世界重建走新实例。 </remarks>
+        public bool IsShuttingDown => _shuttingDown;
+
+        /// <summary>
+        /// App 作用域绑定版本：App 绑定新增/移除时递增（仅装配与注销期，不影响 Tick）。
+        /// </summary>
+        /// <remarks>
+        /// 门面缓存（<c>AppServiceCache&lt;T&gt;</c>）的失效依据：默认世界引用 + 本版本号共同决定缓存是否仍有效（方案 W7.2）。 <br />
+        /// 多契约绑定一次注册可递增多次；同实例重复注册幂等，不递增。
+        /// </remarks>
+        public int AppBindingVersion { get; private set; }
 
         /// <summary>当前已注册的拦截器（只读视图）。</summary>
         public IReadOnlyList<IServiceInterceptor> Interceptors => _interceptors;
@@ -696,6 +710,27 @@ namespace Moirai.Atropos
             return false;
         }
 
+        /// <summary>
+        /// App-only 解析：只查 App 作用域，不看 Gameplay/Scene 覆盖（方案 W7.1）。
+        /// </summary>
+        /// <remarks>
+        /// 静态门面的缓存绑定语义：Gameplay/Scene 里的同名契约不得劫持 App 级门面。 <br />
+        /// 不按世界初始化状态设闸——是否判红由门面冷路径与 <see cref="GameServices.GetAppService{T}"/> 各自把守。
+        /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool TryGetApp<T>(out T service) where T : class
+        {
+            if (TryGetScope(EServiceScopeKind.App, out var scope) &&
+                scope.TryGet(typeof(T), out var raw))
+            {
+                service = raw as T;
+                return service != null;
+            }
+
+            service = null;
+            return false;
+        }
+
         #endregion
 
         #region 契约绑定管理 [BINDING MANAGEMENT]
@@ -705,19 +740,31 @@ namespace Moirai.Atropos
         internal void AddBinding(ServiceScope scope, RuntimeTypeHandle handle, IService service)
         {
             _bindingsByContract.TryGetValue(handle, out var bindings);
+            bool changed = !ReferenceEquals(bindings.Get(scope.Kind), service);
             bindings.Set(scope.Kind, service);
             _bindingsByContract[handle] = bindings;
+
+            if (changed && scope.Kind == EServiceScopeKind.App)
+            {
+                AppBindingVersion++;
+            }
         }
 
         internal void RemoveBinding(ServiceScope scope, RuntimeTypeHandle handle, IService service)
         {
             if (!_bindingsByContract.TryGetValue(handle, out var bindings)) return;
 
+            bool changed = ReferenceEquals(bindings.Get(scope.Kind), service);
             bindings.Clear(scope.Kind, service);
             if (bindings.IsEmpty)
                 _bindingsByContract.Remove(handle);
             else
                 _bindingsByContract[handle] = bindings;
+
+            if (changed && scope.Kind == EServiceScopeKind.App)
+            {
+                AppBindingVersion++;
+            }
         }
 
         #endregion
@@ -799,6 +846,7 @@ namespace Moirai.Atropos
         public void ShutdownScope(EServiceScopeKind kind)
         {
             EnsureNotInitializing("shut down a scope");
+            _shuttingDown = true;
             if (TryGetScope(kind, out var scope))
             {
                 scope.Dispose();
@@ -823,6 +871,7 @@ namespace Moirai.Atropos
         public async UniTask ShutdownScopeAsync(EServiceScopeKind kind, ShutdownBudget budget)
         {
             EnsureNotInitializing("shut down a scope");
+            _shuttingDown = true;
             if (TryGetScope(kind, out var scope))
             {
                 await scope.DisposeAsync(budget);
@@ -845,6 +894,7 @@ namespace Moirai.Atropos
         {
             if (_disposed) return;
 
+            _shuttingDown = true;
             for (int i = s_ScopeCount - 1; i >= 0; i--)
             {
                 _scopes[i]?.Dispose();
@@ -876,6 +926,7 @@ namespace Moirai.Atropos
         {
             if (_disposed) return;
 
+            _shuttingDown = true;
             for (int i = s_ScopeCount - 1; i >= 0; i--)
             {
                 if (TryGetScope((EServiceScopeKind)i, out var scope))
@@ -933,6 +984,18 @@ namespace Moirai.Atropos
             private IService _gameplay;
 
             public bool IsEmpty => _app == null && _scene == null && _gameplay == null;
+
+            /// <summary>读取指定作用域槽位的当前绑定（无绑定返回 null；AppBindingVersion 变更判据用）。</summary>
+            public IService Get(EServiceScopeKind kind)
+            {
+                switch (kind)
+                {
+                    case EServiceScopeKind.App: return _app;
+                    case EServiceScopeKind.Scene: return _scene;
+                    case EServiceScopeKind.Gameplay: return _gameplay;
+                    default: return null;
+                }
+            }
 
             public void Set(EServiceScopeKind kind, IService service)
             {

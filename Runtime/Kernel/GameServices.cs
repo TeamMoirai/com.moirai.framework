@@ -271,6 +271,13 @@ namespace Moirai.Atropos
         internal static void EnsureFacadeAssemblyAllowed(string hostName)
         {
             var world = s_World;
+            if (world != null && world.IsShuttingDown)
+            {
+                throw new GameException(StringUtility.Format(
+                    "ProviderHandlerHost: '{0}' blocked: the service world is shutting down; late lazy assembly is rejected.",
+                    hostName));
+            }
+
             if (world != null && (world.IsInitialized || world.IsInitializing)) return;
 
             if (GameApp.IsShutdown)
@@ -318,6 +325,42 @@ namespace Moirai.Atropos
         #endregion
 
         #region 查找 [LOOKUP]
+
+        /// <summary>
+        /// 获取内部默认世界实例（未创建时返回 null——不触发懒创建）。
+        /// </summary>
+        internal static ServiceWorld GetDefaultWorldOrNull() => s_World;
+
+        /// <summary>
+        /// 获取 App 作用域服务（未找到返回 null；不看 Gameplay/Scene 覆盖）。
+        /// </summary>
+        /// <remarks>
+        /// App-only 解析（方案 W7.1）：静态门面的缓存绑定语义。世界未建/未初始化时抛 <see cref="GameException"/>； <br />
+        /// 跨作用域解析仍走 <see cref="GetService{T}"/>。静态门面自身改读 <c>AppServiceCache</c>（不设刺闸）。
+        /// </remarks>
+        public static T GetAppService<T>() where T : class
+        {
+            EnsureMainThread();
+            var world = s_World;
+            if (world == null || (!world.IsInitialized && !world.IsInitializing))
+            {
+                throw new GameException("App service world is not ready.");
+            }
+
+            return world.TryGetApp(out T service) ? service : null;
+        }
+
+        /// <summary>
+        /// 获取 App 作用域服务（未注册抛 <see cref="GameException"/>；不看 Gameplay/Scene 覆盖）。
+        /// </summary>
+        public static T GetRequiredAppService<T>() where T : class
+        {
+            var service = GetAppService<T>();
+            if (service != null) return service;
+
+            throw new GameException(StringUtility.Format(
+                "App service '{0}' is not registered.", typeof(T).FullName));
+        }
 
         /// <summary>
         /// 获取服务（未找到抛 <see cref="GameException"/>）。
