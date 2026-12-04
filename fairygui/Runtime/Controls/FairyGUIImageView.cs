@@ -2,7 +2,7 @@ using FairyGUI;
 using Moirai.Atropos.UI.Controls;
 using UnityEngine;
 
-namespace Moirai.Atropos.UI.FairyGUI.Controls
+namespace Moirai.Plugin.FairyGUI.Controls
 {
     /// <summary>FairyGUI 图片控件：封装 <see cref="GLoader"/>。</summary>
     public sealed class FairyGUIImageView : IImageView

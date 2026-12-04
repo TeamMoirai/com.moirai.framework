@@ -1,6 +1,6 @@
 using Moirai.Atropos.UI.Contracts;
 
-namespace Moirai.Atropos.UI.FairyGUI
+namespace Moirai.Plugin.FairyGUI
 {
     /// <summary>
     /// FairyGUI 后端描述符：标识 fairygui，声明 GRoot/Stage 宿主已实现的能力矩阵。

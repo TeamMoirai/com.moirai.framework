@@ -1,7 +1,7 @@
 using UnityEditor;
 using UnityEngine;
 
-namespace Moirai.Atropos.UI.FairyGUI.Editor
+namespace Moirai.Plugin.FairyGUI.Editor
 {
     /// <summary>
     /// FairyGUI 安装校验器：安装/启用后端包前给出明确错误与安装指引。

@@ -2,14 +2,15 @@ using System.Collections;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using FairyGUI;
+using Moirai.Atropos.UI;
 using NUnit.Framework;
 using Moirai.Atropos.UI.Contracts;
-using Moirai.Atropos.UI.FairyGUI.Controls;
+using Moirai.Plugin.FairyGUI.Controls;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UObject = UnityEngine.Object;
 
-namespace Moirai.Atropos.UI.FairyGUI.Tests.PlayMode
+namespace Moirai.Plugin.FairyGUI.Tests.PlayMode
 {
     /// <summary>
     /// FairyGUI 后端：全局 Stage 宿主、示例包装载、深度排序与控件适配。

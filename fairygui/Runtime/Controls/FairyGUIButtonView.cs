@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using FairyGUI;
 using Moirai.Atropos.UI.Controls;
 
-namespace Moirai.Atropos.UI.FairyGUI.Controls
+namespace Moirai.Plugin.FairyGUI.Controls
 {
     /// <summary>FairyGUI 按钮控件：封装 <see cref="GButton"/> 的点击与交互态。</summary>
     public sealed class FairyGUIButtonView : IButtonView

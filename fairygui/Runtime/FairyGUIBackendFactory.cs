@@ -5,7 +5,7 @@ using FairyGUI;
 using Moirai.Atropos.UI.Contracts;
 using Moirai.Atropos.UI.Core;
 
-namespace Moirai.Atropos.UI.FairyGUI
+namespace Moirai.Plugin.FairyGUI
 {
     /// <summary>
     /// FairyGUI 后端工厂。

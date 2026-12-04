@@ -1,12 +1,13 @@
 {
-    "name": "Moirai.Atropos.UI.FairyGUI",
-    "rootNamespace": "Moirai.Atropos.UI.FairyGUI",
+    "name": "Moirai.Plugin.FairyGUI.Editor",
+    "rootNamespace": "Moirai.Plugin.FairyGUI.Editor",
     "references": [
-        "Moirai.Atropos",
-        "FairyGUI",
-        "GUID:f51ebe6a0ceec4240a699833d6309b23"
+        "Moirai.Plugin.FairyGUI",
+        "Moirai.Atropos"
     ],
-    "includePlatforms": [],
+    "includePlatforms": [
+        "Editor"
+    ],
     "excludePlatforms": [],
     "allowUnsafeCode": false,
     "overrideReferences": false,

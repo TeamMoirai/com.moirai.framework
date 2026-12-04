@@ -3,10 +3,11 @@ using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using FairyGUI;
+using Moirai.Atropos.UI;
 using Moirai.Atropos.UI.Contracts;
 using UnityEngine;
 
-namespace Moirai.Atropos.UI.FairyGUI
+namespace Moirai.Plugin.FairyGUI
 {
     /// <summary>
     /// FairyGUI 宿主：使用全局 GRoot/Stage，承载窗口视图并按逻辑深度排序。

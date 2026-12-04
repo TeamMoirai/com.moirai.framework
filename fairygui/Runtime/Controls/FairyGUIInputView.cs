@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using FairyGUI;
 using Moirai.Atropos.UI.Controls;
 
-namespace Moirai.Atropos.UI.FairyGUI.Controls
+namespace Moirai.Plugin.FairyGUI.Controls
 {
     /// <summary>FairyGUI 输入控件：封装 <see cref="GTextInput"/>。</summary>
     /// <remarks>视图侧写入不触发值变更回调。</remarks>

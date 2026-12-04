@@ -5,7 +5,7 @@ using FairyGUI;
 using Moirai.Atropos.UI.Contracts;
 using Moirai.Atropos.UI.Core;
 
-namespace Moirai.Atropos.UI.FairyGUI
+namespace Moirai.Plugin.FairyGUI
 {
     /// <summary>
     /// FairyGUI 后端：使用全局 GRoot/Stage 宿主，按包路径装载窗口组件。

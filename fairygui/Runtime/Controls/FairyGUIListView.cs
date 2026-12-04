@@ -1,7 +1,7 @@
 using FairyGUI;
 using Moirai.Atropos.UI.Controls;
 
-namespace Moirai.Atropos.UI.FairyGUI.Controls
+namespace Moirai.Plugin.FairyGUI.Controls
 {
     /// <summary>FairyGUI 列表控件：封装 <see cref="GList"/> 的数量水位与项容器。</summary>
     public sealed class FairyGUIListView : IListView

@@ -1,7 +1,7 @@
 using FairyGUI;
 using Moirai.Atropos.UI.Contracts;
 
-namespace Moirai.Atropos.UI.FairyGUI
+namespace Moirai.Plugin.FairyGUI
 {
     /// <summary>
     /// FairyGUI 窗口视图：包装一个 <see cref="GObject"/>，映射显隐、深度、交互与停放。

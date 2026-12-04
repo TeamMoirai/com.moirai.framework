@@ -3,7 +3,7 @@ using Moirai.Atropos.UI.Contracts;
 using Moirai.Atropos.UI.Core;
 using Moirai.Atropos.UI.Runtime;
 
-namespace Moirai.Atropos.UI.FairyGUI
+namespace Moirai.Plugin.FairyGUI
 {
     /// <summary>启用内置 FairyGUI 后端的配置项：供 UIServiceSettings 的 SerializeReference 清单直接引用。</summary>
     [Serializable]

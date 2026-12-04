@@ -1,6 +1,6 @@
 using Moirai.Atropos.UI.Runtime;
 
-namespace Moirai.Atropos.UI.FairyGUI
+namespace Moirai.Plugin.FairyGUI
 {
     /// <summary>
     /// FairyGUI 后端构建器扩展：把 FairyGUI 后端登记进 UI 服务构建器。
