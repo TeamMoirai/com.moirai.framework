@@ -160,9 +160,11 @@ namespace Moirai.Atropos
         /// 异步销毁作用域：对实现 <see cref="IAsyncShutdownService"/> 的服务先调用 <c>OnShutdownAsync</c>，再调用同步 <c>OnShutdown</c>。
         /// </summary>
         /// <remarks>
-        /// 按逆激活序（= 逆初始化序）执行；未激活服务归入兜底桶按逆注册序关闭（与 <see cref="DisposeInternal"/> 同语义）。
+        /// 按逆激活序（= 逆初始化序）执行；未激活服务归入兜底桶按逆注册序关闭（与 <see cref="DisposeInternal"/> 同语义）。 <br />
+        /// 等待受 <paramref name="budget"/> 约束（方案 W4.6）：单项超时或作用域预算耗尽即记 Fatal 并放行同步兜底； <br />
+        /// <c>OnShutdownAsync</c> 本身始终被调用（同步段负责取消服务令牌），放弃的只是等待。
         /// </remarks>
-        internal async UniTask DisposeAsync()
+        internal async UniTask DisposeAsync(ShutdownBudget budget)
         {
             if (IsDisposed) return;
 
@@ -174,22 +176,15 @@ namespace Moirai.Atropos
 
             PrepareDisposal();
 
+            var stopwatch = System.Diagnostics.Stopwatch.StartNew();
+
             // 已激活服务：逆激活序，先异步关闭再同步关闭
             for (int i = _activationOrder.Count - 1; i >= 0; i--)
             {
                 var service = _activationOrder[i];
                 if (service == null || !_entriesByService.ContainsKey(service)) continue;
 
-                if (service is IAsyncShutdownService asyncSvc)
-                {
-                    try { await asyncSvc.OnShutdownAsync(); }
-                    catch (Exception ex)
-                    {
-                        LogUtility.Error("Service '{0}' OnShutdownAsync failed:\n{1}",
-                            service.GetType().FullName, ex);
-                    }
-                }
-
+                await ShutdownAsyncPhaseAsync(service, budget, stopwatch);
                 ShutdownService(service);
             }
 
@@ -199,20 +194,59 @@ namespace Moirai.Atropos
                 var service = _registrationOrder[i];
                 if (service == null || !_entriesByService.ContainsKey(service)) continue;
 
-                if (service is IAsyncShutdownService asyncSvc)
-                {
-                    try { await asyncSvc.OnShutdownAsync(); }
-                    catch (Exception ex)
-                    {
-                        LogUtility.Error("Service '{0}' OnShutdownAsync failed:\n{1}",
-                            service.GetType().FullName, ex);
-                    }
-                }
-
+                await ShutdownAsyncPhaseAsync(service, budget, stopwatch);
                 ShutdownService(service);
             }
 
             CompleteDisposal();
+        }
+
+        /// <summary>
+        /// 单个服务的异步关闭阶段：按预算等待 <c>OnShutdownAsync</c>；超时记 Fatal，其它异常记 Error，两者都不阻断后续同步兜底。
+        /// </summary>
+        private static async UniTask ShutdownAsyncPhaseAsync(IService service, ShutdownBudget budget,
+            System.Diagnostics.Stopwatch stopwatch)
+        {
+            if (service is not IAsyncShutdownService asyncSvc) return;
+
+            UniTask phase;
+            try
+            {
+                // 同步段立即执行：服务令牌的取消、新操作的拒绝都发生在这里，预算耗尽也不能跳过调用
+                phase = asyncSvc.OnShutdownAsync();
+            }
+            catch (Exception ex)
+            {
+                LogUtility.Error("Service '{0}' OnShutdownAsync failed:\n{1}", service.GetType().FullName, ex);
+                return;
+            }
+
+            TimeSpan allowance = budget.ResolveForService(stopwatch.Elapsed);
+            if (allowance <= TimeSpan.Zero)
+            {
+                LogShutdownBudgetExceeded(service, "scope budget exhausted");
+                return;
+            }
+
+            try
+            {
+                await phase.Timeout(allowance, DelayType.Realtime);
+            }
+            catch (TimeoutException)
+            {
+                LogShutdownBudgetExceeded(service, allowance);
+            }
+            catch (Exception ex)
+            {
+                LogUtility.Error("Service '{0}' OnShutdownAsync failed:\n{1}", service.GetType().FullName, ex);
+            }
+        }
+
+        private static void LogShutdownBudgetExceeded(IService service, object allowance)
+        {
+            LogUtility.Fatal(
+                "[Shutdown] Service '{0}' OnShutdownAsync exceeded its budget ({1}); sync shutdown proceeds and in-flight work may be lost.",
+                service.GetType().FullName, allowance);
         }
     }
 }

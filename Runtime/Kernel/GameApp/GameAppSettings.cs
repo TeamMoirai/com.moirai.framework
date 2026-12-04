@@ -1,3 +1,4 @@
+using System;
 using Cysharp.Threading.Tasks;
 using Sirenix.OdinInspector;
 using UnityEngine;
@@ -24,6 +25,36 @@ namespace Moirai.Atropos
 
         [DisableInPlayMode]
         [SerializeField] private bool m_NeverSleep = true;
+
+        private const string SHUTDOWN_GROUP = "框架关闭 [Shutdown]";
+
+        [BoxGroup(SHUTDOWN_GROUP), DisableInPlayMode, Range(0.5f, 120f)]
+        [Tooltip("单个作用域异步关闭的总预算（秒）。耗尽后余下服务不再等待 OnShutdownAsync，直接进入同步兜底。")]
+        [SerializeField] private float m_ShutdownTimeout = 5f;
+
+        [BoxGroup(SHUTDOWN_GROUP), DisableInPlayMode, Range(0.1f, 60f)]
+        [Tooltip("单个服务 OnShutdownAsync 的预算（秒）。超时记 Fatal 并进入同步兜底。")]
+        [SerializeField] private float m_ServiceShutdownTimeout = 2f;
+
+        /// <summary>测试接缝：覆写作用域总计预算（null = 读设置资产）。</summary>
+        internal static TimeSpan? s_ShutdownTimeoutForTests;
+
+        /// <summary>测试接缝：覆写单服务预算（null = 读设置资产）。</summary>
+        internal static TimeSpan? s_ServiceShutdownTimeoutForTests;
+
+        /// <summary>作用域总计关闭预算（设置资产或测试接缝）。</summary>
+        internal static TimeSpan ShutdownTimeout =>
+            s_ShutdownTimeoutForTests ?? TimeSpan.FromSeconds(Instance.m_ShutdownTimeout);
+
+        /// <summary>单服务关闭预算（设置资产或测试接缝）；服务自测排空时读它，与容器计时同源。</summary>
+        internal static TimeSpan ServiceShutdownTimeout =>
+            s_ServiceShutdownTimeoutForTests ?? TimeSpan.FromSeconds(Instance.m_ServiceShutdownTimeout);
+
+        /// <summary>
+        /// 异步关闭预算（方案 W4.6）：由宿主统一设定，容器在 <c>OnShutdownAsync</c> 外围计时，服务不得自行约定。
+        /// </summary>
+        /// <remarks>在主线程读取（<see cref="FrameworkSettings{T}.Instance"/> 走 <c>Resources.Load</c>）；关闭编排本就是主线程契约。</remarks>
+        internal static ShutdownBudget ShutdownBudget => new ShutdownBudget(ShutdownTimeout, ServiceShutdownTimeout);
 
         /// <!-- Utilities -->
         private const string HELPER_GROUP = "框架工具 [Global Utilities]";

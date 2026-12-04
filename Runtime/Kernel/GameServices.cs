@@ -114,13 +114,14 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 异步关闭指定作用域，对实现 <see cref="IAsyncShutdownService"/> 的服务先异步关闭再执行同步 <c>OnShutdown</c>。
+        /// 异步关闭指定作用域，对实现 <see cref="IAsyncShutdownService"/> 的服务先异步关闭再执行同步 <c>OnShutdown</c>； <br />
+        /// 等待受 <see cref="GameAppSettings"/> 配置的关闭预算约束。
         /// </summary>
         public static async UniTask ShutdownContainerAsync(EServiceScopeKind scope)
         {
             EnsureMainThread();
             if (s_World == null) return;
-            await s_World.ShutdownScopeAsync(scope);
+            await s_World.ShutdownScopeAsync(scope, GameAppSettings.ShutdownBudget);
         }
 
         /// <summary>
@@ -139,7 +140,7 @@ namespace Moirai.Atropos
         /// 异步关闭全部作用域，逆序 Gameplay → Scene → App。
         /// </summary>
         /// <remarks>
-        /// 对实现 <see cref="IAsyncShutdownService"/> 的服务先异步关闭。 <br />
+        /// 对实现 <see cref="IAsyncShutdownService"/> 的服务先异步关闭，等待受 <see cref="GameAppSettings"/> 配置的关闭预算约束（方案 W4.6）。 <br />
         /// 游戏驱动的优雅退出应在 OnApplicationQuit 之前调用本方法——Unity 的退出回调无法等待异步操作，OnApplicationQuit 内只做同步兜底关闭。
         /// </remarks>
         public static async UniTask ShutdownAsync()
@@ -147,7 +148,7 @@ namespace Moirai.Atropos
             EnsureMainThread();
             InvokeHandlerResetters();
             if (s_World == null) return;
-            await s_World.DisposeAsync();
+            await s_World.DisposeAsync(GameAppSettings.ShutdownBudget);
             s_World = null;
         }
 

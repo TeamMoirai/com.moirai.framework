@@ -97,6 +97,9 @@ namespace Moirai.Atropos
             set => _tickFailureTripThreshold = value;
         }
 
+        /// <summary>异步关闭预算（实例级）。默认世界由 <see cref="GameServices"/> 按 <see cref="GameAppSettings"/> 赋值；隔离世界可直接设置。</summary>
+        public ShutdownBudget ShutdownBudget { get; set; } = ShutdownBudget.Default;
+
         #endregion
 
         #region 作用域访问 [SCOPE ACCESS]
@@ -807,14 +810,22 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 异步关闭指定作用域。对实现 <see cref="IAsyncShutdownService"/> 的服务先异步关闭。
+        /// 异步关闭指定作用域（按 <see cref="ShutdownBudget"/> 等待）。对实现 <see cref="IAsyncShutdownService"/> 的服务先异步关闭。
         /// </summary>
         public async UniTask ShutdownScopeAsync(EServiceScopeKind kind)
+        {
+            await ShutdownScopeAsync(kind, ShutdownBudget);
+        }
+
+        /// <summary>
+        /// 异步关闭指定作用域（显式预算版）。对实现 <see cref="IAsyncShutdownService"/> 的服务先异步关闭。
+        /// </summary>
+        public async UniTask ShutdownScopeAsync(EServiceScopeKind kind, ShutdownBudget budget)
         {
             EnsureNotInitializing("shut down a scope");
             if (TryGetScope(kind, out var scope))
             {
-                await scope.DisposeAsync();
+                await scope.DisposeAsync(budget);
                 if (!scope.IsDisposed)
                 {
                     // 迭代中延迟销毁：手动完成
@@ -851,9 +862,17 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 异步关闭全部作用域并销毁世界。逆序：Gameplay → Scene → App。
+        /// 异步关闭全部作用域并销毁世界（按 <see cref="ShutdownBudget"/> 等待）。逆序：Gameplay → Scene → App。
         /// </summary>
         public async UniTask DisposeAsync()
+        {
+            await DisposeAsync(ShutdownBudget);
+        }
+
+        /// <summary>
+        /// 异步关闭全部作用域并销毁世界（显式预算版）。逆序：Gameplay → Scene → App。
+        /// </summary>
+        public async UniTask DisposeAsync(ShutdownBudget budget)
         {
             if (_disposed) return;
 
@@ -861,7 +880,7 @@ namespace Moirai.Atropos
             {
                 if (TryGetScope((EServiceScopeKind)i, out var scope))
                 {
-                    await scope.DisposeAsync();
+                    await scope.DisposeAsync(budget);
                     if (!scope.IsDisposed) scope.Dispose();
                     _scopes[i] = null;
                 }

@@ -37,7 +37,7 @@ namespace Service.Save
         {
             LogUtility.onMessageLogged -= CaptureLog;
             SaveServiceHandler.s_OverrideBasePath = null;
-            SaveServiceHandler.s_DrainBudgetForTests = null;
+            GameAppSettings.s_ServiceShutdownTimeoutForTests = null;
             try
             {
                 if (Directory.Exists(_rootPath))
@@ -83,7 +83,7 @@ namespace Service.Save
         [Test]
         public async Task OnShutdownAsync_Timeout_LogsFatalOnce()
         {
-            SaveServiceHandler.s_DrainBudgetForTests = TimeSpan.FromMilliseconds(30);
+            GameAppSettings.s_ServiceShutdownTimeoutForTests = TimeSpan.FromMilliseconds(30);
             UtfLogExpect.Error();
             var coordinator = _handler.ShutdownCoordinatorForTests;
 
