@@ -13,7 +13,7 @@ namespace Moirai.Atropos.SourceGenerators.Probe;
 
 /// <summary>
 /// ProviderHandlerHost 发射形状自检：服务契约读面只认 AppServiceCache（缓存 → 懒装配 → WarmHandler 注册即绑定）、
-/// 类契约仍走直驱槽位、初始化监视器唯一、MA1005 已退役。
+/// 类契约仍走直驱槽位、初始化监视器唯一、MA1005 复用为静态门面收口。
 /// </summary>
 /// <remarks>
 /// 通过标准：全部断言为真且进程退出码 0。断言含正反两面——把静态槽（s_Handler）、清槽登记或第二把锁
@@ -159,11 +159,11 @@ namespace Moirai.Atropos
         Record(failures, SyntaxClean(serviceText), "服务宿主发射文本语法不合法：" + SyntaxErrors(serviceText));
         Record(failures, SyntaxClean(utilityText), "类契约宿主发射文本语法不合法：" + SyntaxErrors(utilityText));
 
-        // —— MA1005 退役 + 接口契约的 FrameworkHandler 派生改判非法 ——
+        // —— MA1005 复用为静态门面收口 + 接口契约的 FrameworkHandler 派生改判非法 ——
         var analyzerIds = new ProviderHandlerHostAnalyzer().SupportedDiagnostics
             .Select(d => d.Id).OrderBy(id => id, StringComparer.Ordinal).ToList();
-        Record(failures, analyzerIds.Count == 5 && !analyzerIds.Contains("MA1005", StringComparer.Ordinal),
-            "分析器支持集应为 MA1001–MA1004 + MA1006，实际：" + string.Join(",", analyzerIds));
+        Record(failures, analyzerIds.Count == 5 && analyzerIds.Contains("MA1005", StringComparer.Ordinal),
+            "分析器支持集应为 MA1001–MA1005（MA1005 复用为门面收口），实际：" + string.Join(",", analyzerIds));
 
         var stubFailures = new List<string>();
         var compilation = BuildContractCompilation(stubFailures);
@@ -189,7 +189,7 @@ namespace Moirai.Atropos
         Console.WriteLine("类契约宿主：直驱装配/关停=" + Count(utilityText, InitCall) + "/" + Count(utilityText, ShutdownCall)
             + "，共享锁引用=" + Count(utilityText, SharedLock)
             + "，Interlocked 接缝=" + Count(utilityText, InterlockedSeam));
-        Console.WriteLine("分析器支持集：" + string.Join(",", analyzerIds) + "（MA1005 已退役，不复用）");
+        Console.WriteLine("分析器支持集：" + string.Join(",", analyzerIds) + "（MA1005 复用为静态门面收口）");
         Console.WriteLine("—— 服务契约装配段实发文本（WarmHandler 体）——");
         Console.WriteLine(Between(serviceText, WarmHandlerDecl, "        /// <summary>").TrimEnd());
         Console.WriteLine("—— 服务契约测试接缝实发文本 ——");

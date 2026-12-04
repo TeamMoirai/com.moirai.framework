@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Threading;
+using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos;
 using Moirai.Atropos.ConfigTable;
@@ -75,6 +76,59 @@ namespace Service.Kernel
                 "IUIService 消费契约已注册");
             Assert.IsNotNull(GameServices.GetService<UIService>(),
                 "UIService 具体兼容契约已注册（W7.4.4 双契约）");
+        }
+
+        /// <summary>关停体内取用门面（走懒链）的探针：记下被拒的异常，不让它打断关闭。</summary>
+        private sealed class LazyAssemblyOnShutdownService : ServiceBase
+        {
+            public Exception Rejection;
+
+            protected override void OnShutdown()
+            {
+                try
+                {
+                    _ = ConfigTableService.Handler;
+                }
+                catch (Exception e)
+                {
+                    Rejection = e;
+                }
+            }
+        }
+
+        [Test]
+        public void Shutdown_LazyAssemblyFromOnShutdown_IsRejected()
+        {
+            var probe = RegisterShutdownProbe();
+
+            GameServices.Shutdown();
+
+            AssertLateAssemblyRejected(probe);
+        }
+
+        [Test]
+        public async Task ShutdownAsync_LazyAssemblyFromOnShutdown_IsRejected()
+        {
+            var probe = RegisterShutdownProbe();
+
+            await GameServices.ShutdownAsync();
+
+            AssertLateAssemblyRejected(probe);
+        }
+
+        private static LazyAssemblyOnShutdownService RegisterShutdownProbe()
+        {
+            var probe = new LazyAssemblyOnShutdownService();
+            GameServices.RegisterService(EServiceScopeKind.App, typeof(LazyAssemblyOnShutdownService), probe);
+            GameServices.Default.Initialize();
+            return probe;
+        }
+
+        private static void AssertLateAssemblyRejected(LazyAssemblyOnShutdownService probe)
+        {
+            Assert.IsNotNull(probe.Rejection, "世界关闭中不得把后端懒装配回正在销毁的世界");
+            Assert.IsInstanceOf<GameException>(probe.Rejection, "期望关闭中拒绝懒装配，实际：" + probe.Rejection);
+            StringAssert.Contains("shutting down", probe.Rejection.Message);
         }
     }
 }

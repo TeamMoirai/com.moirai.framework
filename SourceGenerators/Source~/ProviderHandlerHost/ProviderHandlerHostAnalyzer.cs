@@ -15,7 +15,8 @@ namespace Moirai.Atropos.SourceGenerators
     /// MA1001（Warning）：默认工厂与 settings 来源均缺——懒加载无来源。 <br />
     /// MA1002（Info）：仅提供 <c>GetHandlerFromSettings</c>（settings-only）——懒加载依赖其返回非空值。 <br />
     /// MA1003（Error）：声明的默认处理器不可实例化（未实现契约/生命周期基座不符/抽象/无可访问无参构造）。 <br />
-    /// MA1004（Info）：声明默认与手写工厂并存——手写生效、声明不生成，提示删除其一。
+    /// MA1004（Info）：声明默认与手写工厂并存——手写生效、声明不生成，提示删除其一。 <br />
+    /// MA1005（Warning）：静态门面引用具体 Handler/Settings 类型（号位复用——原 FrameworkHandler 过渡提示已退役改判 MA1003）。
     /// </remarks>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public class ProviderHandlerHostAnalyzer : DiagnosticAnalyzer
@@ -64,7 +65,7 @@ namespace Moirai.Atropos.SourceGenerators
             customTags: new[] { WellKnownDiagnosticTags.NotConfigurable });
 
         public static readonly DiagnosticDescriptor FacadeConcreteTypeReferenceRule = new DiagnosticDescriptor(
-            id: "MA1006",
+            id: "MA1005",
             title: "静态门面引用具体 Handler/Settings 类型",
             messageFormat: "静态门面 '{0}' 引用了具体类型 '{1}'——门面只面向契约接口；按设计豁免 [ProviderHandlerHost] 特性参数与 CreateDefaultHandler/GetHandlerFromSettings 工厂体",
             category: "Usage",
@@ -205,7 +206,7 @@ namespace Moirai.Atropos.SourceGenerators
         }
 
         /// <summary>
-        /// MA1006：静态 <c>XxxService</c> 门面内的具体 Handler/Settings 类型引用（方案 W7 收口）。
+        /// MA1005：静态 <c>XxxService</c> 门面内的具体 Handler/Settings 类型引用（方案 W7 收口）。
         /// </summary>
         /// <remarks>
         /// 豁免面（按设计）：① <c>[ProviderHandlerHost]</c> 特性参数——宿主声明契约本身要点名 Handler 类型； <br />

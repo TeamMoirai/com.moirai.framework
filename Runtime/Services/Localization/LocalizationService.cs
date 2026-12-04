@@ -51,7 +51,7 @@ namespace Moirai.Atropos.Localization
         {
             if (handler != null) handler.onLanguageChanged -= onLanguageChanged;
             onLanguageChanged = null;
-            s_PendingLocalizers = null;
+            LocalizerBase.ClearPendingLocalizers();
             ResetOneShotLogs();
         }
 
@@ -177,8 +177,7 @@ namespace Moirai.Atropos.Localization
 
 #if !UNITY_EDITOR
             // 构建期渠道默认语言：先于系统语言生效（玩家改过语言后存档仍优先）
-            var baked = GetBakedChannelLanguage();
-            if (!string.IsNullOrEmpty(baked)) return (baked, "ChannelBake");
+            if (LocalizationSettingsPolicy.TryGetBakedChannelLanguage(out var baked)) return (baked, "ChannelBake");
 #endif
 
             // 否则，使用系统语言；未区分简繁时按简体中文
@@ -210,26 +209,6 @@ namespace Moirai.Atropos.Localization
         /// 编辑器侧改了「编辑器语言」后代当前处理器交接一次；设置类不该自己碰注册的处理器。
         /// </summary>
         internal static void ApplyEditorLanguagePreference() => HandPreferenceToHandler();
-
-#if !UNITY_EDITOR
-        private static LocalizationBuildConfig s_BakedConfig;
-        private static bool s_BakedConfigResolved;
-
-        /// <summary>
-        /// 取构建期渠道默认语言（仅播放器读取，Resources 击中一次后静态缓存）。
-        /// </summary>
-        private static string GetBakedChannelLanguage()
-        {
-            if (!s_BakedConfigResolved)
-            {
-                s_BakedConfigResolved = true;
-                s_BakedConfig = Resources.Load<LocalizationBuildConfig>("LocalizationBuildConfig");
-            }
-
-            var code = s_BakedConfig != null ? s_BakedConfig.LanguageCode : null;
-            return string.IsNullOrEmpty(code) ? null : code;
-        }
-#endif
 
         /// <summary>
         /// 更改当前语言。
@@ -470,11 +449,6 @@ namespace Moirai.Atropos.Localization
 
         #region 本地化器 [LOCALIZERS]
 
-        // 服务就绪前注册的本地化器挂起队列：场景物体的 Awake 可能早于世界初始化，
-        // 走 Internal_PeekHandler()?. 静默降级会让它永久不本地化且无重试——先挂起，OnInit 回灌。
-        // 懒建且回灌即弃，稳态（服务就绪后）不留存、零开销
-        private static List<LocalizerBase> s_PendingLocalizers;
-
         /// <summary>
         /// 添加本地化器。
         /// </summary>
@@ -490,8 +464,7 @@ namespace Moirai.Atropos.Localization
                 return;
             }
 
-            s_PendingLocalizers ??= new List<LocalizerBase>(4);
-            if (!s_PendingLocalizers.Contains(localizer)) s_PendingLocalizers.Add(localizer);
+            LocalizerBase.RegisterPendingLocalizer(localizer);
         }
 
         /// <summary>
@@ -501,7 +474,7 @@ namespace Moirai.Atropos.Localization
         public static void RemoveLocalizer(LocalizerBase localizer)
         {
             if (localizer == null) return;
-            if (s_PendingLocalizers != null && s_PendingLocalizers.Remove(localizer)) return;
+            if (LocalizerBase.UnregisterPendingLocalizer(localizer)) return;
 
             Internal_PeekHandler()?.RemoveLocalizer(localizer);
         }
@@ -511,18 +484,7 @@ namespace Moirai.Atropos.Localization
         /// </summary>
         internal static void ReplayPendingLocalizers()
         {
-            var pending = s_PendingLocalizers;
-            if (pending == null || pending.Count == 0) return;
-
-            var handler = Internal_PeekHandler();
-            if (handler == null) return;
-
-            s_PendingLocalizers = null;
-            for (var i = 0; i < pending.Count; i++)
-            {
-                if (pending[i] == null) continue;
-                handler.AddLocalizer(pending[i]);
-            }
+            LocalizerBase.DrainPendingLocalizers(Internal_PeekHandler());
         }
 
         #endregion

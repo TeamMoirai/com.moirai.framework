@@ -90,9 +90,10 @@ namespace Service.Kernel
         /// 音频暂停订阅句柄；本地化烘培配置缓存与 pending 列表、一次性告警闩；本地化编辑器预览状态；
         /// 资源卸载压测旋钮与在途卸载操作记录。白名单之外的新增静态字段一律判红。
         /// </summary>
+        // 剩余条目均为诊断 latch（一次性告警去重/编辑器预览缓存重入防护），非「业务状态」债务——
+        // 按测试名 BeyondDiagnosticLatches 语义保留豁免；业务状态条目随域迁移逐批清空（Audio/Localization 主文件已迁出）
         private static readonly Dictionary<string, HashSet<string>> s_LegacyFacadeStaticFields = new Dictionary<string, HashSet<string>>
         {
-            { "LocalizationService.cs", new HashSet<string> { "s_BakedConfig", "s_BakedConfigResolved", "s_PendingLocalizers" } },
             { "LocalizationService.Helper.cs", new HashSet<string> { "s_HasLoggedWarning" } },
             { "LocalizationService.Preview.cs", new HashSet<string> { "s_PreviewStore", "s_PreviewLanguageSetting", "s_PreviewFailed", "s_IsInvalidating" } },
             { "AssetService.cs", new HashSet<string> { "s_ForceUnloadUnusedAssets", "s_ForceSystemUnloadUnusedAssets", "s_PreorderUnloadUnusedAssets", "s_PerformGCCollect", "s_AsyncOperation", "s_LastUnloadElapsedSeconds", "s_LastGCCollectElapsedSeconds" } },
