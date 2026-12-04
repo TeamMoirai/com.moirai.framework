@@ -11,7 +11,7 @@ namespace Moirai.Atropos.Save
     /// <remarks>
     /// 替代家族基座强转：门面经 <c>is ISaveServiceBackend</c> 能力协商取用，不再依赖 <see cref="SaveServiceHandler"/> 谱系。 <br />
     /// 核心成员缺一即无法接入（编译期强制）；可选增强走 <see cref="ISaveBackendScreenshotCapability"/> /
-    /// <see cref="ISaveBackendSyncBlockWriteCapability"/> 独立契约 + <see cref="SaveService.TryGetCapability"/> 协商，缺失按未就绪同款降级（不再抛异常）。 <br />
+    /// <see cref="ISaveBackendSyncBlockWriteCapability"/> 独立契约 + <see cref="SaveService.TryGetCapability"/> 协商：读路径与非关键 sidecar 缺失按未就绪同款降级，写路径缺失 fail-fast（写不得静默丢档）。 <br />
     /// 实现约束：签名携带 internal 类型（<see cref="SavePaths"/>/<see cref="SaveBlockEntry"/>），实现类须**显式接口实现**转发既有 internal 成员（隐式实现会因参数可见性触发 CS0051 并外扩公开面）。 <br />
     /// 内建路径：派生 <see cref="SaveServiceHandler"/>（自动获得全部能力）；框架友元程序集（IVT 放行面）可直接实现本契约接入自定义后端。
     /// </remarks>
@@ -50,7 +50,7 @@ namespace Moirai.Atropos.Save
     /// </summary>
     /// <remarks>
     /// 能力缺失时 <see cref="SaveService.SaveBlock{T}"/> / <see cref="SaveService.SaveMetadata"/> 等同步写 API
-    /// 按未就绪同款降级（会话级告警 + 跳过写入），不抛异常。
+    /// fail-fast 抛 <see cref="GameException"/>（带接入指引），不得静默跳过写入。
     /// </remarks>
     internal interface ISaveBackendSyncBlockWriteCapability
     {

@@ -332,7 +332,8 @@ namespace Moirai.Atropos.Attributes.Editor.Drawers
             if (target == null)
                 return;
 
-            GUIHelper.PushIndentLevel(1);
+            // PushIndentLevel 参数为绝对目标层级（非增量）：传当前层级 + 1，宿主已有缩进时不塌回首层
+            GUIHelper.PushIndentLevel(EditorGUI.indentLevel + 1);
             try
             {
                 using (SerializedObject targetSo = new SerializedObject(target))
@@ -518,7 +519,8 @@ namespace Moirai.Atropos.Attributes.Editor.Drawers
             if (isNullRef)
                 return;
 
-            GUIHelper.PushIndentLevel(1);
+            // PushIndentLevel 参数为绝对目标层级（非增量）：传当前层级 + 1，嵌套时逐层累加缩进
+            GUIHelper.PushIndentLevel(EditorGUI.indentLevel + 1);
             try
             {
                 var children = Property.Children;

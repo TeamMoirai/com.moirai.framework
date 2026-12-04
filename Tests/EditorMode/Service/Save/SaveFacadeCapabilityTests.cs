@@ -16,8 +16,8 @@ namespace Service.Save
     /// </summary>
     /// <remarks>
     /// 三条判据：
-    /// ① 非家族后端（实现契约但不实现能力契约）调用门面能力 API 时按未就绪同款降级（W8.3 编译期化：不再 fail-fast 抛异常），
-    ///    且不得触发契约成员分发（BareSaveBackend 28 个成员全部 throw 桩，误分发即炸——护栏保持）；
+    /// ① 非家族后端（实现契约但不实现能力契约）调用门面写路径能力 API 时 fail-fast 抛异常（写不得静默丢档），读路径按未就绪同款降级，
+    ///    且均不得触发契约成员分发（BareSaveBackend 28 个成员全部 throw 桩，误分发即炸——护栏保持）；
     /// ② 家族后端（派生 SaveServiceHandler）同 API 正常往返——能力协商绿路回归护栏；
     /// ③ 读路径 peek 站点（实体/组件恢复）对能力缺失后端降级不抛，语义等价于未就绪降级。
     /// 判据经生成器发射的静态槽接缝 <c>SaveService.Internal_UseHandler</c> 注入，不触容器。
@@ -97,15 +97,34 @@ namespace Service.Save
         }
 
         [Test]
-        public void Facade_WhenBackendLacksCapability_DegradesWithWarningWithoutThrowing()
+        public void Facade_WhenBackendLacksWriteCapability_FailsFastWithGuidance()
         {
             SaveService.Internal_UseHandler(new BareSaveBackend());
 
-            // W8.3 编译期化：SaveBlock（同步块写可选能力）缺失时按未就绪同款降级——会话级告警 + 跳过，不再抛 GameException； <br />
-            // BareSaveBackend 的契约成员全部 throw 桩：若门面误走契约分发（强转/直接调用），本行必炸——护栏保持
-            Assert.DoesNotThrow(() =>
-                SaveService.SaveBlock(new SaveData { Gold = 1, PlayerName = "cap" }, "slot", SaveService.MAIN_BLOCK_KEY),
-                "能力缺失必须按未就绪同款降级（W8.3：移除运行期 is 判断后抛异常的主路径）");
+            // BareSaveBackend 的契约成员全部 throw 桩：门面若误走契约分发（强转/直接调用），本行必炸
+            var rejection = Assert.Throws<GameException>(() =>
+                SaveService.SaveBlock(new SaveData { Gold = 1, PlayerName = "cap" }, "slot", SaveService.MAIN_BLOCK_KEY));
+
+            StringAssert.Contains("SaveService.SaveBlock", rejection.Message);
+            StringAssert.Contains("SaveServiceHandler", rejection.Message, "错误须给接入指引");
+        }
+
+        [UnityTest]
+        public IEnumerator Facade_WhenBackendLacksCoreWriteCapability_AsyncWritesFailFast()
+        {
+            SaveService.Internal_UseHandler(new BareSaveBackend());
+
+            Task components = SaveService.SaveComponentsAsync("slot").AsTask();
+            Task entities = SaveService.SaveEntitiesAsync("slot").AsTask();
+            while (!components.IsCompleted || !entities.IsCompleted)
+            {
+                yield return null;
+            }
+
+            Assert.IsTrue(components.IsFaulted && components.Exception.InnerException is GameException,
+                "组件存档能力缺失必须 fail-fast，不得静默完成");
+            Assert.IsTrue(entities.IsFaulted && entities.Exception.InnerException is GameException,
+                "实体存档能力缺失必须 fail-fast，不得静默完成");
         }
 
         [Test]

@@ -29,7 +29,6 @@ namespace Moirai.Atropos
     internal sealed class ProviderDropdownDrawer : OdinAttributeDrawer<ProviderDropdownAttribute>
     {
         internal const float PAD = 3f;
-        private const float FOLDOUT_W = 16f;
         private const float BUTTON_GAP = 2f;
         private const float COUNT_GAP = 8f;
 
@@ -259,6 +258,12 @@ namespace Moirai.Atropos
         private static void SetFoldout(string key, bool value) => s_Foldouts[key] = value;
 
         /// <summary>
+        /// 当前 <c>EditorGUI.indentLevel</c> 对应的像素缩进量：经 <c>EditorGUI.IndentedRect</c> 取值，与
+        /// <c>EditorGUI.PrefixLabel</c> 缩进标签同源同宽，行首箭头补同样的偏移即可贴齐字段名起点。
+        /// </summary>
+        private static float CurrentIndentPixels => EditorGUI.IndentedRect(new Rect(0f, 0f, 0f, 0f)).x;
+
+        /// <summary>
         /// 行首展开箭头：Odin SDF 实心小三角（与 ＋/✕ 幽灵图标同源），点击切换展开状态。
         /// 不使用 <c>EditorGUI.Foldout</c> 与 Unity 内置 foldout 位图——按钮矩形即点击区，窄列下不存在几何错位，观感也与抽屉内其余图标一致。
         /// </summary>
@@ -335,9 +340,8 @@ namespace Moirai.Atropos
 
         /// <summary>
         /// 下拉行核心绘制（不依赖 SerializedProperty），两条驱动路径共用；索引均为本地索引。
-        /// <paramref name="reserveFoldout"/> 在行首预留箭头列，字段右移一列；<paramref name="canExpand"/>
-        /// 为真时绘制箭头并允许行首点击收展，为假时箭头列留白。popup 区点击归类型切换；
-        /// 标签为空时跳过 <c>PrefixLabel</c>，字段区占满箭头列之后的整行。
+        /// 列布局见 <see cref="ProviderDropdownLayout.LayoutRow"/>；<paramref name="canExpand"/> 为真时绘制箭头
+        /// 并允许标签区点击收展，为假时箭头列留白。popup 区点击归类型切换。
         /// </summary>
         private static bool DrawRowCore(Rect position, GUIContent label, ProviderOptions options,
             bool reserveFoldout, bool canExpand, string foldKey, int currentLocalIndex,
@@ -346,25 +350,20 @@ namespace Moirai.Atropos
             float lineH = EditorGUIUtility.singleLineHeight;
             bool hasLabelText = label != null && !string.IsNullOrEmpty(label.text);
 
-            Rect content = position;
-            Rect arrowRect = default;
+            // 行矩形不带缩进偏移（EditorGUILayout.GetControlRect 不套 indentLevel），缩进量在此补齐
+            ProviderDropdownLayout.LayoutRow(new Rect(position.x, position.y, position.width, lineH), CurrentIndentPixels,
+                EditorGUIUtility.labelWidth, hasLabelText, reserveFoldout,
+                out Rect arrowRect, out Rect labelRect, out Rect fieldRect);
+
             bool open = true;
-            if (reserveFoldout)
+            if (reserveFoldout && canExpand)
             {
-                // 箭头落在预留列内：行矩形本身不带缩进偏移（EditorGUILayout.GetControlRect 不套 indentLevel），
-                // 再叠加 indentLevel × 18 会落进字段区、被下拉框盖住
-                arrowRect = new Rect(position.x, position.y, FOLDOUT_W, lineH);
-                if (canExpand)
-                {
-                    DrawFoldoutArrow(arrowRect, foldKey, true);
-                    open = GetFoldout(foldKey);
-                }
-                content = new Rect(position.x + FOLDOUT_W, position.y, position.width - FOLDOUT_W, lineH);
+                DrawFoldoutArrow(arrowRect, foldKey, true);
+                open = GetFoldout(foldKey);
             }
 
-            Rect fieldRect = hasLabelText
-                ? EditorGUI.PrefixLabel(new Rect(content.x, content.y, content.width, lineH), label)
-                : content;
+            // 标签仍由 Unity 画，只是位置自定；id 传 0 使点击标签聚焦到随后的 popup
+            if (hasLabelText) EditorGUI.HandlePrefixLabel(position, labelRect, label);
 
             if (reserveFoldout && canExpand)
             {
@@ -705,7 +704,9 @@ namespace Moirai.Atropos
         {
             using (new EditorGUILayout.VerticalScope())
             {
-                GUIHelper.PushIndentLevel(1);
+                // PushIndentLevel 参数为绝对目标层级（非增量）：传当前层级 + 1，嵌套 Drawer 逐层累加缩进；
+                // 直传 1 会把深层嵌套的子属性硬压回首层缩进。PopIndentLevel 从栈恢复原值，配对不变
+                GUIHelper.PushIndentLevel(EditorGUI.indentLevel + 1);
                 try
                 {
                     var children = Property.Children;
@@ -773,18 +774,20 @@ namespace Moirai.Atropos
             var groupBox = new EditorGUILayout.VerticalScope(CollectionBoxStyle);
             using (groupBox)
             {
+                bool hasLabelText = rowLabel != null && !string.IsNullOrEmpty(rowLabel.text);
                 Rect row = EditorGUILayout.GetControlRect(false, lineH, GUILayout.ExpandWidth(true));
                 Rect plusRect = new Rect(row.xMax - lineH, row.y, lineH, lineH); // 行高正方形
                 Rect countRect = new Rect(plusRect.x - COUNT_GAP - countW, row.y, countW, lineH);
-                Rect arrowRect = new Rect(row.x, row.y, FOLDOUT_W, lineH);
+                // 行矩形不带缩进偏移：箭头与字段名整体补 indentLevel 像素缩进表达层级，计数与「+」仍钉在行右缘
+                float indent = CurrentIndentPixels;
+                Rect arrowRect = new Rect(row.x + indent, row.y, ProviderDropdownLayout.FOLDOUT_W, lineH);
                 Rect labelRect = new Rect(arrowRect.xMax + 6, row.y,
-                    row.width - FOLDOUT_W - 6 - lineH - COUNT_GAP - countW, row.height);
+                    row.width - indent - ProviderDropdownLayout.FOLDOUT_W - 6 - lineH - COUNT_GAP - countW, row.height);
 
                 _rootFoldKey ??= RootFoldoutKey(prop, Property);
                 DrawFoldoutArrow(arrowRect, _rootFoldKey, false);
                 bool open = GetFoldout(_rootFoldKey, false);
 
-                bool hasLabelText = rowLabel != null && !string.IsNullOrEmpty(rowLabel.text);
                 if (hasLabelText) GUI.Label(labelRect, rowLabel, EditorStyles.label);
                 if (countW > 0) GUI.Label(countRect, _countLabel, countStyle);
 
@@ -819,7 +822,8 @@ namespace Moirai.Atropos
                     var children = Property.Children;
                     var prevScope = s_ManagedCollectionScope;
                     s_ManagedCollectionScope = Property;
-                    GUIHelper.PushIndentLevel(1);
+                    // PushIndentLevel 为绝对层级语义：传当前层级 + 1，嵌套时逐层累加
+                    GUIHelper.PushIndentLevel(EditorGUI.indentLevel + 1);
                     try
                     {
                         for (int i = 0; i < children.Count; i++)

@@ -112,12 +112,7 @@ namespace Moirai.Atropos.Save
         /// <returns>写入完成的异步任务。</returns>
         public static async UniTask SaveEntitiesAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
-            if (!TryGetCapability(RequireHandler(), out ISaveServiceBackend backend))
-            {
-                // W8.3：核心能力缺失按未就绪同款降级（会话级告警 + 跳过），不再抛异常
-                WarnCapabilityMissingOnce(nameof(SaveEntitiesAsync));
-                return;
-            }
+            ISaveServiceBackend backend = RequireCapability<ISaveServiceBackend>(nameof(SaveEntitiesAsync));
 
             await SaveEntityPersistence.WarmBaselinesAsync(cancellationToken);
             List<SaveBlockEntry> entries = SaveEntityPersistence.CaptureEntityEntries(fileName, folderName);
