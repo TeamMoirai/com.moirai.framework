@@ -127,10 +127,12 @@ namespace Moirai.Atropos
         /// <summary>
         /// 关闭全部作用域。逆序：Gameplay → Scene → App（依赖方先于被依赖方释放）。
         /// </summary>
+        /// <remarks>
+        /// 门面缓存一致性：世界销毁置 <c>IsShuttingDown</c> 并递增绑定版本，读面读到的都是未绑定（W7.3 后无静态槽可清）。
+        /// </remarks>
         public static void Shutdown()
         {
             EnsureMainThread();
-            InvokeHandlerResetters();
             if (s_World == null) return;
             s_World.Dispose();
             s_World = null;
@@ -146,7 +148,6 @@ namespace Moirai.Atropos
         public static async UniTask ShutdownAsync()
         {
             EnsureMainThread();
-            InvokeHandlerResetters();
             if (s_World == null) return;
             await s_World.DisposeAsync(GameAppSettings.ShutdownBudget);
             s_World = null;
@@ -231,32 +232,52 @@ namespace Moirai.Atropos
             return Default.UnregisterIfBound(contractType, handler);
         }
 
-        /// <summary>已登记清槽回调的服务门面，世界关停时逐个落槽。</summary>
-        private static System.Collections.Generic.List<System.Action> s_HandlerResetters;
-
         /// <summary>
-        /// 登记一枚服务门面的清槽回调。
+        /// 测试接缝（方案 W7.6）：替换默认世界 App 作用域上的单个契约绑定，返回替换前的绑定实例。
         /// </summary>
-        /// <remarks>由 <c>[ProviderHandlerHost]</c> 生成的装配路径在首次装配时登记（宿主侧自带去重门）；关停路径据此把静态槽与容器绑定一并收口。</remarks>
-        /// <param name="resetter">清槽回调。</param>
-        internal static void RegisterHandlerResetter(System.Action resetter)
+        /// <remarks>
+        /// 只由生成的 <c>Internal_UseHandler</c> 委托调用；生产代码不得调用（守卫扫描 Runtime/ 引用）。 <br />
+        /// <paramref name="next"/> 为 null 时按旧实例条件注销（<c>UnregisterIfBound</c>），该契约上无绑定； <br />
+        /// 非 null 时先摘旧绑定（已初始化世界会驱动旧实例 OnShutdown）再注册新实例，注册/注销都会递增 <see cref="ServiceWorld.AppBindingVersion"/>，门面缓存自动失效。 <br />
+        /// 非 <c>ServiceBase</c> 派生的测试桩无法进容器，直接判红并提示改造。
+        /// </remarks>
+        /// <param name="contractType">契约类型。</param>
+        /// <param name="next">要绑定的实例；null 表示解绑。</param>
+        /// <returns>替换前的绑定实例；无绑定为 null。</returns>
+        internal static object SetAppServiceForTests(Type contractType, object next)
         {
-            (s_HandlerResetters ??= new System.Collections.Generic.List<System.Action>(16)).Add(resetter);
-        }
-
-        /// <summary>
-        /// 落尽全部已登记服务门面的缓存槽。
-        /// </summary>
-        /// <remarks>世界关停即「槽位 ≡ 容器实例」的失效点：登记过的槽位由内核推送清空，读侧不再逐次回查容器。</remarks>
-        private static void InvokeHandlerResetters()
-        {
-            var resetters = s_HandlerResetters;
-            if (resetters == null) return;
-
-            for (var i = 0; i < resetters.Count; i++)
+            EnsureMainThread();
+            var world = Default;
+            object previous = null;
+            if (world.TryGetApp(contractType, out var bound))
             {
-                resetters[i]();
+                previous = bound;
             }
+
+            if (next == null)
+            {
+                if (previous != null)
+                {
+                    UnregisterHandler(contractType, (IService)previous);
+                }
+
+                return previous;
+            }
+
+            if (next is not IServiceLifecycle)
+            {
+                throw new GameException(StringUtility.Format(
+                    "Test seam: contract '{0}' stub must derive from ServiceBase to enter the service container, got '{1}'.",
+                    contractType.FullName, next.GetType().FullName));
+            }
+
+            if (previous != null && !ReferenceEquals(previous, next))
+            {
+                UnregisterHandler(contractType, (IService)previous);
+            }
+
+            RegisterService(EServiceScopeKind.App, contractType, (IService)next);
+            return previous;
         }
 
         /// <summary>

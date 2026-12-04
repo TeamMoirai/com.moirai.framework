@@ -194,7 +194,7 @@ namespace Moirai.Atropos.Localization
         /// 处理器不再自行询问检测链：没交接过就把 <c>CurrentLanguage</c> 报成未选，首启因此兜到语言表首项而不是用户要的语言——
         /// 交接点漏一处不会编译报错，只会表现为「语言选错且没人报错」。来路在没有注册处理器时同样要记：诊断问的是检测链读到了什么。
         /// </remarks>
-        private static void HandPreferenceToHandler() => HandPreferenceTo(s_Handler);
+        private static void HandPreferenceToHandler() => HandPreferenceTo(Internal_PeekHandler());
 
         /// <summary>
         /// 把检测链读数交给指定处理器实例；交接给谁与「当前注册的是谁」是两件事，懒加载途中要交给刚拿到的那份。
@@ -238,7 +238,7 @@ namespace Moirai.Atropos.Localization
         /// <param name="logSource">是否打印设置来源。</param>
         public static void ChangeLanguage(Language language, bool logSource = false)
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return;
 
             HandPreferenceToHandler();
@@ -252,7 +252,7 @@ namespace Moirai.Atropos.Localization
         /// <param name="language">要切换的语言Name或Code。</param>
         public static void ChangeLanguage(string language)
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return;
 
             HandPreferenceToHandler();
@@ -266,7 +266,7 @@ namespace Moirai.Atropos.Localization
         /// <param name="index">要切换已加载的语言索引。</param>
         public static void ChangeLanguage(int index)
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return;
 
             HandPreferenceToHandler();
@@ -280,7 +280,7 @@ namespace Moirai.Atropos.Localization
         /// <returns>激活的语言名称（未就绪时为 null）。</returns>
         public static string ActivatePreviousLanguage()
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return null;
 
             HandPreferenceToHandler();
@@ -295,7 +295,7 @@ namespace Moirai.Atropos.Localization
         /// <returns>激活的语言名称（未就绪时为 null）。</returns>
         public static string ActivateNextLanguage()
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return null;
 
             HandPreferenceToHandler();
@@ -327,7 +327,7 @@ namespace Moirai.Atropos.Localization
         /// </remarks>
         public static void ReloadTexts()
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return;
 
             HandPreferenceToHandler();
@@ -343,7 +343,7 @@ namespace Moirai.Atropos.Localization
         /// </remarks>
         public static UniTask PreloadAsync()
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return UniTask.CompletedTask;
 
             HandPreferenceToHandler();
@@ -372,7 +372,7 @@ namespace Moirai.Atropos.Localization
         /// <returns>取到译文时为 <c>true</c>；缺译或服务未就绪时为 <c>false</c>。</returns>
         public static bool TryGetTextFromId(string id, out string text)
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null)
             {
                 text = null;
@@ -483,7 +483,7 @@ namespace Moirai.Atropos.Localization
         {
             if (localizer == null) return;
 
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler != null)
             {
                 handler.AddLocalizer(localizer);
@@ -514,7 +514,7 @@ namespace Moirai.Atropos.Localization
             var pending = s_PendingLocalizers;
             if (pending == null || pending.Count == 0) return;
 
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return;
 
             s_PendingLocalizers = null;

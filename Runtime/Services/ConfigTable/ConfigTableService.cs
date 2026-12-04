@@ -50,7 +50,7 @@ namespace Moirai.Atropos.ConfigTable
 
         /// <summary>当前配置表处理器是否支持按语言单独取列。未注册处理器时为 <c>false</c>（走整批加载）。</summary>
         public static bool SupportsPerLanguageLocalizationLoad =>
-            s_Handler != null && s_Handler.SupportsPerLanguageLocalizationLoad;
+            Internal_PeekHandler() != null && Internal_PeekHandler().SupportsPerLanguageLocalizationLoad;
 
         /// <summary>
         /// 按语言取一列词条（key → 译文）。仅在 <see cref="SupportsPerLanguageLocalizationLoad"/> 为真时有意义。
@@ -85,11 +85,11 @@ namespace Moirai.Atropos.ConfigTable
 
         /// <summary>编辑器预览取数用的处理器：运行期已注册那份优先，未注册时直读 <see cref="ConfigTableServiceSettings"/> 里配置的实例。</summary>
         /// <remarks>
-        /// 不装进 <c>s_Handler</c>、不调 <c>Internal_Init</c>，预览因此不需要服务世界。 <br />
-        /// 运行期一族静态查询读 <c>s_Handler</c>、非播放态恒为空，预览不可走它们（会把已生成的工程报成"表未生成"）。
+        /// 不装进容器、不调 <c>Internal_Init</c>，预览因此不需要服务世界。 <br />
+        /// 运行期一族静态查询读运行期缓存、非播放态恒为空，预览不可走它们（会把已生成的工程报成"表未生成"）。
         /// </remarks>
         private static IConfigTableService PreviewHandler
-            => s_Handler ?? ConfigTableServiceSettings.ConfigTableServiceHandler;
+            => Internal_PeekHandler() ?? ConfigTableServiceSettings.ConfigTableServiceHandler;
 
         /// <summary>
         /// 编辑器预览取数：全表多语言文本，列序即 <see cref="GetLocalizationLanguageCodesForEditor"/> 的自报序。

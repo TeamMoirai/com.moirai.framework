@@ -14,11 +14,11 @@ namespace Moirai.Atropos.UI.Core
     [ProviderHandlerHost(typeof(IUIService))]
     public static partial class UIServiceHost
     {
-        /// <summary>当前 UI 服务：首次读取触发按配置懒装配；可直接换入测试或 Mod 提供的实现。</summary>
+        /// <summary>当前 UI 服务：首次读取触发按配置懒装配；可直接换入测试或 Mod 提供的实现（经默认世界 App 绑定替换，W7.6 接缝语义）。</summary>
         public static IUIService Service
         {
             get => Handler;
-            set => Handler = value;
+            set => _ = Internal_UseHandler(value);
         }
 
         /// <summary>当前具体 UI 服务实例；非 <see cref="UIService"/> 实现的契约服务返回 null。</summary>

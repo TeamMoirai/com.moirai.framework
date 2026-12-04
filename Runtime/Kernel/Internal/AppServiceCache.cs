@@ -20,7 +20,8 @@ namespace Moirai.Atropos
         /// <summary>
         /// 读取缓存的 App 服务；绑定失效或世界重建时重绑定。
         /// </summary>
-        /// <returns>当前绑定的 App 服务实例；未注册或世界不存在返回 null。</returns>
+        /// <remarks>定点失效哨兵：处理器直驱销毁（容器绑定未变）后维持空读数，不把已销毁实例重新投影回读面。</remarks>
+        /// <returns>当前绑定的 App 服务实例；未注册、已定点失效或世界不存在返回 null。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static T GetOrNull()
         {
@@ -28,11 +29,18 @@ namespace Moirai.Atropos
             var cachedWorld = s_World;
             var cachedVersion = s_Version;
 
-            if (cachedVersion >= 0 && ReferenceEquals(cachedWorld, world) && world != null)
+            if (ReferenceEquals(cachedWorld, world) && world != null)
             {
                 if (cachedVersion == world.AppBindingVersion)
                 {
                     return s_Service;
+                }
+
+                // 定点失效哨兵（负数编码：-(绑定版本 + 2)）：绑定版本未变前维持「已失效」空读数，不回查容器；
+                // 任何真实绑定变化（注册/注销）都会递增版本、绕过哨兵走重绑定。
+                if (cachedVersion < -1 && -cachedVersion - 2 == world.AppBindingVersion)
+                {
+                    return null;
                 }
             }
 
@@ -40,14 +48,16 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 定点失效：仅当缓存仍持该实例时把缓存置为未绑定（处理器关停时避免旧实例残留）。
+        /// 定点失效：仅当缓存仍持该实例时进入哨兵态（处理器关停后门面必须降级，不得把已销毁实例重新投影回读面）。
         /// </summary>
         /// <param name="handler">要失效的实例。</param>
         internal static void InvalidateIf(T handler)
         {
             if (ReferenceEquals(s_Service, handler))
             {
-                s_Version = -1;
+                s_Service = null;
+                var world = s_World;
+                s_Version = world != null ? -2 - world.AppBindingVersion : -1;
             }
         }
 
@@ -57,6 +67,9 @@ namespace Moirai.Atropos
             s_Service = null;
             s_Version = -1;
             if (world == null) return null;
+
+            // 关闭中：读面降级为未绑定（旧清槽语义），且不落缓存——世界重建后自然重绑。
+            if (world.IsShuttingDown) return null;
 
             // 只按绑定查，不按世界初始化状态设闸（与旧 s_Handler 读路径的降级语义一致）；
             // 未注册同样记下版本：后续读取直接命中缓存，不再查字典，直到 App 绑定变化。

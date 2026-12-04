@@ -112,12 +112,12 @@ namespace Moirai.Atropos.Save
         /// </remarks>
         private static void WarnSyncMirrorReadOnce()
         {
-            if (s_WarnedSyncMirrorRead || s_Handler == null)
+            if (s_WarnedSyncMirrorRead || Internal_PeekHandler() == null)
             {
                 return;
             }
 
-            SaveStorageBackend storage = PeekBackend(s_Handler)?.StorageBackend;
+            SaveStorageBackend storage = PeekBackend(Internal_PeekHandler())?.StorageBackend;
             if (storage == null || storage.Capabilities.SyncReadsAuthoritative)
             {
                 return;
@@ -236,7 +236,7 @@ namespace Moirai.Atropos.Save
         public static T LoadBlock<T>(string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME)
         {
             WarnSyncMirrorReadOnce();
-            return s_Handler != null ? s_Handler.LoadBlock<T>(fileName, key, folderName) : default;
+            return Internal_PeekHandler() != null ? Internal_PeekHandler().LoadBlock<T>(fileName, key, folderName) : default;
         }
 
         /// <summary>
@@ -427,7 +427,7 @@ namespace Moirai.Atropos.Save
         /// <returns>恢复完成的异步任务。</returns>
         public static async UniTask LoadComponentsAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
-            if (s_Handler is null)
+            if (Internal_PeekHandler() is null)
             {
                 return;
             }
@@ -438,7 +438,7 @@ namespace Moirai.Atropos.Save
                 return;
             }
 
-            ISaveServiceBackend backend = PeekBackend(s_Handler);
+            ISaveServiceBackend backend = PeekBackend(Internal_PeekHandler());
             if (backend is null)
             {
                 WarnCapabilityMissingOnce(nameof(LoadComponentsAsync));

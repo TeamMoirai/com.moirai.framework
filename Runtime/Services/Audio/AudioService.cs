@@ -93,8 +93,8 @@ namespace Moirai.Atropos.Audio
             get => Internal_PeekHandler()?.InstanceRoot;
             set
             {
-                if (s_Handler == null) return;
-                s_Handler.InstanceRoot = value;
+                if (Internal_PeekHandler() == null) return;
+                Internal_PeekHandler().InstanceRoot = value;
             }
         }
 
@@ -104,7 +104,7 @@ namespace Moirai.Atropos.Audio
         public static IReadOnlyDictionary<string, object> AssetHandlePool => Internal_PeekHandler()?.AssetHandlePool;
 
         /// <summary>Clip 缓存本体（仅同程序集：调试面板取诊断计数用）。中间件后端返回 <c>null</c>。</summary>
-        internal static AudioClipCache ClipCacheForDiagnostics => (s_Handler as UnityAudioHandler)?.ClipCache;
+        internal static AudioClipCache ClipCacheForDiagnostics => (Internal_PeekHandler() as UnityAudioHandler)?.ClipCache;
 
         #endregion
 
@@ -120,8 +120,8 @@ namespace Moirai.Atropos.Audio
             get => Internal_PeekHandler()?.MasterVolume ?? 0f;
             set
             {
-                if (s_Handler == null) return;
-                s_Handler.MasterVolume = value;
+                if (Internal_PeekHandler() == null) return;
+                Internal_PeekHandler().MasterVolume = value;
             }
         }
 
@@ -131,8 +131,8 @@ namespace Moirai.Atropos.Audio
             get => Internal_PeekHandler()?.MasterMute ?? false;
             set
             {
-                if (s_Handler == null) return;
-                s_Handler.MasterMute = value;
+                if (Internal_PeekHandler() == null) return;
+                Internal_PeekHandler().MasterMute = value;
             }
         }
 
@@ -165,7 +165,7 @@ namespace Moirai.Atropos.Audio
         /// </summary>
         public static void ResetAllTrackPitches()
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return;
 
             var tracks = (EAudioTrack[])Enum.GetValues(typeof(EAudioTrack));
@@ -200,7 +200,7 @@ namespace Moirai.Atropos.Audio
         /// <remarks>如果需要保存，直接调用 <see cref="GameSettings.Save"/></remarks>
         public static void SetSettings()
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return;
 
             handler.SetMasterSettings();
@@ -219,7 +219,7 @@ namespace Moirai.Atropos.Audio
         /// </summary>
         public static void LoadSettings()
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return;
 
             handler.LoadMasterSettings();
@@ -238,7 +238,7 @@ namespace Moirai.Atropos.Audio
         /// </summary>
         public static void RemoveSetting()
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return;
 
             handler.RemoveMasterSetting();

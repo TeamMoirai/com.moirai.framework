@@ -195,12 +195,12 @@ namespace Moirai.Atropos.Asset
         {
             get
             {
-                if (s_Handler is not IService service || !GameServices.IsReady(service))
+                if (Internal_PeekHandler() is not IService service || !GameServices.IsReady(service))
                 {
                     return false;
                 }
 
-                return s_Handler is AssetServiceHandler handler && handler.IsInitialized;
+                return Internal_PeekHandler() is AssetServiceHandler handler && handler.IsInitialized;
             }
         }
 
@@ -357,7 +357,7 @@ namespace Moirai.Atropos.Asset
         internal static int GetLeaseSourceInfos(AssetLeaseSourceInfo[] results, int startIndex, int maxCount,
             out int outstandingCount, out int sourcedCount)
         {
-            if (s_Handler is IAssetLeaseDiagnostics diagnostics)
+            if (Internal_PeekHandler() is IAssetLeaseDiagnostics diagnostics)
             {
                 return diagnostics.GetLeaseSourceInfos(results, startIndex, maxCount, out outstandingCount, out sourcedCount);
             }
@@ -537,13 +537,13 @@ namespace Moirai.Atropos.Asset
         /// </summary>
         public static bool TryGetLeaseAsset(AssetLeaseHandle handle, out UObject asset)
         {
-            if (s_Handler == null)
+            if (Internal_PeekHandler() == null)
             {
                 asset = null;
                 return false;
             }
 
-            return s_Handler.TryGetLeaseAsset(handle, out asset);
+            return Internal_PeekHandler().TryGetLeaseAsset(handle, out asset);
         }
 
         #endregion

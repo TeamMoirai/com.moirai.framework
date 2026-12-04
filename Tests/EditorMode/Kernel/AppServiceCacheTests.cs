@@ -9,7 +9,7 @@ namespace Kernel
     /// </summary>
     /// <remarks>
     /// 覆盖：首次解析、缓存命中返回同实例、注销/重注册自动重绑定、Gameplay/Scene 覆盖不影响 App-only、 <br />
-    /// 默认世界重建失效、未注册读路径返回 null、<see cref="GameServices.GetAppService{T}"/> 的就绪闸。
+    /// 默认世界重建失效、未注册读路径返回 null、定点失效哨兵（直驱销毁后门面降级）、<see cref="GameServices.GetAppService{T}"/> 的就绪闸。
     /// </remarks>
     public class AppServiceCacheTests
     {
@@ -110,19 +110,28 @@ namespace Kernel
         }
 
         [Test]
-        public void InvalidateIf_ClearsCacheOnlyForMatchingInstance()
+        public void InvalidateIf_MatchingInstance_DegradesUntilBindingChanges()
         {
             var probe = new AppProbeServiceA();
             GameServices.RegisterService(EServiceScopeKind.App, typeof(IAppProbeContract), probe);
             Assert.AreSame(probe, AppServiceCache<IAppProbeContract>.GetOrNull());
 
-            // 失效后重读：绑定仍在，重绑定返回当前绑定（定点失效只清缓存，不清绑定）
+            // 处理器直驱销毁（容器绑定仍在）：读面必须降级为未绑定，不得把已销毁实例重新投影回来（W7.3 哨兵）
             AppServiceCache<IAppProbeContract>.InvalidateIf(probe);
-            Assert.AreSame(probe, AppServiceCache<IAppProbeContract>.GetOrNull());
+            Assert.IsNull(AppServiceCache<IAppProbeContract>.GetOrNull(),
+                "定点失效后、绑定未变期间必须维持空读数");
+
+            // 任何真实绑定变化（先注销再注册）都会递增版本、绕过哨兵走重绑定；
+            // 同契约直接换实例会被内核重复契约策略拦下（无绑定变化、版本不递增），哨兵维持原判。
+            var replacement = new AppProbeServiceB();
+            GameServices.UnregisterService(EServiceScopeKind.App, typeof(IAppProbeContract));
+            GameServices.RegisterService(EServiceScopeKind.App, typeof(IAppProbeContract), replacement);
+            Assert.AreSame(replacement, AppServiceCache<IAppProbeContract>.GetOrNull(),
+                "绑定变化后缓存应重绑定到新实例");
 
             // 非缓存实例的失效请求是空操作
             AppServiceCache<IAppProbeContract>.InvalidateIf(new AppProbeServiceB());
-            Assert.AreSame(probe, AppServiceCache<IAppProbeContract>.GetOrNull());
+            Assert.AreSame(replacement, AppServiceCache<IAppProbeContract>.GetOrNull());
         }
 
         [Test]

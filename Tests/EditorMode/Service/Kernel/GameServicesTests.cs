@@ -1442,33 +1442,18 @@ namespace Service.Kernel
         }
 
         /// <summary>
-        /// 世界关停逐个推送清槽回调，门面静态槽随之落空。
+        /// 生成的服务门面在世界关停后缓存落空。
         /// </summary>
-        /// <remarks>读侧不再回查容器，「槽位 ≡ 容器实例」全靠关停这条路落锤——登记方是生成的装配路径。</remarks>
-        [Test]
-        public void Shutdown_AfterHandlerResetterRegistered_InvokesResetter()
-        {
-            var cleared = 0;
-            GameServices.RegisterHandlerResetter(() => cleared++);
-
-            GameServices.Shutdown();
-
-            Assert.AreEqual(1, cleared, "关停必须把已登记的清槽回调全部跑一遍");
-        }
-
-        /// <summary>
-        /// 生成的服务门面在世界关停后槽位落空。
-        /// </summary>
-        /// <remarks>取真门面而非探针宿主：类契约探针不进容器，走不到清槽登记那条分支。</remarks>
+        /// <remarks>W7.3 后门面读面走 AppServiceCache：世界销毁置关闭态并丢引用，缓存重绑得 null——无需清槽推送。</remarks>
         [Test]
         public void Shutdown_AfterServiceFacadeWarm_ClearsGeneratedSlot()
         {
             Dbg.DebuggerService.WarmHandler();
-            Assert.IsNotNull(Dbg.DebuggerService.Internal_PeekHandler(), "预热应把后端装进门面槽");
+            Assert.IsNotNull(Dbg.DebuggerService.Internal_PeekHandler(), "预热应把后端注册进容器并进入门面缓存");
 
             GameServices.Shutdown();
 
-            Assert.IsNull(Dbg.DebuggerService.Internal_PeekHandler(), "读侧已不再回查容器，一致性由关停推送落锤");
+            Assert.IsNull(Dbg.DebuggerService.Internal_PeekHandler(), "读侧已不再回查容器，一致性由世界关闭态与引用变化落锤");
         }
 
         // ═══════════════════════════════════════════════════════

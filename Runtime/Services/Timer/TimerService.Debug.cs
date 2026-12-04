@@ -33,9 +33,9 @@
         /// <param name="freeCount">空闲数量。</param>
         public static void GetStatistics(out int activeCount, out int poolCapacity, out int peakActiveCount, out int freeCount)
         {
-            if (s_Handler != null)
+            if (Internal_PeekHandler() != null)
             {
-                s_Handler.GetStatistics(out activeCount, out poolCapacity, out peakActiveCount, out freeCount);
+                Internal_PeekHandler().GetStatistics(out activeCount, out poolCapacity, out peakActiveCount, out freeCount);
                 return;
             }
 

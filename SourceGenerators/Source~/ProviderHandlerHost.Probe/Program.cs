@@ -12,16 +12,22 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace Moirai.Atropos.SourceGenerators.Probe;
 
 /// <summary>
-/// ProviderHandlerHost 发射形状自检：服务契约只有一条装配路径、类契约仍走直驱、初始化监视器唯一、MA1005 已退役。
+/// ProviderHandlerHost 发射形状自检：服务契约读面只认 AppServiceCache（缓存 → 懒装配 → WarmHandler 注册即绑定）、
+/// 类契约仍走直驱槽位、初始化监视器唯一、MA1005 已退役。
 /// </summary>
 /// <remarks>
-/// 通过标准：全部断言为真且进程退出码 0。断言含正反两面——重新引入运行期判型分派、把清槽登记挪回分支里、
-/// 或再发出第二把同名初始化锁，都会在此判红，不等 Unity 编译。
+/// 通过标准：全部断言为真且进程退出码 0。断言含正反两面——把静态槽（s_Handler）、清槽登记或第二把锁
+/// 重新引回服务路径，都会在此判红，不等 Unity 编译。
 /// </remarks>
 internal static class Program
 {
-    private const string ResetterCall = "RegisterHandlerResetterIfNeeded();";
-    private const string ResetterDefinition = "private static void RegisterHandlerResetterIfNeeded()";
+    private const string CacheRef = "AppServiceCache<global::Moirai.Atropos.IAudioService>";
+    private const string RequireHandlerDecl = "private static IAudioService RequireHandler()";
+    private const string LazyAssembleDecl = "private static IAudioService LazyAssemble()";
+    private const string WarmHandlerDecl = "internal static void WarmHandler()";
+    private const string AssembleGate = "EnsureFacadeAssemblyAllowed(";
+    private const string UseHandlerSeam = "GameServices.SetAppServiceForTests(typeof(global::Moirai.Atropos.IAudioService), next)";
+    private const string InvalidateSeam = "InvalidateIf(handler)";
     private const string SharedLock = "global::Moirai.Atropos.HandlerBase.InitializationLock";
     private const string LegacyLock = "global::Moirai.Atropos.FrameworkHandler.s_InitializationLock";
     private const string RegisterCall = "GameServices.RegisterService(";
@@ -30,6 +36,8 @@ internal static class Program
     private const string ShutdownCall = "Internal_Shutdown();";
     private const string BackendGuardCall = "RequireServiceBackend(";
     private const string BackendGuardThrow = "backend must derive from ServiceBase, got ";
+    private const string UnreadyWarning = "Facade unready read";
+    private const string InterlockedSeam = "Interlocked.Exchange(ref s_Handler, next)";
 
     /// <summary>契约桩：只提供分析器与契约校验要绑定的类型与特性，不含生成产物。</summary>
     private const string ContractStubSource = @"
@@ -70,61 +78,82 @@ namespace Moirai.Atropos
 
         var serviceText = ProviderHandlerHostGenerator.GenerateCodeForTesting(ServiceHostInfo);
         var utilityText = ProviderHandlerHostGenerator.GenerateCodeForTesting(UtilityHostInfo);
-        var serviceResolve = Between(serviceText,
-            "IAudioService ResolveHandler(bool preInitAllowed)", "private static void AssignHandler");
-        var serviceAssign = Between(serviceText, "void AssignHandler(IAudioService value)", ResetterDefinition);
 
-        // —— 服务契约：一条装配路径，零运行期判型 ——
-        Record(failures, Count(serviceText, "(global::Moirai.Atropos.FrameworkHandler)created") == 0,
-            "服务路径重新出现了 FrameworkHandler)created 过渡分支");
-        Record(failures, Count(serviceText, "FrameworkHandler") == 0,
-            "服务路径文本里不应再出现 FrameworkHandler，实际 " + Count(serviceText, "FrameworkHandler") + " 处");
-        Record(failures, !serviceText.Contains("is global::Moirai.Atropos.ServiceBase", StringComparison.Ordinal)
-                && !serviceText.Contains("as global::Moirai.Atropos.ServiceBase", StringComparison.Ordinal),
-            "服务路径不得按实例类型运行期分派（is/as ServiceBase 已退役，非法声明由 MA1003 编译期拦截）");
-        Record(failures, Count(serviceResolve, ResetterCall) == 1,
-            "ResolveHandler 应恰有 1 处清槽登记，实际 " + Count(serviceResolve, ResetterCall) + " 处");
-        Record(failures, Count(serviceAssign, ResetterCall) == 1,
-            "AssignHandler 应恰有 1 处清槽登记，实际 " + Count(serviceAssign, ResetterCall) + " 处");
-        Record(failures, Count(serviceText, ResetterCall) == 2,
-            "服务宿主全类应只有两条装配路径各 1 处清槽登记，实际 " + Count(serviceText, ResetterCall) + " 处");
-        Record(failures, Count(serviceText, ResetterDefinition) == 1,
-            "清槽登记方法本身应只发射一份（不得被复制进分支）");
-        Record(failures, Count(serviceText, RegisterCall) == 2 && Count(serviceText, UnregisterCall) == 1,
-            "服务宿主应为 2 次注册 + 1 次注销，实际 "
+        // —— 服务契约：读面只认缓存，无静态槽、无锁、无直驱生命周期 ——
+        Record(failures, Count(serviceText, CacheRef) == 7,
+            "服务宿主读面应恰有 7 处缓存引用（IsValid/RequireHandler/Handler/LazyAssemble 重读/preBound/Peek/Invalidate），实际 "
+            + Count(serviceText, CacheRef) + " 处");
+        Record(failures, Count(serviceText, "s_Handler") == 0,
+            "服务宿主不得再发射静态槽 s_Handler");
+        Record(failures, Count(serviceText, "s_InitializingHandler") == 0,
+            "服务宿主不得再发射初始化在途标志（重入安全由注册即绑定保证）");
+        Record(failures, Count(serviceText, SharedLock) == 0 && Count(serviceText, LegacyLock) == 0,
+            "服务宿主不得引用任何初始化锁（读面无锁）");
+        Record(failures, Count(serviceText, InitCall) == 0 && Count(serviceText, ShutdownCall) == 0,
+            "服务契约宿主不得再发射直驱生命周期调用");
+        Record(failures, Count(serviceText, "AssignHandler") == 0,
+            "服务宿主不得再发射 AssignHandler（替换走 Internal_UseHandler → SetAppServiceForTests）");
+        Record(failures, Count(serviceText, "ResetGeneratedStatics") == 0,
+            "服务宿主不得再发射编辑器静态清空钩子（缓存随世界引用与版本失效）");
+        Record(failures, Count(serviceText, UnreadyWarning) == 0,
+            "服务宿主不得再发射未就绪读告警（缓存读面静默降级）");
+        Record(failures, Count(serviceText, "set =>") == 0,
+            "服务宿主 Handler 只读，不得发射 setter");
+
+        // —— 服务契约：缓存 → 懒装配 → WarmHandler（注册即绑定）唯一装配路径 ——
+        Record(failures, Count(serviceText, RequireHandlerDecl) == 1,
+            "RequireHandler 应只发射一份，实际 " + Count(serviceText, RequireHandlerDecl) + " 处");
+        Record(failures, Count(serviceText, LazyAssembleDecl) == 1
+                && Count(serviceText, "?? LazyAssemble();") == 2,
+            "LazyAssemble 应一份定义 + RequireHandler/Handler 两处 ?? 调用，实际 "
+            + Count(serviceText, LazyAssembleDecl) + "/" + Count(serviceText, "?? LazyAssemble();"));
+        Record(failures, Count(serviceText, WarmHandlerDecl) == 1,
+            "WarmHandler 预热入口应只发射一份，实际 " + Count(serviceText, WarmHandlerDecl) + " 处");
+        Record(failures, Count(serviceText, AssembleGate) == 1
+                && serviceText.Contains("EnsureFacadeAssemblyAllowed(\"AudioService\")", StringComparison.Ordinal),
+            "懒装配必须先过 EnsureFacadeAssemblyAllowed 闸（带宿主名）");
+        Record(failures, Count(serviceText, RegisterCall) == 1 && Count(serviceText, UnregisterCall) == 0,
+            "服务宿主应恰 1 处容器注册（绑定即注册）且无生成侧注销，实际 "
             + Count(serviceText, RegisterCall) + "/" + Count(serviceText, UnregisterCall));
-        Record(failures, Count(serviceText, BackendGuardCall) == 4
+        Record(failures, Count(serviceText, BackendGuardCall) == 2
                 && serviceText.Contains(BackendGuardThrow, StringComparison.Ordinal),
-            "三处服务基座转换应各走同一条带宿主名与契约名的判错守卫（1 定义 + 3 调用），实际 "
+            "服务基座守卫应 1 定义 + 1 调用且带宿主名与契约名判错，实际 "
             + Count(serviceText, BackendGuardCall) + " 处");
-        Record(failures, Count(utilityText, BackendGuardCall) == 0,
-            "类契约路径不发射服务基座守卫");
-        Record(failures, Ordered(serviceResolve, RegisterCall, ResetterCall, "registered;"),
-            "ResolveHandler 的发射次序必须是：注册进容器 → 登记清槽 → 回填槽位");
-        Record(failures, Ordered(serviceAssign, UnregisterCall, RegisterCall, ResetterCall),
-            "AssignHandler 的发射次序必须是：收旧 → 注册新进 → 登记清槽");
+        Record(failures, Count(serviceText, "CreateDefaultHandler();") == 1
+                && Count(serviceText, "GetHandlerFromSettings();") == 1,
+            "WarmHandler 装配体应 settings 优先、默认工厂兜底（各恰 1 处调用），实际 "
+            + Count(serviceText, "GetHandlerFromSettings();") + "/" + Count(serviceText, "CreateDefaultHandler();"));
+        Record(failures, Ordered(serviceText, RequireHandlerDecl, LazyAssembleDecl, WarmHandlerDecl),
+            "发射次序必须是：RequireHandler → LazyAssemble → WarmHandler");
+        Record(failures, Ordered(serviceText, AssembleGate, "WarmHandler();", "var assembled =", "lazy assembly did not register"),
+            "LazyAssemble 次序必须是：过闸 → WarmHandler → 重读缓存 → 落空抛错");
+        Record(failures, Ordered(serviceText, "var created = GetHandlerFromSettings();", "var preBound =",
+                "created = CreateDefaultHandler();", "RequireServiceBackend(created)", RegisterCall),
+            "WarmHandler 次序必须是：读 settings → 防重入 → 兜底工厂 → 基座守卫 → 注册进容器");
 
-        // —— 唯一的初始化监视器 ——
-        Record(failures, Count(serviceText, LegacyLock) == 0 && Count(utilityText, LegacyLock) == 0,
-            "生成代码不得再引用 FrameworkHandler 上的旧锁字段");
-        Record(failures, Count(serviceText, SharedLock) == 2 && Count(utilityText, SharedLock) == 2,
-            "两族宿主各应引用 HandlerBase.InitializationLock 两次，实际 "
-            + Count(serviceText, SharedLock) + "/" + Count(utilityText, SharedLock));
+        // —— 服务契约：测试接缝与失效钩子委托内核 ——
+        Record(failures, Count(serviceText, UseHandlerSeam) == 1,
+            "Internal_UseHandler 必须委托 GameServices.SetAppServiceForTests（默认世界 App 单契约替换）");
+        Record(failures, Count(serviceText, InvalidateSeam) == 1,
+            "InvalidateHandler 必须委托 AppServiceCache.InvalidateIf（定点失效）");
+        Record(failures, Count(serviceText, "internal static IAudioService Internal_PeekHandler()") == 1,
+            "Internal_PeekHandler 只读缓存入口应发射一份");
 
-        // —— 类契约：直驱生命周期保持原样，不进容器也不登记世界清槽 ——
+        // —— 类契约：直驱生命周期保持原样，不进容器也不走缓存 ——
         Record(failures, Count(utilityText, InitCall) == 2 && Count(utilityText, ShutdownCall) == 1,
             "类契约宿主应为 2 次直驱装配 + 1 次直驱关停，实际 "
             + Count(utilityText, InitCall) + "/" + Count(utilityText, ShutdownCall));
-        Record(failures, !utilityText.Contains("RegisterService", StringComparison.Ordinal)
-                && !utilityText.Contains(ResetterDefinition, StringComparison.Ordinal),
-            "类契约（工具宿主）不进容器，也不发射世界清槽");
-        Record(failures, Count(utilityText, ResetterCall) == 0,
-            "类契约宿主不得调用世界清槽登记，实际 " + Count(utilityText, ResetterCall) + " 处");
-        Record(failures, Count(serviceText, InitCall) == 0 && Count(serviceText, ShutdownCall) == 0,
-            "服务契约宿主不得再发射直驱生命周期调用");
-        Record(failures, serviceText.Contains("WarmHandler", StringComparison.Ordinal)
-                && !utilityText.Contains("WarmHandler", StringComparison.Ordinal),
-            "WarmHandler 预热入口只发给静态服务宿主");
+        Record(failures, Count(utilityText, SharedLock) == 2 && Count(utilityText, LegacyLock) == 0,
+            "类契约宿主应引用 HandlerBase.InitializationLock 两次（共享可重入锁），实际 "
+            + Count(utilityText, SharedLock) + " 处");
+        Record(failures, Count(utilityText, RegisterCall) == 0 && Count(utilityText, BackendGuardCall) == 0,
+            "类契约（工具宿主）不进容器，也不发射服务基座守卫");
+        Record(failures, Count(utilityText, "WarmHandler") == 0 && Count(utilityText, "AppServiceCache") == 0,
+            "类契约宿主不发射 WarmHandler 预热，也不走 AppServiceCache 缓存");
+        Record(failures, Count(utilityText, InterlockedSeam) == 1,
+            "类契约 Internal_UseHandler 保持纯槽位交换（Interlocked.Exchange）");
+        Record(failures, Count(utilityText, UnreadyWarning) == 1,
+            "类契约保留未就绪读一次性告警（开发期降级诊断）");
 
         // —— 发射文本必须语法可解析：产物由字符串拼装，括号平衡不靠肉眼 ——
         Record(failures, SyntaxClean(serviceText), "服务宿主发射文本语法不合法：" + SyntaxErrors(serviceText));
@@ -153,18 +182,18 @@ namespace Moirai.Atropos
         }
 
         Console.WriteLine("==== ProviderHandlerHost.Probe 全部通过 ====");
-        Console.WriteLine("服务宿主：清槽登记 Resolve=" + Count(serviceResolve, ResetterCall)
-            + " Assign=" + Count(serviceAssign, ResetterCall)
+        Console.WriteLine("服务宿主：缓存引用=" + Count(serviceText, CacheRef)
             + "，注册/注销=" + Count(serviceText, RegisterCall) + "/" + Count(serviceText, UnregisterCall)
-            + "，FrameworkHandler 出现=" + Count(serviceText, "FrameworkHandler")
-            + "，共享锁引用=" + Count(serviceText, SharedLock));
+            + "，WarmHandler/LazyAssemble=" + Count(serviceText, WarmHandlerDecl) + "/" + Count(serviceText, LazyAssembleDecl)
+            + "，静态槽=" + Count(serviceText, "s_Handler") + "，共享锁引用=" + Count(serviceText, SharedLock));
         Console.WriteLine("类契约宿主：直驱装配/关停=" + Count(utilityText, InitCall) + "/" + Count(utilityText, ShutdownCall)
-            + "，清槽登记=" + Count(utilityText, ResetterCall) + "，共享锁引用=" + Count(utilityText, SharedLock));
+            + "，共享锁引用=" + Count(utilityText, SharedLock)
+            + "，Interlocked 接缝=" + Count(utilityText, InterlockedSeam));
         Console.WriteLine("分析器支持集：" + string.Join(",", analyzerIds) + "（MA1005 已退役，不复用）");
-        Console.WriteLine("—— 服务契约装配段实发文本（ResolveHandler 的 try 体）——");
-        Console.WriteLine(Between(serviceText, "s_InitializingHandler = true;", "return s_Handler;").TrimEnd());
-        Console.WriteLine("—— 服务契约换入段实发文本（AssignHandler 的 try 体）——");
-        Console.WriteLine(Between(serviceAssign, "s_Handler = null;", "                finally").TrimEnd());
+        Console.WriteLine("—— 服务契约装配段实发文本（WarmHandler 体）——");
+        Console.WriteLine(Between(serviceText, WarmHandlerDecl, "        /// <summary>").TrimEnd());
+        Console.WriteLine("—— 服务契约测试接缝实发文本 ——");
+        Console.WriteLine(Between(serviceText, "internal static IAudioService Internal_UseHandler", ");").TrimEnd());
         return 0;
     }
 

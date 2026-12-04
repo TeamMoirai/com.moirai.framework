@@ -63,15 +63,14 @@ namespace Service.Asset
         }
 
         /// <summary>
-        /// 未就绪读的告警契约：同一门面在 null 窗口内连续多次读，至多产生一条聚合告警（一次性闩）。
+        /// 未就绪读的降级契约：同一门面在 null 窗口内连续多次读，全部静默降级且不产生任何告警。
         /// </summary>
         /// <remarks>
-        /// 闩是每门面静态、随 Play 会话复位——编辑器同域下可能已被更早测试消耗，故只断言「至多一次」 <br />
-        /// 的去重不变量与文案前缀，不断言「至少一次」（那会与执行序耦合）。 <br />
-        /// 内容断言走 <see cref="LogUtility.onMessageLogged"/>（与日志处理器无关的通道，UTF 语义见 <c>UtfLogExpect</c>）。
+        /// W7.3 后服务门面读面走 AppServiceCache，不再有「未就绪读一次性告警闩」——降级为静默语义； <br />
+        /// 本用例转为守这个新契约：降级值照常返回、日志面零告警。
         /// </remarks>
         [Test]
-        public void UnreadyRead_WarningIsAggregated_AtMostOncePerFacade()
+        public void UnreadyRead_DegradesSilently_WithoutWarnings()
         {
             IAssetService saved = AssetService.Internal_PeekHandler();
             AssetService.Internal_UseHandler(null);
@@ -95,13 +94,8 @@ namespace Service.Asset
                 AssetService.Internal_UseHandler(saved);
             }
 
-            Assert.LessOrEqual(warnings.Count, 1,
-                "未就绪读告警必须聚合去重（每门面会话至多一条），不得随读次数放大");
-            foreach (string warning in warnings)
-            {
-                StringAssert.StartsWith("Facade unready read", warning,
-                    "告警文案须带稳定前缀，供日志检索与测试过滤");
-            }
+            Assert.IsEmpty(warnings,
+                "未就绪读不再产生告警（W7.3：缓存读面静默降级），不得随读次数放大");
         }
     }
 }

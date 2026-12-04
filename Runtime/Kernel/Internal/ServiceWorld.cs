@@ -731,6 +731,23 @@ namespace Moirai.Atropos
             return false;
         }
 
+        /// <summary>
+        /// App-only 解析（非泛型版）：测试接缝读旧绑定用（<c>GameServices.SetAppServiceForTests</c>）。
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal bool TryGetApp(Type contractType, out IService service)
+        {
+            if (TryGetScope(EServiceScopeKind.App, out var scope) &&
+                scope.TryGet(contractType, out var raw))
+            {
+                service = raw;
+                return service != null;
+            }
+
+            service = null;
+            return false;
+        }
+
         #endregion
 
         #region 契约绑定管理 [BINDING MANAGEMENT]

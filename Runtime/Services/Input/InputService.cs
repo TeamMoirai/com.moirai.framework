@@ -75,8 +75,8 @@ namespace Moirai.Atropos.Input
             get => Internal_PeekHandler()?.Enabled ?? false;
             set
             {
-                if (s_Handler == null) return;
-                s_Handler.Enabled = value;
+                if (Internal_PeekHandler() == null) return;
+                Internal_PeekHandler().Enabled = value;
             }
         }
 
@@ -90,8 +90,8 @@ namespace Moirai.Atropos.Input
             get => Internal_PeekHandler()?.LockPlayerController ?? false;
             set
             {
-                if (s_Handler == null) return;
-                s_Handler.LockPlayerController = value;
+                if (Internal_PeekHandler() == null) return;
+                Internal_PeekHandler().LockPlayerController = value;
             }
         }
 
@@ -102,13 +102,13 @@ namespace Moirai.Atropos.Input
             get => Internal_PeekHandler()?.PreventInteractionUI ?? false;
             set
             {
-                if (s_Handler == null) return;
-                s_Handler.PreventInteractionUI = value;
+                if (Internal_PeekHandler() == null) return;
+                Internal_PeekHandler().PreventInteractionUI = value;
             }
         }
 
         /// <summary>获取当前输入处理器。</summary>
-        public static IInputService CurrentHandler => s_Handler;
+        public static IInputService CurrentHandler => Internal_PeekHandler();
 
         #endregion
 
@@ -238,7 +238,7 @@ namespace Moirai.Atropos.Input
         /// <param name="hasFocus">本次对焦真值，<c>false</c> 为失焦。</param>
         private static void ResetInput(bool hasFocus)
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return;
 
             bool? target = s_FocusGuard.Evaluate(hasFocus, handler.Enabled);
@@ -251,7 +251,7 @@ namespace Moirai.Atropos.Input
         /// <param name="hasModal">当前是否存在模态窗。</param>
         internal static void RefreshUIModal(bool hasModal)
         {
-            s_Handler?.SetUIModal(hasModal);
+            Internal_PeekHandler()?.SetUIModal(hasModal);
         }
 
 #if UNITY_EDITOR

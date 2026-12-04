@@ -12,7 +12,7 @@ namespace Moirai.Atropos.Debugger
     /// 本类缓存该实例（懒链注册结果回填）；服务互调经 <c>GameServices.GetRequiredService&lt;IDebuggerService&gt;()</c> 解析到真实现。 <br />
     /// 未显式设置处理器时，懒加载优先经 <c>GetHandlerFromSettings</c> 从 <see cref="DebuggerServiceSettings"/> 解析； <br />
     /// settings 未配置则回退 <see cref="CreateDefaultHandler"/>。 <br />
-    /// 外观方法经 <c>s_Handler</c> 直接转发，未注册时静默降级为默认值；<c>Handler</c> 属性由 <c>ProviderHandlerHostGenerator</c> 源生成器生成（懒加载 + 绑定即注册）。
+    /// 外观方法经 <c>Internal_PeekHandler</c> 缓存读转发，未注册时静默降级为默认值；<c>Handler</c> 属性由 <c>ProviderHandlerHostGenerator</c> 源生成器生成（懒加载 + 绑定即注册）。
     /// </remarks>
     [ProviderHandlerHost(typeof(IDebuggerService), typeof(DefaultDebuggerHandler))]
     public static partial class DebuggerService
@@ -38,8 +38,8 @@ namespace Moirai.Atropos.Debugger
             get => Internal_PeekHandler()?.ActiveWindow ?? false;
             set
             {
-                if (s_Handler == null) return;
-                s_Handler.ActiveWindow = value;
+                if (Internal_PeekHandler() == null) return;
+                Internal_PeekHandler().ActiveWindow = value;
             }
         }
 
@@ -49,8 +49,8 @@ namespace Moirai.Atropos.Debugger
             get => Internal_PeekHandler()?.ShowFullWindow ?? false;
             set
             {
-                if (s_Handler == null) return;
-                s_Handler.ShowFullWindow = value;
+                if (Internal_PeekHandler() == null) return;
+                Internal_PeekHandler().ShowFullWindow = value;
             }
         }
 

@@ -34,7 +34,7 @@ namespace Moirai.Atropos.Save
         /// <returns>错误码（<see cref="SaveError.None"/> = 截图与元数据镜像完成）。</returns>
         public static async UniTask<SaveError> CaptureScreenshotAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
-            if (s_Handler is null)
+            if (Internal_PeekHandler() is null)
             {
                 return SaveError.HandlerNotReady;
             }
@@ -57,7 +57,7 @@ namespace Moirai.Atropos.Save
 
             try
             {
-                ISaveServiceBackend backend = PeekBackend(s_Handler);
+                ISaveServiceBackend backend = PeekBackend(Internal_PeekHandler());
                 if (backend is null)
                 {
                     WarnCapabilityMissingOnce(nameof(CaptureScreenshotAsync));
@@ -100,7 +100,7 @@ namespace Moirai.Atropos.Save
         /// <returns>镜像完成的异步任务。</returns>
         private static async UniTask MirrorScreenshotMetadataAsync(string fileName, string folderName, string screenshotFileName, string sceneName, CancellationToken cancellationToken)
         {
-            SaveResult<SaveMetadata> loadResult = await s_Handler.TryLoadBlockAsync<SaveMetadata>(fileName, SaveServiceDefaults.META_BLOCK_KEY, folderName, cancellationToken);
+            SaveResult<SaveMetadata> loadResult = await Internal_PeekHandler().TryLoadBlockAsync<SaveMetadata>(fileName, SaveServiceDefaults.META_BLOCK_KEY, folderName, cancellationToken);
             SaveMetadata metadata = MergeScreenshotMetadata(loadResult, screenshotFileName, sceneName, out bool shouldWrite);
             if (!shouldWrite)
             {
@@ -109,7 +109,7 @@ namespace Moirai.Atropos.Save
 
             try
             {
-                await s_Handler.SaveBlockAsync(metadata, fileName, SaveServiceDefaults.META_BLOCK_KEY, folderName, SaveBackendIds.JSON, 1, cancellationToken);
+                await Internal_PeekHandler().SaveBlockAsync(metadata, fileName, SaveServiceDefaults.META_BLOCK_KEY, folderName, SaveBackendIds.JSON, 1, cancellationToken);
             }
             catch (OperationCanceledException)
             {

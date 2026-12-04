@@ -152,12 +152,12 @@ namespace Moirai.Atropos.Save
         /// <returns>恢复完成的异步任务。</returns>
         public static async UniTask RestoreEntitiesAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
-            if (s_Handler is null)
+            if (Internal_PeekHandler() is null)
             {
                 return;
             }
 
-            ISaveServiceBackend backend = PeekBackend(s_Handler);
+            ISaveServiceBackend backend = PeekBackend(Internal_PeekHandler());
             if (backend is null)
             {
                 WarnCapabilityMissingOnce(nameof(RestoreEntitiesAsync));
