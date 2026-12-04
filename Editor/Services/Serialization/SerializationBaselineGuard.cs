@@ -108,6 +108,50 @@ namespace Moirai.Atropos.Editor
     }
 
     /// <summary>
+    /// AOT 覆盖校验：清单中类型所属程序集必须被 link.xml 覆盖。
+    /// </summary>
+    /// <remarks>纯集合判据与 IO 校验分离，便于在 EditMode 中无 Unity 构建上下文验证。</remarks>
+    public static class SerializationAotCoverageValidator
+    {
+        /// <summary>一个程序集的覆盖检查结果。</summary>
+        public sealed class CoverageFinding
+        {
+            /// <summary>程序集短名。</summary>
+            public string AssemblyName { get; }
+
+            /// <summary>是否被 link.xml 覆盖。</summary>
+            public bool IsCovered { get; }
+
+            /// <summary>构造检查结果。</summary>
+            public CoverageFinding(string assemblyName, bool isCovered)
+            {
+                AssemblyName = assemblyName;
+                IsCovered = isCovered;
+            }
+        }
+
+        /// <summary>筛出未被覆盖的程序集。</summary>
+        public static IReadOnlyList<CoverageFinding> FindUncovered(IEnumerable<CoverageFinding> findings)
+        {
+            if (findings == null)
+            {
+                throw new System.ArgumentNullException(nameof(findings));
+            }
+
+            var uncovered = new List<CoverageFinding>();
+            foreach (CoverageFinding finding in findings)
+            {
+                if (finding != null && !finding.IsCovered)
+                {
+                    uncovered.Add(finding);
+                }
+            }
+
+            return uncovered;
+        }
+    }
+
+    /// <summary>
     /// 构建期序列化基线检查：发布构建中未受保护的改名直接阻断。
     /// </summary>
     public sealed class SerializationBaselineBuildValidator : IPreprocessBuildWithReport
