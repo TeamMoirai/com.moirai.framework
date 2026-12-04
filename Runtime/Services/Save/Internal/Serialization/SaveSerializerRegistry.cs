@@ -7,20 +7,20 @@ namespace Moirai.Atropos.Save
     /// 存档序列化后端注册表：后端标识 → 序列化器的静态查询点。
     /// </summary>
     /// <remarks>
-    /// 注册有两种形态，落进同一套表：<see cref="Register(ushort, Type)"/> 只挂 ID→类型，首次被查询才实例化（实现均无状态，一个会话内每后端至多一个对象）—— <br />
+    /// 注册有两种形态，落进同一套表：<see cref="Register(ushort, Func{ISaveSerializer})"/> 只挂 ID→工厂，首次被查询才构造一次（实现均无状态，一个会话内每后端至多一个对象）—— <br />
     /// <c>[RegisterSerializer]</c> 由 SaveServiceCodegen 生成的模块初始化器走的就是这条，框架内置后端与项目自定义后端在此完全同形，注册表不再硬编码任何实现。 <br />
     /// <see cref="Register(ISaveSerializer)"/> / <see cref="Register{T}"/> 登记现成实例（运行期注入与测试用）。 <br />
     /// 查询未注册后端（依赖未接入/标识非法）由 <see cref="GetRequired"/> 抛 <see cref="GameException"/> fail-fast，避免静默降级导致块数据损坏。 <br />
     /// 键是 <see cref="SaveBackendIds"/> 那一套 2 字节线标识，取值不受框架枚举封版——项目新增后端直接登记自己的 ID 即可。 <br />
-    /// <see cref="Unregister"/> 连 ID→类型记录一并摘除：只删实例的话，下次查询会按类型表把它重新建出来，注销不生效。
+    /// <see cref="Unregister"/> 连 ID→工厂记录一并摘除：只删实例的话，下次查询会按工厂把它重新建出来，注销不生效。
     /// </remarks>
     public static class SaveSerializerRegistry
     {
         /// <summary>后端标识 → 序列化器实例（登记时即给出实例的，与按需实例化出来的落同一张表）。</summary>
         private static readonly Dictionary<ushort, ISaveSerializer> s_Serializers = new Dictionary<ushort, ISaveSerializer>();
 
-        /// <summary>后端标识 → 尚未实例化的实现类型（声明式注册落点；首次查询时取出、实例化并从本表移入 <see cref="s_Serializers"/>）。</summary>
-        private static readonly Dictionary<ushort, Type> s_PendingTypes = new Dictionary<ushort, Type>();
+        /// <summary>后端标识 → 尚未实例化的构造工厂（声明式注册落点；首次查询时调用一次并从本表移入 <see cref="s_Serializers"/>）。</summary>
+        private static readonly Dictionary<ushort, Func<ISaveSerializer>> s_PendingFactories = new Dictionary<ushort, Func<ISaveSerializer>>();
 
         /// <summary>注册表读写门（读路径可能在异步管线工作线程，读写并发须互斥）。</summary>
         private static readonly object s_Gate = new object();
@@ -39,13 +39,19 @@ namespace Moirai.Atropos.Save
                 return true;
             }
 
-            if (!s_PendingTypes.TryGetValue(backendId, out Type pendingType))
+            if (!s_PendingFactories.TryGetValue(backendId, out Func<ISaveSerializer> factory))
             {
                 return false;
             }
 
-            s_PendingTypes.Remove(backendId);
-            serializer = (ISaveSerializer)Activator.CreateInstance(pendingType, true);
+            s_PendingFactories.Remove(backendId);
+            serializer = factory();
+            if (serializer == null)
+            {
+                throw new GameException(StringUtility.Format(
+                    "Save serializer factory for backend '{0}' returned null.", SaveBackendIds.DisplayName(backendId)));
+            }
+
             s_Serializers[backendId] = serializer;
             return true;
         }
@@ -121,7 +127,7 @@ namespace Moirai.Atropos.Save
             {
                 string incumbentName = s_Serializers.TryGetValue(backendId, out ISaveSerializer serving)
                     ? serving.GetType().FullName
-                    : (s_PendingTypes.TryGetValue(backendId, out Type pending) ? pending.FullName : null);
+                    : (s_PendingFactories.ContainsKey(backendId) ? "(pending declaration)" : null);
                 if (incumbentName != null)
                 {
                     LogUtility.Fatal("[SaveService] Backend id '{0}' is already served by '{1}'; declaration from '{2}' is dropped." +
@@ -130,7 +136,45 @@ namespace Moirai.Atropos.Save
                     return;
                 }
 
-                s_PendingTypes[backendId] = serializerType;
+                s_PendingFactories[backendId] = () => (ISaveSerializer)Activator.CreateInstance(serializerType, true);
+            }
+        }
+
+        /// <summary>
+        /// 声明式注册序列化后端工厂：首次查询时调用一次工厂构造实例（源生成路径）。
+        /// </summary>
+        /// <param name="backendId">后端标识。</param>
+        /// <param name="factory">构造序列化器的工厂。</param>
+        public static void Register(ushort backendId, Func<ISaveSerializer> factory)
+        {
+            if (factory == null)
+            {
+                throw new ArgumentNullException(nameof(factory));
+            }
+
+            string rejection = DescribeIdRejection(backendId);
+            if (rejection != null)
+            {
+                LogUtility.Fatal("[SaveService] {0}; declaration from factory is dropped.", rejection);
+                return;
+            }
+
+            lock (s_Gate)
+            {
+                string incumbentName = s_Serializers.TryGetValue(backendId, out ISaveSerializer serving)
+                    ? serving.GetType().FullName
+                    : (s_PendingFactories.TryGetValue(backendId, out _)
+                        ? "(pending factory)"
+                        : null);
+                if (incumbentName != null)
+                {
+                    LogUtility.Fatal("[SaveService] Backend id '{0}' is already served by '{1}'; declaration from factory is dropped." +
+                                     " Two implementations on one wire id make existing saves unreadable.",
+                        SaveBackendIds.DisplayName(backendId), incumbentName);
+                    return;
+                }
+
+                s_PendingFactories[backendId] = factory;
             }
         }
 
@@ -191,7 +235,7 @@ namespace Moirai.Atropos.Save
         /// <param name="paramName">拒绝时随异常带出的参数名。</param>
         private static void EnsureNotDuplicated(ushort backendId, string paramName)
         {
-            if (s_Serializers.ContainsKey(backendId) || s_PendingTypes.ContainsKey(backendId))
+            if (s_Serializers.ContainsKey(backendId) || s_PendingFactories.ContainsKey(backendId))
             {
                 throw new ArgumentException(StringUtility.Format(
                     "Save serializer for backend '{0}' is already registered.",
@@ -216,7 +260,7 @@ namespace Moirai.Atropos.Save
             {
                 // 两张表一起摘：只删实例的话，下一次查询会按类型记录把它重新实例化出来
                 bool removedSerializer = s_Serializers.Remove(backendId);
-                bool removedPendingType = s_PendingTypes.Remove(backendId);
+                bool removedPendingType = s_PendingFactories.Remove(backendId);
                 return removedSerializer || removedPendingType;
             }
         }

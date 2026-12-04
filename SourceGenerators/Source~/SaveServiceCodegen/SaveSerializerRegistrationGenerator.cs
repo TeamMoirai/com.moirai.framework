@@ -9,7 +9,7 @@ using Microsoft.CodeAnalysis.Text;
 namespace Moirai.Atropos.SourceGenerators
 {
     /// <summary>
-    /// 序列化后端自注册生成器：扫描 <c>[RegisterSerializer]</c> 标注的 <c>ISaveSerializer</c> 实现，把 <c>SaveSerializerRegistry.Register(&lt;静态编号&gt;, typeof(X))</c> 写进 <c>SaveSerializerModuleInit</c>。
+    /// 序列化后端自注册生成器：扫描 <c>[RegisterSerializer]</c> 标注的 <c>ISaveSerializer</c> 实现，把 <c>SaveSerializerRegistry.Register(&lt;静态编号&gt;, static () =&gt; new X())</c> 写进 <c>SaveSerializerModuleInit</c>。
     /// </summary>
     /// <remarks>
     /// 编号以实现的 <c>BackendId</c> 常量为唯一真源，静态取出后用于判重与判占号；<br />
@@ -106,7 +106,7 @@ namespace Moirai.Atropos.SourceGenerators
                 }
 
                 owners[backendId] = serializer;
-                lines.Add($"            global::Moirai.Atropos.Save.SaveSerializerRegistry.Register({backendId}, typeof({serializer.TypeFqn}));");
+                lines.Add($"            global::Moirai.Atropos.Save.SaveSerializerRegistry.Register({backendId}, static () => new {serializer.TypeFqn}());");
             }
 
             return lines;

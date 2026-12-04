@@ -241,6 +241,46 @@ namespace Service.Save
         }
 
         [Test]
+        public void RegisterFactory_FactoryCalledOnceAndInstanceReused()
+        {
+            const ushort id = 1200;
+            Assert.IsFalse(SaveSerializerRegistry.TryGet(id, out _), "前置：该 ID 未被登记");
+
+            int calls = 0;
+            SaveSerializerRegistry.Register(id, () =>
+            {
+                calls++;
+                return new StubSerializer(id);
+            });
+
+            Assert.IsTrue(SaveSerializerRegistry.TryGet(id, out ISaveSerializer first));
+            Assert.IsTrue(SaveSerializerRegistry.TryGet(id, out ISaveSerializer second));
+            Assert.AreEqual(1, calls, "工厂只在首次查询时调用一次");
+            Assert.AreSame(first, second, "同一后端复用同一实例");
+            Assert.IsTrue(SaveSerializerRegistry.Unregister(id));
+        }
+
+        [Test]
+        public void RegisterFactory_NullFactory_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(
+                () => SaveSerializerRegistry.Register((ushort)1201, (Func<ISaveSerializer>)null));
+        }
+
+        [Test]
+        public void RegisterFactory_Duplicate_KeepsFirstAndLogsFatal()
+        {
+            UtfLogExpect.Error();
+            const ushort id = 1202;
+            SaveSerializerRegistry.Register(id, () => new StubSerializer(id));
+
+            Assert.DoesNotThrow(() => SaveSerializerRegistry.Register(id, () => new LateBackendSerializer()));
+            Assert.IsTrue(SaveSerializerRegistry.TryGet(id, out ISaveSerializer serving));
+            Assert.IsInstanceOf<StubSerializer>(serving, "撞号时先到工厂胜出，后来者被丢弃");
+            Assert.IsTrue(SaveSerializerRegistry.Unregister(id));
+        }
+
+        [Test]
         public void BuiltIns_RemainRegistered()
         {
             // 三个二进制后端（MessagePack / MemoryPack / protobuf-net）已外置到 plugin 分支，
