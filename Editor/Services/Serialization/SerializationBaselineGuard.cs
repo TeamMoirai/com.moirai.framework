@@ -118,8 +118,45 @@ namespace Moirai.Atropos.Editor
         /// <inheritdoc />
         public void OnPreprocessBuild(BuildReport report)
         {
-            // 基线清单与当前清单由 W2.1 Scanner 生成；当前仅落地集合判据与构建挂点，
-            // 待 Scanner 产出可复现 manifest 后在此处接入 FindUnprotectedRemovals。
+            SerializationManifest baseline = SerializationManifestScanner.LoadManifest(
+                SerializationManifestScanner.BASELINE_PATH);
+            if (baseline == null)
+            {
+                // 首次运行尚无基线：只告警，不阻断（.base line 由 Scanner 显式生成后入库）
+                Debug.LogWarning("[SerializationBaseline] No baseline manifest found at '" +
+                                 SerializationManifestScanner.BASELINE_PATH +
+                                 "'. Run the baseline generator and commit it before shipping.");
+                return;
+            }
+
+            IReadOnlyList<string> current = SerializationManifestScanner.CollectDeclaredTypes();
+            IReadOnlyList<string> removed = SerializationBaselineGuard.FindUnprotectedRemovals(
+                baseline.Types, current, HasMovedFromMigration);
+
+            if (removed.Count == 0)
+            {
+                return;
+            }
+
+            string detail = string.Join(", ", removed);
+            Debug.LogError("[SerializationBaseline] Baseline types removed without [MovedFrom]: " + detail);
+            throw new BuildFailedException(
+                "Serialization baseline types were removed without migration protection: " + detail);
+        }
+
+        /// <summary>
+        /// 当前类型集合中是否存在与旧名同全名的类型——即改名后旧名已无类型承接且无迁移标记时判失败。
+        /// </summary>
+        /// <remarks>
+        /// Unity 的 <c>[MovedFrom]</c> 不向外暴露旧名（构造参数私有），无法反射判断"指向哪个旧名"。 <br />
+        /// 因此迁移保护统一收敛到显式声明：<c>[MovedFrom]</c> 打在新类型上时，其类型全名本身就是可查证据； <br />
+        /// 旧名到新名的映射由基线清单维护（改名时把旧名替换为新名并记 [MovedFrom]），此处只判定当前是否仍解析得到旧名。
+        /// </remarks>
+        private static bool HasMovedFromMigration(string oldName)
+        {
+            // 旧名仍可解析成类型 = 兼容别名仍在（含 [MovedFrom] 场景），视为已保护
+            return !string.IsNullOrEmpty(oldName)
+                   && System.Type.GetType(oldName) != null;
         }
     }
 }
