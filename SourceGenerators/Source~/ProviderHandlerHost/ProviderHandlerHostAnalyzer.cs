@@ -63,9 +63,19 @@ namespace Moirai.Atropos.SourceGenerators
             description: "A hand-written CreateDefaultHandler takes precedence over the declared default handler type. Keep the declaration (for generated factory) or the hand-written method (for engine-define dispatch), not both.",
             customTags: new[] { WellKnownDiagnosticTags.NotConfigurable });
 
+        public static readonly DiagnosticDescriptor FacadeConcreteTypeReferenceRule = new DiagnosticDescriptor(
+            id: "MA1006",
+            title: "静态门面引用具体 Handler/Settings 类型",
+            messageFormat: "静态门面 '{0}' 引用了具体类型 '{1}'——门面只面向契约接口；按设计豁免 [ProviderHandlerHost] 特性参数与 CreateDefaultHandler/GetHandlerFromSettings 工厂体",
+            category: "Usage",
+            defaultSeverity: DiagnosticSeverity.Warning,
+            isEnabledByDefault: true,
+            description: "Static *Service facades must only reference contract interfaces. Concrete Handler/Settings classes belong to the host assembly path: the [ProviderHandlerHost] attribute arguments and the CreateDefaultHandler / GetHandlerFromSettings factory bodies are exempt by design; every other reference inside a static facade is reported so the dependency points stay visible.",
+            customTags: new[] { WellKnownDiagnosticTags.NotConfigurable });
+
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics
             => ImmutableArray.Create(MissingHandlerFactoryRule, SettingsOnlyHandlerRule,
-                InvalidDeclaredDefaultRule, RedundantDeclaredDefaultRule);
+                InvalidDeclaredDefaultRule, RedundantDeclaredDefaultRule, FacadeConcreteTypeReferenceRule);
 
         public override void Initialize(AnalysisContext context)
         {
@@ -73,6 +83,8 @@ namespace Moirai.Atropos.SourceGenerators
             context.EnableConcurrentExecution();
 
             context.RegisterSymbolAction(AnalyzeTypeSymbol, SymbolKind.NamedType);
+
+            context.RegisterSyntaxNodeAction(AnalyzeFacadeTypeReference, SyntaxKind.IdentifierName);
         }
 
         private static void AnalyzeTypeSymbol(SymbolAnalysisContext context)
@@ -190,6 +202,76 @@ namespace Moirai.Atropos.SourceGenerators
                     && SymbolEqualityComparer.Default.Equals(m.ReturnType, handlerType)
                     && m.Parameters.IsEmpty)
                 .Any(m => !IsInGeneratedSource(m));
+        }
+
+        /// <summary>
+        /// MA1006：静态 <c>XxxService</c> 门面内的具体 Handler/Settings 类型引用（方案 W7 收口）。
+        /// </summary>
+        /// <remarks>
+        /// 豁免面（按设计）：① <c>[ProviderHandlerHost]</c> 特性参数——宿主声明契约本身要点名 Handler 类型； <br />
+        /// ② <c>CreateDefaultHandler</c> / <c>GetHandlerFromSettings</c> 方法体——宿主工厂是 Handler/Settings 类型的合法装配点； <br />
+        /// ③ using 指令与泛型参数名（类型参数不是具体类型引用）。生成代码不分析（GeneratedCodeAnalysisFlags.None）。
+        /// </remarks>
+        private static void AnalyzeFacadeTypeReference(SyntaxNodeAnalysisContext context)
+        {
+            var identifier = (IdentifierNameSyntax)context.Node;
+            string text = identifier.Identifier.ValueText;
+            if (!text.EndsWith("Handler", StringComparison.Ordinal) && !text.EndsWith("Settings", StringComparison.Ordinal))
+                return;
+
+            for (SyntaxNode? ancestor = identifier.Parent; ancestor != null; ancestor = ancestor.Parent)
+            {
+                if (ancestor is AttributeSyntax || ancestor is UsingDirectiveSyntax)
+                    return;
+            }
+
+            var referenced = context.SemanticModel.GetSymbolInfo(identifier).Symbol as INamedTypeSymbol;
+            if (referenced == null
+                || referenced.TypeKind != TypeKind.Class
+                || referenced.IsAbstract
+                || referenced.IsStatic)
+            {
+                return;
+            }
+
+            if (referenced.ContainingNamespace == null
+                || !referenced.ContainingNamespace.ToDisplayString().StartsWith("Moirai", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            var enclosing = context.SemanticModel.GetEnclosingSymbol(identifier.SpanStart);
+            INamedTypeSymbol? containingType = enclosing switch
+            {
+                IMethodSymbol method => method.ContainingType,
+                INamedTypeSymbol type => type,
+                _ => null,
+            };
+
+            if (containingType == null
+                || !containingType.IsStatic
+                || !containingType.Name.EndsWith("Service", StringComparison.Ordinal)
+                || containingType.ContainingNamespace == null
+                || !containingType.ContainingNamespace.ToDisplayString().StartsWith("Moirai", StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if (enclosing is IMethodSymbol factory
+                && (factory.Name == Constants.CreateDefaultHandlerMethodName
+                    || factory.Name == Constants.GetHandlerFromSettingsMethodName))
+            {
+                return;
+            }
+
+            context.ReportDiagnostic(Diagnostic.Create(
+                FacadeConcreteTypeReferenceRule,
+                identifier.GetLocation(),
+                ImmutableDictionary<string, string?>.Empty
+                    .Add("FacadeTypeName", containingType.Name)
+                    .Add("ReferencedTypeName", referenced.Name),
+                containingType.Name,
+                referenced.Name));
         }
 
         /// <summary>生成代码经源生成器产出、文件名以 .g.cs 结尾；手写工厂判定须排除它们，否则生成兜底会被误认成手写。</summary>

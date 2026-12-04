@@ -162,8 +162,8 @@ namespace Moirai.Atropos
         // —— MA1005 退役 + 接口契约的 FrameworkHandler 派生改判非法 ——
         var analyzerIds = new ProviderHandlerHostAnalyzer().SupportedDiagnostics
             .Select(d => d.Id).OrderBy(id => id, StringComparer.Ordinal).ToList();
-        Record(failures, analyzerIds.Count == 4 && !analyzerIds.Contains("MA1005", StringComparer.Ordinal),
-            "分析器支持集应为 MA1001–MA1004，实际：" + string.Join(",", analyzerIds));
+        Record(failures, analyzerIds.Count == 5 && !analyzerIds.Contains("MA1005", StringComparer.Ordinal),
+            "分析器支持集应为 MA1001–MA1004 + MA1006，实际：" + string.Join(",", analyzerIds));
 
         var stubFailures = new List<string>();
         var compilation = BuildContractCompilation(stubFailures);
