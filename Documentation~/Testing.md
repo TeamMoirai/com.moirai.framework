@@ -42,7 +42,7 @@
 | UI 窗口栈生命周期（现行绿语义） | 待补；幽灵窗口（加载失败静默）断言留修复批 | L2 |
 | Debugger OnlyOpenWhenDevelopment×非调试构建注册分支 | 延后——`ResolveActivation` 直读 `Debug.isDebugBuild`（编辑器恒 true、无注入接缝），与 GameApp 发布分支同类环境不可达 | 注入接缝或 L3 |
 | Save 维护门互锁 / 日志等级过滤 / 跨线程契约 | **已覆盖**（审计证实，勿重建） | — |
-| Timer 0-GC | **已补** TimerHotPathAllocationTests | L3 |
+| Timer 0-GC | **已补** TimerHotPathAllocationTests（调度+取消、挂起 Tick、注册+触发） | L3 |
 | 轮询服务空闲 0-GC | **已补** ServiceTickAllocationTests（`[TestCaseSource]` 遍历框架内全部 `IServiceTickable`，`UIService` 的空 Tick 体登记跳过；预热后 600 次空闲轮询 0 事件，2026-12-05 编辑器 PlayMode 绿，玩家侧待跑） | L3 |
 | 事件发布 / 订阅退订 0-GC | **已补** EventChannelAllocationTests（2026-12-05 从 L1 字节尺迁来，玩家侧待跑） | L3 |
 | UI 开窗族 0-GC | **已补** UIOpenWindowAllocationTests（2026-10-10：换上事件口径当场逮到「每次停放重取一个委托」，修后稳态 0 事件） | L3 |
