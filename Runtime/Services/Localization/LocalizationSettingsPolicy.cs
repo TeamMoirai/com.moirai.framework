@@ -36,6 +36,36 @@ namespace Moirai.Atropos.Localization
         /// </summary>
         internal static void Remove() => GameSettings.RemoveSetting(GameConstant.Setting.LANGUAGE);
 
+        /// <summary>
+        /// 编辑器语言偏好（仅编辑器有值；未选时为「未指定」哨兵）。
+        /// </summary>
+        internal static string EditorLanguage
+        {
+            get
+            {
+#if UNITY_EDITOR
+                return LocalizationServiceSettings.EditorLanguage;
+#else
+                return null;
+#endif
+            }
+        }
+
+        /// <summary>
+        /// 编辑器里未注册处理器时设置中配置的处理器（仅编辑器有值；供语言导出读数）。
+        /// </summary>
+        internal static LocalizationServiceHandler ExportedLanguageHandler
+        {
+            get
+            {
+#if UNITY_EDITOR
+                return LocalizationServiceSettings.LocalizationServiceHandler as LocalizationServiceHandler;
+#else
+                return null;
+#endif
+            }
+        }
+
         // 构建期渠道烘焙语言缓存：Resources 击中一次后静态缓存（原门面静态债务迁入本策略容器——检测链在处理器就绪前也要工作）
 #if !UNITY_EDITOR
         private static LocalizationBuildConfig s_BakedConfig;

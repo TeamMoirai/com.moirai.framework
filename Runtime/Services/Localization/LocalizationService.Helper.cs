@@ -264,11 +264,7 @@ namespace Moirai.Atropos.Localization
             get
             {
                 if (Internal_PeekHandler() != null) return Internal_PeekHandler() as LocalizationServiceHandler;
-#if UNITY_EDITOR
-                return LocalizationServiceSettings.LocalizationServiceHandler as LocalizationServiceHandler;
-#else
-                return null;
-#endif
+                return LocalizationSettingsPolicy.ExportedLanguageHandler;
             }
         }
 

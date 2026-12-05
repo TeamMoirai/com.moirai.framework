@@ -45,6 +45,7 @@
   - `UIServiceHost` 改为非 static 宿主：不进组合根预热清单，首次取用才装配，并一并注册 `IUIService` 与 `UIService` 双契约。
   - 作用域订阅台账实例级化：`EventBus.SubscribeScoped` 登记进世界实例，新增带 `ServiceWorld` 的重载，世界销毁只清理本世界登记的订阅。
   - 框架内部依赖反转：`DefaultSceneHandler`、`ConfigTableLocalizationHandler`、`UnityAudioHandler` 经容器上下文取兄弟服务，不再经门面静态转发；新增守卫 `HandlerDependencyGuardTests`（Handler 不调兄弟门面、门面不声明业务静态字段、门面不经 `GameServices.GetService` 解析）。
+  - 门面只面向契约：`AssetService` / `SaveService` / `DebuggerService` / `ConfigTableService` / `AudioService` / `LocalizationService` 内残留的设置读取迁入各域 `XxxSettingsPolicy`（新增 `AssetSettingsPolicy` / `SaveSettingsPolicy` / `DebuggerSettingsPolicy` / `ConfigTableSettingsPolicy`），门面不再引用具体 Settings 类型。
 - `#### Audio`
   - 前后台切换订阅迁入 `UnityAudioHandler` 实例（`OnInit` 建立、`OnShutdown` 摘除）；`AudioService.AttachPauseSubscription` / `DetachPauseSubscription` 静态入口移除。
 - `#### Localization`

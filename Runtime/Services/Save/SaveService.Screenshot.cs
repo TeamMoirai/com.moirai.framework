@@ -49,8 +49,8 @@ namespace Moirai.Atropos.Save
 
             // 帧末捕获（屏幕捕获须在帧渲染完成后进行；GPU 降采样 + 小图回读，ImageConversion 主线程编码小图）
             await UniTask.WaitForEndOfFrame(cancellationToken: cancellationToken);
-            Color32[] pixels = SaveScreenshotUtility.CaptureThumbnailPixels(SaveServiceSettings.ScreenshotMaxDimension, out int thumbnailWidth, out int thumbnailHeight);
-            byte[] pngBytes = SaveScreenshotUtility.EncodeThumbnailPng(pixels, thumbnailWidth, thumbnailHeight, SaveServiceSettings.ScreenshotMaxDimension, out _, out _);
+            Color32[] pixels = SaveScreenshotUtility.CaptureThumbnailPixels(SaveSettingsPolicy.ScreenshotMaxDimension, out int thumbnailWidth, out int thumbnailHeight);
+            byte[] pngBytes = SaveScreenshotUtility.EncodeThumbnailPng(pixels, thumbnailWidth, thumbnailHeight, SaveSettingsPolicy.ScreenshotMaxDimension, out _, out _);
 
             // 场景名必须在任何线程池 await 之前读取（WriteScreenshotAsync 续体不保证回主线程）
             string sceneName = SceneManager.GetActiveScene().name;
@@ -173,7 +173,7 @@ namespace Moirai.Atropos.Save
                 await UniTask.SwitchToMainThread();
             }
 
-            if (!SaveServiceSettings.CaptureScreenshotOnSave)
+            if (!SaveSettingsPolicy.CaptureScreenshotOnSave)
             {
                 return;
             }

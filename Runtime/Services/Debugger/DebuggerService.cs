@@ -9,8 +9,8 @@ namespace Moirai.Atropos.Debugger
     /// <remarks>
     /// 提供窗口注册 / 检索 / 选中、激活开关、日志检索与自定义面板注册。 <br />
     /// 容器是唯一事实源：settings 选出的后端 handler（<see cref="DefaultDebuggerHandler"/>）作为 <see cref="IDebuggerService"/> 契约服务注册进 <see cref="GameServices"/>， <br />
-    /// 本类缓存该实例（懒链注册结果回填）；服务互调经 <c>GameServices.GetRequiredService&lt;IDebuggerService&gt;()</c> 解析到真实现。 <br />
-    /// 未显式设置处理器时，懒加载优先经 <c>GetHandlerFromSettings</c> 从 <see cref="DebuggerServiceSettings"/> 解析； <br />
+    /// 读面经 <c>AppServiceCache</c> 读该实例的 App 级绑定；服务互调经容器上下文按契约解析。 <br />
+    /// 懒装配优先经 <c>GetHandlerFromSettings</c> 解析； <br />
     /// settings 未配置则回退 <see cref="CreateDefaultHandler"/>。 <br />
     /// 外观方法经 <c>Internal_PeekHandler</c> 缓存读转发，未注册时静默降级为默认值；<c>Handler</c> 属性由 <c>ProviderHandlerHostGenerator</c> 源生成器生成（懒加载 + 绑定即注册）。
     /// </remarks>
@@ -54,8 +54,8 @@ namespace Moirai.Atropos.Debugger
             }
         }
 
-        /// <summary>获取调试器激活策略（直接读自 <see cref="DebuggerServiceSettings"/>，不依赖服务注册状态）。</summary>
-        public static DebuggerActiveWindowType ActiveWindowType => DebuggerServiceSettings.ActiveWindowType;
+        /// <summary>获取调试器激活策略（经设置政策读取，不依赖服务注册状态）。</summary>
+        public static DebuggerActiveWindowType ActiveWindowType => DebuggerSettingsPolicy.ActiveWindowType;
 
         /// <summary>获取调试器窗口注册表（路径树导航模型；服务未注册时为 null）。</summary>
         public static DebuggerWindowRegistry WindowRegistry => Internal_PeekHandler()?.WindowRegistry;

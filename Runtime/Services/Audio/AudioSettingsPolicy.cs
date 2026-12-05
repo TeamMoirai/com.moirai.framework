@@ -19,6 +19,11 @@ namespace Moirai.Atropos.Audio
         internal const bool DefaultMuted = false;
 
         /// <summary>
+        /// 设置里手工登记的混音快照映射（无配置资产时为 null）；未覆盖的状态按名自动绑定。
+        /// </summary>
+        internal static AudioMixSnapshotEntry[] MixSnapshotOverrides => AudioServiceSettings.MixSnapshots;
+
+        /// <summary>
         /// 音量值域钳制：存量值可能写于上限还是 10 的年代，读回来一律落回契约值域。
         /// </summary>
         internal static float NormalizeVolume(float volume) => Mathf.Clamp01(volume);

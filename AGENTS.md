@@ -238,7 +238,7 @@ com.moirai.framework/
 ## 世界隔离（硬规则）
 
 1. 服务门面（`XxxService`）不持有静态槽：读面只认默认世界的 App 绑定（生成的 `Internal_PeekHandler()` → `AppServiceCache<T>`，按 `ServiceWorld.AppBindingVersion` 判失效）。`AppServiceCache<T>` 只由 `GameServices` 与生成代码使用，手写代码不得直接引用，也不得另造门面级静态缓存。
-2. 静态门面只面向契约接口：门面文件引用具体 `XxxHandler` / `XxxSettings` 类型报 MA1005（`[ProviderHandlerHost]` 特性参数与 `CreateDefaultHandler` / `GetHandlerFromSettings` 工厂体豁免）。
+2. 静态门面只面向契约接口：门面文件引用具体 `XxxHandler` / `XxxSettings` 类型报 MA1005（`[ProviderHandlerHost]` 特性参数、`CreateDefaultHandler` / `GetHandlerFromSettings` 工厂体与 XML 文档注释豁免）；门面读设置经各域 `XxxSettingsPolicy` 静态政策容器。
 3. 框架内部服务互调走 `Context.GetRequiredService<T>()`：Handler 不得调用兄弟服务的静态门面，门面不得经 `GameServices.GetService` 解析。守卫：`HandlerDependencyGuardTests`。
 4. 换门面后端只走生成的 `Internal_UseHandler(next)`（替换默认世界 App 绑定、返回旧绑定，桩须派生 `ServiceBase`）；服务门面的 `Handler` 只读，`GameServices.SetAppServiceForTests` 不得手写调用。守卫：`FacadeTestSeamTests`。
 5. 作用域订阅用 `EventBus.SubscribeScoped`：台账随世界实例化，世界销毁只清理本世界登记；隔离世界必须用带 `ServiceWorld` 的重载。守卫：`ScopedEventIsolationTests`。

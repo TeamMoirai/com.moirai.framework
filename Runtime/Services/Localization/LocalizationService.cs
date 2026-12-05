@@ -162,7 +162,7 @@ namespace Moirai.Atropos.Localization
 
 #if UNITY_EDITOR
             // 空串与未选哨兵都不算「选了语言」：否则一个空值会把存档、渠道烘焙、系统语言整条链跳掉
-            var editorLanguage = LocalizationServiceSettings.EditorLanguage;
+            var editorLanguage = LocalizationSettingsPolicy.EditorLanguage;
             if (!string.IsNullOrEmpty(editorLanguage) && !IsEditorLanguageUnspecified(editorLanguage))
             {
                 return (editorLanguage, "EditorSetting");

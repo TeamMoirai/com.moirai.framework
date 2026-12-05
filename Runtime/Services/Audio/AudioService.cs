@@ -53,9 +53,6 @@ namespace Moirai.Atropos.Audio
         /// 外部请勿直接改写。</remarks>
         public static IReadOnlyDictionary<string, object> AssetHandlePool => Internal_PeekHandler()?.AssetHandlePool;
 
-        /// <summary>Clip 缓存本体（仅同程序集：调试面板取诊断计数用）。中间件后端返回 <c>null</c>。</summary>
-        internal static AudioClipCache ClipCacheForDiagnostics => (Internal_PeekHandler() as UnityAudioHandler)?.ClipCache;
-
         #endregion
 
         #region 音轨状态 [TRACK STATUS]

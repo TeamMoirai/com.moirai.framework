@@ -335,7 +335,7 @@ namespace Moirai.Atropos.Audio
             s_StateMachine.BindFromMixer(mixer);
 
             // Settings 非空 Snapshot 先落地（手工映射 = 覆盖）；无配置资产时跳过
-            var entries = AudioServiceSettings.MixSnapshots;
+            var entries = AudioSettingsPolicy.MixSnapshotOverrides;
             if (entries != null)
             {
                 for (int i = 0; i < entries.Length; i++)

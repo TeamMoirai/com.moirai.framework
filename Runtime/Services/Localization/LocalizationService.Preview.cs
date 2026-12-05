@@ -108,7 +108,7 @@ namespace Moirai.Atropos.Localization
 
             var languages = store.Batch.Languages;
 
-            if (TryGetBuiltInLanguage(LocalizationServiceSettings.EditorLanguage, out var preferred))
+            if (TryGetBuiltInLanguage(LocalizationSettingsPolicy.EditorLanguage, out var preferred))
             {
                 var preferredIndex = store.IndexOf(preferred);
                 if (preferredIndex >= 0) return preferredIndex;
@@ -126,7 +126,7 @@ namespace Moirai.Atropos.Localization
         {
             if (Application.isPlaying) return null;
 
-            var languageSetting = LocalizationServiceSettings.EditorLanguage;
+            var languageSetting = LocalizationSettingsPolicy.EditorLanguage;
             if (s_PreviewLanguageSetting != languageSetting)
             {
                 s_PreviewStore = null;

@@ -79,18 +79,8 @@ namespace Moirai.Atropos.Asset
         /// </summary>
         internal static void OnHandlerInitialized(IAssetService handler, IDebuggerService debugger)
         {
-            // 远程地址（更新系统单源）
-            handler.HostServerURL = UpdateSettings.GetResDownLoadPath();
-            handler.FallbackHostServerURL = UpdateSettings.GetFallbackResDownLoadPath();
-            handler.LoadResWayWebGL = (EAssetLoadWayWebGL)UpdateSettings.LoadResWayWebGL;
-
-            // 通用配置（ResourceSettings 单源）
-            handler.AssetRecordCapacity = AssetServiceSettings.AssetRecordCapacity;
-            handler.AssetLeaseCapacity = AssetServiceSettings.AssetLeaseCapacity;
-            handler.BindingOwnerCapacity = AssetServiceSettings.BindingOwnerCapacity;
-            handler.BindingSlotCapacity = AssetServiceSettings.BindingSlotCapacity;
-            handler.IdleAssetExpireTime = AssetServiceSettings.IdleAssetExpireTime;
-            handler.IdleAssetCapacity = AssetServiceSettings.IdleAssetCapacity;
+            // 远程地址（更新系统单源）与通用配置（资源设置单源）经设置政策推送
+            AssetSettingsPolicy.PushBackendSettings(handler);
             handler.SetForceUnloadUnusedAssetsAction(RequestForceUnloadUnusedAssets);
 
             // 初始化后端（创建默认包与绑定服务）——Initialize 随契约瘦身移出 IAssetService，经能力契约协商调用
@@ -100,8 +90,7 @@ namespace Moirai.Atropos.Asset
                 handler?.GetType().FullName))).Initialize();
             // 配置自检：只报不改，判据住在设置类里（构建期检查复用同一份，见 Editor 侧
             // AssetSettingsBuildValidator），这里只负责在启动时打一次。
-            AssetServiceSettings.Instance.ReportConfigurationIssues();
-            LogUtility.Info("AssetService Run Mode：{0}", AssetServiceSettings.PlayMode);
+            AssetSettingsPolicy.ReportStartupConfiguration();
 
             Application.lowMemory += OnLowMemory;
 
@@ -131,13 +120,14 @@ namespace Moirai.Atropos.Asset
         /// </summary>
         internal static void TickMaintenance(IAssetService handler)
         {
-            float minInterval = AssetServiceSettings.MinUnloadUnusedAssetsInterval;
-            float maxInterval = AssetServiceSettings.MaxUnloadUnusedAssetsInterval;
-            bool useSystem = AssetServiceSettings.UseSystemUnloadUnusedAssets;
-            int expirePerFrame = AssetServiceSettings.ExpireProcessCountPerFrame;
-            int expireWhenUnloading = AssetServiceSettings.ExpireProcessCountWhenUnloading;
-            int destroySweepBudget = AssetServiceSettings.DestroySweepBudget;
-            float minGCInterval = AssetServiceSettings.MinGCCollectInterval;
+            AssetMaintenancePolicy policy = AssetSettingsPolicy.ReadMaintenancePolicy();
+            float minInterval = policy.MinUnloadInterval;
+            float maxInterval = policy.MaxUnloadInterval;
+            bool useSystem = policy.UseSystemUnload;
+            int expirePerFrame = policy.ExpireProcessCountPerFrame;
+            int expireWhenUnloading = policy.ExpireProcessCountWhenUnloading;
+            int destroySweepBudget = policy.DestroySweepBudget;
+            float minGCInterval = policy.MinGCCollectInterval;
 
             bool operationInFlight = s_AsyncOperation != null;
             bool shouldUnloadUnusedAssets = ShouldUnloadUnusedAssets(
@@ -214,8 +204,8 @@ namespace Moirai.Atropos.Asset
         /// <summary>运行模式。</summary>
         public static EAssetPlayMode PlayMode
         {
-            get => AssetServiceSettings.PlayMode;
-            set => AssetServiceSettings.PlayMode = value;
+            get => AssetSettingsPolicy.PlayMode;
+            set => AssetSettingsPolicy.PlayMode = value;
         }
 
         /// <summary>资源绑定服务。</summary>
