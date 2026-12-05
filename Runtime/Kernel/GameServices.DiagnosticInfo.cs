@@ -142,7 +142,7 @@ namespace Moirai.Atropos
         /// <summary>
         /// 服务诊断快照（方案 W9.1.3，公开冷路径）：供调试面板与宿主上报读取；每项含状态、连续失败计数、熔断标记与轮询耗时统计。
         /// </summary>
-        /// <remarks>主线程调用；「在途操作数 / 最近错误码」为服务自报扩展位，随 W8.1 契约套件按服务补齐（现恒 0）。</remarks>
+        /// <remarks>主线程调用。</remarks>
         public static IReadOnlyList<ServiceDiagnostics> GetDiagnosticsSnapshot()
         {
             EnsureMainThread();
