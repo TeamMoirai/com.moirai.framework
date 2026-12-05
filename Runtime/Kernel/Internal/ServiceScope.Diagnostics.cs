@@ -36,6 +36,9 @@ namespace Moirai.Atropos
                     HasLateUpdate = service is IServiceLateTickable,
                     HasGizmo = service is IServiceGizmoDrawable,
                     TrippedFromPoll = entry.TrippedFromPoll,
+                    TickConsecutiveFailures = entry.TickConsecutiveFailures,
+                    FixedTickConsecutiveFailures = entry.FixedTickConsecutiveFailures,
+                    LateTickConsecutiveFailures = entry.LateTickConsecutiveFailures,
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
                     PollAvgMs = entry.PollSamples > 0 ? entry.PollTotalMs / entry.PollSamples : 0f,
                     PollPeakMs = entry.PollPeakMs,

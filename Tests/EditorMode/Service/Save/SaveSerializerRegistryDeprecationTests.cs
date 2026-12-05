@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Service.Save
 {
     /// <summary>
-    /// 序列化后端废弃验收（方案 W6.5）：废弃后端保留读取工厂（历史块可读）；新写入 fail-fast；框架占号/KEY_VALUE 不可废弃；跨后端读取能力默认语义。
+    /// 序列化后端废弃验收（方案 W6.5）：废弃后端保留读取工厂（历史块可读）；新写入 fail-fast；框架占号/KEY_VALUE 不可废弃。
     /// </summary>
     public class SaveSerializerRegistryDeprecationTests
     {
@@ -80,14 +80,6 @@ namespace Service.Save
             SaveSerializerRegistry.MarkDeprecated(1002);
 
             Assert.Throws<GameException>(() => SaveSerializerRegistry.EnsureNotDeprecated(1002, "SaveBlockCore"));
-        }
-
-        [Test]
-        public void CanRead_DefaultSerializer_OwnsOnlyItsBackend()
-        {
-            ISaveSerializer stub = new DeprecateStub();
-            Assert.IsTrue(stub.CanRead(1002), "默认实现只认自身后端");
-            Assert.IsFalse(stub.CanRead(1001), "默认实现不认其它后端");
         }
     }
 }

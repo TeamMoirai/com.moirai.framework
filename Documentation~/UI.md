@@ -429,7 +429,7 @@ Kind 命中但节点缺对应组件 → 该节点跳过；未知 Kind → 跳过
 - 目标：预热后的开/关稳态 0 个 `GC.Alloc` 事件（Player 量具 `UIOpenCloseAllocationTests`）；永久停放档窗口重开时**零装载零分配**。
 - 热路径纪律：窗口栈插入/查找手写循环（禁 FindIndex lambda 闭包）；句柄查询零装箱；UniTask 同步完成路径零状态机装箱。
 - 绑定更新稳态 0 个 `GC.Alloc` 事件，Player 基准相对直接 setter P95 ≤ 1.25 倍；当前 Player 证据与基准校正仍待收口，Editor 读数只作辅助。
-- 量具口径：`GC.Alloc` Recorder 采样事件数（官方唯一分配观测通道）；先已知分配校准再测量，采样失效一律 `Assert.Ignore`（**失明不算通过**）。Editor 辅助口径：`GC.GetAllocatedBytesForCurrentThread` 字节差。输出形如 `MANAGED_ALLOC,<name>,<iterations>,<events>,<ms>` / `BENCH,<name>,<n>,p95=<ms>`。
+- 量具口径：`GC.Alloc` Recorder 采样事件数（官方唯一分配观测通道）；先已知分配校准再测量，采样失效一律 `Assert.Ignore`（**失明不算通过**）。输出形如 `MANAGED_ALLOC,<name>,<iterations>,<events>,<ms>` / `BENCH,<name>,<n>,p95=<ms>`。
 
 ## 注意事项
 

@@ -8,7 +8,10 @@
 
 ```text
 Runtime/Services/Audio/
-├── AudioService.cs / IAudioService.cs / AudioServiceSettings.cs   # 门面三件套（平铺在模块根）
+├── AudioService.cs                  # 门面核心分部：生命周期钩子、属性、Restart
+├── AudioService.Playback.cs / .Voice.cs / .Mix.cs / .Settings.cs / .Cache.cs / .Middleware.cs
+│                                   # 门面其余分部（按职责拆 partial）：播放与音轨 / 全局控制、句柄级控制与过渡、混音快照、音轨设置、Clip 缓存与预载、中间件接入面
+├── IAudioService.cs / AudioServiceSettings.cs                 # 契约与设置
 ├── AudioServiceDebuggerWindow.cs                            # 主音量与五条音轨的实时控制
 ├── AudioSettingsPolicy.cs                                   # 设置键名、默认值与音量值域钳制的唯一定义处
 ├── Handler/                     # 可换后端缝

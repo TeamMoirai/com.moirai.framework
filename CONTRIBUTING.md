@@ -9,9 +9,7 @@
 3. 变更记入 [CHANGELOG.md](CHANGELOG.md) 的 `[Unreleased]` 段——格式遵循 Keep a Changelog，只记尚未发行的净结果，具体排版规则见该文件头部说明。
 4. 提交信息两段式：subject 一行 `type(scope): 中文摘要` 说清净结果，正文至多 3 行要点（为什么改 / 边界与不变式 / 未验证事项与收口指针），整条 100 字以内、subject ≤ 50 字为宜（100 字硬上限）。类型沿用 Conventional Commits（feat/fix/refactor/chore/docs/test/perf）；细则与发版口径见 `.agent/skills/moirai-conventions/references/release.md`。
 5. 提交前跑测试（见 [Testing 文档](Documentation~/Testing.md)），确认既有用例不红。
-6. 搬目录/改文件名的提交另过两把仓内工具（都在 `Documentation~/Tools/`，各脚本头部写明自己的量程与检不出的形状）：
-   `pure-move-gate.sh` 逐笔证「内容一个字节没动」，**只准审一笔提交**（跨区间它会 `RESULT: REFUSED`）；
-   `move-integrity-check.sh` 证「成对搬运与 GUID 身份」，可以按 `--base <批前提交>` 跑区间。两把都要过，单跑一把不成立。
+6. 搬目录/改文件名的提交按 `.agent/skills/moirai-conventions/references/gates/metas-pairing.md` 核 `.meta` 成对与 GUID 身份；符号改名另按 `.agent/skills/moirai-conventions/references/gates/symbol-truth.md` 核符号真名（本地量具 `.agent/skills/moirai-conventions/scripts/check_config_surface.py`）。两份口径都写明自己的量程与检不出的形状——「没报错」不等于「有人替你守着」。
 
 ## 测试约定
 

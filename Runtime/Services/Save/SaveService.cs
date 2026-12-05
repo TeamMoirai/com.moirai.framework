@@ -61,23 +61,36 @@ namespace Moirai.Atropos.Save
 #endif
 
         /// <summary>
-        /// 门面能力协商（require 语义）：需要 <see cref="ISaveServiceBackend"/> 能力的 API 入口统一经此取用。
+        /// 门面可选能力协商（方案 W8.3 编译期化）：核心契约（<see cref="ISaveServiceBackend"/>）由接入方实现时编译期强制；
+        /// 可选能力（<see cref="ISaveBackendScreenshotCapability"/> / <see cref="ISaveBackendSyncBlockWriteCapability"/>）
+        /// 经本口运行期协商：读路径与非关键 sidecar 缺失按未就绪同款降级（会话级告警 + 跳过），写路径走 <c>RequireCapability</c> fail-fast。
         /// </summary>
-        /// <remarks>
-        /// 门面需要的是能力（原始块读写/存储后端/写时查询），不是家族基座谱系——能力缺失 fail-fast 并给出迁移指引， <br />
-        /// 不再以 <see cref="InvalidCastException"/> 裸崩。内建路径：派生 <see cref="SaveServiceHandler"/>； <br />
-        /// 框架友元程序集可直接实现该 internal 契约接入自定义后端。
-        /// </remarks>
-        /// <param name="handler">已就绪的契约处理器。</param>
+        /// <typeparam name="THandler"></typeparam>
+        /// <typeparam name="TCapability">能力契约类型（internal 接口）。</typeparam>
+        /// <param name="handler">契约处理器。</param>
+        /// <param name="capability">能力视图；协商失败为 null。</param>
+        /// <returns>能力可用返回 <c>true</c>。</returns>
+        internal static bool TryGetCapability<THandler, TCapability>(THandler handler, out TCapability capability)
+            where THandler : class
+            where TCapability : class
+        {
+            capability = handler as TCapability;
+            return capability != null;
+        }
+
+        /// <summary>
+        /// 写路径能力协商（require 语义）：后端未声明该能力时 fail-fast 并给出接入指引——写不得静默丢档。
+        /// </summary>
+        /// <typeparam name="TCapability">能力契约类型（internal 接口）。</typeparam>
         /// <param name="apiName">调用点 API 名（进入错误消息定位）。</param>
         /// <returns>能力视图。</returns>
-        private static ISaveServiceBackend RequireBackend(ISaveService handler, string apiName)
+        private static TCapability RequireCapability<TCapability>(string apiName)
+            where TCapability : class
         {
-            return handler as ISaveServiceBackend
-                ?? throw new GameException(StringUtility.Format(
-                    "SaveService.{0}: 后端 '{1}' 未实现 ISaveServiceBackend 能力契约（门面内部能力：原始块读写/存储后端/写时查询）。" +
-                    "内建路径：派生 SaveServiceHandler；框架友元程序集可直接实现该 internal 契约。",
-                    apiName, handler?.GetType().FullName));
+            ISaveService handler = RequireHandler();
+            return handler as TCapability ?? throw new GameException(StringUtility.Format(
+                "SaveService.{0}: 后端 '{1}' 未实现 {2} 能力契约（门面内部能力）。内建路径：派生 SaveServiceHandler；框架友元程序集可直接实现该 internal 契约。",
+                apiName, handler.GetType().FullName, typeof(TCapability).Name));
         }
 
         /// <summary>
@@ -218,7 +231,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         public static void SaveBlock<T>(T data, string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME)
         {
-            RequireBackend(RequireHandler(), nameof(SaveBlock))
+            RequireCapability<ISaveBackendSyncBlockWriteCapability>(nameof(SaveBlock))
                 .SaveBlock(data, fileName, key, folderName, ResolveBackend<T>(), ResolveDataVersion<T>());
         }
 
@@ -402,7 +415,8 @@ namespace Moirai.Atropos.Save
         /// <returns>写入完成的异步任务。</returns>
         public static async UniTask SaveComponentsAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
-            ISaveServiceBackend backend = RequireBackend(RequireHandler(), nameof(SaveComponentsAsync));
+            ISaveServiceBackend backend = RequireCapability<ISaveServiceBackend>(nameof(SaveComponentsAsync));
+
             List<SaveBlockEntry> entries = CaptureComponentsToEntries(fileName, folderName);
             if (entries.Count == 0)
             {
@@ -584,7 +598,7 @@ namespace Moirai.Atropos.Save
         /// <param name="fileName">文件名（自动追加配置的扩展名）。</param>
         /// <param name="folderName">文件夹名称。</param>
         public static void SaveMetadata(SaveMetadata metadata, string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
-            RequireBackend(RequireHandler(), nameof(SaveMetadata))
+            RequireCapability<ISaveBackendSyncBlockWriteCapability>(nameof(SaveMetadata))
                 .SaveBlock(metadata, fileName, SaveServiceDefaults.META_BLOCK_KEY, folderName, SaveBackendIds.JSON, 1);
 
         /// <summary>

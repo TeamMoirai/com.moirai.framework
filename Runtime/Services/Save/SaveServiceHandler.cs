@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using System.IO;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos.Debugger;
@@ -20,7 +19,7 @@ namespace Moirai.Atropos.Save
     /// </remarks>
     [Serializable]
     [ServiceDependency(typeof(IDebuggerService))]
-    public abstract partial class SaveServiceHandler : ServiceBase, ISaveService, ISaveServiceBackend, IAsyncShutdownService
+    public abstract partial class SaveServiceHandler : ServiceBase, ISaveService, ISaveServiceBackend, ISaveBackendScreenshotCapability, ISaveBackendSyncBlockWriteCapability, IAsyncShutdownService
     {
         /// <summary>存档数据根目录名（persistentDataPath 下）。源自 <see cref="SaveServiceDefaults"/>（中立宿主）。</summary>
         public const string DATA_FOLDER_NAME = SaveServiceDefaults.DATA_FOLDER_NAME;
@@ -176,10 +175,10 @@ namespace Moirai.Atropos.Save
         bool ISaveServiceBackend.TryGetSaveWriteTimeUtc(SavePaths paths, out DateTime writeTimeUtc)
             => TryGetSaveWriteTimeUtc(paths, out writeTimeUtc);
 
-        UniTask ISaveServiceBackend.WriteScreenshotAsync(SavePaths paths, byte[] pngBytes, CancellationToken cancellationToken)
+        UniTask ISaveBackendScreenshotCapability.WriteScreenshotAsync(SavePaths paths, byte[] pngBytes, CancellationToken cancellationToken)
             => WriteScreenshotAsync(paths, pngBytes, cancellationToken);
 
-        void ISaveServiceBackend.SaveBlock<T>(T data, string fileName, string key, string folderName, ushort backend, int dataVersion)
+        void ISaveBackendSyncBlockWriteCapability.SaveBlock<T>(T data, string fileName, string key, string folderName, ushort backend, int dataVersion)
             => SaveBlock(data, fileName, key, folderName, backend, dataVersion);
 
         #endregion 能力契约实现 [ISaveServiceBackend]
@@ -205,6 +204,48 @@ namespace Moirai.Atropos.Save
         /// </summary>
         /// <inheritdoc />
         public override int Priority => ServicePriorityOrder.MID_TIER;
+
+        /// <summary>
+        /// 初始化存档处理器。由容器在拓扑位驱动：容器编排（调试面板注册）以 Context 就位为闸随行。
+        /// </summary>
+        protected override void OnInit()
+        {
+            // 复活（已关闭实例重新装配）：换一份新的关闭协作者——旧实例的令牌已取消、登记已封口，滞留的旧在途操作只计入旧实例
+            if (_shutdownCoordinator.IsShutdownRequested)
+            {
+                _shutdownCoordinator = new AsyncShutdownCoordinator();
+            }
+
+            if (Context != null)
+            {
+                SaveService.OnHandlerInitialized(Context.GetRequiredService<IDebuggerService>());
+            }
+
+            if (m_StorageBackend == null)
+            {
+                LogUtility.Warning("[SaveService] Storage backend is not configured, falling back to FileSaveStorageBackend.");
+            }
+
+            // 后台先抬回上次写入中断留下的旧档，再清扫孤儿临时文件；根目录须在主线程解析（persistentDataPath 为 Unity API）
+            SaveStorageBackend backend = StorageBackend;
+            string rootDirectory = BuildDataRootDirectory();
+            _ = UniTask.RunOnThreadPool(() =>
+            {
+                // 维护段持根级门，与所有存档 IO 互斥：恢复会在回退替换的两步改名中间把 journal 抬成主档，
+                // 清空全部存档也可能与恢复对撞——持门写法与 TryDeleteAllSaveFiles 同一把根级门。
+                GateScope scope = GateScope.EnterRoot(rootDirectory);
+                scope.Wait();
+                try
+                {
+                    backend.RecoverInterruptedWrites(rootDirectory);
+                    backend.CleanupOrphanTempFiles(rootDirectory);
+                }
+                finally
+                {
+                    scope.Leave();
+                }
+            }, configureAwait: false);
+        }
 
         /// <summary>
         /// 异步关闭：先停止接收新块操作并取消服务令牌，再按宿主配置的单服务预算排空在途；超时记 Fatal 后放行同步兜底（W4.1）。
@@ -247,48 +288,6 @@ namespace Moirai.Atropos.Save
             {
                 SaveService.OnHandlerShuttingDown(Context.GetService<IDebuggerService>());
             }
-        }
-
-        /// <summary>
-        /// 初始化存档处理器。由容器在拓扑位驱动：容器编排（调试面板注册）以 Context 就位为闸随行。
-        /// </summary>
-        protected override void OnInit()
-        {
-            // 复活（已关闭实例重新装配）：换一份新的关闭协作者——旧实例的令牌已取消、登记已封口，滞留的旧在途操作只计入旧实例
-            if (_shutdownCoordinator.IsShutdownRequested)
-            {
-                _shutdownCoordinator = new AsyncShutdownCoordinator();
-            }
-
-            if (Context != null)
-            {
-                SaveService.OnHandlerInitialized(Context.GetRequiredService<IDebuggerService>());
-            }
-
-            if (m_StorageBackend == null)
-            {
-                LogUtility.Warning("[SaveService] Storage backend is not configured, falling back to FileSaveStorageBackend.");
-            }
-
-            // 后台先抬回上次写入中断留下的旧档，再清扫孤儿临时文件；根目录须在主线程解析（persistentDataPath 为 Unity API）
-            SaveStorageBackend backend = StorageBackend;
-            string rootDirectory = BuildDataRootDirectory();
-            _ = UniTask.RunOnThreadPool(() =>
-            {
-                // 维护段持根级门，与所有存档 IO 互斥：恢复会在回退替换的两步改名中间把 journal 抬成主档，
-                // 清空全部存档也可能与恢复对撞——持门写法与 TryDeleteAllSaveFiles 同一把根级门。
-                GateScope scope = GateScope.EnterRoot(rootDirectory);
-                scope.Wait();
-                try
-                {
-                    backend.RecoverInterruptedWrites(rootDirectory);
-                    backend.CleanupOrphanTempFiles(rootDirectory);
-                }
-                finally
-                {
-                    scope.Leave();
-                }
-            }, configureAwait: false);
         }
 
         #endregion

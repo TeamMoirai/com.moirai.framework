@@ -54,6 +54,9 @@ namespace Moirai.Atropos
             catch
             {
                 DemoteTickables(service);
+                // W9.1 必须上报事件：服务初始化失败（rethrow 前产生结构化事件，通道未注册时为空操作）
+                GameServices.ReportTelemetry(new TelemetryEvent(
+                    ETelemetryEventKind.ServiceInitFailed, service.GetType().FullName, 0, System.DateTime.UtcNow.Ticks));
                 throw;
             }
 

@@ -250,6 +250,9 @@ namespace Moirai.Atropos
 
         private static void LogShutdownBudgetExceeded(IService service, object allowance)
         {
+            // W9.1 必须上报事件：服务异步关闭超预算（详细日志照旧，事件为结构化补充）
+            GameServices.ReportTelemetry(new TelemetryEvent(
+                ETelemetryEventKind.ServiceShutdownTimeout, service.GetType().FullName, 0, DateTime.UtcNow.Ticks));
             LogUtility.Fatal(
                 "[Shutdown] Service '{0}' OnShutdownAsync exceeded its budget ({1}); sync shutdown proceeds and in-flight work may be lost.",
                 service.GetType().FullName, allowance);

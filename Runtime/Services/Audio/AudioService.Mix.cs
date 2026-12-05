@@ -1,0 +1,27 @@
+namespace Moirai.Atropos.Audio
+{
+    /// <summary>
+    /// 音效外观分部：混音快照。
+    /// </summary>
+    public static partial class AudioService
+    {
+        #region 混音快照 [MIX SNAPSHOT]
+
+        /// <summary>
+        /// 请求混音快照切换（优先级保护，低优先级不可打断高优先级）。
+        /// </summary>
+        public static bool RequestMixSnapshot(EMixSnapshot snapshot, float blendSeconds = -1f, bool force = false) =>
+            AudioMixService.Request(snapshot, blendSeconds, force);
+
+        /// <summary>
+        /// 回到默认混音快照。
+        /// </summary>
+        public static void ResetMixSnapshot(float blendSeconds = -1f) =>
+            AudioMixService.ResetToDefault(blendSeconds);
+
+        /// <summary>当前混音快照状态。</summary>
+        public static EMixSnapshot CurrentMixSnapshot => AudioMixService.Current;
+
+        #endregion 混音快照 [MIX SNAPSHOT]
+    }
+}

@@ -16,8 +16,8 @@ namespace Service.Save
     /// </summary>
     /// <remarks>
     /// 三条判据：
-    /// ① 非家族后端（实现契约但不实现 ISaveServiceBackend 能力契约）调用门面能力 API 时 fail-fast 带迁移指引，
-    ///    不是 <see cref="InvalidCastException"/>——红在真实缺陷（强转）上；
+    /// ① 非家族后端（实现契约但不实现能力契约）调用门面写路径能力 API 时 fail-fast 抛异常（写不得静默丢档），读路径按未就绪同款降级，
+    ///    且均不得触发契约成员分发（BareSaveBackend 28 个成员全部 throw 桩，误分发即炸——护栏保持）；
     /// ② 家族后端（派生 SaveServiceHandler）同 API 正常往返——能力协商绿路回归护栏；
     /// ③ 读路径 peek 站点（实体/组件恢复）对能力缺失后端降级不抛，语义等价于未就绪降级。
     /// 判据经生成器发射的静态槽接缝 <c>SaveService.Internal_UseHandler</c> 注入，不触容器。
@@ -97,26 +97,34 @@ namespace Service.Save
         }
 
         [Test]
-        public void Facade_WhenBackendLacksCapability_FailsFastWithActionableMessage()
+        public void Facade_WhenBackendLacksWriteCapability_FailsFastWithGuidance()
         {
             SaveService.Internal_UseHandler(new BareSaveBackend());
 
-            try
+            // BareSaveBackend 的契约成员全部 throw 桩：门面若误走契约分发（强转/直接调用），本行必炸
+            var rejection = Assert.Throws<GameException>(() =>
+                SaveService.SaveBlock(new SaveData { Gold = 1, PlayerName = "cap" }, "slot", SaveService.MAIN_BLOCK_KEY));
+
+            StringAssert.Contains("SaveService.SaveBlock", rejection.Message);
+            StringAssert.Contains("SaveServiceHandler", rejection.Message, "错误须给接入指引");
+        }
+
+        [UnityTest]
+        public IEnumerator Facade_WhenBackendLacksCoreWriteCapability_AsyncWritesFailFast()
+        {
+            SaveService.Internal_UseHandler(new BareSaveBackend());
+
+            Task components = SaveService.SaveComponentsAsync("slot").AsTask();
+            Task entities = SaveService.SaveEntitiesAsync("slot").AsTask();
+            while (!components.IsCompleted || !entities.IsCompleted)
             {
-                // 扩展 SaveBlock（SaveServiceHandler.Blocks.cs:146 的重载）不在契约——正是 v2 立论的裂缝符号
-                SaveService.SaveBlock(new SaveData { Gold = 1, PlayerName = "cap" }, "slot", SaveService.MAIN_BLOCK_KEY);
-                Assert.Fail("Expected GameException from capability negotiation, but no exception was thrown.");
+                yield return null;
             }
-            catch (GameException exception)
-            {
-                // fail-fast 且消息含能力契约名与迁移指引——不是 InvalidCastException
-                StringAssert.Contains("ISaveServiceBackend", exception.Message);
-                StringAssert.Contains("SaveServiceHandler", exception.Message);
-            }
-            catch (InvalidCastException exception)
-            {
-                Assert.Fail($"Capability negotiation leaked InvalidCastException (cast not eliminated): {exception.Message}");
-            }
+
+            Assert.IsTrue(components.IsFaulted && components.Exception.InnerException is GameException,
+                "组件存档能力缺失必须 fail-fast，不得静默完成");
+            Assert.IsTrue(entities.IsFaulted && entities.Exception.InnerException is GameException,
+                "实体存档能力缺失必须 fail-fast，不得静默完成");
         }
 
         [Test]

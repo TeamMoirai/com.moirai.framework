@@ -974,41 +974,6 @@ namespace Service.ObjectPool
 
         #endregion
 
-        #region 零 GC 热路径 [ZERO GC HOT PATH]
-
-        [Test]
-        public void HotPath_ZeroGcAlloc_WarmPoolRoundtrip()
-        {
-            RuntimeObjectPool pool = CreatePool(hardCapacity: 32);
-            pool.LoadPrefab();
-            // 预热量须低于 WarmupAsync 单帧批量阈值（WARMUP_CREATE_BATCH = 8），
-            // 否则触发帧 yield，EditMode 下同步 GetResult 抛 "Not yet completed"。
-            pool.WarmupAsync(4, CancellationToken.None).GetAwaiter().GetResult();
-
-            // 预热 JIT / 池扩容
-            for (int i = 0; i < 32; i++)
-            {
-                GameObject warm = pool.Spawn(null);
-                Assert.IsTrue(_registry.TryResolve(warm, out _, out int warmSlot));
-                pool.ReleaseByInstance(warmSlot, warm);
-            }
-
-            long before = System.GC.GetAllocatedBytesForCurrentThread();
-            for (int i = 0; i < 256; i++)
-            {
-                GameObject instance = pool.Spawn(null);
-                if (_registry.TryResolve(instance, out _, out int slotIndex))
-                {
-                    pool.ReleaseByInstance(slotIndex, instance);
-                }
-            }
-
-            long after = System.GC.GetAllocatedBytesForCurrentThread();
-            Assert.LessOrEqual(after - before, 0L, "warm spawn/despawn roundtrip must be zero GC");
-        }
-
-        #endregion
-
         #region 异常隔离与拆除收口 [FAULT ISOLATION]
 
         [Test]

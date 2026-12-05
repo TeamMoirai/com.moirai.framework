@@ -34,8 +34,6 @@ dotnet_diagnostic.MA7001.severity = warning
 dotnet_diagnostic.MA7003.severity = error   # 漏退订挡编译
 ```
 
-> 兼容提示：MA7004–MA7006 原与订阅规范共用 MA7001–MA7003（同 ID 两种含义），现已拆开；如曾针对 `[GameEvent]` 写过 `.editorconfig` 调级，请把对应 ID 改为 MA7004/MA7005/MA7006。
-
 ## MA7003 配对规则细节
 
 - **配对键**：事件泛型实参（`Subscribe<TEvent>` / `Unsubscribe<TEvent>` 的 `TEvent`）+ 处理器符号（含重载参数与 `ref`/`in` kind；`this.OnFoo` 与 `other.OnFoo` 视为不同目标）。

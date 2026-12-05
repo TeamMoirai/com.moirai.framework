@@ -57,14 +57,13 @@ namespace Moirai.Atropos.Save
 
             try
             {
-                ISaveServiceBackend backend = PeekBackend(Internal_PeekHandler());
-                if (backend is null)
+                if (!TryGetCapability(Internal_PeekHandler(), out ISaveBackendScreenshotCapability capability))
                 {
                     WarnCapabilityMissingOnce(nameof(CaptureScreenshotAsync));
                     return SaveError.HandlerNotReady;
                 }
 
-                await backend.WriteScreenshotAsync(paths, pngBytes, cancellationToken);
+                await capability.WriteScreenshotAsync(paths, pngBytes, cancellationToken);
             }
             catch (OperationCanceledException)
             {

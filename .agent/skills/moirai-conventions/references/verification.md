@@ -6,7 +6,7 @@
 
 ## AI 测试流程
 
-面向代理的执行流程；规范全文见 [`Documentation~/Testing.md`](Documentation~/Testing.md)。
+面向代理的执行流程；规范全文见 `Documentation~/Testing.md`。
 
 ### 1. 何时必须写测试
 
