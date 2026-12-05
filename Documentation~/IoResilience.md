@@ -1,6 +1,6 @@
 # IO 类后端韧性边界
 
-> 状态：**契约口径**（重构方案 W9.2）。读写超时 / 重试 / 幂等声明与结果语义的权威口径；随 W8.1 契约测试固定。
+> 状态：**契约口径**（重构方案 W9.2）。读写超时 / 重试 / 幂等声明与结果语义的权威口径；由文末契约测试固定。
 > 适用范围：存档（`Save` 域）、资源（`AssetService` 底层 YooAsset）、云存档（未来后端）三类 IO 后端。
 
 ## 超时与重试口径
@@ -12,7 +12,7 @@
 | 元数据查询（`Exists` / 写时查询） | 可配置 | 有限次可配置 | 纯只读，天然幂等 |
 
 - 框架层**不新增**统一重试器：内建 `FileSaveStorageBackend` 为本地进程内 IO，不存在网络级超时/重试语义；云后端引入时由后端自行实现并在其文档声明，消费口径按本表。
-- 写入失败必须返回明确结果（`SaveResult` / `SaveError`），由上层决定是否重试——禁止框架内静默重放写操作。
+- 写入失败必须显式告知调用方：块 / 组件 / 实体写入口抛 `GameException` 并派发 `SaveFailedEvent`，读 / 删类裸名 API 返回 `SaveResult<T>` / `SaveError` / `bool`；由上层决定是否重试——禁止框架内静默重放或静默跳过写操作。
 
 ## 幂等声明
 
@@ -38,13 +38,22 @@
 
 | 语义 | 现状载体 | 说明 |
 |------|----------|------|
-| 后端不可用 | `SaveError.HandlerNotReady`（`SaveResult`） | 门面降级路径，能力协商失败同款语义 |
+| 后端未就绪 | `SaveError.HandlerNotReady`（`SaveResult`） | 读路径降级语义（处理器未就绪或读能力缺失同款）；写路径不降级，处理器未就绪时抛 `GameException` |
 | 切换中 | ——（W5 方案 B 未启用，不存在） | 启用后随方案 B 定义专用枚举值 |
 | 超时 | `TimeoutException`（仅关闭预算路径，`ShutdownBudget`） | IO 读超时为后端自管职责，结果仍归 `SaveResult` |
 | 取消 | `OperationCanceledException` / `CancellationToken`（UniTask 口径） | 调用方主动取消，非故障 |
 
 - 编程错误（空引用、非法参数、契约违例）仍走 `GameException`；数据故障（损坏、校验失败）走 `SaveError` 枚举——两族语义不再合并。
+- 后端未实现门面写路径所需的能力契约属契约违例：`SaveBlock` / `SaveMetadata` / `SaveComponentsAsync` / `SaveEntitiesAsync` fail-fast 抛带接入指引的 `GameException`；读路径与截图 sidecar 缺失才按未就绪同款降级（会话级告警一次）。
 - 专用「后端不可用 / 切换中」枚举待云后端落地时随消费点新增，避免制造无消费者的抽象。
+
+## 契约测试
+
+| 用例 | 层级 | 固定内容 |
+|------|------|----------|
+| `SaveWriteNoRetryTests` | L1 | 存储写失败只尝试一次并如实抛出；上层显式重试可落地 |
+| `SaveIdempotenceTests` | L1 | 内建本地后端声明写幂等；派生可覆写为不幂等 |
+| `SaveFacadeCapabilityTests` | L1 | 写路径能力缺失 fail-fast；读路径与非关键 sidecar 缺失降级 |
 
 ## 相关类型
 

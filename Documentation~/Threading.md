@@ -1,6 +1,6 @@
 # 线程模型
 
-> 状态：**硬规则**（重构方案 W9.3）。违反即缺陷；契约测试的线程亲和性用例固定（W8.1 落地后补链）。
+> 状态：**硬规则**（重构方案 W9.3）。违反即缺陷；由 `GameServicesThreadAffinityTests`（L1）固定。
 
 ## 规则
 
@@ -13,10 +13,17 @@
 
 ## 现状说明
 
-- 存档管线的工作线程段（序列化 / 压缩 / 加密）只操作纯数据对象，不触达 Unity 主线程 API；
-  回写入口持串行门在主线程完成（见 `SaveServiceHandler`）。
+- 存档管线的工作线程段（序列化 / 压缩 / 加密 / 落盘）只操作纯 .NET 数据，不触达 Unity 主线程 API；
+  文件级串行门在调用线程进入、释放落在线程池（`Leave` 不假设主线程，见 `SaveServiceHandler.RunWriteOnThreadPool`）。
 - UniTask 切线程的续体回到主线程后，方可调用服务 API（UniTask 切换语义见框架异步规范）。
-- IO 类后端的超时 / 重试 / 熔断口径见 [IoResilience](IoResilience.md)（重构方案 W9.2 契约文档，随 W8.1 契约测试固定）。
+- IO 类后端的超时 / 重试 / 熔断口径见 [IoResilience](IoResilience.md)（重构方案 W9.2 契约文档，由 `SaveWriteNoRetryTests` / `SaveIdempotenceTests` 固定）。
+
+## 契约测试
+
+| 用例 | 层级 | 固定内容 |
+|------|------|----------|
+| `GameServicesThreadAffinityTests` | L1 | 后台线程直接调用门面入口抛断言异常；主线程调用放行 |
+| `MainThreadDispatcherTests` | L1 | 后台线程经 `Post` / `Send` 切回主线程的正向路径 |
 
 ## 相关类型
 

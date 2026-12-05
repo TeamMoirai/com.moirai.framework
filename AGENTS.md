@@ -247,6 +247,17 @@ com.moirai.framework/
 
 细则见 `Documentation~/Kernel.md`〈ProviderHandlerHost 服务架构〉〈世界隔离与作用域订阅〉。
 
+## 线程模型与 IO 韧性（硬规则）
+
+1. 服务门面、Handler 与 `GameServices` 的公共 API 仅限 Unity 主线程调用；`GameServices` 入口有 `EnsureMainThread` 守卫（编辑器与开发构建断言）。后台线程只能经 `MainThreadDispatcher.Post/Send` 切回，不得直接调用。守卫：`GameServicesThreadAffinityTests`。
+2. 后端在工作线程完成 IO 后，回调进入框架前必须切回主线程（事件派发走 `MainThreadDispatcher`）；工作线程段只操作纯 .NET 数据，不触达 Unity 主线程 API。
+3. 写入默认不自动重试：写失败如实抛出，由上层决定是否重试；后端经 `ISaveIdempotentBackend.IsWriteIdempotent` 声明幂等，未声明按不幂等处理。守卫：`SaveWriteNoRetryTests`、`SaveIdempotenceTests`。
+4. 不新增统一重试器与后端调用级熔断器：超时与有限次重试由各后端自行实现并声明，熔断复用服务轮询与 PlayerLoop 订户两级既有面（裁定见 `Documentation~/IoResilience.md`）。
+5. 门面写路径能力缺失必须 fail-fast（`GameException` 带接入指引），不得静默跳过写入；读路径与非关键 sidecar（截图）才按未就绪同款降级。守卫：`SaveFacadeCapabilityTests`。
+6. 遥测只产生结构化事件：服务初始化失败、异步关闭超预算、存档迁移结果三类必须上报事件经 `GameServices.ReportTelemetry` 发出，通道由宿主经 `GameServices.SetTelemetrySink` 注入（`ITelemetrySink`，须线程安全且不抛出）；未注册通道时空操作，框架不绑定任何分析 SDK。守卫：`GameServicesTelemetryTests`。
+
+细则见 `Documentation~/Threading.md` 与 `Documentation~/IoResilience.md`。
+
 ## 注意事项
 
 1. **Unity 版本**：推荐 Unity 2022.3.x

@@ -6,7 +6,7 @@
 
 ## [Unreleased]
 
-架构评审落地：发布保障与故障可观测性一批；服务层重构 M1：异步关闭带预算、存档兼容门与迁移稳定 ID；M2：静态门面收口与依赖反转。
+架构评审落地：发布保障与故障可观测性一批；服务层重构 M1：异步关闭带预算、存档兼容门与迁移稳定 ID；M2：静态门面收口与依赖反转；M3：契约测试、遥测与韧性口径。
 
 ### Changed
 
@@ -32,6 +32,7 @@
   - 新增后端废弃通道 `SaveSerializerRegistry.MarkDeprecated`：历史块仍可读、新写入 fail-fast，内置线格式与组件捕获格式不可废弃，`Unregister` 连废弃标记清除；`ISaveSerializer.CanRead(backendId)` 声明跨后端读取能力（接缝，读取管线暂未消费）。
   - 序列化清单升 v3：`serialization-manifest.baseline.json` 另收录存档后端、`[SaveData]` 块与迁移器稳定 ID；出包前对账新增「迁移器 ID 消失」阻断与「`[SaveData]` 块键删除」告警，重建基线走菜单 `Moirai/Serialization/Regenerate Serialization Baseline`。
   - 热更 DLL 构建前跑 `SerializationCompatibilityGate`：同一套清单对账，加 `SaveBackendAotGate` 阻断位于热更程序集内的存档序列化器实现。
+  - ⚠ `ISaveServiceBackend` 拆为核心契约与可选能力（`ISaveBackendScreenshotCapability` / `ISaveBackendSyncBlockWriteCapability`），门面经 `TryGetCapability` 协商可选能力：写路径能力缺失 fail-fast 并给接入指引，读路径与截图按未就绪降级（会话级告警一次）。
 - `#### Foundation`
   - `AssemblyUtility` 程序集清单改为实时枚举（热更后加载的程序集可见），类型查找带界缓存并新增 `InvalidateTypeCache()`；类型扫描入口与 `ReflectionUtility.ResolveImplType` 标记过时，只供编辑器与诊断使用。
 - `#### Kernel`
@@ -45,6 +46,7 @@
   - `UIServiceHost` 改为非 static 宿主：不进组合根预热清单，首次取用才装配，并一并注册 `IUIService` 与 `UIService` 双契约。
   - 作用域订阅台账实例级化：`EventBus.SubscribeScoped` 登记进世界实例，新增带 `ServiceWorld` 的重载，世界销毁只清理本世界登记的订阅。
   - 框架内部依赖反转：`DefaultSceneHandler`、`ConfigTableLocalizationHandler`、`UnityAudioHandler` 经容器上下文取兄弟服务，不再经门面静态转发；新增守卫 `HandlerDependencyGuardTests`（Handler 不调兄弟门面、门面不声明业务静态字段、门面不经 `GameServices.GetService` 解析）。
+  - 轮询优先级口径定版：同优先级服务的轮询顺序不作保证，内置服务方法面即时互调不依赖同帧先后（`ServicePriorityProbeTests`）。
   - 门面只面向契约：`AssetService` / `SaveService` / `DebuggerService` / `ConfigTableService` / `AudioService` / `LocalizationService` 内残留的设置读取迁入各域 `XxxSettingsPolicy`（新增 `AssetSettingsPolicy` / `SaveSettingsPolicy` / `DebuggerSettingsPolicy` / `ConfigTableSettingsPolicy`），门面不再引用具体 Settings 类型。
   - 门面不再持有业务静态字段：资源卸载 / GC 维护驱动状态归 `AssetMaintenanceState`，本地化编辑器预览状态归 `LocalizationPreviewState`；守卫 `HandlerDependencyGuardTests` 移除存量白名单。
 - `#### Audio`
@@ -74,6 +76,9 @@
   - `ProviderDropdown` 集合元素行的删除竖条改按元素盒实测高度定高——Odin 菜单窗（FrameworkSettings 等）展开 SerializeReference 集合不再撑满整窗。
   - `ProviderDropdown` 集合元素行不再显示「字段 [n]」式自动标签，行内只呈现类型下拉。
   - `ProviderDropdown` 集合样式对齐 Odin 原生列表：分组盒（含折叠态）与元素行去实心底/叠加改细描边与平铺，＋/✕ 改幽灵图标去除自绘边框。
+  - `ProviderDropdown` 控件列不随层级缩进（对齐 `EditorGUI.PrefixLabel`）：有标签时缩进只落在标签上，无标签的集合元素行只缩左缘。
+  - Odin 嵌套缩进不再塌回首层：`PushIndentLevel` 改传当前层级 + 1 逐层累加（`ExpandAttributeDrawer` 与 `ProviderDropdown`）。
+  - `ProviderDropdown` 折叠箭头随层级缩进：带标签行箭头贴齐缩进后的字段名，集合根行箭头与字段名整体缩进。
 
 ### Added
 
@@ -83,13 +88,20 @@
   - 存档回归语料 `Tests/Fixtures~/Save/v1`（明文 / 加密压缩 / 含迁移历史 / 截断 / 坏块 / 未知后端 / 未知压缩标识）与只读回归用例；重建走 `SaveCorpusGeneratorTests` 显式执行。
 - `#### 文档`
   - UI 文档收敛为单一 `Documentation~/UI.md`（五段结构，与其他模块一致）：并入 QuickStart / Architecture / Binding / BindingWorkflow / BindingDiagnostics 五篇，删除 `Documentation~/UI/` 子目录与模块级 CHANGELOG；同步修正 `.agent/commands/new-ui.md`（旧 `UGUIWindow`/`UIWidget`/静态门面 API 已随 UI v2 退场）与 Samples 的文档指针。
+  - 新增 `Threading.md`（线程模型硬规则）与 `IoResilience.md`（IO 韧性契约口径）。
 - `#### Kernel`
   - 服务诊断信息与拦截器接入熔断状态（见 Fixed）。
+  - 新增遥测接缝 `ITelemetrySink`（`GameServices.SetTelemetrySink`）：服务初始化失败、异步关闭超预算、存档迁移结果三类必须上报事件，未注册通道时空操作、通道异常就地隔离；`GameServices.GetDiagnosticsSnapshot()` 公开服务诊断快照（含各类轮询连续失败计数）。
+  - 新增契约用例 `GameServicesThreadAffinityTests`：后台线程直接调用门面在编辑器与开发构建下断言失败。
 - `#### Foundation`
   - `LogUtility.onFatalLogged` 公共遥测接缝：Fatal 级日志通过过滤后触发，供宿主接崩溃/异常上报；订阅方异常就地隔离不影响日志管线。
 - `#### Asset`
   - 新增 `TMPSpriteReference` 图文混排引用（TMP 图集弱引用 + 精灵下标）与检视绘制器：弱引用一行复刻 `AssetReferenceDrawer` 口径（对象字段、Package 下拉、GUID 悬空报错），下标滑动条按图集精灵数钳制（图集未配置退回整数字段），64px 精灵预览紧贴字段左侧。
   - `AssetReferenceDrawer` 兜底加固：Unity 属性路径解析落到非树目标（Odin 分组/深层路径包装对象）时回退默认绘制，不再把选值写入包装对象。
+- `#### Save`
+  - 新增 `ISaveIdempotentBackend` 写幂等声明：未声明按不幂等处理，内建 `SaveStorageBackend` 声明幂等。
+  - 新增 `SaveWriteNoRetryTests`：存储写失败只尝试一次并如实抛出，上层显式重试可落地。
+  - 四类后端参数化契约套件（序列化器 / 存储后端 / 压缩提供方 / UI 后端）：扫描内建与插件实现跑同一组契约，插件接入无需改测试。
 
 ### CI
 
