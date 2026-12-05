@@ -65,6 +65,7 @@ namespace Moirai.Atropos.Save
         /// 可选能力（<see cref="ISaveBackendScreenshotCapability"/> / <see cref="ISaveBackendSyncBlockWriteCapability"/>）
         /// 经本口运行期协商：读路径与非关键 sidecar 缺失按未就绪同款降级（会话级告警 + 跳过），写路径走 <c>RequireCapability</c> fail-fast。
         /// </summary>
+        /// <typeparam name="THandler"></typeparam>
         /// <typeparam name="TCapability">能力契约类型（internal 接口）。</typeparam>
         /// <param name="handler">契约处理器。</param>
         /// <param name="capability">能力视图；协商失败为 null。</param>

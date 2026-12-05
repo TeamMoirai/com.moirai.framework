@@ -21,6 +21,7 @@
 - `#### Editor`
   - ⚠ UGUI 生成器设置的四项策略（标识符格式化器、资源路径解析器、脚本代码生成器、脚本文件写入器）改为 `[SerializeReference]` 引用直选：旧的类型全名字段作废，自定义实现须在设置面板重新选择，缺失项取内置默认实现。
   - 新增分析器 MA1005（Warning）：静态门面引用具体 Handler / Settings 类型即告警（`[ProviderHandlerHost]` 特性参数、`CreateDefaultHandler` / `GetHandlerFromSettings` 工厂体与 XML 文档注释豁免）；号位复用——原「服务后端仍继承 FrameworkHandler」过渡提示退役，改由 MA1003 判红。
+  - ⚠ EventBus 分析器 `[GameEvent]` 契约诊断独立为 MA7004/MA7005/MA7006（原与订阅规范共用 MA7001–MA7003，同 ID 两种含义）：自定义过 `.editorconfig` 调级的项目须把对应 ID 改到新号位。
 - `#### Save`
   - ⚠ 存档默认序列化后端改为 `[SerializeReference]` 引用直选（字段 `m_DefaultSerializer`，原类型全名字段作废）：引用为 null 时取用直接报错，不再静默回退 JSON；已有设置资产须在 Provider 下拉里重新选择默认后端。
   - 序列化后端注册改为登记工厂：`[RegisterSerializer]` 由源生成器在模块初始化器登记构造工厂，首次用到才构造；撞号与重复登记不再从模块初始化器抛出，改为记 Fatal 并保留先到的一份。
@@ -29,7 +30,7 @@
   - ⚠ 存档关闭语义定版：`SaveServiceHandler` 实现 `IAsyncShutdownService`，全部异步入口（块读写 / 删块 / 删档 / 迁移 / 枚举 / 组件块 / 截图）登记在途并链接服务令牌，关闭请求后调用同步抛 `GameException`（此前关闭后仍可调用）；未过提交点的在途写入被取消且原档不变，已过提交点的照常落盘并回报成功，均不留临时文件；处理器复活后恢复可用。
   - 迁移历史改记迁移器稳定 ID（`ISaveMigrator.MigratorId`，未声明回落 `{From}>{To}#{Priority}`），不再存类型全名：新格式 `{起始}->{目标}|{ID}|{UTC ticks}|ok`，旧格式记录原样保留、按不透明串读取。
   - ⚠ 字段级迁移操作（`RenameField` / `RetypeField`）命中二进制后端块时由告警跳过改为判迁移失败并中止整条链；整块迁移走 `TransformBlock<T>`。
-  - 新增后端废弃通道 `SaveSerializerRegistry.MarkDeprecated`：历史块仍可读、新写入 fail-fast，内置线格式与组件捕获格式不可废弃，`Unregister` 连废弃标记清除；`ISaveSerializer.CanRead(backendId)` 声明跨后端读取能力（接缝，读取管线暂未消费）。
+  - 新增后端废弃通道 `SaveSerializerRegistry.MarkDeprecated`：历史块仍可读、新写入 fail-fast，内置线格式与组件捕获格式不可废弃，`Unregister` 连废弃标记清除。
   - 序列化清单升 v3：`serialization-manifest.baseline.json` 另收录存档后端、`[SaveData]` 块与迁移器稳定 ID；出包前对账新增「迁移器 ID 消失」阻断与「`[SaveData]` 块键删除」告警，重建基线走菜单 `Moirai/Serialization/Regenerate Serialization Baseline`。
   - 热更 DLL 构建前跑 `SerializationCompatibilityGate`：同一套清单对账，加 `SaveBackendAotGate` 阻断位于热更程序集内的存档序列化器实现。
   - ⚠ `ISaveServiceBackend` 拆为核心契约与可选能力（`ISaveBackendScreenshotCapability` / `ISaveBackendSyncBlockWriteCapability`），门面经 `TryGetCapability` 协商可选能力：写路径能力缺失 fail-fast 并给接入指引，读路径与截图按未就绪降级（会话级告警一次）。
@@ -77,6 +78,7 @@
   - `ProviderDropdown` 集合元素行的删除竖条改按元素盒实测高度定高——Odin 菜单窗（FrameworkSettings 等）展开 SerializeReference 集合不再撑满整窗。
   - `ProviderDropdown` 集合元素行不再显示「字段 [n]」式自动标签，行内只呈现类型下拉。
   - `ProviderDropdown` 集合样式对齐 Odin 原生列表：分组盒（含折叠态）与元素行去实心底/叠加改细描边与平铺，＋/✕ 改幽灵图标去除自绘边框。
+  - 设置资产在期望路径缺失时不再另建配置：同目录改名自动同步文件名，异目录复制一份到期望路径并保留原件；多份候选由 Framework Settings 窗口选一份复制，加载器不自动挑、不删任何配置。
   - `ProviderDropdown` 控件列不随层级缩进（对齐 `EditorGUI.PrefixLabel`）：有标签时缩进只落在标签上，无标签的集合元素行只缩左缘。
   - Odin 嵌套缩进不再塌回首层：`PushIndentLevel` 改传当前层级 + 1 逐层累加（`ExpandAttributeDrawer` 与 `ProviderDropdown`）。
   - `ProviderDropdown` 折叠箭头随层级缩进：带标签行箭头贴齐缩进后的字段名，集合根行箭头与字段名整体缩进。

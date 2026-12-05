@@ -1,6 +1,6 @@
 # Testing 测试规范
 
-> 框架测试的分层归属、用例规范、运行通道、门禁阈值与发布出口准则。本文件是测试相关约束的**唯一权威源**；`AGENTS.md` 中的《测试规范》《AI 测试流程》两节是面向代理的执行摘要，冲突时以本文件为准。
+> 框架测试的分层归属、用例规范、运行通道、门禁阈值与发布出口准则。本文件是测试细则的**完整权威源**；`.agent/skills/moirai-conventions/references/testing.md` 是代理侧硬约束摘要，`AGENTS.md` 的《测试规范》《AI 测试流程》两节只留入口指针，冲突时以本文件为准。
 
 ## 定位
 
@@ -21,7 +21,7 @@
 | **L1 单元 / 契约** | `Moirai.Atropos.Tests.EditorMode` | `Tests/EditorMode/` | 纯逻辑、数据结构、状态机、契约形状、降级路径 | 不需要 Unity 运行期（PlayerLoop、真实帧、场景、真实 IO）即可判定 |
 | **L2 集成** | `Moirai.Atropos.Tests.PlayMode` | `Tests/PlayMode/` | 跨组件协作、真实帧驱动、场景/宿主生命周期、真实 IO 往返 | 结论依赖"跑起来"——进播放态才能观察到 |
 | **L3 玩家验收** | `Moirai.Atropos.Tests.Player` | `Tests/Player/` | 0-GC 热路径、托管分配计量、IL2CPP 行为差异 | 事件口径（`GC.Alloc` 采样）在编辑器 PlayMode 也推进（2026-10-10 实证：校准格绿并当场逮到开窗路径的委托分配），但**发布出口以玩家构建的报告为准** |
-| **L4 基准** | `[Explicit]` 标记，随所在程序集 | 与被测模块同目录（如 `Tests/EditorMode/Service/Kernel/KernelBenchmark.cs`；包内**没有** `Tests/Benchmarks/` 这一目） | 吞吐/延迟/分配基线 | 不参与常规套件；由人工或 benchmark CI 通道触发 |
+| **L4 基准** | `[Explicit]` 标记，入口住 `Tests/<层>/` | 薄壳在 `Tests/` 镜像被测模块（如 `Tests/EditorMode/Service/Kernel/KernelBenchmark.cs`；包内**没有** `Tests/Benchmarks/` 这一目）；需 Debugger 窗口复用的矩阵核心住运行程序集 | 吞吐/延迟/分配基线 | 不参与常规套件；由人工或 benchmark CI 通道触发 |
 
 ### 选层判据
 
@@ -268,7 +268,7 @@ long allocs = AllocationCapture.MeasureManaged("cached-play-stop", 200,
 
 测试不把 API 形状（签名、成员数、名单）钉成基线常数——公共面的有意变更不在测试里登记基线，那类守卫要求每次变更先同步测试，把破坏性变更的登记义务搬进了测试。正确口径：
 
-1. **破坏性更新（增删公共成员、改签名/约束/枚举编号）在 `CHANGELOG.md` 记迁移口径**：收掉了什么、旧调用方怎么迁；UI 载荷/事件类另记 `UIMigration.md`。
+1. **破坏性更新（增删公共成员、改签名/约束/枚举编号）在 `CHANGELOG.md` 记迁移口径**：收掉了什么、旧调用方怎么迁；UI 载荷/事件类也并入同一处，不另建迁移文档。
 2. 反射白名单里的「契约守卫」只覆盖成员标注与运行行为的断言（如 `[NonSerialized]` 序列化边界），不承担形状登记。
 
 ## 覆盖率与门禁

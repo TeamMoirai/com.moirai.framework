@@ -397,7 +397,7 @@ await SaveService.RestoreEntitiesAsync("slot1");
 
 换掉某个已占用的后端要先 `Unregister(id)` 再 `Register(...)`——`Unregister` 会连 ID→工厂记录一并摘除，所以注销不会被下一次查询悄悄"复活"；被摘掉的内置实现要显式重新登记（如 `Register(new JsonSaveSerializer())`）才回得来。
 
-后端下线用**废弃**而不是注销：`SaveSerializerRegistry.MarkDeprecated(id)` 保留序列化器与读取工厂（历史块仍可读），写路径（块写入、`SaveBlockBatch.Add`）随即 fail-fast 抛 `GameException`；`Unregister` 连读取一并失效，只适用于确认无历史块引用的动态后端。框架内置的四个线格式（Json / MessagePack / MemoryPack / Protobuf）与组件捕获格式（KEY_VALUE）不可废弃；`Unregister` 会连废弃标记一并清除，先注销再登记即恢复可写。`ISaveSerializer.CanRead(backendId)` 是跨后端读取的能力声明（默认只读自身后端的块载荷，能整块转换的实现覆写它）——目前只是接缝，读取管线尚未消费。
+后端下线用**废弃**而不是注销：`SaveSerializerRegistry.MarkDeprecated(id)` 保留序列化器与读取工厂（历史块仍可读），写路径（块写入、`SaveBlockBatch.Add`）随即 fail-fast 抛 `GameException`；`Unregister` 连读取一并失效，只适用于确认无历史块引用的动态后端。框架内置的四个线格式（Json / MessagePack / MemoryPack / Protobuf）与组件捕获格式（KEY_VALUE）不可废弃；`Unregister` 会连废弃标记一并清除，先注销再登记即恢复可写。换后端时旧后端的实现须留在包内（按废弃保留读取），不提供由其他后端代读其块载荷的通道。
 
 ## 测试
 
