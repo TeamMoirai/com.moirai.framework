@@ -30,56 +30,6 @@ namespace Moirai.Atropos.Audio
         /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultHandler"/>。</returns>
         private static IAudioService GetHandlerFromSettings() => AudioServiceSettings.AudioServiceHandler;
 
-        /// <summary>前后台切换订阅句柄（注销只能靠它，lambda 事后摘不掉）。</summary>
-        private static GameApp.Subscription s_PauseSubscription;
-
-#if UNITY_EDITOR
-        /// <summary>
-        /// 重置静态状态：兼容关闭 Domain Reload 的编辑器工作流（进入 Play 时清空上一会话残留）。
-        /// </summary>
-        /// <remarks>兜底未经后端 OnShutdown 的异常退出：<see cref="GameApp.Subscription.Dispose"/> 幂等，先注销再置空。</remarks>
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics()
-        {
-            s_PauseSubscription?.Dispose();
-            s_PauseSubscription = null;
-        }
-#endif
-
-        /// <summary>
-        /// 建立前后台切换订阅（后端 OnInit 经 Manager 钩子调用）。
-        /// </summary>
-        /// <remarks>移动端只有 OnApplicationPause 可靠（Focus 在桌面切窗时也会触发，不应据此静音）。</remarks>
-        internal static void AttachPauseSubscription()
-            => s_PauseSubscription ??= GameApp.AddOnApplicationPauseListener(HandleApplicationPause);
-
-        /// <summary>
-        /// 摘除前后台切换订阅（后端 OnShutdown 经 Manager 钩子调用）。
-        /// </summary>
-        internal static void DetachPauseSubscription()
-        {
-            s_PauseSubscription?.Dispose();
-            s_PauseSubscription = null;
-        }
-
-        /// <summary>
-        /// 前后台切换回调：把挂起状态转发给当前后端。
-        /// </summary>
-        /// <remarks>
-        /// 订阅在后端 OnInit 建立、OnShutdown 摘除，生命周期跟随 <c>AudioListener</c> 的挂起状态。
-        /// </remarks>
-        private static void HandleApplicationPause(bool paused)
-        {
-            try
-            {
-                Internal_PeekHandler()?.OnApplicationPaused(paused);
-            }
-            catch (Exception e)
-            {
-                AudioFault.Report($"{nameof(HandleApplicationPause)}", e);
-            }
-        }
-
         #endregion
 
         #region 属性 [PROPERTIES]
@@ -93,8 +43,8 @@ namespace Moirai.Atropos.Audio
             get => Internal_PeekHandler()?.InstanceRoot;
             set
             {
-                if (s_Handler == null) return;
-                s_Handler.InstanceRoot = value;
+                if (Internal_PeekHandler() == null) return;
+                Internal_PeekHandler().InstanceRoot = value;
             }
         }
 
@@ -102,9 +52,6 @@ namespace Moirai.Atropos.Audio
         /// <remarks>条目增删与租约释放由服务内部配对管理（<see cref="PutInAudioPool"/>/<see cref="RemoveClipFromPool"/>/<see cref="CleanAudioPool"/>）， <br />
         /// 外部请勿直接改写。</remarks>
         public static IReadOnlyDictionary<string, object> AssetHandlePool => Internal_PeekHandler()?.AssetHandlePool;
-
-        /// <summary>Clip 缓存本体（仅同程序集：调试面板取诊断计数用）。中间件后端返回 <c>null</c>。</summary>
-        internal static AudioClipCache ClipCacheForDiagnostics => (s_Handler as UnityAudioHandler)?.ClipCache;
 
         #endregion
 
@@ -120,8 +67,8 @@ namespace Moirai.Atropos.Audio
             get => Internal_PeekHandler()?.MasterVolume ?? 0f;
             set
             {
-                if (s_Handler == null) return;
-                s_Handler.MasterVolume = value;
+                if (Internal_PeekHandler() == null) return;
+                Internal_PeekHandler().MasterVolume = value;
             }
         }
 
@@ -131,8 +78,8 @@ namespace Moirai.Atropos.Audio
             get => Internal_PeekHandler()?.MasterMute ?? false;
             set
             {
-                if (s_Handler == null) return;
-                s_Handler.MasterMute = value;
+                if (Internal_PeekHandler() == null) return;
+                Internal_PeekHandler().MasterMute = value;
             }
         }
 
@@ -165,7 +112,7 @@ namespace Moirai.Atropos.Audio
         /// </summary>
         public static void ResetAllTrackPitches()
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return;
 
             var tracks = (EAudioTrack[])Enum.GetValues(typeof(EAudioTrack));
@@ -200,7 +147,7 @@ namespace Moirai.Atropos.Audio
         /// <remarks>如果需要保存，直接调用 <see cref="GameSettings.Save"/></remarks>
         public static void SetSettings()
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return;
 
             handler.SetMasterSettings();
@@ -219,7 +166,7 @@ namespace Moirai.Atropos.Audio
         /// </summary>
         public static void LoadSettings()
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return;
 
             handler.LoadMasterSettings();
@@ -238,7 +185,7 @@ namespace Moirai.Atropos.Audio
         /// </summary>
         public static void RemoveSetting()
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return;
 
             handler.RemoveMasterSetting();

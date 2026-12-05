@@ -9,10 +9,10 @@ using System.Runtime.CompilerServices;
 namespace Moirai.Atropos.Asset
 {
     /// <summary>
-    /// 资源管理器外观（Facade）：统一的静态资源入口，提供资源加载、缓存、租约与绑定接口，替换 <see cref="Handler"/> 即切换后端。
+    /// 资源管理器外观（Facade）：统一的静态资源入口，提供资源加载、缓存、租约与绑定接口；后端经 <see cref="AssetServiceSettings"/> 选择。
     /// </summary>
     /// <remarks>
-    /// 未显式设置处理器时，懒加载优先从 <see cref="AssetServiceSettings"/> 解析，未配置则回退 <see cref="CreateDefaultHandler"/>； <br />
+    /// 懒装配优先从 <see cref="AssetServiceSettings"/> 解析，未配置则回退 <see cref="CreateDefaultHandler"/>； <br />
     /// <see cref="Handler"/> 由 <c>ProviderHandlerHostGenerator</c> 源生成，线程安全懒加载。
     /// 服务未就绪（未注册/未初始化）时按读写分界：写成员（租约取用与归还、预热、卸载、实例化等）经 <c>RequireHandler()</c> 抛 <see cref="GameException"/> fail-fast； <br />
     /// 读成员降级为默认值（<c>HasAsset</c> 报 <c>NotExist</c>、<c>IsLocationValid</c> 报 false）。 <br />
@@ -23,31 +23,13 @@ namespace Moirai.Atropos.Asset
     {
         #region 驱动状态 [DRIVE STATE]
 
-        private static bool s_ForceUnloadUnusedAssets;
-        private static bool s_ForceSystemUnloadUnusedAssets;
-        private static bool s_PreorderUnloadUnusedAssets;
-        private static bool s_PerformGCCollect;
-
-        private static AsyncOperation s_AsyncOperation;
-        private static float s_LastUnloadElapsedSeconds;
-        private static float s_LastGCCollectElapsedSeconds = float.MaxValue;
-
 #if UNITY_EDITOR
         /// <summary>
-        /// 重置静态状态：兼容关闭 Domain Reload 的编辑器工作流（进入 Play 时清空上一会话残留）。
+        /// 重置维护驱动状态：兼容关闭 Domain Reload 的编辑器工作流（进入 Play 时清空上一会话残留）。
         /// </summary>
-        /// <remarks>归位口径与 <see cref="OnShutdown"/> 的驱动状态段一致（含 GC 节流时间戳复位到 <see cref="float.MaxValue"/>），兜底未经正常关停的异常退出。</remarks>
+        /// <remarks>归位口径与 <see cref="OnHandlerShuttingDown"/> 一致，兜底未经正常关停的异常退出。</remarks>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        private static void ResetStatics()
-        {
-            s_ForceUnloadUnusedAssets = false;
-            s_ForceSystemUnloadUnusedAssets = false;
-            s_PreorderUnloadUnusedAssets = false;
-            s_PerformGCCollect = false;
-            s_AsyncOperation = null;
-            s_LastUnloadElapsedSeconds = 0f;
-            s_LastGCCollectElapsedSeconds = float.MaxValue;
-        }
+        private static void ResetStatics() => AssetMaintenanceState.Reset();
 #endif
 
         #endregion
@@ -79,18 +61,8 @@ namespace Moirai.Atropos.Asset
         /// </summary>
         internal static void OnHandlerInitialized(IAssetService handler, IDebuggerService debugger)
         {
-            // 远程地址（更新系统单源）
-            handler.HostServerURL = UpdateSettings.GetResDownLoadPath();
-            handler.FallbackHostServerURL = UpdateSettings.GetFallbackResDownLoadPath();
-            handler.LoadResWayWebGL = (EAssetLoadWayWebGL)UpdateSettings.LoadResWayWebGL;
-
-            // 通用配置（ResourceSettings 单源）
-            handler.AssetRecordCapacity = AssetServiceSettings.AssetRecordCapacity;
-            handler.AssetLeaseCapacity = AssetServiceSettings.AssetLeaseCapacity;
-            handler.BindingOwnerCapacity = AssetServiceSettings.BindingOwnerCapacity;
-            handler.BindingSlotCapacity = AssetServiceSettings.BindingSlotCapacity;
-            handler.IdleAssetExpireTime = AssetServiceSettings.IdleAssetExpireTime;
-            handler.IdleAssetCapacity = AssetServiceSettings.IdleAssetCapacity;
+            // 远程地址（更新系统单源）与通用配置（资源设置单源）经设置政策推送
+            AssetSettingsPolicy.PushBackendSettings(handler);
             handler.SetForceUnloadUnusedAssetsAction(RequestForceUnloadUnusedAssets);
 
             // 初始化后端（创建默认包与绑定服务）——Initialize 随契约瘦身移出 IAssetService，经能力契约协商调用
@@ -100,8 +72,7 @@ namespace Moirai.Atropos.Asset
                 handler?.GetType().FullName))).Initialize();
             // 配置自检：只报不改，判据住在设置类里（构建期检查复用同一份，见 Editor 侧
             // AssetSettingsBuildValidator），这里只负责在启动时打一次。
-            AssetServiceSettings.Instance.ReportConfigurationIssues();
-            LogUtility.Info("AssetService Run Mode：{0}", AssetServiceSettings.PlayMode);
+            AssetSettingsPolicy.ReportStartupConfiguration();
 
             Application.lowMemory += OnLowMemory;
 
@@ -109,7 +80,7 @@ namespace Moirai.Atropos.Asset
         }
 
         /// <summary>
-        /// 容器收尾（后端 OnShutdown 经 Manager 钩子调用）：低内存退订、调试面板注销与静态调度态归零。
+        /// 容器收尾（后端 OnShutdown 经 Manager 钩子调用）：低内存退订、调试面板注销与维护驱动状态归零。
         /// </summary>
         internal static void OnHandlerShuttingDown(IDebuggerService debugger)
         {
@@ -117,13 +88,7 @@ namespace Moirai.Atropos.Asset
 
             Application.lowMemory -= OnLowMemory;
 
-            s_AsyncOperation = null;
-            s_ForceUnloadUnusedAssets = false;
-            s_ForceSystemUnloadUnusedAssets = false;
-            s_PreorderUnloadUnusedAssets = false;
-            s_PerformGCCollect = false;
-            s_LastUnloadElapsedSeconds = 0f;
-            s_LastGCCollectElapsedSeconds = float.MaxValue;
+            AssetMaintenanceState.Reset();
         }
 
         /// <summary>
@@ -131,50 +96,51 @@ namespace Moirai.Atropos.Asset
         /// </summary>
         internal static void TickMaintenance(IAssetService handler)
         {
-            float minInterval = AssetServiceSettings.MinUnloadUnusedAssetsInterval;
-            float maxInterval = AssetServiceSettings.MaxUnloadUnusedAssetsInterval;
-            bool useSystem = AssetServiceSettings.UseSystemUnloadUnusedAssets;
-            int expirePerFrame = AssetServiceSettings.ExpireProcessCountPerFrame;
-            int expireWhenUnloading = AssetServiceSettings.ExpireProcessCountWhenUnloading;
-            int destroySweepBudget = AssetServiceSettings.DestroySweepBudget;
-            float minGCInterval = AssetServiceSettings.MinGCCollectInterval;
+            AssetMaintenancePolicy policy = AssetSettingsPolicy.ReadMaintenancePolicy();
+            float minInterval = policy.MinUnloadInterval;
+            float maxInterval = policy.MaxUnloadInterval;
+            bool useSystem = policy.UseSystemUnload;
+            int expirePerFrame = policy.ExpireProcessCountPerFrame;
+            int expireWhenUnloading = policy.ExpireProcessCountWhenUnloading;
+            int destroySweepBudget = policy.DestroySweepBudget;
+            float minGCInterval = policy.MinGCCollectInterval;
 
-            bool operationInFlight = s_AsyncOperation != null;
+            bool operationInFlight = AssetMaintenanceState.s_AsyncOperation != null;
             bool shouldUnloadUnusedAssets = ShouldUnloadUnusedAssets(
                 operationInFlight,
-                s_LastUnloadElapsedSeconds,
-                s_ForceUnloadUnusedAssets,
-                s_PreorderUnloadUnusedAssets,
+                AssetMaintenanceState.s_LastUnloadElapsedSeconds,
+                AssetMaintenanceState.s_ForceUnloadUnusedAssets,
+                AssetMaintenanceState.s_PreorderUnloadUnusedAssets,
                 minInterval,
                 maxInterval);
 
             int expireProcessCount = ResolveExpireProcessCount(shouldUnloadUnusedAssets, expirePerFrame, expireWhenUnloading);
             handler.ProcessAssetMaintenance(Time.unscaledTime, expireProcessCount, destroySweepBudget);
 
-            s_LastUnloadElapsedSeconds += Time.unscaledDeltaTime;
-            s_LastGCCollectElapsedSeconds += Time.unscaledDeltaTime;
+            AssetMaintenanceState.s_LastUnloadElapsedSeconds += Time.unscaledDeltaTime;
+            AssetMaintenanceState.s_LastGCCollectElapsedSeconds += Time.unscaledDeltaTime;
             if (shouldUnloadUnusedAssets)
             {
-                bool force = s_ForceUnloadUnusedAssets;
-                bool useSystemUnload = s_ForceSystemUnloadUnusedAssets && useSystem;
-                s_ForceUnloadUnusedAssets = false;
-                s_ForceSystemUnloadUnusedAssets = false;
-                s_PreorderUnloadUnusedAssets = false;
-                s_LastUnloadElapsedSeconds = 0f;
+                bool force = AssetMaintenanceState.s_ForceUnloadUnusedAssets;
+                bool useSystemUnload = AssetMaintenanceState.s_ForceSystemUnloadUnusedAssets && useSystem;
+                AssetMaintenanceState.s_ForceUnloadUnusedAssets = false;
+                AssetMaintenanceState.s_ForceSystemUnloadUnusedAssets = false;
+                AssetMaintenanceState.s_PreorderUnloadUnusedAssets = false;
+                AssetMaintenanceState.s_LastUnloadElapsedSeconds = 0f;
                 handler.UnloadUnusedAssets(force);
-                s_AsyncOperation = useSystemUnload ? Resources.UnloadUnusedAssets() : null;
+                AssetMaintenanceState.s_AsyncOperation = useSystemUnload ? Resources.UnloadUnusedAssets() : null;
                 LogUtility.Verbose("Unload unused assets...");
             }
 
-            if (s_AsyncOperation == null && s_PerformGCCollect)
+            if (AssetMaintenanceState.s_AsyncOperation == null && AssetMaintenanceState.s_PerformGCCollect)
             {
                 TryCollectGarbage(minGCInterval);
             }
 
-            if (s_AsyncOperation is { isDone: true })
+            if (AssetMaintenanceState.s_AsyncOperation is { isDone: true })
             {
-                s_AsyncOperation = null;
-                if (s_PerformGCCollect)
+                AssetMaintenanceState.s_AsyncOperation = null;
+                if (AssetMaintenanceState.s_PerformGCCollect)
                 {
                     TryCollectGarbage(minGCInterval);
                 }
@@ -195,12 +161,12 @@ namespace Moirai.Atropos.Asset
         {
             get
             {
-                if (s_Handler is not IService service || !GameServices.IsReady(service))
+                if (Internal_PeekHandler() is not IService service || !GameServices.IsReady(service))
                 {
                     return false;
                 }
 
-                return s_Handler is AssetServiceHandler handler && handler.IsInitialized;
+                return Internal_PeekHandler() is AssetServiceHandler handler && handler.IsInitialized;
             }
         }
 
@@ -214,8 +180,8 @@ namespace Moirai.Atropos.Asset
         /// <summary>运行模式。</summary>
         public static EAssetPlayMode PlayMode
         {
-            get => AssetServiceSettings.PlayMode;
-            set => AssetServiceSettings.PlayMode = value;
+            get => AssetSettingsPolicy.PlayMode;
+            set => AssetSettingsPolicy.PlayMode = value;
         }
 
         /// <summary>资源绑定服务。</summary>
@@ -357,7 +323,7 @@ namespace Moirai.Atropos.Asset
         internal static int GetLeaseSourceInfos(AssetLeaseSourceInfo[] results, int startIndex, int maxCount,
             out int outstandingCount, out int sourcedCount)
         {
-            if (s_Handler is IAssetLeaseDiagnostics diagnostics)
+            if (Internal_PeekHandler() is IAssetLeaseDiagnostics diagnostics)
             {
                 return diagnostics.GetLeaseSourceInfos(results, startIndex, maxCount, out outstandingCount, out sourcedCount);
             }
@@ -537,13 +503,13 @@ namespace Moirai.Atropos.Asset
         /// </summary>
         public static bool TryGetLeaseAsset(AssetLeaseHandle handle, out UObject asset)
         {
-            if (s_Handler == null)
+            if (Internal_PeekHandler() == null)
             {
                 asset = null;
                 return false;
             }
 
-            return s_Handler.TryGetLeaseAsset(handle, out asset);
+            return Internal_PeekHandler().TryGetLeaseAsset(handle, out asset);
         }
 
         #endregion
@@ -640,23 +606,23 @@ namespace Moirai.Atropos.Asset
         /// <param name="performGCCollect">是否使用垃圾回收。</param>
         private static void RequestForceUnloadUnusedAssets(bool performGCCollect)
         {
-            s_ForceUnloadUnusedAssets = true;
+            AssetMaintenanceState.s_ForceUnloadUnusedAssets = true;
             if (performGCCollect)
             {
-                s_PerformGCCollect = true;
-                s_ForceSystemUnloadUnusedAssets = true;
+                AssetMaintenanceState.s_PerformGCCollect = true;
+                AssetMaintenanceState.s_ForceSystemUnloadUnusedAssets = true;
             }
         }
 
         private static void TryCollectGarbage(float minInterval)
         {
-            if (s_LastGCCollectElapsedSeconds < minInterval) return;
+            if (AssetMaintenanceState.s_LastGCCollectElapsedSeconds < minInterval) return;
 
             // 时序已在 UnloadUnusedAssets 完成之后（见 Tick）。档位用 GCCollectionMode.Optimized——
             // netstandard2.0/Unity 2022.3 均在；不是 .NET 9 的 GCCollectOptimizationOption。
             LogUtility.Verbose("GC.Collect...");
-            s_PerformGCCollect = false;
-            s_LastGCCollectElapsedSeconds = 0f;
+            AssetMaintenanceState.s_PerformGCCollect = false;
+            AssetMaintenanceState.s_LastGCCollectElapsedSeconds = 0f;
             GC.Collect(GC.MaxGeneration, GCCollectionMode.Optimized);
         }
 

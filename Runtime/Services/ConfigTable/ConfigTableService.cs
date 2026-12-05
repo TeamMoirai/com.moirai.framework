@@ -13,15 +13,15 @@ namespace Moirai.Atropos.ConfigTable
     /// </summary>
     /// <remarks>
     /// 容器是唯一事实源：settings 选出的后端 handler 作为 <see cref="IConfigTableService"/> 契约服务注册进 <see cref="GameServices"/>， <br />
-    /// 本类缓存该实例（懒链注册结果回填）；服务互调经 <c>GameServices.GetRequiredService&lt;IConfigTableService&gt;()</c> 解析。 <br />
-    /// 未显式设置处理器时，懒加载优先从 <see cref="ConfigTableServiceSettings"/> 解析，未配置则回退 <see cref="CreateDefaultHandler"/>。
+    /// 读面经 <c>AppServiceCache</c> 读该实例的 App 级绑定；服务互调经容器上下文按契约解析。 <br />
+    /// 懒装配优先从设置解析（取数走 <c>ConfigTableSettingsPolicy</c>），未配置则回退 <see cref="CreateDefaultHandler"/>。
     /// <see cref="Handler"/> 由 <c>ProviderHandlerHostGenerator</c> 源生成，懒加载 + 绑定即注册。
     /// </remarks>
     [ProviderHandlerHost(typeof(IConfigTableService), typeof(DefaultConfigTableHandler))]
     public static partial class ConfigTableService
     {
         /// <summary>
-        /// 从 <see cref="ConfigTableServiceSettings"/> 解析配置表处理器（懒链 settings 来源；注册与缓存回填由生成代码完成）。
+        /// 从设置解析配置表处理器（懒链 settings 来源；注册由生成代码完成，读面经缓存可见）。
         /// </summary>
         /// <remarks>表数据经资源系统装载（依赖 <see cref="Asset.AssetService"/>）；被 <see cref="Localization.LocalizationService"/> 反向依赖（本地化默认数据源即配置表）。</remarks>
         /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultHandler"/>。</returns>
@@ -50,7 +50,7 @@ namespace Moirai.Atropos.ConfigTable
 
         /// <summary>当前配置表处理器是否支持按语言单独取列。未注册处理器时为 <c>false</c>（走整批加载）。</summary>
         public static bool SupportsPerLanguageLocalizationLoad =>
-            s_Handler != null && s_Handler.SupportsPerLanguageLocalizationLoad;
+            Internal_PeekHandler() != null && Internal_PeekHandler().SupportsPerLanguageLocalizationLoad;
 
         /// <summary>
         /// 按语言取一列词条（key → 译文）。仅在 <see cref="SupportsPerLanguageLocalizationLoad"/> 为真时有意义。
@@ -85,11 +85,11 @@ namespace Moirai.Atropos.ConfigTable
 
         /// <summary>编辑器预览取数用的处理器：运行期已注册那份优先，未注册时直读 <see cref="ConfigTableServiceSettings"/> 里配置的实例。</summary>
         /// <remarks>
-        /// 不装进 <c>s_Handler</c>、不调 <c>Internal_Init</c>，预览因此不需要服务世界。 <br />
-        /// 运行期一族静态查询读 <c>s_Handler</c>、非播放态恒为空，预览不可走它们（会把已生成的工程报成"表未生成"）。
+        /// 不装进容器、不调 <c>Internal_Init</c>，预览因此不需要服务世界。 <br />
+        /// 运行期一族静态查询读运行期缓存、非播放态恒为空，预览不可走它们（会把已生成的工程报成"表未生成"）。
         /// </remarks>
         private static IConfigTableService PreviewHandler
-            => s_Handler ?? ConfigTableServiceSettings.ConfigTableServiceHandler;
+            => Internal_PeekHandler() ?? ConfigTableSettingsPolicy.ConfiguredHandler;
 
         /// <summary>
         /// 编辑器预览取数：全表多语言文本，列序即 <see cref="GetLocalizationLanguageCodesForEditor"/> 的自报序。

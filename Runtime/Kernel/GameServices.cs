@@ -127,10 +127,12 @@ namespace Moirai.Atropos
         /// <summary>
         /// 关闭全部作用域。逆序：Gameplay → Scene → App（依赖方先于被依赖方释放）。
         /// </summary>
+        /// <remarks>
+        /// 门面缓存一致性：世界销毁置 <c>IsShuttingDown</c> 并递增绑定版本，读面读到的都是未绑定（W7.3 后无静态槽可清）。
+        /// </remarks>
         public static void Shutdown()
         {
             EnsureMainThread();
-            InvokeHandlerResetters();
             if (s_World == null) return;
             s_World.Dispose();
             s_World = null;
@@ -146,7 +148,6 @@ namespace Moirai.Atropos
         public static async UniTask ShutdownAsync()
         {
             EnsureMainThread();
-            InvokeHandlerResetters();
             if (s_World == null) return;
             await s_World.DisposeAsync(GameAppSettings.ShutdownBudget);
             s_World = null;
@@ -231,32 +232,52 @@ namespace Moirai.Atropos
             return Default.UnregisterIfBound(contractType, handler);
         }
 
-        /// <summary>已登记清槽回调的服务门面，世界关停时逐个落槽。</summary>
-        private static System.Collections.Generic.List<System.Action> s_HandlerResetters;
-
         /// <summary>
-        /// 登记一枚服务门面的清槽回调。
+        /// 测试接缝（方案 W7.6）：替换默认世界 App 作用域上的单个契约绑定，返回替换前的绑定实例。
         /// </summary>
-        /// <remarks>由 <c>[ProviderHandlerHost]</c> 生成的装配路径在首次装配时登记（宿主侧自带去重门）；关停路径据此把静态槽与容器绑定一并收口。</remarks>
-        /// <param name="resetter">清槽回调。</param>
-        internal static void RegisterHandlerResetter(System.Action resetter)
+        /// <remarks>
+        /// 只由生成的 <c>Internal_UseHandler</c> 委托调用；生产代码不得调用（守卫扫描 Runtime/ 引用）。 <br />
+        /// <paramref name="next"/> 为 null 时按旧实例条件注销（<c>UnregisterIfBound</c>），该契约上无绑定； <br />
+        /// 非 null 时先摘旧绑定（已初始化世界会驱动旧实例 OnShutdown）再注册新实例，注册/注销都会递增 <see cref="ServiceWorld.AppBindingVersion"/>，门面缓存自动失效。 <br />
+        /// 非 <c>ServiceBase</c> 派生的测试桩无法进容器，直接判红并提示改造。
+        /// </remarks>
+        /// <param name="contractType">契约类型。</param>
+        /// <param name="next">要绑定的实例；null 表示解绑。</param>
+        /// <returns>替换前的绑定实例；无绑定为 null。</returns>
+        internal static object SetAppServiceForTests(Type contractType, object next)
         {
-            (s_HandlerResetters ??= new System.Collections.Generic.List<System.Action>(16)).Add(resetter);
-        }
-
-        /// <summary>
-        /// 落尽全部已登记服务门面的缓存槽。
-        /// </summary>
-        /// <remarks>世界关停即「槽位 ≡ 容器实例」的失效点：登记过的槽位由内核推送清空，读侧不再逐次回查容器。</remarks>
-        private static void InvokeHandlerResetters()
-        {
-            var resetters = s_HandlerResetters;
-            if (resetters == null) return;
-
-            for (var i = 0; i < resetters.Count; i++)
+            EnsureMainThread();
+            var world = Default;
+            object previous = null;
+            if (world.TryGetApp(contractType, out var bound))
             {
-                resetters[i]();
+                previous = bound;
             }
+
+            if (next == null)
+            {
+                if (previous != null)
+                {
+                    UnregisterHandler(contractType, (IService)previous);
+                }
+
+                return previous;
+            }
+
+            if (next is not IServiceLifecycle)
+            {
+                throw new GameException(StringUtility.Format(
+                    "Test seam: contract '{0}' stub must derive from ServiceBase to enter the service container, got '{1}'.",
+                    contractType.FullName, next.GetType().FullName));
+            }
+
+            if (previous != null && !ReferenceEquals(previous, next))
+            {
+                UnregisterHandler(contractType, (IService)previous);
+            }
+
+            RegisterService(EServiceScopeKind.App, contractType, (IService)next);
+            return previous;
         }
 
         /// <summary>
@@ -264,13 +285,20 @@ namespace Moirai.Atropos
         /// </summary>
         /// <remarks>
         /// 世界由组合根「先入图 → 再拓扑驱动」两段式建立，放开懒装配的窗口只有已初始化与初始化在途两种。 <br />
-        /// 世界未建＝启动序被越过；已建未初始化且不在初始化中＝预热未发生；已关闭＝退出途中的迟到读。三者一律判红，不静默返回未初始化实例。
+        /// 世界未建＝启动序被越过；已建未初始化且不在初始化中＝预热未发生；已关闭＝退出途中的迟到读；关闭中＝关停体内的迟到取用，放行会把后端注册回正在销毁的世界。四者一律判红，不静默返回未初始化实例。
         /// </remarks>
         /// <param name="hostName">门面类名（异常正文用）。</param>
         /// <exception cref="GameException">世界不可用或尚未初始化就绪。</exception>
         internal static void EnsureFacadeAssemblyAllowed(string hostName)
         {
             var world = s_World;
+            if (world != null && world.IsShuttingDown)
+            {
+                throw new GameException(StringUtility.Format(
+                    "ProviderHandlerHost: '{0}' blocked: the service world is shutting down; late lazy assembly is rejected.",
+                    hostName));
+            }
+
             if (world != null && (world.IsInitialized || world.IsInitializing)) return;
 
             if (GameApp.IsShutdown)
@@ -318,6 +346,42 @@ namespace Moirai.Atropos
         #endregion
 
         #region 查找 [LOOKUP]
+
+        /// <summary>
+        /// 获取内部默认世界实例（未创建时返回 null——不触发懒创建）。
+        /// </summary>
+        internal static ServiceWorld GetDefaultWorldOrNull() => s_World;
+
+        /// <summary>
+        /// 获取 App 作用域服务（未找到返回 null；不看 Gameplay/Scene 覆盖）。
+        /// </summary>
+        /// <remarks>
+        /// App-only 解析（方案 W7.1）：静态门面的缓存绑定语义。世界未建/未初始化时抛 <see cref="GameException"/>； <br />
+        /// 跨作用域解析仍走 <see cref="GetService{T}"/>。静态门面自身改读 <c>AppServiceCache</c>（不设刺闸）。
+        /// </remarks>
+        public static T GetAppService<T>() where T : class
+        {
+            EnsureMainThread();
+            var world = s_World;
+            if (world == null || (!world.IsInitialized && !world.IsInitializing))
+            {
+                throw new GameException("App service world is not ready.");
+            }
+
+            return world.TryGetApp(out T service) ? service : null;
+        }
+
+        /// <summary>
+        /// 获取 App 作用域服务（未注册抛 <see cref="GameException"/>；不看 Gameplay/Scene 覆盖）。
+        /// </summary>
+        public static T GetRequiredAppService<T>() where T : class
+        {
+            var service = GetAppService<T>();
+            if (service != null) return service;
+
+            throw new GameException(StringUtility.Format(
+                "App service '{0}' is not registered.", typeof(T).FullName));
+        }
 
         /// <summary>
         /// 获取服务（未找到抛 <see cref="GameException"/>）。

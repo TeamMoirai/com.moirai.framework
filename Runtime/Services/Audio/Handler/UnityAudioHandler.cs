@@ -56,6 +56,8 @@ namespace Moirai.Atropos.Audio
         [NonSerialized] private Transform _instanceRoot;
         // 是否由本后端把 AudioListener 挂起：关停时必须解冻，否则带着后台状态退出会留下全局静音
         [NonSerialized] private bool _pausedByFramework;
+        // 前后台切换订阅句柄（OnInit 建立、OnShutdown 摘除；原门面静态债务迁入本后端实例）
+        [NonSerialized] private GameApp.Subscription _pauseSubscription;
         /// <inheritdoc />
         public Transform InstanceRoot { get => _instanceRoot; set => _instanceRoot = value; }
 
@@ -289,18 +291,34 @@ namespace Moirai.Atropos.Audio
                     AudioAgentHostPool.Warmup(InstanceRoot, AudioServiceSettings.AudioHostWarmupCount);
                 }
 
-                // 加载音频设置：初始化当帧写 AudioMixer 不生效，排到下一帧再应用
-                _timer.WaitFrame(1, AudioService.LoadSettings);
+                // 加载音频设置：初始化当帧写 AudioMixer 不生效，排到下一帧再应用；回调闭包本实例，不经自身门面静态转发（W7.5）
+                _timer.WaitFrame(1, ApplySettingsDeferred);
 
                 _debugger.RegisterDebuggerWindow("Profiler/Audio", new AudioServiceDebuggerWindow());
 
                 // 移动端只有 OnApplicationPause 可靠（Focus 在桌面切窗时也会触发，不应据此静音）
-                AudioService.AttachPauseSubscription();
+                AttachPauseSubscription();
             }
 
             SceneManager.sceneLoaded += OnSceneLoaded;
         }
 
+        /// <summary>
+        /// 延迟应用音频设置（下一帧回调）：与门面静态 LoadSettings 同一取数路径，但闭包本实例，不绕自身门面静态转发。
+        /// </summary>
+        /// <remarks>初始化当帧写 AudioMixer 不生效，须排到下一帧再应用；经 <see cref="ITimerService"/> 的帧回调驱动（上下文解析的兄弟服务）。</remarks>
+        private void ApplySettingsDeferred()
+        {
+            LoadMasterSettings();
+
+            var categories = AudioCategories;
+            if (categories == null) return;
+
+            foreach (var category in categories)
+            {
+                category?.LoadSettings();
+            }
+        }
         /// <summary>
         /// 关闭音频处理器。由容器在关闭期驱动（注销/世界收口），或生成 setter 换后端时经条件注销触发。
         /// </summary>
@@ -351,7 +369,7 @@ namespace Moirai.Atropos.Audio
             if (Context != null)
             {
                 _debugger?.UnregisterDebuggerWindow("Profiler/Audio");
-                AudioService.DetachPauseSubscription();
+                DetachPauseSubscription();
                 AudioMixService.Shutdown();
                 AudioFault.Reset();
                 AudioWarnOnce.Reset();
@@ -425,6 +443,33 @@ namespace Moirai.Atropos.Audio
 
             AudioListener.pause = paused;
             _pausedByFramework = paused;
+        }
+
+        /// <summary>
+        /// 建立前后台切换订阅（OnInit 建立、OnShutdown 摘除，生命周期跟随本后端实例）。
+        /// </summary>
+        /// <remarks>移动端只有 OnApplicationPause 可靠（Focus 在桌面切窗时也会触发，不应据此静音）。</remarks>
+        private void AttachPauseSubscription()
+            => _pauseSubscription ??= GameApp.AddOnApplicationPauseListener(HandleApplicationPause);
+
+        /// <summary>摘除前后台切换订阅（<see cref="GameApp.Subscription.Dispose"/> 幂等）。</summary>
+        private void DetachPauseSubscription()
+        {
+            _pauseSubscription?.Dispose();
+            _pauseSubscription = null;
+        }
+
+        /// <summary>前后台切换回调：转发给本后端，异常隔离进 <see cref="AudioFault"/>，不打断事件源。</summary>
+        private void HandleApplicationPause(bool paused)
+        {
+            try
+            {
+                OnApplicationPaused(paused);
+            }
+            catch (Exception e)
+            {
+                AudioFault.Report($"{nameof(HandleApplicationPause)}", e);
+            }
         }
 
         /// <summary>

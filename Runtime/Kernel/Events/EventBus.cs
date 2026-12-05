@@ -87,13 +87,12 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 清空全部静态状态（进 Play 时重置）。
+        /// 清空进程级事件通道静态状态（进 Play 时重置；作用域订阅台账已随世界实例化，随世界销毁清理）。
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         internal static void ResetStaticsForPlayModeReset()
         {
             EventChannelCore.ClearAllChannels();
-            ClearAllScopes();
         }
 
         #endregion

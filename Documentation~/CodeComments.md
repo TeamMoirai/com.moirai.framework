@@ -52,7 +52,7 @@
 
 ```csharp
 /// <remarks>
-/// 生成 s_Handler 字段（private，partial 同类可访问）、IsValid、Handler（get/set）与 RequireHandler（不触发懒加载，未就绪抛 GameException，写路径 fail-fast 入口）；默认工厂三档：声明 DefaultHandlerType 时生成器生成 CreateDefaultHandler 兜底工厂，非法声明（未继承处理器类型/抽象/无可访问无参构造）报 MA1003；手写 CreateDefaultHandler 仍合法（引擎宏分派宿主），与声明默认共存时手写生效、声明冗余（MA1004）；懒加载先调 GetHandlerFromSettings、返回 null 回退默认工厂。
+/// 服务契约宿主不持有静态槽：生成 IsValid、Handler（只读）、Internal_PeekHandler 与 RequireHandler（缓存落空走懒装配，世界未就绪抛 GameException），读面统一走 AppServiceCache<T>（默认世界引用 + AppBindingVersion 判失效）；默认工厂三档：声明 DefaultHandlerType 时生成器生成 CreateDefaultHandler 兜底工厂，非法声明（未继承处理器类型/抽象/无可访问无参构造）报 MA1003；手写 CreateDefaultHandler 仍合法（引擎宏分派宿主），与声明默认共存时手写生效、声明冗余（MA1004）；懒加载先调 GetHandlerFromSettings、返回 null 回退默认工厂。
 /// </remarks>
 ```
 
@@ -63,7 +63,8 @@
 /// 标记静态类为处理器宿主，由源生成器生成 <c>Handler</c> 属性与线程安全懒加载。
 /// </summary>
 /// <remarks>
-/// 生成 <c>s_Handler</c> 字段（private，partial 同类可访问）、<c>IsValid</c>、<c>Handler</c>（get/set）与 <c>RequireHandler</c>（未就绪抛 <see cref="GameException"/>，写路径 fail-fast 入口）。<br />
+/// 服务契约宿主不持有静态槽：生成 <c>IsValid</c>、<c>Handler</c>（只读）、<c>Internal_PeekHandler</c> 与 <c>RequireHandler</c>（缓存落空走懒装配，世界未就绪抛 <see cref="GameException"/>）。<br />
+/// 读面统一走 <c>AppServiceCache&lt;T&gt;</c>（默认世界引用 + <c>AppBindingVersion</c> 判失效）。<br />
 /// 默认工厂三档：声明 <c>DefaultHandlerType</c>（第二构造参数）时生成器生成 <c>CreateDefaultHandler</c> 兜底工厂，非法声明报 MA1003；手写 <c>CreateDefaultHandler</c> 仍合法（引擎宏分派宿主），与声明默认共存时手写生效、声明冗余（MA1004）。<br />
 /// 懒加载先调 <c>GetHandlerFromSettings</c>、返回 null 回退默认工厂；工厂全缺（MA1001）时访问 <c>Handler</c> 抛异常；仅 <c>GetHandlerFromSettings</c>（MA1002）必须返回非空，null 即抛 <see cref="InvalidOperationException"/>。
 /// </remarks>

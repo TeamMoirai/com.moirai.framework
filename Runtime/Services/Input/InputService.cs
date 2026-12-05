@@ -4,9 +4,9 @@ using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Input
 {
-    /// <summary>输入服务外观（Facade）：统一的静态输入访问入口，替换 <see cref="Handler"/> 即可切换输入后端。</summary>
+    /// <summary>输入服务外观（Facade）：统一的静态输入访问入口；输入后端经 <see cref="InputServiceSettings"/> 选择。</summary>
     /// <remarks>
-    /// 未显式设置处理器时懒加载经 <c>GetHandlerFromSettings</c> 从 <see cref="InputServiceSettings"/> 解析， <br />
+    /// 懒装配经 <c>GetHandlerFromSettings</c> 从 <see cref="InputServiceSettings"/> 解析， <br />
     /// 未配置则回退 <see cref="CreateDefaultHandler"/>。
     /// <c>Handler</c> 属性由 <c>ProviderHandlerHostGenerator</c> 源生成器生成（线程安全懒加载）。
     /// 全部 API 经 <c>Internal_PeekHandler()?.</c> 静默降级：未注册或未初始化时返回安全默认值。
@@ -75,8 +75,8 @@ namespace Moirai.Atropos.Input
             get => Internal_PeekHandler()?.Enabled ?? false;
             set
             {
-                if (s_Handler == null) return;
-                s_Handler.Enabled = value;
+                if (Internal_PeekHandler() == null) return;
+                Internal_PeekHandler().Enabled = value;
             }
         }
 
@@ -90,8 +90,8 @@ namespace Moirai.Atropos.Input
             get => Internal_PeekHandler()?.LockPlayerController ?? false;
             set
             {
-                if (s_Handler == null) return;
-                s_Handler.LockPlayerController = value;
+                if (Internal_PeekHandler() == null) return;
+                Internal_PeekHandler().LockPlayerController = value;
             }
         }
 
@@ -102,13 +102,13 @@ namespace Moirai.Atropos.Input
             get => Internal_PeekHandler()?.PreventInteractionUI ?? false;
             set
             {
-                if (s_Handler == null) return;
-                s_Handler.PreventInteractionUI = value;
+                if (Internal_PeekHandler() == null) return;
+                Internal_PeekHandler().PreventInteractionUI = value;
             }
         }
 
         /// <summary>获取当前输入处理器。</summary>
-        public static IInputService CurrentHandler => s_Handler;
+        public static IInputService CurrentHandler => Internal_PeekHandler();
 
         #endregion
 
@@ -238,7 +238,7 @@ namespace Moirai.Atropos.Input
         /// <param name="hasFocus">本次对焦真值，<c>false</c> 为失焦。</param>
         private static void ResetInput(bool hasFocus)
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return;
 
             bool? target = s_FocusGuard.Evaluate(hasFocus, handler.Enabled);
@@ -251,7 +251,7 @@ namespace Moirai.Atropos.Input
         /// <param name="hasModal">当前是否存在模态窗。</param>
         internal static void RefreshUIModal(bool hasModal)
         {
-            s_Handler?.SetUIModal(hasModal);
+            Internal_PeekHandler()?.SetUIModal(hasModal);
         }
 
 #if UNITY_EDITOR

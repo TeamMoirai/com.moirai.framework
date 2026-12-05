@@ -6,7 +6,7 @@
 
 ## [Unreleased]
 
-架构评审落地：发布保障与故障可观测性一批；服务层重构 M1：异步关闭带预算、存档兼容门与迁移稳定 ID。
+架构评审落地：发布保障与故障可观测性一批；服务层重构 M1：异步关闭带预算、存档兼容门与迁移稳定 ID；M2：静态门面收口与依赖反转。
 
 ### Changed
 
@@ -20,6 +20,7 @@
   - ⚠ UI 层收敛为 `UIServiceSettings.UILayer` 统一配置（默认 `UI(5)`）：服务在下发后统一设置 UGUI 宿主/安全区/视图预制体与 UITK 宿主/文档壳；`UGUIBackendHandler`/`UITKBackendHandler` 不再各自持有层字段。
 - `#### Editor`
   - ⚠ UGUI 生成器设置的四项策略（标识符格式化器、资源路径解析器、脚本代码生成器、脚本文件写入器）改为 `[SerializeReference]` 引用直选：旧的类型全名字段作废，自定义实现须在设置面板重新选择，缺失项取内置默认实现。
+  - 新增分析器 MA1005（Warning）：静态门面引用具体 Handler / Settings 类型即告警（`[ProviderHandlerHost]` 特性参数、`CreateDefaultHandler` / `GetHandlerFromSettings` 工厂体与 XML 文档注释豁免）；号位复用——原「服务后端仍继承 FrameworkHandler」过渡提示退役，改由 MA1003 判红。
 - `#### Save`
   - ⚠ 存档默认序列化后端改为 `[SerializeReference]` 引用直选（字段 `m_DefaultSerializer`，原类型全名字段作废）：引用为 null 时取用直接报错，不再静默回退 JSON；已有设置资产须在 Provider 下拉里重新选择默认后端。
   - 序列化后端注册改为登记工厂：`[RegisterSerializer]` 由源生成器在模块初始化器登记构造工厂，首次用到才构造；撞号与重复登记不再从模块初始化器抛出，改为记 Fatal 并保留先到的一份。
@@ -38,6 +39,18 @@
   - 服务异步关闭阶段结束后容器冲刷 `MainThreadDispatcher` 积压（新增 `FlushPending`）：在途操作入队的主线程回调先于同步 `OnShutdown` 派发，不再出现关闭后回调。
   - 新增 `GameApp.ShutdownAsync()` / `GameApp.QuitAsync()` 优雅退出入口；`Application.quitting` 无法等待，仍走同步兜底。
   - 守卫：持有 `CancellationTokenSource` / 缓存后台任务 / Timer 字段的服务必须实现 `IAsyncShutdownService`，`Runtime/` 源码禁止 `async void`；`UIService` 与本地化处理器接入异步关闭。
+  - ⚠ 服务门面不再持有静态槽：读面统一走 `AppServiceCache<T>`（默认世界引用 + `ServiceWorld.AppBindingVersion` 判失效），只认 App 级注册实例，Gameplay/Scene 同名覆盖不影响门面；服务门面的 `Handler` 改为只读，未就绪读的一次性告警随静态槽移除（工具处理器宿主保留）。
+  - ⚠ 换门面后端改走生成的 `Internal_UseHandler(next)`（委托 `GameServices.SetAppServiceForTests`：替换默认世界 App 绑定并返回旧绑定，桩须派生 `ServiceBase`）；`Handler` setter 与世界清槽回调退役。
+  - 新增 `GameServices.GetAppService<T>()` / `GetRequiredAppService<T>()`（App-only 解析）；世界关闭中（`ServiceWorld.IsShuttingDown`）拒绝懒装配，不再把后端注册回正在销毁的世界。
+  - `UIServiceHost` 改为非 static 宿主：不进组合根预热清单，首次取用才装配，并一并注册 `IUIService` 与 `UIService` 双契约。
+  - 作用域订阅台账实例级化：`EventBus.SubscribeScoped` 登记进世界实例，新增带 `ServiceWorld` 的重载，世界销毁只清理本世界登记的订阅。
+  - 框架内部依赖反转：`DefaultSceneHandler`、`ConfigTableLocalizationHandler`、`UnityAudioHandler` 经容器上下文取兄弟服务，不再经门面静态转发；新增守卫 `HandlerDependencyGuardTests`（Handler 不调兄弟门面、门面不声明业务静态字段、门面不经 `GameServices.GetService` 解析）。
+  - 门面只面向契约：`AssetService` / `SaveService` / `DebuggerService` / `ConfigTableService` / `AudioService` / `LocalizationService` 内残留的设置读取迁入各域 `XxxSettingsPolicy`（新增 `AssetSettingsPolicy` / `SaveSettingsPolicy` / `DebuggerSettingsPolicy` / `ConfigTableSettingsPolicy`），门面不再引用具体 Settings 类型。
+  - 门面不再持有业务静态字段：资源卸载 / GC 维护驱动状态归 `AssetMaintenanceState`，本地化编辑器预览状态归 `LocalizationPreviewState`；守卫 `HandlerDependencyGuardTests` 移除存量白名单。
+- `#### Audio`
+  - 前后台切换订阅迁入 `UnityAudioHandler` 实例（`OnInit` 建立、`OnShutdown` 摘除）；`AudioService.AttachPauseSubscription` / `DetachPauseSubscription` 静态入口移除。
+- `#### Localization`
+  - 门面静态债务迁入域内容器：构建期渠道语言缓存归 `LocalizationSettingsPolicy`，挂起本地化器队列归 `LocalizerBase`，`LocalizationService` 不再持有业务静态字段。
 
 ### Fixed
 
@@ -54,6 +67,7 @@
   - 服务轮询异常日志限流：同一服务同一轮询类别仅首错 Fatal 带栈记录，后续失败静默计数，熔断摘除仍汇总告警一次——连续故障不再逐帧刷屏。
   - 熔断外显：服务诊断信息新增 `TrippedFromPoll` 标记，服务内核调试窗口的服务行以 `T` 标志展示——「在位但停转」对排障者可见。
   - 服务关停路径的调试器解析从 `GetRequiredService` 改为 `GetService`（可选）：世界销毁兜底对未激活服务驱动关停时，调试服务可能已先被拆走，不再抛解析异常。
+  - 组合根预热清单不再混入 UI 宿主：`BuiltinServiceRegistrationTests.RegisterAll_WarmsExactlyProviderContractHosts` 恢复通过（UI 宿主改非 static 后不进清单）。
 - `#### 文档`
   - 修正 Install.md 的 .NET 版本要求（.NET 4.x → .NET Standard 2.1）、README 目录名漂移（Resource/Pooling → Asset/ObjectPool）、源生成器 README 的 MA2001/MA2002 严重级别标注，以及规范层四处悬空路径指针。
 - `#### Editor`

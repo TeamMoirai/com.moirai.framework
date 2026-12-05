@@ -8,27 +8,18 @@ namespace Moirai.Atropos.Localization
     {
         #region 编辑器预览 [EDITOR PREVIEW]
 
-        private static LocalizationStore s_PreviewStore;
-        // 缓存键 = 当时的编辑器语言；语言变了就重取
-        private static string s_PreviewLanguageSetting;
-        // 预览数据取不到时只认一次，Inspector 每帧重绘不能每帧刷一条 Error
-        private static bool s_PreviewFailed;
-        // 本方法挂在 projectChanged 上，而它读设置（Instance → 缺资产时创建 → 再派发 projectChanged）。
-        // 重入时只丢本地缓存、不再回头读写设置，切断这条同步自递归。
-        private static bool s_IsInvalidating;
-
         /// <summary>
         /// 丢弃编辑器预览缓存。改了编辑器语言、或重新转表之后调用。
         /// </summary>
         public static void InvalidateEditorPreview()
         {
-            s_PreviewStore = null;
-            s_PreviewLanguageSetting = null;
-            s_PreviewFailed = false;
+            LocalizationPreviewState.s_PreviewStore = null;
+            LocalizationPreviewState.s_PreviewLanguageSetting = null;
+            LocalizationPreviewState.s_PreviewFailed = false;
 
-            if (s_IsInvalidating) return;
+            if (LocalizationPreviewState.s_IsInvalidating) return;
 
-            s_IsInvalidating = true;
+            LocalizationPreviewState.s_IsInvalidating = true;
             try
             {
                 // 转表回写之后数据源的语言集合可能已变：候选缓存跟着作废（换批那侧由基类在装载成功时自动作废）
@@ -38,7 +29,7 @@ namespace Moirai.Atropos.Localization
             }
             finally
             {
-                s_IsInvalidating = false;
+                LocalizationPreviewState.s_IsInvalidating = false;
             }
         }
 
@@ -79,11 +70,11 @@ namespace Moirai.Atropos.Localization
                 if (!IsValid) return EPreviewResolveStatus.Unavailable;
 
                 language = CurrentLanguage;
-                text = s_Handler is LocalizationServiceHandler engine ? engine.PeekText(id, language) : null;
+                text = Internal_PeekHandler() is LocalizationServiceHandler engine ? engine.PeekText(id, language) : null;
                 if (text != null) return EPreviewResolveStatus.Resolved;
 
                 // PeekText 不计缺译；Has 只断言词条存在，用来拆开「没这条」与「这格没翻」
-                return s_Handler.Has(id) ? EPreviewResolveStatus.BlankCell : EPreviewResolveStatus.MissingId;
+                return Internal_PeekHandler().Has(id) ? EPreviewResolveStatus.BlankCell : EPreviewResolveStatus.MissingId;
             }
 
             var store = GetEditorPreviewStore();
@@ -108,7 +99,7 @@ namespace Moirai.Atropos.Localization
 
             var languages = store.Batch.Languages;
 
-            if (TryGetBuiltInLanguage(LocalizationServiceSettings.EditorLanguage, out var preferred))
+            if (TryGetBuiltInLanguage(LocalizationSettingsPolicy.EditorLanguage, out var preferred))
             {
                 var preferredIndex = store.IndexOf(preferred);
                 if (preferredIndex >= 0) return preferredIndex;
@@ -126,15 +117,15 @@ namespace Moirai.Atropos.Localization
         {
             if (Application.isPlaying) return null;
 
-            var languageSetting = LocalizationServiceSettings.EditorLanguage;
-            if (s_PreviewLanguageSetting != languageSetting)
+            var languageSetting = LocalizationSettingsPolicy.EditorLanguage;
+            if (LocalizationPreviewState.s_PreviewLanguageSetting != languageSetting)
             {
-                s_PreviewStore = null;
-                s_PreviewFailed = false;
-                s_PreviewLanguageSetting = languageSetting;
+                LocalizationPreviewState.s_PreviewStore = null;
+                LocalizationPreviewState.s_PreviewFailed = false;
+                LocalizationPreviewState.s_PreviewLanguageSetting = languageSetting;
             }
 
-            if (s_PreviewStore != null || s_PreviewFailed) return s_PreviewStore;
+            if (LocalizationPreviewState.s_PreviewStore != null || LocalizationPreviewState.s_PreviewFailed) return LocalizationPreviewState.s_PreviewStore;
 
             try
             {
@@ -143,7 +134,7 @@ namespace Moirai.Atropos.Localization
                 var batch = source != null ? source.LoadEditorPreviewBatch() : null;
                 if (batch == null || batch.Languages.Length == 0)
                 {
-                    s_PreviewFailed = true;
+                    LocalizationPreviewState.s_PreviewFailed = true;
                     var reported = source != null ? source.ExportedLanguageCodes : Array.Empty<string>();
                     // 分得开「没转表」与「转了表却给不出预览批」：后者念"先生成配置"会把人引去重转一遍，而重转不修这个问题
                     if (reported.Count == 0)
@@ -162,19 +153,19 @@ namespace Moirai.Atropos.Localization
                 var store = new LocalizationStore();
                 if (!store.TryApply(batch, out var rejectedKey))
                 {
-                    s_PreviewFailed = true;
+                    LocalizationPreviewState.s_PreviewFailed = true;
                     LogUtility.Error("Localization preview unavailable: entry '{0}' column count mismatches {1} languages.",
                         rejectedKey, batch.Languages.Length);
                     return null;
                 }
 
-                s_PreviewStore = store;
+                LocalizationPreviewState.s_PreviewStore = store;
                 return store;
             }
             catch (Exception ex)
             {
                 // 预览面在 Inspector 的重绘路径上，任何一次抛出都会打断编辑器；失败即静默降级为显示 ID
-                s_PreviewFailed = true;
+                LocalizationPreviewState.s_PreviewFailed = true;
                 LogUtility.Error(ex);
                 return null;
             }

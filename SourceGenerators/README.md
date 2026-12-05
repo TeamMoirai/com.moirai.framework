@@ -20,7 +20,7 @@
 
 | A | 模块（程序集） | B | 功能 | CD 段占用 |
 | --- | --- | --- | --- | --- |
-| 1 | ProviderHandlerHost | 0 | 宿主契约/默认工厂 | 01–04（05 已退役，不复用） |
+| 1 | ProviderHandlerHost | 0 | 宿主契约/默认工厂/门面收口 | 01–06（05 复用为门面收口） |
 | 2 | ServiceDependency | 0 | `[ServiceDependency]` 依赖校验 | 01–02（B=1 段 03–05 已退役，不复用） |
 | 3 | SaveServiceCodegen | 0 | 字段捕获/序列化注册/迁移注册 | 00–12 |
 | | | 1 | 二进制后端键序冻结校验（SaveSchemaAnalyzer） | 00–01 |
@@ -37,7 +37,7 @@
   - `MA1002` 仅声明 GetHandlerFromSettings（settings-only，Info）
   - `MA1003` 声明的默认处理器不可实例化（Error）
   - `MA1004` 声明默认与手写工厂并存（Info）
-  - ~~`MA1005`~~ **已退役**：原「服务后端仍继承 FrameworkHandler」的过渡提示。接口契约的默认后端只认 `ServiceBase`，`FrameworkHandler` 派生改由 `MA1003` 判红，生成代码的服务侧装配路径也不再按实例类型分派；按本文《诊断 ID 段号方案》该号位不再复用
+  - `MA1005` 静态门面引用具体 Handler/Settings 类型（Warning）：`XxxService` 静态门面只面向契约接口；按设计豁免 [ProviderHandlerHost] 特性参数、CreateDefaultHandler/GetHandlerFromSettings 工厂体与 XML 文档注释里的 cref/name。号位复用裁定：原「服务后端仍继承 FrameworkHandler」过渡提示已随规则删除（接口契约的默认后端只认 `ServiceBase`，`FrameworkHandler` 派生改由 `MA1003` 判红，生成代码的服务侧装配路径也不再按实例类型分派）；旧号位经用户裁定撤销「不再复用」注记、由门面收口规则复用
 - **A=2 ServiceDependency**
   - `MA2001` 依赖类型未实现 IService/契约接口（Error）
   - `MA2002` 未声明任何依赖类型（Error）

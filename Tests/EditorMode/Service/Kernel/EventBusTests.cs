@@ -10,7 +10,12 @@ namespace Moirai.Atropos.Tests.EditorMode.Service.Kernel
     public sealed class EventBusTests
     {
         [SetUp]
-        public void SetUp() => EventBus.ResetStaticsForPlayModeReset();
+        public void SetUp()
+        {
+            EventBus.ResetStaticsForPlayModeReset();
+            // W7.7 后作用域订阅台账随世界实例化：每个用例从全新默认世界开始，防跨用例台账残留
+            GameServices.Shutdown();
+        }
 
         public struct Ping : IGameEvent { public int Value; }
         public struct Noop : IGameEvent { }
@@ -127,11 +132,8 @@ namespace Moirai.Atropos.Tests.EditorMode.Service.Kernel
             Assert.AreEqual(1, sceneReceived, "作用域关停前订阅照常派发");
             Assert.AreEqual(1, appReceived);
 
-            // 隔离世界关停 Scene：台账清空即使该世界从未创建 Scene 作用域（进程级台账，与通道同口径）
-            using (var world = new ServiceWorld())
-            {
-                world.ShutdownScope(EServiceScopeKind.Scene);
-            }
+            // W7.7：台账随默认世界实例化，默认世界关停 Scene 清掉本世界登记的订阅
+            GameServices.Default.ShutdownScope(EServiceScopeKind.Scene);
 
             EventBus.Publish(new Ping());
             Assert.AreEqual(1, sceneReceived, "作用域关停后登记订阅被批量退订");
@@ -147,11 +149,9 @@ namespace Moirai.Atropos.Tests.EditorMode.Service.Kernel
             EventBus.SubscribeScoped<Ping>(EServiceScopeKind.Gameplay, handler);
             EventBus.Unsubscribe(handler);
 
-            using (var world = new ServiceWorld())
-            {
-                world.ShutdownScope(EServiceScopeKind.Gameplay);
-                world.ShutdownScope(EServiceScopeKind.Gameplay); // 幂等：重复关停不得抛
-            }
+            // W7.7：默认世界台账的幂等清理
+            GameServices.Default.ShutdownScope(EServiceScopeKind.Gameplay);
+            GameServices.Default.ShutdownScope(EServiceScopeKind.Gameplay); // 幂等：重复关停不得抛
 
             EventBus.Publish(new Ping());
             Assert.AreEqual(0, received, "手动退订后清台账不重复触发");
@@ -168,10 +168,7 @@ namespace Moirai.Atropos.Tests.EditorMode.Service.Kernel
             EventBus.SubscribeScoped<Ping>(EServiceScopeKind.Gameplay, gameplayHandler);
             EventBus.SubscribeScoped<Ping>(EServiceScopeKind.Scene, sceneHandler);
 
-            using (var world = new ServiceWorld())
-            {
-                world.Dispose();
-            }
+            GameServices.Default.Dispose();
 
             EventBus.Publish(new Ping());
             Assert.AreEqual(0, gameplayReceived, "世界整体销毁清空全部作用域台账");

@@ -9,10 +9,10 @@ using System.Runtime.CompilerServices;
 namespace Moirai.Atropos.Localization
 {
     /// <summary>
-    /// 本地化服务外观（Facade）：统一的多语言静态访问入口，替换 <see cref="Handler"/> 即可切换数据源。
+    /// 本地化服务外观（Facade）：统一的多语言静态访问入口；数据源后端经 <see cref="LocalizationServiceSettings"/> 选择。
     /// </summary>
     /// <remarks>
-    /// 未显式设置处理器时懒加载经 <c>GetHandlerFromSettings</c> 从 <see cref="LocalizationServiceSettings"/> 解析， <br />
+    /// 懒装配经 <c>GetHandlerFromSettings</c> 从 <see cref="LocalizationServiceSettings"/> 解析， <br />
     /// 未配置则回退 <see cref="CreateDefaultHandler"/>。 <br />
     /// 全部 API 经 <c>Internal_PeekHandler()?.</c> 静默降级：未注册或未初始化时返回安全默认值。
     /// <c>Handler</c> 属性由 <c>ProviderHandlerHostGenerator</c> 源生成器生成（线程安全懒加载）。
@@ -51,7 +51,7 @@ namespace Moirai.Atropos.Localization
         {
             if (handler != null) handler.onLanguageChanged -= onLanguageChanged;
             onLanguageChanged = null;
-            s_PendingLocalizers = null;
+            LocalizerBase.ClearPendingLocalizers();
             ResetOneShotLogs();
         }
 
@@ -162,7 +162,7 @@ namespace Moirai.Atropos.Localization
 
 #if UNITY_EDITOR
             // 空串与未选哨兵都不算「选了语言」：否则一个空值会把存档、渠道烘焙、系统语言整条链跳掉
-            var editorLanguage = LocalizationServiceSettings.EditorLanguage;
+            var editorLanguage = LocalizationSettingsPolicy.EditorLanguage;
             if (!string.IsNullOrEmpty(editorLanguage) && !IsEditorLanguageUnspecified(editorLanguage))
             {
                 return (editorLanguage, "EditorSetting");
@@ -177,8 +177,7 @@ namespace Moirai.Atropos.Localization
 
 #if !UNITY_EDITOR
             // 构建期渠道默认语言：先于系统语言生效（玩家改过语言后存档仍优先）
-            var baked = GetBakedChannelLanguage();
-            if (!string.IsNullOrEmpty(baked)) return (baked, "ChannelBake");
+            if (LocalizationSettingsPolicy.TryGetBakedChannelLanguage(out var baked)) return (baked, "ChannelBake");
 #endif
 
             // 否则，使用系统语言；未区分简繁时按简体中文
@@ -194,7 +193,7 @@ namespace Moirai.Atropos.Localization
         /// 处理器不再自行询问检测链：没交接过就把 <c>CurrentLanguage</c> 报成未选，首启因此兜到语言表首项而不是用户要的语言——
         /// 交接点漏一处不会编译报错，只会表现为「语言选错且没人报错」。来路在没有注册处理器时同样要记：诊断问的是检测链读到了什么。
         /// </remarks>
-        private static void HandPreferenceToHandler() => HandPreferenceTo(s_Handler);
+        private static void HandPreferenceToHandler() => HandPreferenceTo(Internal_PeekHandler());
 
         /// <summary>
         /// 把检测链读数交给指定处理器实例；交接给谁与「当前注册的是谁」是两件事，懒加载途中要交给刚拿到的那份。
@@ -211,26 +210,6 @@ namespace Moirai.Atropos.Localization
         /// </summary>
         internal static void ApplyEditorLanguagePreference() => HandPreferenceToHandler();
 
-#if !UNITY_EDITOR
-        private static LocalizationBuildConfig s_BakedConfig;
-        private static bool s_BakedConfigResolved;
-
-        /// <summary>
-        /// 取构建期渠道默认语言（仅播放器读取，Resources 击中一次后静态缓存）。
-        /// </summary>
-        private static string GetBakedChannelLanguage()
-        {
-            if (!s_BakedConfigResolved)
-            {
-                s_BakedConfigResolved = true;
-                s_BakedConfig = Resources.Load<LocalizationBuildConfig>("LocalizationBuildConfig");
-            }
-
-            var code = s_BakedConfig != null ? s_BakedConfig.LanguageCode : null;
-            return string.IsNullOrEmpty(code) ? null : code;
-        }
-#endif
-
         /// <summary>
         /// 更改当前语言。
         /// </summary>
@@ -238,7 +217,7 @@ namespace Moirai.Atropos.Localization
         /// <param name="logSource">是否打印设置来源。</param>
         public static void ChangeLanguage(Language language, bool logSource = false)
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return;
 
             HandPreferenceToHandler();
@@ -252,7 +231,7 @@ namespace Moirai.Atropos.Localization
         /// <param name="language">要切换的语言Name或Code。</param>
         public static void ChangeLanguage(string language)
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return;
 
             HandPreferenceToHandler();
@@ -266,7 +245,7 @@ namespace Moirai.Atropos.Localization
         /// <param name="index">要切换已加载的语言索引。</param>
         public static void ChangeLanguage(int index)
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return;
 
             HandPreferenceToHandler();
@@ -280,7 +259,7 @@ namespace Moirai.Atropos.Localization
         /// <returns>激活的语言名称（未就绪时为 null）。</returns>
         public static string ActivatePreviousLanguage()
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return null;
 
             HandPreferenceToHandler();
@@ -295,7 +274,7 @@ namespace Moirai.Atropos.Localization
         /// <returns>激活的语言名称（未就绪时为 null）。</returns>
         public static string ActivateNextLanguage()
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return null;
 
             HandPreferenceToHandler();
@@ -327,7 +306,7 @@ namespace Moirai.Atropos.Localization
         /// </remarks>
         public static void ReloadTexts()
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return;
 
             HandPreferenceToHandler();
@@ -343,7 +322,7 @@ namespace Moirai.Atropos.Localization
         /// </remarks>
         public static UniTask PreloadAsync()
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null) return UniTask.CompletedTask;
 
             HandPreferenceToHandler();
@@ -372,7 +351,7 @@ namespace Moirai.Atropos.Localization
         /// <returns>取到译文时为 <c>true</c>；缺译或服务未就绪时为 <c>false</c>。</returns>
         public static bool TryGetTextFromId(string id, out string text)
         {
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler == null)
             {
                 text = null;
@@ -470,11 +449,6 @@ namespace Moirai.Atropos.Localization
 
         #region 本地化器 [LOCALIZERS]
 
-        // 服务就绪前注册的本地化器挂起队列：场景物体的 Awake 可能早于世界初始化，
-        // 走 Internal_PeekHandler()?. 静默降级会让它永久不本地化且无重试——先挂起，OnInit 回灌。
-        // 懒建且回灌即弃，稳态（服务就绪后）不留存、零开销
-        private static List<LocalizerBase> s_PendingLocalizers;
-
         /// <summary>
         /// 添加本地化器。
         /// </summary>
@@ -483,15 +457,14 @@ namespace Moirai.Atropos.Localization
         {
             if (localizer == null) return;
 
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             if (handler != null)
             {
                 handler.AddLocalizer(localizer);
                 return;
             }
 
-            s_PendingLocalizers ??= new List<LocalizerBase>(4);
-            if (!s_PendingLocalizers.Contains(localizer)) s_PendingLocalizers.Add(localizer);
+            LocalizerBase.RegisterPendingLocalizer(localizer);
         }
 
         /// <summary>
@@ -501,7 +474,7 @@ namespace Moirai.Atropos.Localization
         public static void RemoveLocalizer(LocalizerBase localizer)
         {
             if (localizer == null) return;
-            if (s_PendingLocalizers != null && s_PendingLocalizers.Remove(localizer)) return;
+            if (LocalizerBase.UnregisterPendingLocalizer(localizer)) return;
 
             Internal_PeekHandler()?.RemoveLocalizer(localizer);
         }
@@ -511,18 +484,7 @@ namespace Moirai.Atropos.Localization
         /// </summary>
         internal static void ReplayPendingLocalizers()
         {
-            var pending = s_PendingLocalizers;
-            if (pending == null || pending.Count == 0) return;
-
-            var handler = s_Handler;
-            if (handler == null) return;
-
-            s_PendingLocalizers = null;
-            for (var i = 0; i < pending.Count; i++)
-            {
-                if (pending[i] == null) continue;
-                handler.AddLocalizer(pending[i]);
-            }
+            LocalizerBase.DrainPendingLocalizers(Internal_PeekHandler());
         }
 
         #endregion

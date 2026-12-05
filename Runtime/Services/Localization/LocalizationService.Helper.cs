@@ -27,7 +27,7 @@ namespace Moirai.Atropos.Localization
         /// 否则"未初始化"这类一次性警告在第二次会话里彻底哑火。</remarks>
         internal static void ResetOneShotLogs()
         {
-            s_HasLoggedWarning = false;
+            s_WarnedNotInitialized = false;
         }
 
         /// <summary>
@@ -45,7 +45,7 @@ namespace Moirai.Atropos.Localization
                    || s_AllBuildInLanguageMap.TryGetValue(str, out language);
         }
 
-        private static bool s_HasLoggedWarning;
+        private static bool s_WarnedNotInitialized;
 
         #region 多语言解析 [LOCALIZE RESOLVER]
 
@@ -76,8 +76,8 @@ namespace Moirai.Atropos.Localization
 
             if (!Application.isPlaying || IsValid) return Localize(format, s_RuntimeResolver);
             
-            if (!s_HasLoggedWarning) LogUtility.Warning("{0} not initialized!", nameof(LocalizationService));
-            s_HasLoggedWarning = true;
+            if (!s_WarnedNotInitialized) LogUtility.Warning("{0} not initialized!", nameof(LocalizationService));
+            s_WarnedNotInitialized = true;
             
             return format;
         }
@@ -258,17 +258,13 @@ namespace Moirai.Atropos.Localization
         }
 
         /// <summary>导出语言的读数来源：已注册的处理器优先，编辑器内没有注册那份时直读 Settings 里配置的实例。</summary>
-        /// <remarks>不装进 <c>s_Handler</c>、不触发初始化也不注册服务：语言候选要在服务世界之外也能成立。</remarks>
+        /// <remarks>不装进容器、不触发初始化也不注册服务：语言候选要在服务世界之外也能成立。</remarks>
         private static LocalizationServiceHandler ExportedLanguageSource
         {
             get
             {
-                if (s_Handler != null) return s_Handler as LocalizationServiceHandler;
-#if UNITY_EDITOR
-                return LocalizationServiceSettings.LocalizationServiceHandler as LocalizationServiceHandler;
-#else
-                return null;
-#endif
+                if (Internal_PeekHandler() != null) return Internal_PeekHandler() as LocalizationServiceHandler;
+                return LocalizationSettingsPolicy.ExportedLanguageHandler;
             }
         }
 
@@ -295,7 +291,7 @@ namespace Moirai.Atropos.Localization
                 return DefaultLanguage;
             }
 
-            var handler = s_Handler;
+            var handler = Internal_PeekHandler();
             // 「是否支持」的判定实现只有一份：交给已注册的那个处理器按自己的语言批判
             if (onlySupported && handler is LocalizationServiceHandler engine) return engine.ResolvePreference(str);
 

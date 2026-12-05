@@ -10,8 +10,8 @@ namespace Moirai.Atropos.ObjectPool
     /// GameObject 池服务外观（Facade）：全框架统一的静态游戏对象池访问入口。
     /// </summary>
     /// <remarks>
-    /// 通过替换 <see cref="Handler"/> 可在不同对象池后端之间切换；支持资源地址与外部 Prefab 两种来源，经 <see cref="ObjectPoolSource"/> 统一入口。 <br />
-    /// 未显式设置处理器时，懒加载优先经 <c>GetHandlerFromSettings</c> 从 <see cref="ObjectPoolServiceSettings"/> 解析； <br />
+    /// 对象池后端经 <see cref="ObjectPoolServiceSettings"/> 选择；支持资源地址与外部 Prefab 两种来源，经 <see cref="ObjectPoolSource"/> 统一入口。 <br />
+    /// 懒装配优先经 <c>GetHandlerFromSettings</c> 从 <see cref="ObjectPoolServiceSettings"/> 解析； <br />
     /// settings 未配置则回退 <see cref="CreateDefaultHandler"/>。
     /// <c>Handler</c> 属性由 <c>ProviderHandlerHostGenerator</c> 源生成器生成（线程安全懒加载）。
     /// </remarks>
@@ -112,12 +112,12 @@ namespace Moirai.Atropos.ObjectPool
         public static bool TrySpawn(ObjectPoolSource source, Transform parent, out GameObject instance)
         {
             instance = null;
-            if (!source.IsValid || s_Handler == null)
+            if (!source.IsValid || Internal_PeekHandler() == null)
             {
                 return false;
             }
 
-            return s_Handler.TrySpawn(source, parent, out instance);
+            return Internal_PeekHandler().TrySpawn(source, parent, out instance);
         }
 
         /// <summary>
@@ -129,12 +129,12 @@ namespace Moirai.Atropos.ObjectPool
         /// <returns>游戏对象（未就绪时为 null）。</returns>
         public static UniTask<GameObject> SpawnAsync(ObjectPoolSource source, Transform parent = null, CancellationToken cancellationToken = default)
         {
-            if (!source.IsValid || s_Handler == null)
+            if (!source.IsValid || Internal_PeekHandler() == null)
             {
                 return UniTask.FromResult<GameObject>(null);
             }
 
-            return s_Handler.SpawnAsync(source, parent, cancellationToken);
+            return Internal_PeekHandler().SpawnAsync(source, parent, cancellationToken);
         }
 
         /// <summary>
@@ -147,12 +147,12 @@ namespace Moirai.Atropos.ObjectPool
         /// <returns>组件（未就绪时为 null）。</returns>
         public static UniTask<T> SpawnAsync<T>(ObjectPoolSource source, Transform parent = null, CancellationToken cancellationToken = default) where T : Component
         {
-            if (!source.IsValid || s_Handler == null)
+            if (!source.IsValid || Internal_PeekHandler() == null)
             {
                 return UniTask.FromResult<T>(null);
             }
 
-            return s_Handler.SpawnAsync<T>(source, parent, cancellationToken);
+            return Internal_PeekHandler().SpawnAsync<T>(source, parent, cancellationToken);
         }
 
         #endregion
@@ -266,12 +266,12 @@ namespace Moirai.Atropos.ObjectPool
         /// <returns>异步任务（未就绪时为 CompletedTask）。</returns>
         public static UniTask WarmupAsync(ObjectPoolSource source, int count, CancellationToken cancellationToken = default)
         {
-            if (!source.IsValid || s_Handler == null)
+            if (!source.IsValid || Internal_PeekHandler() == null)
             {
                 return UniTask.CompletedTask;
             }
 
-            return s_Handler.WarmupAsync(source, count, cancellationToken);
+            return Internal_PeekHandler().WarmupAsync(source, count, cancellationToken);
         }
 
         #endregion
@@ -303,7 +303,7 @@ namespace Moirai.Atropos.ObjectPool
         {
             pool = null;
             slotIndex = -1;
-            return s_Handler is IObjectPoolInternals internals && internals.TryResolveInstance(instance, out pool, out slotIndex);
+            return Internal_PeekHandler() is IObjectPoolInternals internals && internals.TryResolveInstance(instance, out pool, out slotIndex);
         }
 
         /// <summary>

@@ -9,7 +9,7 @@ using System.Runtime.CompilerServices;
 namespace Moirai.Atropos.Procedure
 {
     /// <summary>
-    /// 流程服务外观（Facade），通过替换 <see cref="Handler"/> 即可切换流程状态机后端。
+    /// 流程服务外观（Facade）；流程状态机后端经 <see cref="ProcedureServiceSettings"/> 选择。
     /// </summary>
     /// <remarks>
     /// 依赖组合：世界初始化按 <c>[ServiceDependency]</c> 声明拓扑排序，缺失/循环 fail-fast；调试面板注册要求 <see cref="DebuggerService"/> 拓扑先行。<br />
@@ -80,11 +80,11 @@ namespace Moirai.Atropos.Procedure
 
         /// <summary>当前流程（处理器缺失或状态机未就绪时为 null）。</summary>
         public static ProcedureBase CurrentProcedure =>
-            s_Handler != null && s_Handler.IsStateReady ? s_Handler.CurrentProcedure : null;
+            Internal_PeekHandler() != null && Internal_PeekHandler().IsStateReady ? Internal_PeekHandler().CurrentProcedure : null;
 
         /// <summary>当前流程持续时间（处理器缺失或状态机未就绪时为 0）。</summary>
         public static float CurrentProcedureTime =>
-            s_Handler != null && s_Handler.IsStateReady ? s_Handler.CurrentProcedureTime : 0f;
+            Internal_PeekHandler() != null && Internal_PeekHandler().IsStateReady ? Internal_PeekHandler().CurrentProcedureTime : 0f;
 
         /// <summary>已注册的全部流程（未就绪时为空集）。</summary>
         public static IReadOnlyCollection<ProcedureBase> Procedures => Internal_PeekHandler()?.Procedures ?? s_EmptyProcedures;
@@ -171,7 +171,7 @@ namespace Moirai.Atropos.Procedure
         /// <typeparam name="T">要检查的流程类型。</typeparam>
         /// <returns>是否存在流程。</returns>
         public static bool HasProcedure<T>() where T : ProcedureBase =>
-            s_Handler != null && s_Handler.IsStateReady && s_Handler.HasProcedure(typeof(T));
+            Internal_PeekHandler() != null && Internal_PeekHandler().IsStateReady && Internal_PeekHandler().HasProcedure(typeof(T));
 
         /// <summary>
         /// 是否存在流程（处理器缺失或状态机未就绪时为 false）。
@@ -179,7 +179,7 @@ namespace Moirai.Atropos.Procedure
         /// <param name="procedureType">要检查的流程类型。</param>
         /// <returns>是否存在流程。</returns>
         public static bool HasProcedure(Type procedureType) =>
-            s_Handler != null && s_Handler.IsStateReady && s_Handler.HasProcedure(procedureType);
+            Internal_PeekHandler() != null && Internal_PeekHandler().IsStateReady && Internal_PeekHandler().HasProcedure(procedureType);
 
         /// <summary>
         /// 切换流程（未就绪时忽略并告警）。
@@ -211,7 +211,7 @@ namespace Moirai.Atropos.Procedure
         /// <typeparam name="T">要获取的流程类型。</typeparam>
         /// <returns>要获取的流程。</returns>
         public static ProcedureBase GetProcedure<T>() where T : ProcedureBase =>
-            s_Handler != null && s_Handler.IsStateReady ? s_Handler.GetProcedure(typeof(T)) : null;
+            Internal_PeekHandler() != null && Internal_PeekHandler().IsStateReady ? Internal_PeekHandler().GetProcedure(typeof(T)) : null;
 
         /// <summary>
         /// 获取流程（处理器缺失或状态机未就绪时为 null）。
@@ -219,7 +219,7 @@ namespace Moirai.Atropos.Procedure
         /// <param name="procedureType">要获取的流程类型。</param>
         /// <returns>要获取的流程。</returns>
         public static ProcedureBase GetProcedure(Type procedureType) =>
-            s_Handler != null && s_Handler.IsStateReady ? s_Handler.GetProcedure(procedureType) : null;
+            Internal_PeekHandler() != null && Internal_PeekHandler().IsStateReady ? Internal_PeekHandler().GetProcedure(procedureType) : null;
 
         /// <summary>
         /// 重启流程。默认使用第一个流程作为启动流程（处理器缺失时忽略并告警；不要求状态机已就绪）。
@@ -245,7 +245,7 @@ namespace Moirai.Atropos.Procedure
         /// </summary>
         private static bool TryGetHandler(string apiName, out IProcedureService handler)
         {
-            handler = s_Handler;
+            handler = Internal_PeekHandler();
             if (handler != null)
             {
                 return true;

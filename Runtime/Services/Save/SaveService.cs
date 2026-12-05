@@ -14,7 +14,7 @@ namespace Moirai.Atropos.Save
     /// 存档为「单文件多数据块」容器：块级 API（<c>SaveBlockAsync</c>/<c>LoadBlockAsync</c>/…）为主体， <br />
     /// 便捷单对象 API（<c>SaveAsync</c>/<c>LoadAsync</c>/…）映射到保留块 <see cref="MAIN_BLOCK_KEY"/>。 <br />
     /// 序列化后端（JSON/MessagePack/MemoryPack/protobuf-net）与存储管线（明文/AES 加密）两轴可插拔，经 <see cref="SaveServiceSettings"/> 配置。 <br />
-    /// 未显式设置处理器时懒加载经 <c>GetHandlerFromSettings</c> 解析，settings 未配置则回退 <see cref="CreateDefaultHandler"/>； <br />
+    /// 懒装配经 <c>GetHandlerFromSettings</c> 解析，settings 未配置则回退 <see cref="CreateDefaultHandler"/>； <br />
     /// <see cref="Handler"/> 由 <c>ProviderHandlerHostGenerator</c> 源生成器生成（线程安全懒加载）。
     /// </remarks>
     /// <example>
@@ -112,12 +112,12 @@ namespace Moirai.Atropos.Save
         /// </remarks>
         private static void WarnSyncMirrorReadOnce()
         {
-            if (s_WarnedSyncMirrorRead || s_Handler == null)
+            if (s_WarnedSyncMirrorRead || Internal_PeekHandler() == null)
             {
                 return;
             }
 
-            SaveStorageBackend storage = PeekBackend(s_Handler)?.StorageBackend;
+            SaveStorageBackend storage = PeekBackend(Internal_PeekHandler())?.StorageBackend;
             if (storage == null || storage.Capabilities.SyncReadsAuthoritative)
             {
                 return;
@@ -236,7 +236,7 @@ namespace Moirai.Atropos.Save
         public static T LoadBlock<T>(string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME)
         {
             WarnSyncMirrorReadOnce();
-            return s_Handler != null ? s_Handler.LoadBlock<T>(fileName, key, folderName) : default;
+            return Internal_PeekHandler() != null ? Internal_PeekHandler().LoadBlock<T>(fileName, key, folderName) : default;
         }
 
         /// <summary>
@@ -427,7 +427,7 @@ namespace Moirai.Atropos.Save
         /// <returns>恢复完成的异步任务。</returns>
         public static async UniTask LoadComponentsAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
-            if (s_Handler is null)
+            if (Internal_PeekHandler() is null)
             {
                 return;
             }
@@ -438,7 +438,7 @@ namespace Moirai.Atropos.Save
                 return;
             }
 
-            ISaveServiceBackend backend = PeekBackend(s_Handler);
+            ISaveServiceBackend backend = PeekBackend(Internal_PeekHandler());
             if (backend is null)
             {
                 WarnCapabilityMissingOnce(nameof(LoadComponentsAsync));
@@ -795,7 +795,7 @@ namespace Moirai.Atropos.Save
                 return SaveBlockDescriptor<T>.Backend;
             }
 
-            return SaveServiceSettings.DefaultBackend;
+            return SaveSettingsPolicy.DefaultBackend;
         }
 
         /// <summary>

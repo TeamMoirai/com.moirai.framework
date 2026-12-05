@@ -193,7 +193,8 @@ namespace Moirai.Atropos.Scene
             AssetSceneHandle handle;
             try
             {
-                handle = AssetService.LoadSceneAsync(location, sceneMode, suspendLoad, priority, packageName);
+                // W7.5 依赖反转：兄弟服务经容器上下文按契约解析，不经资源门面静态转发；后端未就绪时 GetRequiredService 判红，走下方释放标记路径
+                handle = Context.GetRequiredService<IAssetService>().LoadSceneAsync(location, sceneMode, suspendLoad, priority, packageName);
             }
             catch (Exception)
             {
