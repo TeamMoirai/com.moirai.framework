@@ -51,6 +51,7 @@
   - 门面不再持有业务静态字段：资源卸载 / GC 维护驱动状态归 `AssetMaintenanceState`，本地化编辑器预览状态归 `LocalizationPreviewState`；守卫 `HandlerDependencyGuardTests` 移除存量白名单。
 - `#### Audio`
   - 前后台切换订阅迁入 `UnityAudioHandler` 实例（`OnInit` 建立、`OnShutdown` 摘除）；`AudioService.AttachPauseSubscription` / `DetachPauseSubscription` 静态入口移除。
+  - `AudioService` 门面按职责拆为 partial 文件（`Playback` / `Voice` / `Mix` / `Settings` / `Cache` / `Middleware`），公共 API 与行为不变。
 - `#### Localization`
   - 门面静态债务迁入域内容器：构建期渠道语言缓存归 `LocalizationSettingsPolicy`，挂起本地化器队列归 `LocalizerBase`，`LocalizationService` 不再持有业务静态字段。
 
