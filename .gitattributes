@@ -1,0 +1,2 @@
+# 存档回归语料是二进制线格式样本，禁止行尾转换
+Tests/Fixtures~/Save/**/*.sav binary

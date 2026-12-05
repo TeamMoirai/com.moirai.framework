@@ -28,6 +28,7 @@
 
 - `#### Save`
   - ⚠ 出包前占位存档密钥与默认序列化后端配置检查改为发布构建（非 Development 包）默认开严——配置瑕疵直接挡包（破坏性行为变更：CI 出包未显式设置 `MOIRAI_SAVE_SETTINGS_STRICT=0` 时，占位密钥或后端配错将从警告升级为构建失败；升级后首次出包前请先替换存档密钥或在 CI 显式关严）。开发构建保持只告警；环境变量为显式覆写通道：1 强制开严、0 强制关严。
+  - `JsonSaveSerializer` 补 `[Serializable]`：经 `[SerializeReference]` 序列化时不再每次落盘告警。
 - `#### Asset`
   - ⚠ 出包前资源设置检查同口径开严（`MOIRAI_RESOURCE_SETTINGS_STRICT` 为显式覆写通道；坏配置从警告升级为构建失败）。
 - `#### Audio`
@@ -49,6 +50,7 @@
 
 - `#### Editor`
   - 序列化身份守卫：`serialization-manifest.baseline.json` 固定 `[SerializeReference]` 可达类型清单（含处理器内嵌持有的后端），`SerializationBaselineBuildValidator` 在发布构建中阻断未带 `[MovedFrom]` 的类型消失与设置资产必填后端引用为 null（开发构建告警，`MOIRAI_SERIALIZATION_STRICT` 覆写）。
+  - 存档回归语料 `Tests/Fixtures~/Save/v1`（明文 / 加密压缩 / 含迁移历史 / 截断 / 坏块 / 未知后端 / 未知压缩标识）与只读回归用例；重建走 `SaveCorpusGeneratorTests` 显式执行。
 - `#### 文档`
   - UI 文档收敛为单一 `Documentation~/UI.md`（五段结构，与其他模块一致）：并入 QuickStart / Architecture / Binding / BindingWorkflow / BindingDiagnostics 五篇，删除 `Documentation~/UI/` 子目录与模块级 CHANGELOG；同步修正 `.agent/commands/new-ui.md`（旧 `UGUIWindow`/`UIWidget`/静态门面 API 已随 UI v2 退场）与 Samples 的文档指针。
 - `#### Kernel`
