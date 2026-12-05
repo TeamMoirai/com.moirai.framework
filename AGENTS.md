@@ -219,8 +219,21 @@ com.moirai.framework/
 1. 被 `[SerializeReference]` 持有的类型（含后端内部嵌套持有的：存储后端、压缩与密钥提供方、资源加密器等）以**类型全名**为持久化身份。改名、挪命名空间、挪程序集必须带 `[MovedFrom]`，否则发布构建被 `SerializationBaselineBuildValidator` 阻断；新增类型直接通过。
 2. 运行期不得按类型全名解析后端：配置一律引用直选，注册一律走 `[RegisterSerializer]` 源生成工厂或 `SaveSerializerRegistry.Register(backendId, factory)`。`AssemblyUtility` 的类型扫描入口与 `ReflectionUtility.ResolveImplType` 已标记过时，只供编辑器、诊断与一次性迁移。
 3. 存档后端的持久化身份是 2 字节 `BackendId`，一经发行不得重排；框架保留区 0–255 不接受外部注册，项目自定义后端从 1000 起。
-4. 改动被持有类型后重建基线 `Editor/Serialization/serialization-manifest.baseline.json`，并随同一提交入库。
+4. 改动被持有类型、存档后端、`[SaveData]` 块或迁移器后，经菜单 `Moirai/Serialization/Regenerate Serialization Baseline` 重建基线 `Editor/Serialization/serialization-manifest.baseline.json`，并随同一提交入库。
 5. 存档线格式有意变更时另起语料版本目录（`Tests/Fixtures~/Save/<版本>/`），旧目录原样保留；回归语料只读，不得为让用例转绿而重建。
+6. 迁移历史以 `ISaveMigrator.MigratorId` 对账，不存类型全名；同边同级的多个迁移器必须显式声明 ID。基线登记过的迁移器 ID 不得消失，`[SaveData]` 块键删除会在出包前告警。
+7. 热更程序集内不得放存档序列化器实现（热更构建被 `SerializationCompatibilityGate` 阻断）：实现移入 AOT 程序集，或在 AOT 侧显式 `SaveSerializerRegistry.Register(backendId, factory)`。
+8. 已发行的后端 ID 用 `SaveSerializerRegistry.MarkDeprecated` 下线（历史块仍可读、新写入 fail-fast），不要 `Unregister`。
+
+## 异步关闭（硬规则）
+
+1. 持有 `CancellationTokenSource`、缓存后台 `UniTask` / `Task` 或启动 Timer 的服务必须实现 `IAsyncShutdownService`；`Runtime/` 源码禁止 `async void`。守卫：`AsyncShutdownContractTests`。
+2. `OnShutdownAsync` 的同步段只做两件事——停止接收新任务、取消服务令牌；异步段等在途操作；排空预算读宿主配置（`GameAppSettings.ServiceShutdownTimeout`），服务不得自行约定。随后的同步 `OnShutdown` 只做收尾。
+3. 服务的每个异步入口都要经统一的在途登记（关闭后同步抛出）并把调用方令牌与服务令牌链接；新增异步 API 接入同一收口（存档为 `SaveServiceHandler.RunTrackedAsync`），不得绕开。
+4. 允许复活（`AllowsRevival`）的服务：一次性关闭标记须随 `OnInit` 轮换，带 `Disposed` 进新世界后必须能再次工作。
+5. 能 `await` 的退出流程走 `GameApp.QuitAsync()` / `GameApp.ShutdownAsync()`；`Application.quitting` 无法等待，只作同步兜底。禁止常规卸载路径只调同步 `Shutdown()` 而跳过在途 IO。
+
+细则见 `Documentation~/Kernel.md`〈异步关闭〉与 `Documentation~/Save.md`〈关闭语义〉。
 
 ## 注意事项
 

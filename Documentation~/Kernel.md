@@ -13,7 +13,7 @@
 - **三级作用域**（`EServiceScopeKind.App` / `Scene` / `Gameplay`），跨作用域按 Gameplay > Scene > App 优先级查找
 - **生命周期能力接口按需实现**：`IServiceTickable`、`IServiceFixedTickable`、`IServiceLateTickable`、`IServiceGizmoDrawable`、`IAsyncShutdownService`（均继承 `IService`）
 - **`Priority` 优先级**控制轮询顺序（高优先先轮询、后关闭）。框架内置服务统一 ≤ -1000（见 `ServicePriorityOrder`），业务服务默认 0 及以上
-- **异步关闭**：实现 `IAsyncShutdownService` 的服务在 `ShutdownContainerAsync()` / `ShutdownAsync()` 中按**逆激活序**（= 逆初始化序，非逆注册序）先执行 `OnShutdownAsync()`，再执行同步 `OnShutdown()`
+- **异步关闭**：实现 `IAsyncShutdownService` 的服务在 `ShutdownContainerAsync()` / `ShutdownAsync()` 中按**逆激活序**（= 逆初始化序，非逆注册序）先执行 `OnShutdownAsync()`，再执行同步 `OnShutdown()`；等待受宿主关闭预算约束，异步阶段后冲刷主线程回调队列
 - **运行时服务注册**：`GameServices.RegisterService<T>()` / `UnregisterService<T>()` 动态增删单个服务；显式契约重载 `RegisterService(scope, Type, instance)` 支持接口契约与同实例多契约绑定；迭代中调用默认延迟到本轮结束后执行（`EDeferMode.Defer`）
 - **自注册 Mono 服务**：`ServiceMono<TScope>` 在 Awake 中自动注册、OnDestroy 中自动注销
 - **作用域顺序**：容器按固定槽位序 App → Scene → Gameplay 逐段处理，与 `ServiceScopeOrder` 无关（后者只是对外常量表，容器不消费它排序）
@@ -399,14 +399,15 @@ ObjectPoolService.Spawn(...);
 
 ### 异步关闭
 
-实现 `IAsyncShutdownService` 的服务在异步关闭管线中按**逆激活序**（= 逆初始化序）先执行 `OnShutdownAsync()`，再执行同步 `OnShutdown()`：
+实现 `IAsyncShutdownService` 的服务在异步关闭管线（`ShutdownAsync` / `ShutdownContainerAsync` / `ServiceWorld.DisposeAsync`）中按**逆激活序**（= 逆初始化序）先执行 `OnShutdownAsync()`，再执行同步 `OnShutdown()`：
 
 ```csharp
 public class BundleCacheService : ServiceBase, IAsyncShutdownService
 {
     public async UniTask OnShutdownAsync()
     {
-        await UnloadAllBundlesAsync(); // 异步卸载资源
+        ShutdownRequested = true;      // 同步段：先拒绝新操作、取消服务令牌
+        await UnloadAllBundlesAsync(); // 异步段：等在途操作
     }
 
     protected override void OnShutdown() { /* 同步清理 */ }
@@ -417,7 +418,17 @@ await GameServices.ShutdownContainerAsync(EServiceScopeKind.Gameplay);
 
 // 异步关闭全部作用域
 await GameServices.ShutdownAsync();
+
+// 优雅退出：异步关闭框架后退出应用
+await GameApp.QuitAsync();
 ```
+
+- **预算由宿主统一给**：`GameAppSettings` 的「框架关闭」分组配置单作用域总预算（默认 5 秒）与单服务预算（默认 2 秒），容器在 `OnShutdownAsync` 外围计时。单项超时或作用域预算耗尽即记 `Fatal` 并放行同步兜底——`OnShutdownAsync` 本身始终被调用（同步段负责取消服务令牌），放弃的只是等待。服务不得自行约定预算；确需自测排空时读 `GameAppSettings.ServiceShutdownTimeout`，与容器计时同源。
+- **`OnShutdownAsync` 的写法**：同步段只做"停止接收新任务 + 取消令牌"，异步段等待在途操作；随后的同步 `OnShutdown` 只负责清槽、退订、调试面板等收尾。关闭期间框架 Tick 停止，`OnShutdownAsync` 不得依赖框架 Tick 推进（UniTask 自身的 PlayerLoop 仍在跑）。
+- **回调先于关闭完成**：每个服务的异步阶段结束后，容器冲刷 `MainThreadDispatcher` 的积压队列——在途操作在工作线程入队的主线程回调先于同步 `OnShutdown` 派发，订阅方不会在服务关闭之后才收到它的事件。
+- **复活的实例要能再次工作**：允许复活的宿主（`AllowsRevival`）重新装配后，上一段生命周期的"已关闭"标记须随 `OnInit` 轮换，否则第二次起异步操作全被拒绝。
+- **退出口径**：能 `await` 的退出流程走 `GameApp.QuitAsync()` / `GameApp.ShutdownAsync()`；`Application.quitting` 与编辑器退出 Play 无法等待，仍走同步 `Shutdown()` 兜底，强退可能丢失最后一次写入。
+- **守卫**：持有 `CancellationTokenSource` / 缓存的 `UniTask` / `Task` / `Timer` 字段的服务必须实现 `IAsyncShutdownService`，`Runtime/` 源码不得出现 `async void`（`AsyncShutdownContractTests`）。
 
 ### 运行时调试
 

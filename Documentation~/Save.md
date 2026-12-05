@@ -101,6 +101,7 @@ public sealed class SaveMigratorV1ToV2 : ISaveMigrator
     public int FromVersion => 1;
     public int ToVersion => 2;
     public int Priority => 0;   // 同一边多个迁移器按 Priority 升序执行
+    public string MigratorId => "player_stats_1_2"; // 迁移历史对账用的稳定 ID（不存类型全名）
 
     public UniTask Migrate(SaveMigrationContext ctx)
     {
@@ -117,14 +118,14 @@ public sealed class SaveMigratorV1ToV2 : ISaveMigrator
 - 注册：实现类由 SaveServiceCodegen 生成器 扫描经模块初始化器自注册（AOT 安全；要求具体非抽象类、非私有嵌套、可访问无参构造，否则报 MA3002）；也可 `SaveService.RegisterMigrator(...)` 手动注册。非法版本边（`To <= From`）注册期抛 `ArgumentException`——仅允许升级方向，天然防环
 - 执行约束：迁移在加载/写入管线内**同步执行**（串行门持有期，可能在主线程）——`Migrate` 必须同步完成，禁止切线程或返回未完成任务（fail-fast `MigrationFailed`）；禁止触达 Unity 主线程 API
 - 目标块/字段不存在时操作为无操作（返回 `false`，兼容从未写过该块的旧档）；反序列化失败等真异常中止整条链
-- 字段级操作（`RenameField`/`RetypeField`）支持 JSON（需 Newtonsoft.Json）与 KeyValue 块；**二进制后端不支持字段级操作**（记告警并跳过——用 `TransformBlock<T>` 保留旧类型整对象迁移，键序纪律见下方分析器）
+- 字段级操作（`RenameField`/`RetypeField`）支持 JSON（需 Newtonsoft.Json）与 KeyValue 块；**二进制后端不支持字段级操作**（命中即记迁移失败并中止整条链——用 `TransformBlock<T>` 保留旧类型整对象迁移，键序纪律见下方分析器）
 
 ### 链语义与错误分型
 
-- 版本相等短路；`文件版本 > 当前版本` → `UnsupportedVersion`（拒绝降级）；链缺失/歧义（同起始版本多条不同目标边）/迁移器异常 → `MigrationFailed`（经 `SaveFailedEvent` 事件 `Migrate` 阶段观测）
+- 版本相等短路；`文件版本 > 当前版本` → `UnsupportedVersion`（拒绝降级）；链缺失/歧义（同起始版本多条不同目标边）/迁移器异常 → `MigrationFailed`（经 `SaveFailedEvent` 事件 `Migrate` 阶段观测）。迁移失败即中止且档不变，失败步不落史
 - **写入自愈**：任何读-改-写（块写入/组件块 upsert/块删除回写）触达旧版本档时先迁移再合并——任何落盘文件恒为当前版本，杜绝新形态块落入旧档后被迁移链误变换
 - **回写策略**：加载触发迁移成功后按处理器的 `m_MigrationWriteBack`（默认开）惰性回写（避免每次加载重跑迁移链）；关闭时迁移仅作用于内存，同文件同会话不重复迁移（会话级缓存），盘上保持旧版本
-- **审计**：每个迁移步向 `SaveMetadata.MigrationHistory` 追加 `"{from}->{to}|{迁移器类型全名}|{UTC ISO-8601}"`（随回写持久化）
+- **审计**：每个迁移步向 `SaveMetadata.MigrationHistory` 追加 `"{起始}->{目标}|{迁移器稳定 ID}|{UTC ticks}|ok"`（随回写持久化，游戏层只读）。稳定 ID 取 `ISaveMigrator.MigratorId`——混淆与热更后类型名会漂移，历史里不存类型全名；未声明时回落 `"{From}>{To}#{Priority}"`，同边同级的多个迁移器会撞名，须显式声明。旧格式记录（`|类型全名|ISO-8601` 三段）原样保留、按不透明串读取且不回写改写；编解码唯一入口是 `SaveMigrationHistory.FormatEntry` / `TryParseEntry`
 - **显式迁移**：`SaveService.MigrateSave(fileName)` / `MigrateSaveAsync`——启动期批量修复旧档用；迁移成功**强制回写**（不受回写设置约束）；处理器未就绪返回 `HandlerNotReady`
 - 会话缓存失效：`RestoreBackup` 与删除类操作自动失效对应路径（或全量）的会话缓存
 
@@ -310,6 +311,18 @@ await SaveService.RestoreEntitiesAsync("slot1");
 | `SaveEntityRestoredEvent` | `RestoreEntitiesAsync` 恢复管线逐个实体触发（激活后；载荷 = 实体 ID + 预制体键 + 实例） |
 | `SaveScreenshotEvent` | 截图管线成功完成（fileName+sidecar 文件名+缩略图宽高） |
 
+### 关闭语义（异步关闭与在途操作）
+
+处理器实现 `IAsyncShutdownService`，由容器在异步关闭管线里驱动（`GameServices.ShutdownAsync` / `ServiceWorld.DisposeAsync`，预算与冲刷见 [Kernel](Kernel.md)〈异步关闭〉）：
+
+- **全部异步入口登记在途**：块读写 / 删块 / 删档 / 显式迁移 / 槽位枚举 / 组件块读写删 / 截图 sidecar 写入，调用方令牌一律与服务令牌链接。同步 API 不登记——它们在调用线程内联完成，不存在在途。
+- **关闭请求后拒绝新操作**：异步入口同步抛 `GameException`（`Operation '...' was rejected: the service is shutting down.`），不进任务。多步流程（截图镜像、组件存取）在关闭请求后发起的后续步骤同样被拒，整条流程以该异常收尾。
+- **排空**：已登记的操作在宿主预算（`GameAppSettings` 的单服务关闭预算，默认 2 秒）内等待结束；预算耗尽记一次 `Fatal` 后放行同步收尾，此时可能有尚未落盘的最后一次写入。
+- **在途写入的结局只看提交点**：未过提交点（临时文件落盘、原子替换之前）的写入被取消，临时文件随即可删，原档字节不变；已过提交点的写入照常落盘并如实回报成功。两种结局都不产生半档，目录里不会留下 `.tmp-*` / `.journal` 残留。
+- **在途读取一律取消**：关闭中读回的数据不交给调用方。
+- **回调先于关闭完成**：排空后入队的主线程事件由容器统一冲刷，订阅方不会在服务关闭之后才收到"已保存"。
+- **复活**：处理器实例带 `Disposed` 进新世界重新装配时，关闭协调器随之轮换，异步入口恢复可用。
+
 ## 配置（SaveServiceSettings）
 
 | 字段 | 说明 |
@@ -350,11 +363,15 @@ await SaveService.RestoreEntitiesAsync("slot1");
 | 判据 | 说明 |
 |---|---|
 | 基线类型消失 | `Editor/Serialization/serialization-manifest.baseline.json` 里的类型找不到，且没有 `[MovedFrom]` 自述该旧名；新增类型直接通过 |
+| 迁移器稳定 ID 消失 | 基线里登记过的 `ISaveMigrator` ID（声明值或 `{From}>{To}#{Priority}` 兜底）在当前程序集中找不到——旧档的迁移历史无法再对账 |
+| `[SaveData]` 块键删除 | 基线里的块键不再有声明类型：旧档里成了孤儿块。告警级，不阻断（可能是刻意的数据清理） |
 | 设置资产必填后端引用为 null | 设置上的引用字段一律必填；后端内部的引用以代码初值非 null 为必填（压缩提供方这类可选件初值即 null，不计） |
 | AOT 覆盖 | 基线候选类型所在程序集须被有效 link.xml 覆盖，`.backup` / `.bak` 等非生效文件不计；仅编辑器编译的程序集不进包，不在其列 |
 
+- 基线清单是四源合一的 v3 格式：`[SerializeReference]` 可达类型、存档序列化后端、`[SaveData]` 块声明、迁移器稳定 ID。
 - 改名、挪命名空间、挪程序集须在新类型上标 `[MovedFrom]`。
-- 改动被持有的类型后重建基线并随同一提交入库：`SerializationManifestScanner.CollectDeclaredTypes()` → `BuildManifest` → `SaveManifest`（路径取 `SerializationManifestScanner.BASELINE_PATH`）。
+- 改动被持有的类型、后端、`[SaveData]` 块或迁移器后重建基线并随同一提交入库：菜单 `Moirai/Serialization/Regenerate Serialization Baseline`（等价于 `SerializationManifestScanner` 四源采集 → `BuildManifest` → `SaveManifest`，路径取 `SerializationManifestScanner.BASELINE_PATH`）。
+- 热更 DLL 构建前另有一道 `SerializationCompatibilityGate`（挂在 `BuildDLLCommand.BuildAndCopyDlls` 开头）：跑同一套对账，再加 `SaveBackendAotGate`——位于热更程序集内的序列化器实现一律阻断。存档读写在 AOT 侧管线进行，热更程序集里的实现要到热更域加载后才存在，救不了 AOT 侧读档；要么把实现移进 AOT 程序集，要么在 AOT 侧显式 `Register(backendId, factory)`。
 
 存档后端的持久化身份另有两条，都不含类型名：容器逐块记录的 2 字节 `BackendId`（一经发行不得重排）与 `[RegisterSerializer]` 声明（见《依赖》一节）。
 
@@ -380,9 +397,11 @@ await SaveService.RestoreEntitiesAsync("slot1");
 
 换掉某个已占用的后端要先 `Unregister(id)` 再 `Register(...)`——`Unregister` 会连 ID→工厂记录一并摘除，所以注销不会被下一次查询悄悄"复活"；被摘掉的内置实现要显式重新登记（如 `Register(new JsonSaveSerializer())`）才回得来。
 
+后端下线用**废弃**而不是注销：`SaveSerializerRegistry.MarkDeprecated(id)` 保留序列化器与读取工厂（历史块仍可读），写路径（块写入、`SaveBlockBatch.Add`）随即 fail-fast 抛 `GameException`；`Unregister` 连读取一并失效，只适用于确认无历史块引用的动态后端。框架内置的四个线格式（Json / MessagePack / MemoryPack / Protobuf）与组件捕获格式（KEY_VALUE）不可废弃；`Unregister` 会连废弃标记一并清除，先注销再登记即恢复可写。`ISaveSerializer.CanRead(backendId)` 是跨后端读取的能力声明（默认只读自身后端的块载荷，能整块转换的实现覆写它）——目前只是接缝，读取管线尚未消费。
+
 ## 测试
 
-目录：`Tests/EditorMode/Service/Save/`
+目录：`Tests/EditorMode/Service/Save/`；写入进行中关闭的时序用例依赖真实 PlayerLoop，在 `Tests/PlayMode/Service/Save/`。
 
 | 测试类 | 覆盖点 |
 |---|---|
@@ -416,6 +435,11 @@ await SaveService.RestoreEntitiesAsync("slot1");
 | `SaveServiceSettingsDefaultSerializerTests` | 默认序列化器引用直选：返回资产持有的同一实例、引用为 null 取用即抛并提示字段、自定义类型成为 ID 属主 |
 | `SaveDataBackendBuildValidatorTests` | `[SaveData]` 后端判据：未在册、缺类型标注、无标注要求的后端只查在册 |
 | `SaveCorpusRegressionTests` / `SaveCorpusGeneratorTests` | 回归语料只读加载（样本说明见 `Tests/Fixtures~/Save/README.md`）；重建器 `[Explicit]`，只在有意识换代语料时手动执行 |
+| `SaveHandlerAsyncShutdownTests` | 关闭后全部异步入口同步拒绝、排空等待带预算、超时记 Fatal、复活后恢复可用 |
+| `SaveInFlightShutdownTests`（PlayMode） | 写入进行中关闭世界：排空后存档完整、未过提交点的写入被取消且原档完好、预算耗尽不留半档、无临时文件残留、回调先于关闭完成 |
+| `SaveMigrationHistoryTests` / `SaveMigrationContextBinaryTests` | 迁移历史新旧格式编解码、二进制块上的字段级操作判迁移失败 |
+| `SaveSerializerRegistryDeprecationTests` | 后端废弃：历史块可读、写入 fail-fast、内置线格式不可废弃、注销连废弃标记清除 |
+| `SerializationManifestTests` / `SerializationCompatibilityGateTests` | 清单 v3 四源往返与排序、迁移器 ID 对账、热更程序集内的序列化器拦截 |
 
 ---
 [« 返回文档索引](Index.md) · [主 README](../README.md) · [Asset](Asset.md) · [Kernel](Kernel.md)
