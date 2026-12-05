@@ -46,7 +46,9 @@
 | 轮询服务空闲 0-GC | **已补** ServiceTickAllocationTests（`[TestCaseSource]` 遍历框架内全部 `IServiceTickable`，`UIService` 的空 Tick 体登记跳过；预热后 600 次空闲轮询 0 事件，2026-12-05 编辑器 PlayMode 绿，玩家侧待跑） | L3 |
 | 事件发布 / 订阅退订 0-GC | **已补** EventChannelAllocationTests（2026-12-05 从 L1 字节尺迁来，玩家侧待跑） | L3 |
 | UI 开窗族 0-GC | **已补** UIOpenWindowAllocationTests（2026-10-10：换上事件口径当场逮到「每次停放重取一个委托」，修后稳态 0 事件） | L3 |
-| 取池地址归一化 0-GC | **已补** PoolLocationAllocationTests（同批从 L1 的字节尺迁来）；同夹具剩下的 `HotPath_ZeroGcAlloc_WarmPoolRoundtrip` 因依赖池夹具机器（假装载器/注册表/调度器/根节点）**仍在用恒 0 的字节尺**，未迁 | L1（待迁 L3） |
+| 取池地址归一化 0-GC | **已补** PoolLocationAllocationTests（从 L1 的字节尺迁来） | L3 |
+| 对象池暖池往返 0-GC | **未覆盖**：L1 的 `HotPath_ZeroGcAlloc_WarmPoolRoundtrip` 用恒 0 的字节尺，2026-12-05 删除；补测须把池夹具搬进 L3 | L3（待补） |
+| UI 命令执行 0-GC | **未覆盖**：`UICommandAllocationTests` 用恒 0 的字节尺，2026-12-05 删除 | L3（待补） |
 | 加密与路径工具契约（AES 往返/防篡改、XOR 自逆、路径规范化/远程前缀） | **已补** EncryptionUtilityTests / PathUtilityTests（2026-10-06） | L1 |
 | `CommandLineUtility` / `VersionUtility` / `FileUtility` 等其余无直接用例的工具 | 待补（按用例价值判据滚动，不追数字） | L1 |
 | `PathUtility.CommonPath` / `TruncatePath` | 运行时零调用方且 CommonPath 对更短路径会越界——死 API，不锁用例；复活前先修实现 | — |

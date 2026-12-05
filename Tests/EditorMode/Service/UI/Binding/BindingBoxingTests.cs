@@ -5,15 +5,15 @@ using Moirai.Atropos.UI.Binding;
 namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
 {
     /// <summary>
-    /// 值类型零装箱矩阵：绑定更新路径（ObservableProperty → 访问器 → 目标 setter）在 Editor Mono 下的托管分配字节口径。
+    /// 值类型绑定矩阵：绑定更新路径（ObservableProperty → 访问器 → 目标 setter）对基元、string 引用、日期、时间跨度与自定义结构都把值送到目标。
     /// </summary>
     /// <remarks>
-    /// 辅助证据通道（IL2CPP Player 的 GC.Alloc 事件口径以 Tests/Player/Binding 为准）；预热后稳态更新期望 0 字节分配。
+    /// 分配断言归 Player 口径的 <c>Tests/Player/Service/UI/Binding/BindingAllocationTests</c>；编辑器字节尺恒读 0，不留辅助通道。
     /// </remarks>
     public sealed class BindingBoxingTests
     {
         [TestCaseSource(nameof(ValueTypeCases))]
-        public void Update_值类型_稳态零分配(Type type)
+        public void Update_值类型_值经绑定到达目标(Type type)
         {
             var method = typeof(BindingBoxingTests).GetMethod(nameof(RunMatrix),
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);
@@ -50,7 +50,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             yield return typeof(SampleStruct);
         }
 
-        /// <summary>单类型矩阵体：绑定后稳态翻转，断言托管分配字节为 0。</summary>
+        /// <summary>单类型矩阵体：绑定后两次翻转，值都应到达目标。</summary>
         private static void RunMatrix<T>()
         {
             var property = new ObservableProperty<T>(default);
@@ -59,7 +59,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             context.Bind(property, sink, ObservableAccessors<T>.Instance,
                 new BindingAccessor<ValueSink<T>, T>(static s => s.Value, static (s, v) => s.Value = v));
 
-            // 按类型显式构造第二个值；转换分配都发生在预热之前。
+            // 按类型显式构造第二个值。
             T second;
             if (typeof(T) == typeof(string))
             {
@@ -94,22 +94,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
                 second = (T)Convert.ChangeType(1, typeof(T));
             }
 
-            var first = default(T);
-
-            // 预热：JIT、委托缓存、字典容量增长都落在这两发里。
             property.Value = second;
-            property.Value = first;
-            Assert.AreEqual(first, sink.Value, "预热后应回到默认值。");
+            Assert.AreEqual(second, sink.Value, "第二个值应经绑定到达目标。");
 
-            var before = GC.GetAllocatedBytesForCurrentThread();
-            for (var i = 0; i < 200; i++)
-            {
-                property.Value = second;
-                property.Value = first;
-            }
-
-            var after = GC.GetAllocatedBytesForCurrentThread();
-            Assert.AreEqual(before, after, $"绑定更新 {typeof(T).Name} 稳态不应产生托管分配。");
+            property.Value = default;
+            Assert.AreEqual(default(T), sink.Value, "回到默认值应经绑定到达目标。");
         }
 
         /// <summary>值接收器。</summary>
