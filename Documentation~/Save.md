@@ -25,8 +25,8 @@ SaveService（静态外观，写路径未就绪抛 GameException，读路径降�
 │     密钥：ISaveKeyProvider + SaveKeyProvider（内嵌于 AES 处理器；Static 静态口令默认 / Passphrase 运行期注入 / HkdfPerUser 按用户派生）
 ├── 序列化后端（SaveBackendIds + ISaveSerializer + SaveSerializerRegistry）
 │     Json（框架内置，默认）/ KeyValue（组件捕获格式保留标识）/ MessagePack、MemoryPack、Protobuf 各由 plugin 分支的同名插件提供
-│     注册表不硬编码任何后端：框架内置实现、插件提供的实现与项目实现一律标 [RegisterSerializer]，由 SaveServiceCodegen 登记成 ID→类型记录，首次查询到该后端才实例化；Unregister(ushort) 连类型记录一起摘除
-│     代码式注册：Register(ISaveSerializer)/Register(ushort, Type)/Register<T>()（重复后端与保留区占号 fail-fast，KEY_VALUE=254 不可占用；自定义后端 ID 从 1000 起分配）
+│     注册表不硬编码任何后端：框架内置实现、插件提供的实现与项目实现一律标 [RegisterSerializer]，由 SaveServiceCodegen 登记成 ID→工厂，首次查询到该后端才构造；Unregister(ushort) 连工厂记录一起摘除
+│     代码式注册：Register(ISaveSerializer)/Register(ushort, Func<ISaveSerializer>)/Register<T>()（重复后端与保留区占号 fail-fast，KEY_VALUE=254 不可占用；自定义后端 ID 从 1000 起分配；Register(ushort, Type) 已过时，仅兼容保留）
 ├── 多块容器（SaveFileContainer，手写二进制，块级 key/version/backend/bytes）
 ├── 数据模型（[SaveData] + SaveDataBlock.OnMigrate 版本迁移）
 ├── 迁移总线（SaveMigrationManager + ISaveMigrator：文件级版本链，加载/写入管线前置）
@@ -354,14 +354,14 @@ await SaveService.RestoreEntitiesAsync("slot1");
 
 缺 DLL 时对应后端在 `SaveSerializerRegistry.GetRequired` fail-fast——`[SaveData(Backend = …)]` 显式声明后端仍走这条路，依赖存在与否由代码侧负责；`SaveServiceSettings` 的默认后端下拉只列已编译入包的序列化器，配不出未接入的后端。
 
-注册表**不硬编码任何后端**：框架内置的 `JsonSaveSerializer`、`plugin` 分支插件带来的 MessagePack / MemoryPack / protobuf-net 三支序列化器，与项目自己的实现，一律靠类上的 `[RegisterSerializer]` 标注，在模块初始化期登记成 ID→类型记录，真正被查询到才实例化那一个（实现均无状态），因此装了依赖但没用的后端不常驻对象；插件不在场或依赖未接入时类型本身不存在，登记也就不存在，查询照旧 fail-fast。线格式 ID 由框架保留并固定：Json=0、MessagePack=1、MemoryPack=2、protobuf-net=3、组件捕获格式=254——不装插件这些槽位也不许别处占用，存量存档因此照旧可读。
+注册表**不硬编码任何后端**：框架内置的 `JsonSaveSerializer`、`plugin` 分支插件带来的 MessagePack / MemoryPack / protobuf-net 三支序列化器，与项目自己的实现，一律靠类上的 `[RegisterSerializer]` 标注，在模块初始化期登记成 ID→工厂，真正被查询到才构造那一个（实现均无状态），因此装了依赖但没用的后端不常驻对象；插件不在场或依赖未接入时类型本身不存在，登记也就不存在，查询照旧 fail-fast。线格式 ID 由框架保留并固定：Json=0、MessagePack=1、MemoryPack=2、protobuf-net=3、组件捕获格式=254——不装插件这些槽位也不许别处占用，存量存档因此照旧可读。
 
 项目自定义后端有两条接法：
 
-- **声明式（内置与项目同形的唯一入口）**：实现类标 `[RegisterSerializer]`，SaveServiceCodegen 生成器把 `SaveSerializerRegistry.Register(<编号>, typeof(Xxx))` 写进各自程序集的模块初始化器，引导代码为零。特性**不带编号**——唯一真源是实现自述的 `BackendId`，且须是编译期常量表达式（`=> 1000`；框架内部也可写 `=> SaveBackendIds.XXX`，但 `SaveBackendIds` 是 internal，工程侧只能写数字）；生成器据此静态判重，形状非法（未实现接口/抽象/泛型/无可访问无参构造）、编号非常量、编号落在框架保留区 0-255、同编译单元内撞号分别报 **MA3009/310/311/312** 且一律 Error——注册跑在模块初始化期，放过去就是程序集加载即抛。跨程序集撞号生成器看不见，运行期由 `Register(ushort, Type)` 记一次 Fatal 并保留先到那份——这条路径刻意不抛：注册跑在模块初始化期，在那里抛出实测会让 Unity 在源生成扫描阶段原生崩溃。
-- **代码式**（测试注入、运行期换实现时用）：`SaveSerializerRegistry.Register<MyBackend>()`、`Register(new MyBackend())`，或同样延迟到首次查询才实例化的 `Register(1000, typeof(MyBackend))`。
+- **声明式（内置与项目同形的唯一入口）**：实现类标 `[RegisterSerializer]`，SaveServiceCodegen 生成器把 `SaveSerializerRegistry.Register(<编号>, static () => new Xxx())` 写进各自程序集的模块初始化器，引导代码为零。特性**不带编号**——唯一真源是实现自述的 `BackendId`，且须是编译期常量表达式（`=> 1000`；框架内部也可写 `=> SaveBackendIds.XXX`，但 `SaveBackendIds` 是 internal，工程侧只能写数字）；生成器据此静态判重，形状非法（未实现接口/抽象/泛型/无可访问无参构造）、编号非常量、编号落在框架保留区 0-255、同编译单元内撞号分别报 **MA3009/310/311/312** 且一律 Error——注册跑在模块初始化期，放过去就是程序集加载即抛。跨程序集撞号生成器看不见，运行期由注册表记一次 Fatal 并保留先到那份——这条路径刻意不抛：注册跑在模块初始化期，在那里抛出实测会让 Unity 在源生成扫描阶段原生崩溃。
+- **代码式**（测试注入、运行期换实现时用）：`SaveSerializerRegistry.Register<MyBackend>()`、`Register(new MyBackend())`，或同样延迟到首次查询才构造的 `Register(1000, () => new MyBackend())`。
 
-换掉某个已占用的后端要先 `Unregister(id)` 再 `Register(...)`——`Unregister` 会连 ID→类型记录一并摘除，所以注销不会被下一次查询悄悄"复活"；被摘掉的内置实现要显式重新登记（如 `Register(0, typeof(JsonSaveSerializer))`）才回得来。
+换掉某个已占用的后端要先 `Unregister(id)` 再 `Register(...)`——`Unregister` 会连 ID→工厂记录一并摘除，所以注销不会被下一次查询悄悄"复活"；被摘掉的内置实现要显式重新登记（如 `Register(new JsonSaveSerializer())`）才回得来。
 
 ## 测试
 

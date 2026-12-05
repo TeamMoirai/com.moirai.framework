@@ -41,35 +41,27 @@ namespace Moirai.Atropos.UGUIGenerator
 
         [TabGroup(GENERAL_GROUP)]
         [ProviderDropdown(typeof(IUIIdentifierFormatter), "Identifier Formatter")]
-        [SerializeField] private string m_UIIdentifierFormatterTypeName = typeof(DefaultUIIdentifierFormatter).FullName;
-        private static IUIIdentifierFormatter s_IdentifierFormatter;
+        [SerializeReference] internal IUIIdentifierFormatter m_UIIdentifierFormatter = new DefaultUIIdentifierFormatter();
         /// <summary>标识符格式化器。</summary>
-        public static IUIIdentifierFormatter IdentifierFormatter =>
-            ReflectionUtility.ResolveImplType(ref s_IdentifierFormatter, Instance.m_UIIdentifierFormatterTypeName, typeof(DefaultUIIdentifierFormatter));
+        public static IUIIdentifierFormatter IdentifierFormatter => Instance.m_UIIdentifierFormatter;
 
         [TabGroup(GENERAL_GROUP)]
         [ProviderDropdown(typeof(IUIResourcePathResolver), "ResourcePath Resolver")]
-        [SerializeField] private string m_UIResourcePathResolverTypeName = typeof(DefaultUIResourcePathResolver).FullName;
-        private static IUIResourcePathResolver s_ResourcePathResolver;
+        [SerializeReference] internal IUIResourcePathResolver m_UIResourcePathResolver = new DefaultUIResourcePathResolver();
         /// <summary>资源路径解析器。</summary>
-        public static IUIResourcePathResolver ResourcePathResolver =>
-            ReflectionUtility.ResolveImplType(ref s_ResourcePathResolver, Instance.m_UIResourcePathResolverTypeName, typeof(DefaultUIResourcePathResolver));
+        public static IUIResourcePathResolver ResourcePathResolver => Instance.m_UIResourcePathResolver;
         
         [TabGroup(GENERAL_GROUP)]
         [ProviderDropdown(typeof(IUIScriptCodeEmitter), "ScriptCode Emitter")]
-        [SerializeField] private string m_UIScriptCodeEmitterTypeName = typeof(DefaultUIScriptCodeEmitter).FullName;
-        private static IUIScriptCodeEmitter s_ScriptCodeEmitter;
+        [SerializeReference] internal IUIScriptCodeEmitter m_UIScriptCodeEmitter = new DefaultUIScriptCodeEmitter();
         /// <summary>脚本代码生成器。</summary>
-        public static IUIScriptCodeEmitter ScriptCodeEmitter =>
-            ReflectionUtility.ResolveImplType(ref s_ScriptCodeEmitter, Instance.m_UIScriptCodeEmitterTypeName, typeof(DefaultUIScriptCodeEmitter));
+        public static IUIScriptCodeEmitter ScriptCodeEmitter => Instance.m_UIScriptCodeEmitter;
         
         [TabGroup(GENERAL_GROUP)]
         [ProviderDropdown(typeof(IUIScriptFileWriter), "ScriptFile Writer")]
-        [SerializeField] private string m_UIScriptFileWriterTypeName = typeof(DefaultUIScriptFileWriter).FullName;
-        private static IUIScriptFileWriter s_ScriptFileWriter;
+        [SerializeReference] internal IUIScriptFileWriter m_UIScriptFileWriter = new DefaultUIScriptFileWriter();
         /// <summary>脚本文件写入器。</summary>
-        public static IUIScriptFileWriter ScriptFileWriter =>
-            ReflectionUtility.ResolveImplType(ref s_ScriptFileWriter, Instance.m_UIScriptFileWriterTypeName, typeof(DefaultUIScriptFileWriter));
+        public static IUIScriptFileWriter ScriptFileWriter => Instance.m_UIScriptFileWriter;
         
         /// <!-- 脚本生成 -->
         private const string SCRIPT_GENERATION_GROUP = "Script Generation";

@@ -18,6 +18,10 @@
   - ⚠ UITK/FairyGUI 宿主接入模式默认由 `OwnRoot` 改为 `Auto`（此前配置写 `OwnRoot` 而宿主仍挂场景根）：`Auto` 挂 UI 根并在缺根时兜底新建，`OwnRoot` 才保持独立顶层根。
   - ⚠ UITK 宿主新增 UI 层与共享 `PanelSettings` 配置：宿主/文档壳默认放到 `UI(5)` 层（须被 UI 相机 culling mask 包含），`PanelSettings` 须带主题样式表，否则运行期不渲染。
   - ⚠ UI 层收敛为 `UIServiceSettings.UILayer` 统一配置（默认 `UI(5)`）：服务在下发后统一设置 UGUI 宿主/安全区/视图预制体与 UITK 宿主/文档壳；`UGUIBackendHandler`/`UITKBackendHandler` 不再各自持有层字段。
+- `#### Editor`
+  - ⚠ UGUI 生成器设置的四项策略（标识符格式化器、资源路径解析器、脚本代码生成器、脚本文件写入器）改为 `[SerializeReference]` 引用直选：旧的类型全名字段作废，自定义实现须在设置面板重新选择，缺失项取内置默认实现。
+- `#### Save`
+  - `SaveSerializerRegistry.Register(ushort, Type)` 标记过时：改用 `Register(backendId, factory)`，`[RegisterSerializer]` 登记的工厂不再反射构造后端实例。
 
 ### Fixed
 

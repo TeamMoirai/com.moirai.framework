@@ -15,7 +15,7 @@ namespace Moirai.Atropos.SourceGenerators
     /// 编号以实现的 <c>BackendId</c> 常量为唯一真源，静态取出后用于判重与判占号；<br />
     /// 形状非法 / 编号非常量 / 编号落在框架保留区 / 同编译单元撞号分别报 MA3009/310/311/312，一律 Error：<br />
     /// 注册跑在模块初始化期，放过去等于交付一份读不回旧档的存档；而运行期抛出会连累整个编辑器，故编译期必须挡下。 <br />
-    /// 跨程序集撞号本生成器看不见，运行期由 <c>SaveSerializerRegistry.Register(ushort, Type)</c> 记 Fatal 并保留先到那份（该路径刻意不抛）。
+    /// 跨程序集撞号本生成器看不见，运行期由 <c>SaveSerializerRegistry.Register(ushort, Func&lt;ISaveSerializer&gt;)</c> 记 Fatal 并保留先到那份（该路径刻意不抛）。
     /// </remarks>
     [Generator(LanguageNames.CSharp)]
     public sealed class SaveSerializerRegistrationGenerator : IIncrementalGenerator

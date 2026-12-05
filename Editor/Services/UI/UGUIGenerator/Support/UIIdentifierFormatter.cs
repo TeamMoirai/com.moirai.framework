@@ -32,6 +32,7 @@ namespace Moirai.Atropos.UGUIGenerator
     /// 默认标识符格式化器实现。
     /// </summary>
     [ProviderDisplay("默认标识符格式化器")]
+    [Serializable]
     public sealed class DefaultUIIdentifierFormatter : IUIIdentifierFormatter
     {
         private static readonly HashSet<string> s_CSharpKeywords = new HashSet<string>(StringComparer.Ordinal)

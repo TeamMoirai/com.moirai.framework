@@ -40,6 +40,7 @@ namespace Moirai.Atropos.UGUIGenerator
     /// <summary>
     /// 默认脚本代码生成器实现。
     /// </summary>
+    [Serializable]
     public sealed class DefaultUIScriptCodeEmitter : IUIScriptCodeEmitter
     {
         private const string EVENTS_REGION_START = "#region 事件 [EVENTS]";
