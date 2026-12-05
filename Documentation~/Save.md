@@ -315,7 +315,7 @@ await SaveService.RestoreEntitiesAsync("slot1");
 | 字段 | 说明 |
 |---|---|
 | `m_SaveServiceHandler` | 存储管线处理器（PlainSaveHandler / AESEncryptedSaveHandler；存储后端/压缩提供方/迁移回写与密钥提供方均内嵌在处理器上配置——见下表） |
-| `m_DefaultSerializerTypeName` | 默认序列化后端（未声明 `[SaveData]` 的块）：ProviderDropdown 类型名模式，存 `ISaveSerializer` 实现类全名，候选只列已编译入包的实现（缺 NuGet 依赖的后端不出现在下拉里）；首次读取（或配置名变更）时在主线程解析成实例并按名缓存（解析失败同样缓存，同一份配置只报一次 Fatal），并确保该 ID 在 `SaveSerializerRegistry` 有主，容器逐块记录其 2 字节 `BackendId`；置空或解析失败回退内置 Json |
+| `m_DefaultSerializer` | 默认序列化后端（未声明 `[SaveData]` 的块）：ProviderDropdown 引用直选，资产直接持有 `ISaveSerializer` 实现实例，不存类型名、不按名解析；容器逐块记录其 2 字节 `BackendId`；引用为 null 时取用即抛 `GameException` 并指出该字段，不静默回退；其 ID 尚未注册时由设置自行登记该实例，已被别的实现占用则记 Warning、以在册实现为准 |
 | `m_SaveFileExtension` | 存档文件扩展名（默认 `.sav`） |
 | `m_AssetCatalog` | 资产引用目录（SaveAssetCatalog SO）：无代码保存的资产引用字段经目录双向解析定位串；空 = 资产引用字段捕获恒写 Null |
 | `m_PrefabRegistry` | 预制体注册表（SavePrefabRegistry SO）：可持久化动态实体登记（稳定键 → AssetService 定位串）；空 = `InstantiatePersistent` 不可用、实体生成记录恢复按未登记键跳过 |
@@ -335,11 +335,28 @@ await SaveService.RestoreEntitiesAsync("slot1");
 
 ### 配置自检（密钥与默认后端）
 
-三个内置密钥提供方出厂都带着占位材料（`CHANGE_ME_BEFORE_SHIPPING` / `CHANGE_ME_SALT`），随包发布等于不加密。判据只有一条：`SaveKeyProvider.UsesPlaceholderCredentials` 看**生效值**（运行期覆盖优先于序列化配置）是否为占位或空——`StaticSaveKeyProvider` 查口令与盐、`HKDFPerUserSaveKeyProvider` 查主密钥、`PassphraseSaveKeyProvider` 查盐文（口令是运行期注入的，出厂即空不算占位）。Inspector 在处理器上把它标成错误提示；构建期由 `SaveSettingsBuildValidator` 走**同一份判据**（`SaveServiceSettings.UsesPlaceholderSaveKey`）再报一次，默认也只告警——设环境变量 `MOIRAI_SAVE_SETTINGS_STRICT=1` 才会把构建拦停（本包被他人消费，因一项配置拦停别人的构建是工单，不是提醒）。
+三个内置密钥提供方出厂都带着占位材料（`CHANGE_ME_BEFORE_SHIPPING` / `CHANGE_ME_SALT`），随包发布等于不加密。判据只有一条：`SaveKeyProvider.UsesPlaceholderCredentials` 看**生效值**（运行期覆盖优先于序列化配置）是否为占位或空——`StaticSaveKeyProvider` 查口令与盐、`HKDFPerUserSaveKeyProvider` 查主密钥、`PassphraseSaveKeyProvider` 查盐文（口令是运行期注入的，出厂即空不算占位）。Inspector 在处理器上把它标成错误提示；构建期由 `SaveSettingsBuildValidator` 走**同一份判据**（`SaveServiceSettings.UsesPlaceholderSaveKey`）再报一次：发布构建直接拦停，开发构建只告警；环境变量 `MOIRAI_SAVE_SETTINGS_STRICT` 是显式覆写通道（`1` 强制开严、`0` 强制关严）。
 
 运行期刻意**不拦**：已有存档可能正是用占位密钥写下的，把它升级成打不开的存档比配置没改更糟。
 
-默认序列化后端配的类型名解析不到实现时（手输错、类改名、依赖被摘）运行期同样**不拦**：按内置 JSON 回退，读写仍自洽，只是那份档从此不是操作者以为的格式。同一份错配置只报一次 Fatal（解析结果按配置名缓存，失败也缓存）；构建期 `SaveSettingsBuildValidator` 走 `SaveServiceSettings.DefaultBackendResolves` 再报一次，Inspector 侧未识别的名字原样显示为 `Xxx（未识别）`，不伪装成候选首项。
+默认序列化后端的引用为 null 时运行期**直接报错**：`SaveServiceSettings.DefaultSerializer` 抛 `GameException` 并指出字段——静默回退 JSON 会让那份档从此不是操作者以为的格式。构建期 `SaveSettingsBuildValidator` 走 `SaveServiceSettings.DefaultBackendResolves`（引用非 null 且 ID 在册）再报一次。
+
+`[SaveData]` 声明的后端另有一道出包前自检 `SaveDataBackendBuildValidator`：声明的后端未在册（写得出读不回）、或二进制后端（MessagePack / MemoryPack / Protobuf）缺类型级标注时告警，发布构建阻断，严格开关同上。它只判静态形状——序列化库的源生成器有没有给类型产出格式化器，编辑器期无从统一判定，留给 L3 玩家端往返验收。
+
+## 序列化身份守卫
+
+被 `[SerializeReference]` 持有的后端（服务处理器、默认序列化器，以及处理器内嵌持有的存储后端 / 压缩提供方 / 密钥提供方 / 资源加密器等）以**类型全名**作为资产里的持久化身份；类型名对不上时 Unity 不报错，只把引用读成 null。守卫均挂在 `SerializationBaselineBuildValidator` 上，发布构建阻断、开发构建告警，`MOIRAI_SERIALIZATION_STRICT` 覆写：
+
+| 判据 | 说明 |
+|---|---|
+| 基线类型消失 | `Editor/Serialization/serialization-manifest.baseline.json` 里的类型找不到，且没有 `[MovedFrom]` 自述该旧名；新增类型直接通过 |
+| 设置资产必填后端引用为 null | 设置上的引用字段一律必填；后端内部的引用以代码初值非 null 为必填（压缩提供方这类可选件初值即 null，不计） |
+| AOT 覆盖 | 基线候选类型所在程序集须被有效 link.xml 覆盖，`.backup` / `.bak` 等非生效文件不计；仅编辑器编译的程序集不进包，不在其列 |
+
+- 改名、挪命名空间、挪程序集须在新类型上标 `[MovedFrom]`。
+- 改动被持有的类型后重建基线并随同一提交入库：`SerializationManifestScanner.CollectDeclaredTypes()` → `BuildManifest` → `SaveManifest`（路径取 `SerializationManifestScanner.BASELINE_PATH`）。
+
+存档后端的持久化身份另有两条，都不含类型名：容器逐块记录的 2 字节 `BackendId`（一经发行不得重排）与 `[RegisterSerializer]` 声明（见《依赖》一节）。
 
 ## 依赖
 
@@ -396,6 +413,9 @@ await SaveService.RestoreEntitiesAsync("slot1");
 | `SaveCloudStorageBackendTests` | 写双发、读策略矩阵、单侧对齐、离线降级、backfill 重放 |
 | `SaveBlockComposerTests` | 块组合器 |
 | `SaveV3HardeningTests` | 加固路径回归 |
+| `SaveServiceSettingsDefaultSerializerTests` | 默认序列化器引用直选：返回资产持有的同一实例、引用为 null 取用即抛并提示字段、自定义类型成为 ID 属主 |
+| `SaveDataBackendBuildValidatorTests` | `[SaveData]` 后端判据：未在册、缺类型标注、无标注要求的后端只查在册 |
+| `SaveCorpusRegressionTests` / `SaveCorpusGeneratorTests` | 回归语料只读加载（样本说明见 `Tests/Fixtures~/Save/README.md`）；重建器 `[Explicit]`，只在有意识换代语料时手动执行 |
 
 ---
 [« 返回文档索引](Index.md) · [主 README](../README.md) · [Asset](Asset.md) · [Kernel](Kernel.md)
