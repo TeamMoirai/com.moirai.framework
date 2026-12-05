@@ -22,6 +22,7 @@
   - ⚠ UGUI 生成器设置的四项策略（标识符格式化器、资源路径解析器、脚本代码生成器、脚本文件写入器）改为 `[SerializeReference]` 引用直选：旧的类型全名字段作废，自定义实现须在设置面板重新选择，缺失项取内置默认实现。
 - `#### Save`
   - `SaveSerializerRegistry.Register(ushort, Type)` 标记过时：改用 `Register(backendId, factory)`，`[RegisterSerializer]` 登记的工厂不再反射构造后端实例。
+  - 出包前新增 `[SaveData]` 块后端自检：声明的后端未注册、或二进制后端（MessagePack / MemoryPack / Protobuf）缺类型标注时告警，发布构建阻断（严格开关同 `MOIRAI_SAVE_SETTINGS_STRICT`）。
 
 ### Fixed
 
@@ -46,6 +47,8 @@
 
 ### Added
 
+- `#### Editor`
+  - 序列化身份守卫：`serialization-manifest.baseline.json` 固定 `[SerializeReference]` 可达类型清单（含处理器内嵌持有的后端），`SerializationBaselineBuildValidator` 在发布构建中阻断未带 `[MovedFrom]` 的类型消失与设置资产必填后端引用为 null（开发构建告警，`MOIRAI_SERIALIZATION_STRICT` 覆写）。
 - `#### 文档`
   - UI 文档收敛为单一 `Documentation~/UI.md`（五段结构，与其他模块一致）：并入 QuickStart / Architecture / Binding / BindingWorkflow / BindingDiagnostics 五篇，删除 `Documentation~/UI/` 子目录与模块级 CHANGELOG；同步修正 `.agent/commands/new-ui.md`（旧 `UGUIWindow`/`UIWidget`/静态门面 API 已随 UI v2 退场）与 Samples 的文档指针。
 - `#### Kernel`

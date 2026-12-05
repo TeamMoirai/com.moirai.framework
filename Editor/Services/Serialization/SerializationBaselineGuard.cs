@@ -1,5 +1,7 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
 using UnityEditor;
 using UnityEditor.Build;
 using UnityEditor.Build.Reporting;
@@ -81,6 +83,71 @@ namespace Moirai.Atropos.Editor
             }
 
             return invalid;
+        }
+
+        /// <summary>
+        /// 采集 <see cref="MovedFromAttribute"/> 自述的旧类型全名。
+        /// </summary>
+        /// <remarks>
+        /// 构造实参经 <see cref="CustomAttributeData"/> 读取，不实例化特性。 <br />
+        /// 嵌套类型在托管引用里记作「外层类型 + 内层类名」，命名空间尾段与外层类型名无法从串上区分，故各切分点都记为旧名。
+        /// </remarks>
+        public static ICollection<string> CollectMovedFromNames(IEnumerable<Type> types)
+        {
+            if (types == null)
+            {
+                throw new ArgumentNullException(nameof(types));
+            }
+
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Type type in types)
+            {
+                foreach (CustomAttributeData data in CustomAttributeData.GetCustomAttributes(type))
+                {
+                    if (data.AttributeType != typeof(MovedFromAttribute))
+                    {
+                        continue;
+                    }
+
+                    // 四参重载：(autoUpdateAPI, 命名空间, 程序集, 类名)；仅命名空间的重载：类名沿用现名
+                    IList<CustomAttributeTypedArgument> arguments = data.ConstructorArguments;
+                    if (arguments.Count == 4)
+                    {
+                        AddMovedFromNames(names, arguments[1].Value as string, arguments[3].Value as string);
+                    }
+                    else if (arguments.Count == 1)
+                    {
+                        string sourceNamespace = arguments[0].Value as string;
+                        string currentLocalName = type.FullName != null && type.Namespace != null &&
+                                                  type.FullName.StartsWith(type.Namespace + ".", StringComparison.Ordinal)
+                            ? type.FullName.Substring(type.Namespace.Length + 1)
+                            : type.Name;
+                        AddMovedFromNames(names, sourceNamespace, currentLocalName);
+                        AddMovedFromNames(names, sourceNamespace, type.Name);
+                    }
+                }
+            }
+
+            return names;
+        }
+
+        private static void AddMovedFromNames(ISet<string> names, string sourceNamespace, string sourceClassName)
+        {
+            if (string.IsNullOrEmpty(sourceClassName))
+            {
+                return;
+            }
+
+            string[] segments = string.IsNullOrEmpty(sourceNamespace) ? new string[0] : sourceNamespace.Split('.');
+            for (int namespaceSegments = 0; namespaceSegments <= segments.Length; namespaceSegments++)
+            {
+                string prefix = string.Join(".", segments, 0, namespaceSegments);
+                var localName = new string[segments.Length - namespaceSegments + 1];
+                Array.Copy(segments, namespaceSegments, localName, 0, segments.Length - namespaceSegments);
+                localName[localName.Length - 1] = sourceClassName;
+                string joined = string.Join("+", localName);
+                names.Add(prefix.Length == 0 ? joined : prefix + "." + joined);
+            }
         }
     }
 
@@ -198,11 +265,21 @@ namespace Moirai.Atropos.Editor
             var problems = new List<string>();
 
             IReadOnlyList<string> current = SerializationManifestScanner.CollectDeclaredTypes();
+            ICollection<string> movedFromNames = SerializationBaselineGuard.CollectMovedFromNames(
+                TypeCache.GetTypesWithAttribute<MovedFromAttribute>());
             IReadOnlyList<string> removed = SerializationBaselineGuard.FindUnprotectedRemovals(
-                baseline.Types, current, HasMovedFromMigration);
+                baseline.Types, current, movedFromNames.Contains);
             if (removed.Count > 0)
             {
                 problems.Add("Baseline types removed without migration protection: " + string.Join(", ", removed));
+            }
+
+            IReadOnlyList<NullBackendFinding> nullBackends = SerializationBaselineGuard.FindNullBackends(
+                SerializationSettingsAssetScanner.CollectNullBackends());
+            if (nullBackends.Count > 0)
+            {
+                problems.Add("Settings assets have null required backend references: " +
+                             string.Join(", ", nullBackends.Select(finding => finding.AssetPath + " -> " + finding.FieldPath)));
             }
 
             IReadOnlyList<string> requiredAssemblies = SerializationManifestScanner.CollectRequiredAssemblies();
@@ -245,21 +322,6 @@ namespace Moirai.Atropos.Editor
 
             Debug.LogError("[SerializationBaseline] " + message);
             throw new BuildFailedException(message);
-        }
-
-        /// <summary>
-        /// 当前类型集合中是否存在与旧名同全名的类型——即改名后旧名已无类型承接且无迁移标记时判失败。
-        /// </summary>
-        /// <remarks>
-        /// Unity 的 <c>[MovedFrom]</c> 不向外暴露旧名（构造参数私有），无法反射判断"指向哪个旧名"。 <br />
-        /// 因此迁移保护统一收敛到显式声明：<c>[MovedFrom]</c> 打在新类型上时，其类型全名本身就是可查证据； <br />
-        /// 旧名到新名的映射由基线清单维护（改名时把旧名替换为新名并记 [MovedFrom]），此处只判定当前是否仍解析得到旧名。
-        /// </remarks>
-        private static bool HasMovedFromMigration(string oldName)
-        {
-            // 旧名仍可解析成类型 = 兼容别名仍在（含 [MovedFrom] 场景），视为已保护
-            return !string.IsNullOrEmpty(oldName)
-                   && System.Type.GetType(oldName) != null;
         }
     }
 }

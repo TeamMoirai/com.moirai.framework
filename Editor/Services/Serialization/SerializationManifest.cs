@@ -1,4 +1,7 @@
+using System;
 using System.Collections.Generic;
+using System.Reflection;
+using UnityEditor;
 using UnityEngine;
 
 namespace Moirai.Atropos.Editor
@@ -111,143 +114,152 @@ namespace Moirai.Atropos.Editor
         }
 
         /// <summary>
-        /// 从 C# 声明采集：所有含 <c>[SerializeReference]</c> 字段的宿主类型 + 字段类型的具体派生候选。
+        /// 从 C# 声明采集：经 <c>[SerializeReference]</c> 链可达的全部类型——带引用字段的宿主，连同被引用字段的具体派生候选。
         /// </summary>
         /// <remarks>
+        /// 自 <c>[FrameworkSetting]</c> 宿主逐层下钻：宿主的引用字段 → 字段类型的派生候选 → 候选自身的引用字段。 <br />
+        /// 处理器内嵌持有的后端（密钥提供方、存储后端等）同样写进资产，改名一样失效，不能只扫宿主一层。 <br />
         /// 用 UnityEditor.TypeCache 取派生类型，避免 <c>Assembly.GetTypes()</c> 的部分加载异常； <br />
-        /// 宿主类型一并纳入：宿主改名同样会让资产里的托管引用失效。
+        /// 不用 <c>[Serializable]</c> 全集——那会带进编译器生成状态机，基线会退化成噪声集合。
         /// </remarks>
         public static IReadOnlyList<string> CollectDeclaredTypes()
         {
+            CollectPersistedTypes(out HashSet<Type> hosts, out HashSet<Type> candidates);
             var result = new System.Collections.Generic.SortedSet<string>(System.StringComparer.Ordinal);
-            var scannedFields = new System.Collections.Generic.HashSet<string>(System.StringComparer.Ordinal);
-
-            // 只以配置宿主为扫描起点：FrameworkSettings 派生（[FrameworkSetting]）+ GameAppSettings 等。
-            // 不用 [Serializable] 全集——那会带进编译器生成状态机，基线会退化成噪声集合。
-            var allTypes = new System.Collections.Generic.HashSet<System.Type>();
-            foreach (System.Type t in UnityEditor.TypeCache.GetTypesWithAttribute<FrameworkSettingAttribute>())
+            foreach (Type type in hosts)
             {
-                allTypes.Add(t);
+                result.Add(type.FullName);
             }
 
-            foreach (System.Type host in allTypes)
+            foreach (Type type in candidates)
             {
-                foreach (System.Reflection.FieldInfo field in host.GetFields(
-                    System.Reflection.BindingFlags.Instance |
-                    System.Reflection.BindingFlags.Public |
-                    System.Reflection.BindingFlags.NonPublic))
-                {
-                    if (!System.Attribute.IsDefined(field, typeof(SerializeReference)))
-                    {
-                        continue;
-                    }
-
-                    string fieldKey = host.FullName + "." + field.Name;
-                    if (!scannedFields.Add(fieldKey))
-                    {
-                        continue;
-                    }
-
-                    if (!string.IsNullOrEmpty(host.FullName))
-                    {
-                        result.Add(host.FullName);
-                    }
-
-                    System.Type fieldType = field.FieldType;
-                    if (fieldType.IsArray)
-                    {
-                        fieldType = fieldType.GetElementType();
-                    }
-
-                    if (fieldType == null)
-                    {
-                        continue;
-                    }
-
-                    System.Collections.Generic.IEnumerable<System.Type> candidates =
-                        UnityEditor.TypeCache.GetTypesDerivedFrom(fieldType);
-                    foreach (System.Type candidate in candidates)
-                    {
-                        if (candidate.IsAbstract || candidate.IsInterface ||
-                            candidate.ContainsGenericParameters || string.IsNullOrEmpty(candidate.FullName) ||
-                            System.Attribute.IsDefined(candidate, typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute)) ||
-                            IsTestAssembly(candidate))
-                        {
-                            continue;
-                        }
-
-                        result.Add(candidate.FullName);
-                    }
-                }
+                result.Add(type.FullName);
             }
 
             return new System.Collections.Generic.List<string>(result);
         }
 
         /// <summary>
-        /// 采集序列化基线类型所属的生产程序集短名集合（AOT 覆盖门禁的输入）。
+        /// 采集序列化基线候选类型所属的生产程序集短名集合（AOT 覆盖门禁的输入）。
         /// </summary>
-        /// <remarks>与 <see cref="CollectDeclaredTypes"/> 同源同判据，只是投影到程序集维度。</remarks>
+        /// <remarks>
+        /// 与 <see cref="CollectDeclaredTypes"/> 同源同判据，只是投影到程序集维度；只取派生候选——宿主是随资产引用的设置类型，候选靠托管引用反射还原，才需要 link.xml。 <br />
+        /// 仅编辑器编译的程序集不进包，不在其列。
+        /// </remarks>
         public static IReadOnlyList<string> CollectRequiredAssemblies()
         {
+            CollectPersistedTypes(out _, out HashSet<Type> candidates);
+            HashSet<string> editorOnlyAssemblies = CollectEditorOnlyAssemblyNames();
             var assemblies = new System.Collections.Generic.SortedSet<string>(System.StringComparer.Ordinal);
-            var scannedFields = new System.Collections.Generic.HashSet<string>(System.StringComparer.Ordinal);
-
-            var allTypes = new System.Collections.Generic.HashSet<System.Type>();
-            foreach (System.Type t in UnityEditor.TypeCache.GetTypesWithAttribute<FrameworkSettingAttribute>())
+            foreach (Type type in candidates)
             {
-                allTypes.Add(t);
+                string assemblyName = type.Assembly.GetName().Name;
+                if (!string.IsNullOrEmpty(assemblyName) && !editorOnlyAssemblies.Contains(assemblyName))
+                {
+                    assemblies.Add(assemblyName);
+                }
             }
 
-            foreach (System.Type host in allTypes)
+            return new System.Collections.Generic.List<string>(assemblies);
+        }
+
+        /// <summary>
+        /// 自设置宿主逐层下钻，采集经 <c>[SerializeReference]</c> 链可达的类型。
+        /// </summary>
+        /// <param name="hosts">带引用字段（含继承而来）的类型。</param>
+        /// <param name="candidates">被引用字段类型的具体派生候选。</param>
+        private static void CollectPersistedTypes(out HashSet<Type> hosts, out HashSet<Type> candidates)
+        {
+            hosts = new HashSet<Type>();
+            candidates = new HashSet<Type>();
+            var scanned = new HashSet<Type>();
+            var pending = new Queue<Type>();
+            foreach (Type root in TypeCache.GetTypesWithAttribute<FrameworkSettingAttribute>())
             {
-                foreach (System.Reflection.FieldInfo field in host.GetFields(
-                    System.Reflection.BindingFlags.Instance |
-                    System.Reflection.BindingFlags.Public |
-                    System.Reflection.BindingFlags.NonPublic))
+                if (!IsTestAssembly(root) && scanned.Add(root))
                 {
-                    if (!System.Attribute.IsDefined(field, typeof(SerializeReference)))
+                    pending.Enqueue(root);
+                }
+            }
+
+            while (pending.Count > 0)
+            {
+                Type type = pending.Dequeue();
+                foreach (FieldInfo field in EnumerateSerializeReferenceFields(type))
+                {
+                    if (!Attribute.IsDefined(field, typeof(SerializeReference)))
                     {
                         continue;
                     }
 
-                    string fieldKey = host.FullName + "." + field.Name;
-                    if (!scannedFields.Add(fieldKey))
+                    if (IsPersistable(type))
                     {
-                        continue;
+                        hosts.Add(type);
                     }
 
-                    System.Type fieldType = field.FieldType;
-                    if (fieldType.IsArray)
-                    {
-                        fieldType = fieldType.GetElementType();
-                    }
-
+                    Type fieldType = field.FieldType.IsArray ? field.FieldType.GetElementType() : field.FieldType;
                     if (fieldType == null)
                     {
                         continue;
                     }
 
-                    foreach (System.Type candidate in UnityEditor.TypeCache.GetTypesDerivedFrom(fieldType))
+                    foreach (Type candidate in TypeCache.GetTypesDerivedFrom(fieldType))
                     {
-                        if (candidate.IsAbstract || candidate.IsInterface ||
-                            candidate.ContainsGenericParameters || string.IsNullOrEmpty(candidate.FullName) ||
-                            System.Attribute.IsDefined(candidate, typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute)) ||
-                            IsTestAssembly(candidate))
+                        if (IsPersistable(candidate))
                         {
-                            continue;
-                        }
-
-                        string assemblyName = candidate.Assembly.GetName().Name;
-                        if (!string.IsNullOrEmpty(assemblyName))
-                        {
-                            assemblies.Add(assemblyName);
+                            candidates.Add(candidate);
+                            if (scanned.Add(candidate))
+                            {
+                                pending.Enqueue(candidate);
+                            }
                         }
                     }
                 }
             }
+        }
 
-            return new System.Collections.Generic.List<string>(assemblies);
+        /// <summary>列出类型自声明与继承而来的引用字段：私有字段只挂在声明它的那一层，须沿基类链逐级取。</summary>
+        internal static IEnumerable<FieldInfo> EnumerateSerializeReferenceFields(Type type)
+        {
+            for (Type current = type; current != null && current != typeof(object); current = current.BaseType)
+            {
+                foreach (FieldInfo field in current.GetFields(
+                    BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly))
+                {
+                    if (Attribute.IsDefined(field, typeof(SerializeReference)))
+                    {
+                        yield return field;
+                    }
+                }
+            }
+        }
+
+        /// <summary>只在编辑器编译的脚本程序集名：编辑器编译集减去玩家编译集，预编译 DLL 两边都不在、不算。</summary>
+        private static HashSet<string> CollectEditorOnlyAssemblyNames()
+        {
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (UnityEditor.Compilation.Assembly assembly in UnityEditor.Compilation.CompilationPipeline.GetAssemblies(
+                UnityEditor.Compilation.AssembliesType.Editor))
+            {
+                names.Add(assembly.name);
+            }
+
+            foreach (UnityEditor.Compilation.Assembly assembly in UnityEditor.Compilation.CompilationPipeline.GetAssemblies(
+                UnityEditor.Compilation.AssembliesType.Player))
+            {
+                names.Remove(assembly.name);
+            }
+
+            return names;
+        }
+
+        /// <summary>能否作为基线条目：可落盘的具体生产类型。</summary>
+        private static bool IsPersistable(Type type)
+        {
+            return !type.IsAbstract && !type.IsInterface && !type.ContainsGenericParameters &&
+                   !string.IsNullOrEmpty(type.FullName) &&
+                   !Attribute.IsDefined(type, typeof(System.Runtime.CompilerServices.CompilerGeneratedAttribute)) &&
+                   !IsTestAssembly(type);
         }
 
         /// <summary>

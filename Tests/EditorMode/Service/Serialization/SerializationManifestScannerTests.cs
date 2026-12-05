@@ -29,6 +29,21 @@ namespace Service.Serialization
         }
 
         [Test]
+        public void CollectDeclaredTypes_嵌套引用字段_后端内持有的后端一并采集()
+        {
+            var types = SerializationManifestScanner.CollectDeclaredTypes();
+
+            Assert.IsTrue(types.Contains("Moirai.Atropos.Save.FileSaveStorageBackend"),
+                "SaveServiceHandler.m_StorageBackend 持有的存储后端同样写进资产");
+            Assert.IsTrue(types.Contains("Moirai.Atropos.Save.StaticSaveKeyProvider"),
+                "AESEncryptedSaveHandler.m_KeyProvider 持有的密钥提供方同样写进资产");
+            Assert.IsTrue(types.Contains("Moirai.Atropos.Save.GZipCompressionProvider"),
+                "SaveServiceHandler.m_CompressionProvider 持有的压缩提供方同样写进资产");
+            Assert.IsTrue(types.Contains("Moirai.Atropos.Save.RestCloudSaveKvStore"),
+                "CloudSaveStorageBackend.m_RemoteStore 持有的远端存储同样写进资产");
+        }
+
+        [Test]
         public void CollectAssemblies_IncludesFrameworkAndExcludesTests()
         {
             var assemblies = SerializationManifestScanner.CollectRequiredAssemblies();
@@ -37,6 +52,16 @@ namespace Service.Serialization
                 "生产类型所在程序集应被采集");
             Assert.IsFalse(assemblies.Any(a => a.IndexOf("Tests", System.StringComparison.Ordinal) >= 0),
                 "测试程序集不应进入 AOT 覆盖要求");
+        }
+
+        [Test]
+        public void CollectRequiredAssemblies_仅编辑器程序集_不进AOT覆盖要求()
+        {
+            var assemblies = SerializationManifestScanner.CollectRequiredAssemblies();
+
+            Assert.IsFalse(assemblies.Any(a => a.EndsWith(".Editor", System.StringComparison.Ordinal)),
+                "只在编辑器编译的程序集不进包，不该被要求 link.xml 覆盖");
+            CollectionAssert.Contains(assemblies, "Moirai.Atropos", "进包的候选类型所在程序集仍须覆盖");
         }
 
         [Test]
