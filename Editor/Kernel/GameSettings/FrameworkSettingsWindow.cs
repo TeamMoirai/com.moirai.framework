@@ -74,11 +74,17 @@ namespace Moirai.Atropos.FrameworkSetting
             public string saveFolder;
             public ScriptableObject instance;
 
+            // 期望路径缺失时按类型找到的其它配置；多份时交给用户选一份复制到期望路径，绝不删除原件
+            public List<string> candidatePaths;
+
             // 预缓存的字段级搜索文本（含字段名、Tooltip、Header、LabelText）
             public string fieldSearchText;
 
             /// <summary>资产是否已创建。</summary>
             public bool Exists => instance != null;
+
+            /// <summary>存在待用户选择的同类型配置。</summary>
+            public bool HasCandidates => candidatePaths != null && candidatePaths.Count > 0;
 
             /// <summary>配置资产期望路径。</summary>
             public string AssetPath => saveFolder + type.Name + ".asset";
@@ -114,14 +120,24 @@ namespace Moirai.Atropos.FrameworkSetting
             [ShowInInspector, LabelText("期望路径 [PATH]"), ReadOnly]
             private string PathLabel => _entry.AssetPath;
 
+            [ShowInInspector, LabelText("已找到配置 [FOUND]"), ReadOnly, Multiline(3), ShowIf(nameof(HasCandidates))]
+            private string CandidatesLabel => FrameworkSettingsAssetResolver.Describe(_entry.candidatePaths);
+
             [InfoBox("$GetInfoText", InfoMessageType.None)]
-            [Button("Create Asset"), GUIColor(0.36f, 0.68f, 1.00f)]
+            [Button("Create Asset"), GUIColor(0.36f, 0.68f, 1.00f), HideIf(nameof(HasCandidates))]
             private void CreateAsset() => _window.CreateOrPingAsset(_entry);
+
+            [Button("Select & Copy..."), GUIColor(0.36f, 0.68f, 1.00f), ShowIf(nameof(HasCandidates))]
+            private void SelectAndCopy() => _window.ShowCandidatePicker(_entry);
 
             [Button("Open Folder")]
             private void OpenFolder() => _window.OpenSaveFolder(_entry);
 
-            private string GetInfoText() => "Setting asset not found. Click 'Create Asset' to generate one.";
+            private bool HasCandidates => _entry.HasCandidates;
+
+            private string GetInfoText() => HasCandidates
+                ? $"发现 {_entry.candidatePaths.Count} 份同类型配置，请选择一份复制到期望路径；所有原件都会保留。"
+                : "Setting asset not found. Click 'Create Asset' to generate one.";
         }
 
         #endregion
@@ -163,7 +179,7 @@ namespace Moirai.Atropos.FrameworkSetting
                 var entry = _entries[i];
                 if (entry.instance == null)
                 {
-                    entry.instance = TryLoadAsset(entry.AssetPath, entry.type);
+                    RefreshEntryInstance(entry);
                     changed |= entry.instance != null;
                 }
             }
@@ -286,6 +302,10 @@ namespace Moirai.Atropos.FrameworkSetting
                         if (ToolbarButton("Reset", 64f))
                             ResetSetting(entry);
                     }
+                    else if (entry.HasCandidates)
+                    {
+                        if (ToolbarButton("Choose", 64f)) ShowCandidatePicker(entry);
+                    }
                     else if (ToolbarButton("Create", 64f))
                     {
                         CreateOrPingAsset(entry);
@@ -382,8 +402,7 @@ namespace Moirai.Atropos.FrameworkSetting
                     type = t, genericBase = genericBase, instanceProp = instanceProp,
                     title = attr?.Title ?? ObjectNames.NicifyVariableName(t.Name),
                     description = attr?.Description, order = attr?.Order ?? 0,
-                    saveFolder = folder,
-                    instance = TryLoadAsset(folder + t.Name + ".asset", t)
+                    saveFolder = folder
                 };
 
                 BuildFieldSearchText(entry);
@@ -396,6 +415,9 @@ namespace Moirai.Atropos.FrameworkSetting
                 int cmp = a.order.CompareTo(b.order);
                 return cmp != 0 ? cmp : string.Compare(a.title, b.title, StringComparison.Ordinal);
             });
+
+            // 归位放第二轮：避免 CopyAsset/MoveAsset 派发的 projectChanged 打断正在构建的条目集合
+            for (int i = 0; i < _entries.Count; i++) RefreshEntryInstance(_entries[i]);
 
             // 工具栏计数：仅发现期更新，绘制期零分配
             int loadedCount = 0;
@@ -432,10 +454,41 @@ namespace Moirai.Atropos.FrameworkSetting
         }
 
         /// <summary>
-        /// 仅从磁盘加载已存在的 asset，不调用 Instance（避免意外创建缺失的配置文件）。
+        /// 加载条目资产：期望路径缺失时按类型找回已有配置，唯一候选自动归位，多份留下候选供用户选择。
+        /// 全程不调用 Instance，避免意外创建新的配置文件。
         /// </summary>
-        private static ScriptableObject TryLoadAsset(string assetPath, Type type)
-            => AssetDatabase.LoadAssetAtPath(assetPath, type) as ScriptableObject;
+        private static void RefreshEntryInstance(SettingEntry entry)
+        {
+            entry.instance = FrameworkSettingsAssetResolver.LoadAtPath(entry.type, entry.AssetPath) as ScriptableObject;
+            if (entry.instance != null)
+            {
+                entry.candidatePaths = null;
+                return;
+            }
+
+            List<string> candidates = FrameworkSettingsAssetResolver.FindCandidates(entry.type, entry.AssetPath);
+            if (candidates.Count == 1)
+            {
+                var placed = FrameworkSettingsAssetResolver.PlaceCandidate(
+                    entry.type, entry.AssetPath, candidates[0], out string action, out string error);
+                if (placed != null)
+                {
+                    entry.instance = placed as ScriptableObject;
+                    entry.candidatePaths = null;
+                    Debug.Log($"[FrameworkSettings] {entry.type.Name} {DescribeAction(action)}：" +
+                        $"{candidates[0]} → {entry.AssetPath}；未删除任何配置。");
+                    return;
+                }
+
+                Debug.LogWarning(error);
+            }
+
+            // 多份候选不自动挑一份，也不删任何一份；交给用户选。
+            entry.candidatePaths = candidates.Count > 0 ? candidates : null;
+        }
+
+        private static string DescribeAction(string action)
+            => action == FrameworkSettingsAssetResolver.ACTION_RENAMED ? "改名同步" : "复制到期望路径";
 
         #endregion
 
@@ -586,6 +639,13 @@ namespace Moirai.Atropos.FrameworkSetting
         /// </summary>
         private void CreateOrPingAsset(SettingEntry entry)
         {
+            // 已有同类型配置时不得新建：把选择权交给用户。
+            if (!entry.Exists && entry.HasCandidates)
+            {
+                ShowCandidatePicker(entry);
+                return;
+            }
+
             if (entry.genericBase == null || entry.instanceProp == null)
             {
                 Debug.LogWarning($"[FrameworkSettings] Cannot invoke Instance for {entry.type.Name}.");
@@ -632,6 +692,35 @@ namespace Moirai.Atropos.FrameworkSetting
         }
 
         /// <summary>
+        /// 多份候选时由用户挑一份复制到期望路径；只复制，不删除任何错误路径的配置。
+        /// </summary>
+        private void ShowCandidatePicker(SettingEntry entry)
+        {
+            if (!entry.HasCandidates) return;
+            SettingsCandidatePickerWindow.Open(entry.AssetPath, entry.candidatePaths,
+                chosenPath => CopyCandidateToExpected(entry, chosenPath));
+        }
+
+        private void CopyCandidateToExpected(SettingEntry entry, string candidatePath)
+        {
+            if (entry.candidatePaths == null || !entry.candidatePaths.Contains(candidatePath)) return;
+
+            var placed = FrameworkSettingsAssetResolver.PlaceCandidate(
+                entry.type, entry.AssetPath, candidatePath, out string action, out string error);
+            if (placed == null)
+            {
+                Debug.LogError(error);
+                return;
+            }
+
+            entry.instance = placed as ScriptableObject;
+            entry.candidatePaths = null;
+            Debug.Log($"[FrameworkSettings] {entry.type.Name} {DescribeAction(action)}：" +
+                $"{candidatePath} → {entry.AssetPath}；其余配置原件保留。");
+            QueueTreeRebuild();
+        }
+
+        /// <summary>
         /// 在资源管理器中打开配置资产所在目录。优先定位资产文件，资产不存在时回退到 saveFolder。
         /// </summary>
         private void OpenSaveFolder(SettingEntry entry)
@@ -667,6 +756,8 @@ namespace Moirai.Atropos.FrameworkSetting
                 menu.AddItem(new GUIContent("Reset"), false, () => ResetSetting(entry));
                 menu.AddSeparator("");
             }
+            else if (entry.HasCandidates)
+                menu.AddItem(new GUIContent("Choose & Copy..."), false, () => ShowCandidatePicker(entry));
             else menu.AddItem(new GUIContent("Create"), false, () => CreateOrPingAsset(entry));
             menu.AddSeparator("");
             menu.AddItem(new GUIContent("Open Folder"), false, () => OpenSaveFolder(entry));
@@ -674,5 +765,72 @@ namespace Moirai.Atropos.FrameworkSetting
         }
 
         #endregion
+    }
+
+    /// <summary>
+    /// 多份同类型配置的选择器：挑一份复制到期望路径，所有原件保留。
+    /// </summary>
+    internal sealed class SettingsCandidatePickerWindow : EditorWindow
+    {
+        private string _expectedPath;
+        private IReadOnlyList<string> _candidates;
+        private Action<string> _onPick;
+        private int _selected = -1;
+        private Vector2 _scroll;
+
+        /// <summary>打开选择器；回调收到的是被选中的原始资产路径。</summary>
+        internal static void Open(string expectedPath, IReadOnlyList<string> candidates, Action<string> onPick)
+        {
+            var window = GetWindow<SettingsCandidatePickerWindow>(true, "选择配置副本");
+            window._expectedPath = expectedPath;
+            window._candidates = candidates;
+            window._onPick = onPick;
+            window._selected = candidates.Count == 1 ? 0 : -1;
+            window.minSize = new Vector2(520f, 260f);
+            window.ShowUtility();
+            window.Repaint();
+        }
+
+        private void OnGUI()
+        {
+            // 域重载后非序列化候选表会丢；此时窗口没有可操作内容，直接收起
+            if (_candidates == null)
+            {
+                Close();
+                return;
+            }
+
+            EditorGUILayout.LabelField("期望路径", EditorStyles.boldLabel);
+            EditorGUILayout.SelectableLabel(_expectedPath, EditorStyles.helpBox, GUILayout.Height(20f));
+            EditorGUILayout.Space(4);
+            EditorGUILayout.LabelField($"找到 {_candidates.Count} 份同类型配置，选择一份复制到期望路径（原件保留）：",
+                EditorStyles.boldLabel);
+
+            using (var scroll = new EditorGUILayout.ScrollViewScope(_scroll, EditorStyles.helpBox))
+            {
+                _scroll = scroll.scrollPosition;
+                for (int i = 0; i < _candidates.Count; i++)
+                {
+                    bool selected = GUILayout.Toggle(_selected == i, _candidates[i], EditorStyles.radioButton);
+                    if (selected) _selected = i;
+                }
+            }
+
+            using (new EditorGUILayout.HorizontalScope())
+            {
+                GUILayout.FlexibleSpace();
+                using (new EditorGUI.DisabledScope(_selected < 0))
+                {
+                    if (GUILayout.Button("复制所选配置", GUILayout.Width(140f)))
+                    {
+                        string chosen = _candidates[_selected];
+                        _onPick?.Invoke(chosen);
+                        Close();
+                    }
+                }
+
+                if (GUILayout.Button("取消", GUILayout.Width(80f))) Close();
+            }
+        }
     }
 }

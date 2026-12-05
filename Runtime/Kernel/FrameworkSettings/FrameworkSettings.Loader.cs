@@ -1,5 +1,6 @@
 #if UNITY_EDITOR
 using System;
+using System.Collections.Generic;
 using System.IO;
 using System.Threading;
 using UnityEditor;
@@ -35,50 +36,60 @@ namespace Moirai.Atropos
 
         private static TSetting LoadSettingSOCore<TSetting>(string settingPath, Action<TSetting> onNewAsset) where TSetting : ScriptableObject
         {
-            #region 检出重复配置（只报告，不代删）
+            Type type = typeof(TSetting);
+            string normalizedPath = settingPath.Replace('\\', '/');
 
-            string[] guids = AssetDatabase.FindAssets($"t:{typeof(TSetting).Name}");
+            #region 期望路径命中（保留重复资产诊断，只报告不代删）
 
-            bool hasSetting = false;
-            string duplicatePaths = null;
-            foreach (string guid in guids)
+            TSetting atExpectedPath = AssetDatabase.LoadAssetAtPath<TSetting>(normalizedPath);
+            if (atExpectedPath != null)
             {
-                string assetPath = AssetDatabase.GUIDToAssetPath(guid);
-                if (assetPath != settingPath)
-                {
-                    duplicatePaths = duplicatePaths == null ? assetPath : duplicatePaths + "、" + assetPath;
-                }
-                else
-                {
-                    hasSetting = true;
-                }
-            }
-
-            // 本方法是"读一次配置"的公共入口，
-            // 在其中静默删用户资产不可接受：同名类型存两份合法用法不少（分平台、A/B、包内默认 + 项目覆盖），删掉任何一份都是丢工作。
-            // 真实风险如实报出来即可——打包后 Resources.Load 在多份之间取哪一份不由路径决定。
-            if (duplicatePaths != null)
-            {
-                Debug.LogError(
-                    $"{typeof(TSetting).Name} 存在多份资产。期望路径：{settingPath}；另有：{duplicatePaths}。" +
-                    "打包时 Resources.Load 取到哪一份不确定，请自行确认并保留唯一副本" +
-                    "（本方法不会代你删除任何资产）。");
-            }
-
-            if (hasSetting)
-            {
+                ReportDuplicateAssets(type, normalizedPath);
                 s_SkippedCreatePath = null;
-                return AssetDatabase.LoadAssetAtPath<TSetting>(settingPath);
+                return atExpectedPath;
             }
 
             #endregion
 
-            #region 确保目录存在
+            #region 期望路径缺失：找回已有配置，绝不新建副本
 
-            // 更健壮的路径处理
-            string normalizedPath = settingPath.Replace('\\', '/');
+            List<string> candidates = FrameworkSettingsAssetResolver.FindCandidates(type, normalizedPath);
+            if (candidates.Count == 1)
+            {
+                // 唯一候选：同目录改名就地同步，异目录复制一份到期望路径；原件保留。
+                TSetting placed = FrameworkSettingsAssetResolver.PlaceCandidate(
+                    type, normalizedPath, candidates[0], out string action, out string error) as TSetting;
+                if (placed != null)
+                {
+                    s_SkippedCreatePath = null;
+                    Debug.Log($"[FrameworkSettings] {type.Name} {DescribeAction(action)}：" +
+                        $"{candidates[0]} → {normalizedPath}；原配置保留，未删除任何资产。");
+                    return placed;
+                }
+
+                // 归位失败（只读包 / 资产库异常）时退回候选本身，也不拿空实例顶掉用户配置。
+                s_SkippedCreatePath = null;
+                Debug.LogWarning(error);
+                return AssetDatabase.LoadAssetAtPath<TSetting>(candidates[0]);
+            }
+
+            if (candidates.Count > 1)
+            {
+                // 多份候选不由加载器擅自挑：不复制、不删除、不新建；先返回一份让编辑器可用，
+                // 由 Framework Settings 窗口把选择权交给用户，用户挑定后再复制一份到期望路径。
+                s_SkippedCreatePath = null;
+                Debug.LogWarning(
+                    $"{type.Name} 在期望路径 {normalizedPath} 缺失，但找到 {candidates.Count} 份候选：" +
+                    $"{FrameworkSettingsAssetResolver.Describe(candidates)}。" +
+                    "未创建/删除任何资产；请在 Framework Settings 窗口选择一份复制到期望路径。");
+                return AssetDatabase.LoadAssetAtPath<TSetting>(candidates[0]);
+            }
+
+            #endregion
+
+            #region 无候选：确保目录存在
+
             string parentDir = Path.GetDirectoryName(normalizedPath);
-
             if (parentDir == null)
             {
                 Debug.LogError("无效的设置路径：" + settingPath);
@@ -88,9 +99,7 @@ namespace Moirai.Atropos
             // 多层目录创建
             if (!Directory.Exists(parentDir))
             {
-                // 递归创建所有不存在的父目录
                 Directory.CreateDirectory(parentDir);
-                // AssetDatabase.Refresh();
                 Thread.Sleep(100); // 防止文件系统延迟
             }
 
@@ -107,7 +116,7 @@ namespace Moirai.Atropos
                 {
                     s_SkippedCreatePath = normalizedPath;
                     // 仍按失败返回（本类禁用 LogUtility，见类注释）：宁可不给值，也不拿空实例顶掉用户盘上的那份
-                    Debug.LogWarning($"{typeof(TSetting).Name} 资产文件已在磁盘上但资产库尚未导入，本次跳过创建：{normalizedPath}");
+                    Debug.LogWarning($"{type.Name} 资产文件已在磁盘上但资产库尚未导入，本次跳过创建：{normalizedPath}");
                 }
 
                 return onDisk;
@@ -115,15 +124,39 @@ namespace Moirai.Atropos
 
             TSetting setting = CreateInstance<TSetting>();
             onNewAsset?.Invoke(setting);
-            AssetDatabase.CreateAsset(setting, settingPath);
+            AssetDatabase.CreateAsset(setting, normalizedPath);
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log($"创建{typeof(TSetting).Name}，路径:{settingPath}");
+            Debug.Log($"创建{type.Name}，路径:{normalizedPath}");
             return setting;
 
             #endregion
         }
+
+        /// <summary>
+        /// 报告同类型的其它资产：本方法是"读一次配置"的公共入口，静默删用户资产不可接受，
+        /// 同名类型存两份合法用法不少（分平台、A/B、包内默认 + 项目覆盖），如实报风险即可。
+        /// </summary>
+        private static void ReportDuplicateAssets(Type type, string settingPath)
+        {
+            string duplicatePaths = null;
+            foreach (string guid in AssetDatabase.FindAssets($"t:{type.Name}"))
+            {
+                string assetPath = AssetDatabase.GUIDToAssetPath(guid);
+                if (string.Equals(assetPath, settingPath, StringComparison.OrdinalIgnoreCase)) continue;
+                duplicatePaths = duplicatePaths == null ? assetPath : duplicatePaths + "、" + assetPath;
+            }
+
+            if (duplicatePaths == null) return;
+            Debug.LogError(
+                $"{type.Name} 存在多份资产。期望路径：{settingPath}；另有：{duplicatePaths}。" +
+                "打包时 Resources.Load 取到哪一份不确定，请自行确认并保留唯一副本" +
+                "（本方法不会代你删除任何资产）。");
+        }
+
+        private static string DescribeAction(string action)
+            => action == FrameworkSettingsAssetResolver.ACTION_RENAMED ? "改名同步" : "复制到期望路径";
 
         /// <summary>
         /// 获取资源数据库中给定类型的所有实例。
