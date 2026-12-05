@@ -1,0 +1,47 @@
+using Moirai.Atropos.Editor;
+using NUnit.Framework;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+
+namespace Service.Serialization
+{
+    /// <summary>
+    /// 构建档严格模式：发布构建默认阻断，开发构建默认告警，环境变量可覆写。
+    /// </summary>
+    public class BuildStrictModeTests
+    {
+        private const string ENV = SerializationBaselineBuildValidator.STRICT_ENVIRONMENT_VARIABLE;
+
+        [SetUp]
+        public void SetUp()
+        {
+            System.Environment.SetEnvironmentVariable(ENV, null);
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            System.Environment.SetEnvironmentVariable(ENV, null);
+        }
+
+        [Test]
+        public void IsStrict_NullReport_DefaultsToStrict()
+        {
+            Assert.IsTrue(SerializationBaselineBuildValidator.IsStrict(null));
+        }
+
+        [Test]
+        public void IsStrict_EnvZero_ForcesNonStrict()
+        {
+            System.Environment.SetEnvironmentVariable(ENV, "0");
+            Assert.IsFalse(SerializationBaselineBuildValidator.IsStrict(null));
+        }
+
+        [Test]
+        public void IsStrict_EnvOne_ForcesStrict()
+        {
+            System.Environment.SetEnvironmentVariable(ENV, "1");
+            Assert.IsTrue(SerializationBaselineBuildValidator.IsStrict(null));
+        }
+    }
+}

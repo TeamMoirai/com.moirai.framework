@@ -92,6 +92,7 @@ Tests/
 | 夹具基座 | `XxxFixture` | `MemoryPoolFixture` |
 | 共享支撑 | `XxxTestSupport` / `XxxTestHost` | `AudioCacheTestSupport`、`AudioServiceTestHost` |
 | 基准 | `XxxBenchmark`，且必须 `[Explicit]` | `GenericObjectPoolBenchmark` |
+| 一次性重建器（往库里写文件的） | `<被测>Tests`，方法必须 `[Explicit]`，只许人工触发 | `SaveCorpusGeneratorTests` |
 | 用例方法 | `场景_条件_期望` 三段式 | `RetainRelease_CycleAllocatesZeroBytes`、`PauseGame_NestedSources_OnlyLastResumeRestoresSpeed` |
 | 命名空间 | **短名**，与被测模块对齐，不带 `Moirai` 根 | `Service.Audio`、`Kernel.MemoryPool`、`Foundation.Utility` |
 
@@ -346,7 +347,7 @@ unity command test status --project-path "E:/Workspace/Unity/Game Dev Tools/Clie
 | `mode` | `all` / `editor` / `playmode`（缺省 `all`） |
 | `filter` | 名字片段，大小写不敏感的**部分匹配**（不是正则） |
 | `filter-type` | `testName` / `assembly` / `category`（缺省 `testName`） |
-| `include-explicit` | 跑 `[Explicit]` 基准时必须显式带上 |
+| `include-explicit` | 跑 `[Explicit]` 项（基准、一次性重建器）时必须显式带上 |
 | `async-tests` | 立即返回，靠 `test status` 轮询；PlayMode 会触发域重载，用这一档 |
 | `timeout` | 秒，缺省 600（编译、导入与域重载的等待计入） |
 

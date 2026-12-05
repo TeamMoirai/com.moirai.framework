@@ -7,26 +7,26 @@ namespace Moirai.Atropos.Save
     /// 存档序列化后端注册表：后端标识 → 序列化器的静态查询点。
     /// </summary>
     /// <remarks>
-    /// 注册有两种形态，落进同一套表：<see cref="Register(ushort, Type)"/> 只挂 ID→类型，首次被查询才实例化（实现均无状态，一个会话内每后端至多一个对象）—— <br />
+    /// 注册有两种形态，落进同一套表：<see cref="Register(ushort, Func{ISaveSerializer})"/> 只挂 ID→工厂，首次被查询才构造一次（实现均无状态，一个会话内每后端至多一个对象）—— <br />
     /// <c>[RegisterSerializer]</c> 由 SaveServiceCodegen 生成的模块初始化器走的就是这条，框架内置后端与项目自定义后端在此完全同形，注册表不再硬编码任何实现。 <br />
     /// <see cref="Register(ISaveSerializer)"/> / <see cref="Register{T}"/> 登记现成实例（运行期注入与测试用）。 <br />
     /// 查询未注册后端（依赖未接入/标识非法）由 <see cref="GetRequired"/> 抛 <see cref="GameException"/> fail-fast，避免静默降级导致块数据损坏。 <br />
     /// 键是 <see cref="SaveBackendIds"/> 那一套 2 字节线标识，取值不受框架枚举封版——项目新增后端直接登记自己的 ID 即可。 <br />
-    /// <see cref="Unregister"/> 连 ID→类型记录一并摘除：只删实例的话，下次查询会按类型表把它重新建出来，注销不生效。
+    /// <see cref="Unregister"/> 连 ID→工厂记录一并摘除：只删实例的话，下次查询会按工厂把它重新建出来，注销不生效。
     /// </remarks>
     public static class SaveSerializerRegistry
     {
         /// <summary>后端标识 → 序列化器实例（登记时即给出实例的，与按需实例化出来的落同一张表）。</summary>
         private static readonly Dictionary<ushort, ISaveSerializer> s_Serializers = new Dictionary<ushort, ISaveSerializer>();
 
-        /// <summary>后端标识 → 尚未实例化的实现类型（声明式注册落点；首次查询时取出、实例化并从本表移入 <see cref="s_Serializers"/>）。</summary>
-        private static readonly Dictionary<ushort, Type> s_PendingTypes = new Dictionary<ushort, Type>();
+        /// <summary>后端标识 → 尚未实例化的构造工厂（声明式注册落点；首次查询时调用一次并从本表移入 <see cref="s_Serializers"/>）。</summary>
+        private static readonly Dictionary<ushort, Func<ISaveSerializer>> s_PendingFactories = new Dictionary<ushort, Func<ISaveSerializer>>();
 
         /// <summary>注册表读写门（读路径可能在异步管线工作线程，读写并发须互斥）。</summary>
         private static readonly object s_Gate = new object();
 
         /// <summary>
-        /// 取后端实例：实例表命中直接返回，未命中时按待实例化类型表建一次并回填。
+        /// 取后端实例：实例表命中直接返回，未命中时调用待决工厂建一次并回填。
         /// </summary>
         /// <remarks>调用方须持 <see cref="s_Gate"/>。</remarks>
         /// <param name="backendId">后端标识。</param>
@@ -39,13 +39,19 @@ namespace Moirai.Atropos.Save
                 return true;
             }
 
-            if (!s_PendingTypes.TryGetValue(backendId, out Type pendingType))
+            if (!s_PendingFactories.TryGetValue(backendId, out Func<ISaveSerializer> factory))
             {
                 return false;
             }
 
-            s_PendingTypes.Remove(backendId);
-            serializer = (ISaveSerializer)Activator.CreateInstance(pendingType, true);
+            s_PendingFactories.Remove(backendId);
+            serializer = factory();
+            if (serializer == null)
+            {
+                throw new GameException(StringUtility.Format(
+                    "Save serializer factory for backend '{0}' returned null.", SaveBackendIds.DisplayName(backendId)));
+            }
+
             s_Serializers[backendId] = serializer;
             return true;
         }
@@ -53,7 +59,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 是否为框架占号的后端标识。
         /// </summary>
-        /// <remarks>占号与依赖是否接入无关（占号即意味着将来会有实现落到它上面），故与实现类型表无关——那张表现在由注册动作自己填。</remarks>
+        /// <remarks>占号与依赖是否接入无关（占号即意味着将来会有实现落到它上面），故与已登记的实现无关——注册表内容由注册动作自己填。</remarks>
         /// <param name="backendId">待判定的后端标识。</param>
         /// <returns>属框架占号集合返回 <c>true</c>。</returns>
         private static bool IsFrameworkOwnedBackendId(ushort backendId) =>
@@ -67,7 +73,7 @@ namespace Moirai.Atropos.Save
         /// </summary>
         /// <param name="serializer">序列化器实例（<see cref="ISaveSerializer.BackendId"/> 提供注册标识）。</param>
         /// <exception cref="ArgumentNullException">序列化器为 <c>null</c>。</exception>
-        /// <exception cref="ArgumentException">后端标识已被占用（实例表或内置类型表任一处命中）；或落在保留区 <c>0</c>~<see cref="SaveBackendIds.RESERVED_MAX"/>
+        /// <exception cref="ArgumentException">后端标识已被占用（实例表或待决工厂表任一处命中）；或落在保留区 <c>0</c>~<see cref="SaveBackendIds.RESERVED_MAX"/>
         /// 内却不是框架占号标识（<see cref="SaveBackendIds.KEY_VALUE"/> 为组件捕获格式专用）。</exception>
         public static void Register(ISaveSerializer serializer)
         {
@@ -86,17 +92,15 @@ namespace Moirai.Atropos.Save
         }
 
         /// <summary>
-        /// 声明式注册序列化后端：只登记 ID→类型，首次查询到该后端才实例化（重复后端 fail-fast）。
+        /// 按类型登记序列化后端（兼容入口）：首次查询时经反射构造一次。
         /// </summary>
         /// <remarks>
-        /// <c>[RegisterSerializer]</c> 生成的模块初始化器走的就是这条，框架内置实现与项目自定义实现在此同形。 <br />
-        /// 标识由调用方给出（生成器静态取自实现的 <see cref="ISaveSerializer.BackendId"/>），实例化用可访问的（含非公共）无参构造。 <br />
-        /// **占号冲突与重号不抛**：本方法跑在模块初始化期（<c>&lt;Module&gt;.cctor</c>），在那里抛出会连累整个编辑器（Unity 的源生成扫描会因 <c>TypeInitializationException</c> 原生崩溃）。 <br />
-        /// 因此撞号只记一次 Fatal 并保留先到那份；先到者取决于各程序集初始化顺序，跨程序集撞号要靠编译期判据消除。 <br />
-        /// 形状不合法（null / 非具体 ISaveSerializer 实现）仍抛：那是手写调用的编程错误，生成器侧由 MA3009 在编译期挡。
+        /// 反射构造依赖类型未被裁剪且留有可访问的无参构造，AOT 保障不如源生成工厂；新登记一律走 <see cref="Register(ushort, Func{ISaveSerializer})"/>。 <br />
+        /// 重号与占号判据同工厂登记路径：记 Fatal、保留先到那份，不抛。
         /// </remarks>
         /// <param name="backendId">后端标识（容器逐块落盘的 2 字节 ID）。</param>
-        /// <param name="serializerType">序列化器实现类型。</param>
+        /// <param name="serializerType">序列化器实现类型（须为具体 <see cref="ISaveSerializer"/> 实现）。</param>
+        [Obsolete("Reflective construction; use Register(ushort, Func<ISaveSerializer>) instead (the [RegisterSerializer] source generator emits it).")]
         public static void Register(ushort backendId, Type serializerType)
         {
             if (serializerType == null)
@@ -110,10 +114,31 @@ namespace Moirai.Atropos.Save
                     "Type '{0}' is not a concrete ISaveSerializer implementation.", serializerType.FullName), nameof(serializerType));
             }
 
+            Register(backendId, () => (ISaveSerializer)Activator.CreateInstance(serializerType, true));
+        }
+
+        /// <summary>
+        /// 声明式注册序列化后端工厂：只挂 ID→工厂，首次查询到该后端才调用一次（源生成路径）。
+        /// </summary>
+        /// <remarks>
+        /// <c>[RegisterSerializer]</c> 生成的模块初始化器走的就是这条。 <br />
+        /// **占号冲突与重号不抛**：本方法可能跑在模块初始化期（<c>&lt;Module&gt;.cctor</c>），在那里抛出会连累整个编辑器
+        /// （Unity 的源生成扫描会因 <c>TypeInitializationException</c> 原生崩溃）。因此撞号只记一次 Fatal 并保留先到那份； <br />
+        /// 先到者取决于各程序集初始化顺序，跨程序集撞号要靠编译期判据消除。
+        /// </remarks>
+        /// <param name="backendId">后端标识（容器逐块落盘的 2 字节 ID）。</param>
+        /// <param name="factory">构造序列化器的工厂。</param>
+        public static void Register(ushort backendId, Func<ISaveSerializer> factory)
+        {
+            if (factory == null)
+            {
+                throw new ArgumentNullException(nameof(factory));
+            }
+
             string rejection = DescribeIdRejection(backendId);
             if (rejection != null)
             {
-                LogUtility.Fatal("[SaveService] {0}; declaration from '{1}' is dropped.", rejection, serializerType.FullName);
+                LogUtility.Fatal("[SaveService] {0}; declaration from factory is dropped.", rejection);
                 return;
             }
 
@@ -121,16 +146,18 @@ namespace Moirai.Atropos.Save
             {
                 string incumbentName = s_Serializers.TryGetValue(backendId, out ISaveSerializer serving)
                     ? serving.GetType().FullName
-                    : (s_PendingTypes.TryGetValue(backendId, out Type pending) ? pending.FullName : null);
+                    : (s_PendingFactories.TryGetValue(backendId, out _)
+                        ? "(pending factory)"
+                        : null);
                 if (incumbentName != null)
                 {
-                    LogUtility.Fatal("[SaveService] Backend id '{0}' is already served by '{1}'; declaration from '{2}' is dropped." +
+                    LogUtility.Fatal("[SaveService] Backend id '{0}' is already served by '{1}'; declaration from factory is dropped." +
                                      " Two implementations on one wire id make existing saves unreadable.",
-                        SaveBackendIds.DisplayName(backendId), incumbentName, serializerType.FullName);
+                        SaveBackendIds.DisplayName(backendId), incumbentName);
                     return;
                 }
 
-                s_PendingTypes[backendId] = serializerType;
+                s_PendingFactories[backendId] = factory;
             }
         }
 
@@ -191,7 +218,7 @@ namespace Moirai.Atropos.Save
         /// <param name="paramName">拒绝时随异常带出的参数名。</param>
         private static void EnsureNotDuplicated(ushort backendId, string paramName)
         {
-            if (s_Serializers.ContainsKey(backendId) || s_PendingTypes.ContainsKey(backendId))
+            if (s_Serializers.ContainsKey(backendId) || s_PendingFactories.ContainsKey(backendId))
             {
                 throw new ArgumentException(StringUtility.Format(
                     "Save serializer for backend '{0}' is already registered.",
@@ -202,7 +229,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 注销序列化后端。
         /// </summary>
-        /// <remarks>注销会连 ID→类型记录一起摘除，依赖该后端的存量块此后在 <see cref="GetRequired"/> 处 fail-fast——仅测试与后端热替换场景使用。</remarks>
+        /// <remarks>注销会连 ID→工厂记录一起摘除，依赖该后端的存量块此后在 <see cref="GetRequired"/> 处 fail-fast——仅测试与后端热替换场景使用。</remarks>
         /// <param name="backendId">后端标识（保留的 <see cref="SaveBackendIds.KEY_VALUE"/> 恒返回 <c>false</c>）。</param>
         /// <returns>实际注销返回 <c>true</c>；后端未注册返回 <c>false</c>。</returns>
         public static bool Unregister(ushort backendId)
@@ -214,10 +241,10 @@ namespace Moirai.Atropos.Save
 
             lock (s_Gate)
             {
-                // 两张表一起摘：只删实例的话，下一次查询会按类型记录把它重新实例化出来
+                // 两张表一起摘：只删实例的话，下一次查询会按工厂把它重新建出来
                 bool removedSerializer = s_Serializers.Remove(backendId);
-                bool removedPendingType = s_PendingTypes.Remove(backendId);
-                return removedSerializer || removedPendingType;
+                bool removedPendingFactory = s_PendingFactories.Remove(backendId);
+                return removedSerializer || removedPendingFactory;
             }
         }
 
@@ -226,7 +253,7 @@ namespace Moirai.Atropos.Save
         #region 查询 [QUERIES]
 
         /// <summary>
-        /// 尝试获取指定后端的序列化器（按类型登记的实现在此处完成首次实例化）。
+        /// 尝试获取指定后端的序列化器（按工厂登记的实现在此处完成首次构造）。
         /// </summary>
         /// <param name="backendId">后端标识。</param>
         /// <param name="serializer">命中时的序列化器实例。</param>

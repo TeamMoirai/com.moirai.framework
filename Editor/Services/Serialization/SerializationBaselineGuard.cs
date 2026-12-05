@@ -1,0 +1,327 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Reflection;
+using UnityEditor;
+using UnityEditor.Build;
+using UnityEditor.Build.Reporting;
+using UnityEngine;
+using UnityEngine.Scripting.APIUpdating;
+
+namespace Moirai.Atropos.Editor
+{
+    /// <summary>
+    /// 序列化基线守卫：基线中的类型消失且无 <see cref="MovedFromAttribute"/> 迁移保护时阻断发布构建。
+    /// </summary>
+    /// <remarks>
+    /// 项目尚未发布，基线之后的改名才需要迁移保护；新增类型一律放行。 <br />
+    /// 比对是纯集合逻辑，类型清单由 Scanner 从 C# 声明与设置资产双向生成，避免依赖资产导入时机。
+    /// </remarks>
+    public static class SerializationBaselineGuard
+    {
+        /// <summary>
+        /// 找出基线中已消失且没有迁移保护的类型。
+        /// </summary>
+        /// <param name="baseline">基线类型全名集合。</param>
+        /// <param name="current">当前类型全名集合。</param>
+        /// <param name="hasMigrationFor">判定某旧名是否有迁移保护（如 <c>[MovedFrom]</c>）的回调。</param>
+        /// <returns>未受保护的消失类型（有序）。</returns>
+        public static IReadOnlyList<string> FindUnprotectedRemovals(
+            IEnumerable<string> baseline,
+            IEnumerable<string> current,
+            Func<string, bool> hasMigrationFor)
+        {
+            if (baseline == null)
+            {
+                throw new ArgumentNullException(nameof(baseline));
+            }
+
+            if (current == null)
+            {
+                throw new ArgumentNullException(nameof(current));
+            }
+
+            if (hasMigrationFor == null)
+            {
+                throw new ArgumentNullException(nameof(hasMigrationFor));
+            }
+
+            var currentSet = new HashSet<string>(current, StringComparer.Ordinal);
+            var removals = new List<string>();
+            foreach (string oldName in baseline)
+            {
+                if (string.IsNullOrEmpty(oldName) || currentSet.Contains(oldName) || hasMigrationFor(oldName))
+                {
+                    continue;
+                }
+
+                removals.Add(oldName);
+            }
+
+            return removals;
+        }
+
+        /// <summary>
+        /// 找出必需却为 null 的后端引用。
+        /// </summary>
+        /// <param name="findings">扫描到的 null 后端候选。</param>
+        /// <returns>应判为缺陷的引用集合。</returns>
+        public static IReadOnlyList<NullBackendFinding> FindNullBackends(IEnumerable<NullBackendFinding> findings)
+        {
+            if (findings == null)
+            {
+                throw new ArgumentNullException(nameof(findings));
+            }
+
+            var invalid = new List<NullBackendFinding>();
+            foreach (NullBackendFinding finding in findings)
+            {
+                if (finding != null && finding.IsRequired)
+                {
+                    invalid.Add(finding);
+                }
+            }
+
+            return invalid;
+        }
+
+        /// <summary>
+        /// 采集 <see cref="MovedFromAttribute"/> 自述的旧类型全名。
+        /// </summary>
+        /// <remarks>
+        /// 构造实参经 <see cref="CustomAttributeData"/> 读取，不实例化特性。 <br />
+        /// 嵌套类型在托管引用里记作「外层类型 + 内层类名」，命名空间尾段与外层类型名无法从串上区分，故各切分点都记为旧名。
+        /// </remarks>
+        public static ICollection<string> CollectMovedFromNames(IEnumerable<Type> types)
+        {
+            if (types == null)
+            {
+                throw new ArgumentNullException(nameof(types));
+            }
+
+            var names = new HashSet<string>(StringComparer.Ordinal);
+            foreach (Type type in types)
+            {
+                foreach (CustomAttributeData data in CustomAttributeData.GetCustomAttributes(type))
+                {
+                    if (data.AttributeType != typeof(MovedFromAttribute))
+                    {
+                        continue;
+                    }
+
+                    // 四参重载：(autoUpdateAPI, 命名空间, 程序集, 类名)；仅命名空间的重载：类名沿用现名
+                    IList<CustomAttributeTypedArgument> arguments = data.ConstructorArguments;
+                    if (arguments.Count == 4)
+                    {
+                        AddMovedFromNames(names, arguments[1].Value as string, arguments[3].Value as string);
+                    }
+                    else if (arguments.Count == 1)
+                    {
+                        string sourceNamespace = arguments[0].Value as string;
+                        string currentLocalName = type.FullName != null && type.Namespace != null &&
+                                                  type.FullName.StartsWith(type.Namespace + ".", StringComparison.Ordinal)
+                            ? type.FullName.Substring(type.Namespace.Length + 1)
+                            : type.Name;
+                        AddMovedFromNames(names, sourceNamespace, currentLocalName);
+                        AddMovedFromNames(names, sourceNamespace, type.Name);
+                    }
+                }
+            }
+
+            return names;
+        }
+
+        private static void AddMovedFromNames(ISet<string> names, string sourceNamespace, string sourceClassName)
+        {
+            if (string.IsNullOrEmpty(sourceClassName))
+            {
+                return;
+            }
+
+            string[] segments = string.IsNullOrEmpty(sourceNamespace) ? new string[0] : sourceNamespace.Split('.');
+            for (int namespaceSegments = 0; namespaceSegments <= segments.Length; namespaceSegments++)
+            {
+                string prefix = string.Join(".", segments, 0, namespaceSegments);
+                var localName = new string[segments.Length - namespaceSegments + 1];
+                Array.Copy(segments, namespaceSegments, localName, 0, segments.Length - namespaceSegments);
+                localName[localName.Length - 1] = sourceClassName;
+                string joined = string.Join("+", localName);
+                names.Add(prefix.Length == 0 ? joined : prefix + "." + joined);
+            }
+        }
+    }
+
+    /// <summary>
+    /// 设置资产上的一处 null 后端引用（构造即表示字段读到了 null；<paramref name="isRequired"/> 决定是否判缺陷）。
+    /// </summary>
+    public sealed class NullBackendFinding
+    {
+        /// <summary>资产路径（相对工程根）。</summary>
+        public string AssetPath { get; }
+
+        /// <summary>字段路径（SerializedProperty.propertyPath）。</summary>
+        public string FieldPath { get; }
+
+        /// <summary>该后端是否为必需（可选后端允许为 null）。</summary>
+        public bool IsRequired { get; }
+
+        /// <summary>构造一处发现。</summary>
+        public NullBackendFinding(string assetPath, string fieldPath, bool isRequired)
+        {
+            AssetPath = assetPath;
+            FieldPath = fieldPath;
+            IsRequired = isRequired;
+        }
+    }
+
+    /// <summary>
+    /// AOT 覆盖校验：清单中类型所属程序集必须被 link.xml 覆盖。
+    /// </summary>
+    /// <remarks>纯集合判据与 IO 校验分离，便于在 EditMode 中无 Unity 构建上下文验证。</remarks>
+    public static class SerializationAotCoverageValidator
+    {
+        /// <summary>一个程序集的覆盖检查结果。</summary>
+        public sealed class CoverageFinding
+        {
+            /// <summary>程序集短名。</summary>
+            public string AssemblyName { get; }
+
+            /// <summary>是否被 link.xml 覆盖。</summary>
+            public bool IsCovered { get; }
+
+            /// <summary>构造检查结果。</summary>
+            public CoverageFinding(string assemblyName, bool isCovered)
+            {
+                AssemblyName = assemblyName;
+                IsCovered = isCovered;
+            }
+        }
+
+        /// <summary>筛出未被覆盖的程序集。</summary>
+        public static IReadOnlyList<CoverageFinding> FindUncovered(IEnumerable<CoverageFinding> findings)
+        {
+            if (findings == null)
+            {
+                throw new System.ArgumentNullException(nameof(findings));
+            }
+
+            var uncovered = new List<CoverageFinding>();
+            foreach (CoverageFinding finding in findings)
+            {
+                if (finding != null && !finding.IsCovered)
+                {
+                    uncovered.Add(finding);
+                }
+            }
+
+            return uncovered;
+        }
+    }
+
+    /// <summary>
+    /// 构建期序列化基线检查：发布构建中未受保护的改名直接阻断。
+    /// </summary>
+    public sealed class SerializationBaselineBuildValidator : IPreprocessBuildWithReport
+    {
+        /// <summary>AOT / 序列化基线的严格模式覆写变量（1 强制开严、0 强制关严）。</summary>
+        public const string STRICT_ENVIRONMENT_VARIABLE = "MOIRAI_SERIALIZATION_STRICT";
+
+        /// <summary>
+        /// 是否严格模式：环境变量优先，未设置时按构建档（非 Development 开严）。
+        /// </summary>
+        internal static bool IsStrict(BuildReport report)
+        {
+            string value = System.Environment.GetEnvironmentVariable(STRICT_ENVIRONMENT_VARIABLE);
+            if (!string.IsNullOrEmpty(value))
+            {
+                return value != "0";
+            }
+
+            if (report == null)
+            {
+                return true;
+            }
+
+            return (report.summary.options & BuildOptions.Development) == 0;
+        }
+
+        /// <inheritdoc />
+        public int callbackOrder => 101;
+
+        /// <inheritdoc />
+        public void OnPreprocessBuild(BuildReport report)
+        {
+            SerializationManifest baseline = SerializationManifestScanner.LoadManifest(
+                SerializationManifestScanner.BASELINE_PATH);
+            if (baseline == null)
+            {
+                // 首次运行尚无基线：只告警，不阻断（.base line 由 Scanner 显式生成后入库）
+                Debug.LogWarning("[SerializationBaseline] No baseline manifest found at '" +
+                                 SerializationManifestScanner.BASELINE_PATH +
+                                 "'. Run the baseline generator and commit it before shipping.");
+                return;
+            }
+
+            var problems = new List<string>();
+
+            IReadOnlyList<string> current = SerializationManifestScanner.CollectDeclaredTypes();
+            ICollection<string> movedFromNames = SerializationBaselineGuard.CollectMovedFromNames(
+                TypeCache.GetTypesWithAttribute<MovedFromAttribute>());
+            IReadOnlyList<string> removed = SerializationBaselineGuard.FindUnprotectedRemovals(
+                baseline.Types, current, movedFromNames.Contains);
+            if (removed.Count > 0)
+            {
+                problems.Add("Baseline types removed without migration protection: " + string.Join(", ", removed));
+            }
+
+            IReadOnlyList<NullBackendFinding> nullBackends = SerializationBaselineGuard.FindNullBackends(
+                SerializationSettingsAssetScanner.CollectNullBackends());
+            if (nullBackends.Count > 0)
+            {
+                problems.Add("Settings assets have null required backend references: " +
+                             string.Join(", ", nullBackends.Select(finding => finding.AssetPath + " -> " + finding.FieldPath)));
+            }
+
+            IReadOnlyList<string> requiredAssemblies = SerializationManifestScanner.CollectRequiredAssemblies();
+            IReadOnlyList<string> linkXmlPaths = LinkXmlCoverageParser.FindProjectLinkXmlPaths();
+            IReadOnlyList<LinkXmlCoverageParser.AssemblyCoverage> declarations =
+                LinkXmlCoverageParser.CollectDeclarations(linkXmlPaths);
+            var covered = new HashSet<string>();
+            foreach (LinkXmlCoverageParser.AssemblyCoverage declaration in declarations)
+            {
+                covered.Add(declaration.AssemblyName);
+            }
+
+            var uncovered = new List<string>();
+            foreach (string assembly in requiredAssemblies)
+            {
+                if (!covered.Contains(assembly))
+                {
+                    uncovered.Add(assembly);
+                }
+            }
+
+            if (uncovered.Count > 0)
+            {
+                problems.Add("Assemblies with [SerializeReference] backends lack effective link.xml: " +
+                             string.Join(", ", uncovered));
+            }
+
+            if (problems.Count == 0)
+            {
+                return;
+            }
+
+            string detail = string.Join(" | ", problems);
+            string message = "Serialization baseline / AOT coverage problem(s): " + detail;
+            if (!IsStrict(report))
+            {
+                Debug.LogWarning("[SerializationBaseline] " + message + " (dev build: warning only)");
+                return;
+            }
+
+            Debug.LogError("[SerializationBaseline] " + message);
+            throw new BuildFailedException(message);
+        }
+    }
+}

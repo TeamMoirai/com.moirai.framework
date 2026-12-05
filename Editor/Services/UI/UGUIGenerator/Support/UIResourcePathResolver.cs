@@ -24,6 +24,7 @@ namespace Moirai.Atropos.UGUIGenerator
     /// <summary>
     /// 默认资源路径解析器实现。
     /// </summary>
+    [Serializable]
     public sealed class DefaultUIResourcePathResolver : IUIResourcePathResolver
     {
         /// <inheritdoc/>

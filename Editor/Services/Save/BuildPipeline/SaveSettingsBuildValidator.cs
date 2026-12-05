@@ -8,14 +8,14 @@ using UnityEngine;
 namespace Moirai.Atropos.Save
 {
     /// <summary>
-    /// 构建期存档配置自检：出包前复用运行期判据，报出占位密钥与解析不到的默认序列化后端。
+    /// 构建期存档配置自检：出包前复用运行期判据，报出占位密钥与无效的默认序列化后端引用。
     /// </summary>
     /// <remarks>
     /// 发布构建（非 Development 包）默认开严——配置瑕疵直接挡包；开发构建保持只告警，不干扰日常出包调试。 <br />
     /// 环境变量是显式覆写通道：设为 <c>1</c> 强制开严（含开发构建），设为 <c>0</c> 强制关严（发布构建也放行，责任自负）， <br />
     /// 未设置时按构建档取默认。 <br />
     /// 运行期刻意不拦：已有存档可能正是用占位密钥写下的，把它升级成打不开的存档比配置没改更糟； <br />
-    /// 默认后端名字配错同理——回退内置 JSON 仍读写自洽，但那份档从此不是操作者以为的格式，故必须在出包前说一次。
+    /// 默认后端引用为 null 或 ID 未注册同理——写得出读不回，故必须在出包前说一次。
     /// </remarks>
     public class SaveSettingsBuildValidator : IPreprocessBuildWithReport
     {
@@ -67,8 +67,8 @@ namespace Moirai.Atropos.Save
 
             if (!settings.DefaultBackendResolves(out string configuredName))
             {
-                problems.Add($"默认序列化后端配的类型名解析不到 ISaveSerializer 实现（配置值：'{configuredName}'），" +
-                             "存档会静默按内置 JSON 写；详见 SaveServiceSettings → Default Backend。");
+                problems.Add($"默认序列化后端引用为 null，或其 BackendId 未在 SaveSerializerRegistry 注册（当前：'{configuredName}'），" +
+                             "存档块会写得出读不回；详见 SaveServiceSettings → Default Backend。");
             }
 
             return problems;

@@ -17,6 +17,7 @@ namespace Moirai.Atropos.UGUIGenerator
     /// <summary>
     /// 默认脚本文件写入器实现。
     /// </summary>
+    [Serializable]
     public sealed class DefaultUIScriptFileWriter : IUIScriptFileWriter
     {
         /// <inheritdoc/>

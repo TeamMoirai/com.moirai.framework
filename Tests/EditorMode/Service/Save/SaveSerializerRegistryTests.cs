@@ -208,36 +208,91 @@ namespace Service.Save
         }
 
         [Test]
-        public void RegisterType_DuplicatePendingDeclaration_KeepsFirstWithoutThrowing()
+        public void RegisterFactory_DuplicateAfterInstantiation_KeepsFirstWithoutThrowing()
         {
             UtfLogExpect.Error();
-            SaveSerializerRegistry.Register(CustomBackend, typeof(CustomBackendSerializer));
+            SaveSerializerRegistry.Register(CustomBackend, () => new CustomBackendSerializer());
+            Assert.IsTrue(SaveSerializerRegistry.TryGet(CustomBackend, out _), "前置：先到那份已完成首次构造");
 
             // 声明式登记跑在模块初始化期，抛出会连累整个编辑器：撞号只能记 Fatal 并保留先到那份
-            Assert.DoesNotThrow(() => SaveSerializerRegistry.Register(CustomBackend, typeof(LateBackendSerializer)));
-            Assert.IsTrue(SaveSerializerRegistry.TryGet(CustomBackend, out ISaveSerializer serving));
-            Assert.IsInstanceOf<CustomBackendSerializer>(serving, "后来者不得顶掉先到的类型登记");
-        }
-
-        [Test]
-        public void RegisterType_DuplicateAfterInstantiation_KeepsFirstWithoutThrowing()
-        {
-            UtfLogExpect.Error();
-            SaveSerializerRegistry.Register(CustomBackend, typeof(CustomBackendSerializer));
-            Assert.IsTrue(SaveSerializerRegistry.TryGet(CustomBackend, out _), "前置：先到那份已完成首次实例化");
-
-            Assert.DoesNotThrow(() => SaveSerializerRegistry.Register(CustomBackend, typeof(LateBackendSerializer)));
+            Assert.DoesNotThrow(() => SaveSerializerRegistry.Register(CustomBackend, () => new LateBackendSerializer()));
             Assert.IsTrue(SaveSerializerRegistry.TryGet(CustomBackend, out ISaveSerializer serving));
             Assert.IsInstanceOf<CustomBackendSerializer>(serving, "实例已就位时同样保留先到那份");
         }
 
         [Test]
-        public void RegisterType_ReservedBackendId_LogsFatalWithoutThrowing()
+        public void RegisterFactory_ReservedBackendId_LogsFatalWithoutThrowing()
         {
             UtfLogExpect.Error();
-            // 4 号既非框架占号也在保留区内：抛出路径（Register(ISaveSerializer)）拒收，声明式路径记 Fatal 后丢弃
-            Assert.DoesNotThrow(() => SaveSerializerRegistry.Register(4, typeof(CustomBackendSerializer)));
-            Assert.IsFalse(SaveSerializerRegistry.TryGet(4, out _), "保留区标识不得被声明式登记收下");
+            const ushort id = 4;
+
+            // 既非框架占号也在保留区内：实例登记路径拒收，声明式路径记 Fatal 后丢弃
+            Assert.DoesNotThrow(() => SaveSerializerRegistry.Register(id, () => new StubSerializer(id)));
+            Assert.IsFalse(SaveSerializerRegistry.TryGet(id, out _), "保留区标识不得被声明式登记收下");
+        }
+
+        [Test]
+        public void RegisterType_过时入口_拒绝非实现类型()
+        {
+            Assert.Throws<ArgumentNullException>(() => RegisterType(CustomBackend, null));
+            Assert.Throws<ArgumentException>(() => RegisterType(CustomBackend, typeof(string)));
+        }
+
+        [Test]
+        public void RegisterType_过时入口_转发工厂登记并按需构造()
+        {
+            RegisterType(CustomBackend, typeof(CustomBackendSerializer));
+
+            Assert.IsTrue(SaveSerializerRegistry.TryGet(CustomBackend, out ISaveSerializer resolved));
+            Assert.IsInstanceOf<CustomBackendSerializer>(resolved);
+        }
+
+        // 过时入口的兼容契约本身需要被钉住
+#pragma warning disable CS0618
+        private static void RegisterType(ushort backendId, Type serializerType)
+        {
+            SaveSerializerRegistry.Register(backendId, serializerType);
+        }
+#pragma warning restore CS0618
+
+        [Test]
+        public void RegisterFactory_FactoryCalledOnceAndInstanceReused()
+        {
+            const ushort id = 1200;
+            Assert.IsFalse(SaveSerializerRegistry.TryGet(id, out _), "前置：该 ID 未被登记");
+
+            int calls = 0;
+            SaveSerializerRegistry.Register(id, () =>
+            {
+                calls++;
+                return new StubSerializer(id);
+            });
+
+            Assert.IsTrue(SaveSerializerRegistry.TryGet(id, out ISaveSerializer first));
+            Assert.IsTrue(SaveSerializerRegistry.TryGet(id, out ISaveSerializer second));
+            Assert.AreEqual(1, calls, "工厂只在首次查询时调用一次");
+            Assert.AreSame(first, second, "同一后端复用同一实例");
+            Assert.IsTrue(SaveSerializerRegistry.Unregister(id));
+        }
+
+        [Test]
+        public void RegisterFactory_NullFactory_Throws()
+        {
+            Assert.Throws<ArgumentNullException>(
+                () => SaveSerializerRegistry.Register((ushort)1201, (Func<ISaveSerializer>)null));
+        }
+
+        [Test]
+        public void RegisterFactory_Duplicate_KeepsFirstAndLogsFatal()
+        {
+            UtfLogExpect.Error();
+            const ushort id = 1202;
+            SaveSerializerRegistry.Register(id, () => new StubSerializer(id));
+
+            Assert.DoesNotThrow(() => SaveSerializerRegistry.Register(id, () => new LateBackendSerializer()));
+            Assert.IsTrue(SaveSerializerRegistry.TryGet(id, out ISaveSerializer serving));
+            Assert.IsInstanceOf<StubSerializer>(serving, "撞号时先到工厂胜出，后来者被丢弃");
+            Assert.IsTrue(SaveSerializerRegistry.Unregister(id));
         }
 
         [Test]

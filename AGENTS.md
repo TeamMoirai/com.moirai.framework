@@ -214,6 +214,14 @@ com.moirai.framework/
 
 只有当 CodeGraph 检索信息不足时，才允许补充读取文件。
 
+## 持久化类型身份（硬规则）
+
+1. 被 `[SerializeReference]` 持有的类型（含后端内部嵌套持有的：存储后端、压缩与密钥提供方、资源加密器等）以**类型全名**为持久化身份。改名、挪命名空间、挪程序集必须带 `[MovedFrom]`，否则发布构建被 `SerializationBaselineBuildValidator` 阻断；新增类型直接通过。
+2. 运行期不得按类型全名解析后端：配置一律引用直选，注册一律走 `[RegisterSerializer]` 源生成工厂或 `SaveSerializerRegistry.Register(backendId, factory)`。`AssemblyUtility` 的类型扫描入口与 `ReflectionUtility.ResolveImplType` 已标记过时，只供编辑器、诊断与一次性迁移。
+3. 存档后端的持久化身份是 2 字节 `BackendId`，一经发行不得重排；框架保留区 0–255 不接受外部注册，项目自定义后端从 1000 起。
+4. 改动被持有类型后重建基线 `Editor/Serialization/serialization-manifest.baseline.json`，并随同一提交入库。
+5. 存档线格式有意变更时另起语料版本目录（`Tests/Fixtures~/Save/<版本>/`），旧目录原样保留；回归语料只读，不得为让用例转绿而重建。
+
 ## 注意事项
 
 1. **Unity 版本**：推荐 Unity 2022.3.x

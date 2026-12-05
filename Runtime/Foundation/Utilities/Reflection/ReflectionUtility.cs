@@ -1146,6 +1146,7 @@ namespace Moirai.Atropos
         /// 通过 <see cref="Activator.CreateInstance(Type, bool)"/> 创建对象，传入 <see langword="true"/> 允许调用非公共构造函数（内部或私有构造）。 <br />
         /// 本方法不抛出任何异常：类型加载失败或实例化出错时依次回退，仅在完全失败时返回 <see langword="null"/> 并记录错误日志。
         /// </remarks>
+        [Obsolete("Editor/migration compatibility only; runtime paths use SerializeReference, ID/factory or IServiceContext instead.")]
         public static T ResolveImplType<T>(ref T cachedInstance, string implTypeName, Type fallbackType) where T : class
         {
             var resolvedTypeName = string.IsNullOrWhiteSpace(implTypeName) ? fallbackType.FullName : implTypeName;
