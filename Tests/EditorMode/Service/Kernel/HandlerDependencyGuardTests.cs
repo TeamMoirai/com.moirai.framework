@@ -85,20 +85,6 @@ namespace Service.Kernel
                 + Environment.NewLine + string.Join(Environment.NewLine, offenders));
         }
 
-        /// <summary>
-        /// 既有门面静态字段债务清单（W7.4.5 落地时的存量登记，W8 收口逐个迁入 Handler/编辑器状态容器后清空）：
-        /// 音频暂停订阅句柄；本地化烘培配置缓存与 pending 列表、一次性告警闩；本地化编辑器预览状态；
-        /// 资源卸载压测旋钮与在途卸载操作记录。白名单之外的新增静态字段一律判红。
-        /// </summary>
-        // 剩余条目均为诊断 latch（一次性告警去重/编辑器预览缓存重入防护），非「业务状态」债务——
-        // 按测试名 BeyondDiagnosticLatches 语义保留豁免；业务状态条目随域迁移逐批清空（Audio/Localization 主文件已迁出）
-        private static readonly Dictionary<string, HashSet<string>> s_LegacyFacadeStaticFields = new Dictionary<string, HashSet<string>>
-        {
-            { "LocalizationService.Helper.cs", new HashSet<string> { "s_HasLoggedWarning" } },
-            { "LocalizationService.Preview.cs", new HashSet<string> { "s_PreviewStore", "s_PreviewLanguageSetting", "s_PreviewFailed", "s_IsInvalidating" } },
-            { "AssetService.cs", new HashSet<string> { "s_ForceUnloadUnusedAssets", "s_ForceSystemUnloadUnusedAssets", "s_PreorderUnloadUnusedAssets", "s_PerformGCCollect", "s_AsyncOperation", "s_LastUnloadElapsedSeconds", "s_LastGCCollectElapsedSeconds" } },
-        };
-
         [Test]
         public void FacadeFiles_DeclareNoStaticFields_BeyondDiagnosticLatches()
         {
@@ -119,10 +105,8 @@ namespace Service.Kernel
                     var declared = Regex.Match(line, @"\bstatic\s+(?!readonly\b)[\w<>.,\[\]\(\)\s]+?\b(?<name>s_\w+)\s*(;|=)");
                     if (!declared.Success) continue;
 
-                    string fileName = Path.GetFileName(file);
                     string fieldName = declared.Groups["name"].Value;
                     if (fieldName.StartsWith("s_Warned", StringComparison.Ordinal)) continue;
-                    if (s_LegacyFacadeStaticFields.TryGetValue(fileName, out var legacy) && legacy.Contains(fieldName)) continue;
 
                     offenders.Add(file.Substring(ResolvePackageRoot().Length + 1) + "(" + lineNo + "): " + fieldName);
                 }

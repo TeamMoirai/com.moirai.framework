@@ -453,7 +453,7 @@ await GameApp.QuitAsync();
 - `GameServices` 仅允许主线程调用（编辑器/开发构建由断言强制，发布构建不参与编译）；后台线程/异步回调请通过 `MainThreadDispatcher` 的 `Post`/`Send` 切回主线程。隔离世界（`new ServiceWorld()`）不做该断言，可跨线程用于并行测试。
 - 消费政策三车道（详见「ProviderHandlerHost 服务架构」）：游戏业务代码走门面静态 API（如 `AudioService.Play(...)`；UI 服务为例外的实例服务，走 `UIService` 实例方法）；框架服务互调走 `Context` 契约注入；动态服务查找统一走 `GameServices.GetRequiredService<T>()` / `TryGetService<T>()`。
 - `GameServices.GetRequiredService<T>()` 未注册时抛出 `GameException`；`GetService<T>()` 返回 null；`TryGetService<T>()` 返回 bool。
-- 静态门面只面向契约接口：门面文件内引用具体 `XxxHandler` / `XxxSettings` 类型报 MA1005（`[ProviderHandlerHost]` 特性参数、`CreateDefaultHandler` / `GetHandlerFromSettings` 工厂体与 XML 文档注释按设计豁免；门面读设置经各域 `XxxSettingsPolicy` 静态政策容器）；Handler 之间互调走 `Context.GetRequiredService<T>()`，不调兄弟门面（`HandlerDependencyGuardTests` 源码扫描守卫）。
+- 静态门面只面向契约接口：门面文件内引用具体 `XxxHandler` / `XxxSettings` 类型报 MA1005（`[ProviderHandlerHost]` 特性参数、`CreateDefaultHandler` / `GetHandlerFromSettings` 工厂体与 XML 文档注释按设计豁免；门面读设置经各域 `XxxSettingsPolicy` 静态政策容器）；Handler 之间互调走 `Context.GetRequiredService<T>()`，不调兄弟门面（`HandlerDependencyGuardTests` 源码扫描守卫）；门面文件不得声明业务静态字段（`s_Warned*` 一次性诊断闩与 `static readonly` 除外），运行态归门面外的域内容器（如 `AssetMaintenanceState`、`LocalizationPreviewState`）。
 - `AppServiceCache<T>` 是 `GameServices` 与生成代码的内部读面，Runtime 内手写代码不得直接引用；`GameServices.SetAppServiceForTests` 只由生成的 `Internal_UseHandler` 委托调用，生产代码禁止调用。
 - 同一作用域重复注册同契约幂等跳过（返回既有实例），嵌套依赖链重复注册免疫；以不同实例抢占已占用契约按 `DuplicateContractPolicy` 处置（开发默认告警、发布静默、可配 Throw）。注意 `Warn`/`Skip` 下**被丢弃的那个实例不会被框架关闭**——它从未入图，框架无从接管其生命周期。
 - 单个服务在轮询中抛异常：编辑器与开发构建记录后立即上抛（fail-fast）；发布构建记录后隔离续跑，不影响同帧其他服务。同一服务在同一轮询类别连续失败达到阈值（默认 300）即被摘除出该轮询列表并汇总告警一次（熔断）；服务条目保留、重新注册即完全重置。阈值挂在世界上（`ServiceWorld.TickFailureTripThreshold`，框架内部可调，不对外暴露），隔离世界各持一份、互不污染。

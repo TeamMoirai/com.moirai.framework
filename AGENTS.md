@@ -242,7 +242,8 @@ com.moirai.framework/
 3. 框架内部服务互调走 `Context.GetRequiredService<T>()`：Handler 不得调用兄弟服务的静态门面，门面不得经 `GameServices.GetService` 解析。守卫：`HandlerDependencyGuardTests`。
 4. 换门面后端只走生成的 `Internal_UseHandler(next)`（替换默认世界 App 绑定、返回旧绑定，桩须派生 `ServiceBase`）；服务门面的 `Handler` 只读，`GameServices.SetAppServiceForTests` 不得手写调用。守卫：`FacadeTestSeamTests`。
 5. 作用域订阅用 `EventBus.SubscribeScoped`：台账随世界实例化，世界销毁只清理本世界登记；隔离世界必须用带 `ServiceWorld` 的重载。守卫：`ScopedEventIsolationTests`。
-6. 世界关闭中（`ServiceWorld.IsShuttingDown`）不得再懒装配后端——`GameServices.EnsureFacadeAssemblyAllowed` 判红，避免退出途中把后端注册回正在销毁的世界。守卫：`FacadeAppScopeTests`。
+6. 门面文件不得声明业务静态字段（`s_Warned*` 一次性诊断闩与 `static readonly` 除外）：运行态归门面外的域内容器（如 `AssetMaintenanceState`、`LocalizationPreviewState`）。守卫：`HandlerDependencyGuardTests`。
+7. 世界关闭中（`ServiceWorld.IsShuttingDown`）不得再懒装配后端——`GameServices.EnsureFacadeAssemblyAllowed` 判红，避免退出途中把后端注册回正在销毁的世界。守卫：`FacadeAppScopeTests`。
 
 细则见 `Documentation~/Kernel.md`〈ProviderHandlerHost 服务架构〉〈世界隔离与作用域订阅〉。
 

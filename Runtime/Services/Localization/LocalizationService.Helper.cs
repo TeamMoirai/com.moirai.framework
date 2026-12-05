@@ -27,7 +27,7 @@ namespace Moirai.Atropos.Localization
         /// 否则"未初始化"这类一次性警告在第二次会话里彻底哑火。</remarks>
         internal static void ResetOneShotLogs()
         {
-            s_HasLoggedWarning = false;
+            s_WarnedNotInitialized = false;
         }
 
         /// <summary>
@@ -45,7 +45,7 @@ namespace Moirai.Atropos.Localization
                    || s_AllBuildInLanguageMap.TryGetValue(str, out language);
         }
 
-        private static bool s_HasLoggedWarning;
+        private static bool s_WarnedNotInitialized;
 
         #region 多语言解析 [LOCALIZE RESOLVER]
 
@@ -76,8 +76,8 @@ namespace Moirai.Atropos.Localization
 
             if (!Application.isPlaying || IsValid) return Localize(format, s_RuntimeResolver);
             
-            if (!s_HasLoggedWarning) LogUtility.Warning("{0} not initialized!", nameof(LocalizationService));
-            s_HasLoggedWarning = true;
+            if (!s_WarnedNotInitialized) LogUtility.Warning("{0} not initialized!", nameof(LocalizationService));
+            s_WarnedNotInitialized = true;
             
             return format;
         }

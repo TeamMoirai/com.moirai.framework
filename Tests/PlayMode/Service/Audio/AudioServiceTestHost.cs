@@ -6,11 +6,10 @@ using NUnit.Framework;
 namespace Service.Audio
 {
     /// <summary>
-    /// PlayMode 音频测试宿主：注入最小 <see cref="AudioGroupConfig"/>，把实例换入 <see cref="AudioService"/> 的门面槽位并占住容器注册位。
+    /// PlayMode 音频测试宿主：注入最小 <see cref="AudioGroupConfig"/>，经生成的测试接缝换入 <see cref="AudioService"/>。
     /// </summary>
     /// <remarks>
-    /// 回摆后 Tick 由容器直达注册实例（不再经门面转发到槽位）：槽位换入的测试 handler 必须同时换绑进默认世界， <br />
-    /// SO 播放时长/淡出等容器驱动的时间语义才能到达测试 handler。 <br />
+    /// 接缝替换的是默认世界的 App 绑定：门面读面与容器 Tick 同源，容器驱动的时间语义直达测试 handler。 <br />
     /// 关键路径夹具不得因工程 Settings 未配置而 <c>Assert.Ignore</c>——那会把整套验收洗成「全绿零覆盖」；配置缺失时这里直接 <c>Assert.Fail</c>。
     /// </remarks>
     internal sealed class AudioServiceTestHost : IDisposable
@@ -49,17 +48,7 @@ namespace Service.Audio
             Assert.IsNotNull(categories, "最小配置初始化后 AudioCategories 不得为 null");
             Assert.IsNotEmpty(categories, "最小 AudioGroupConfigs 应至少产出一个 AudioCategory");
 
-            _previousHandler = AudioService.Internal_PeekHandler();
-            AudioService.Internal_UseHandler(Handler);
-
-            // 容器换绑：摘掉 warm 绑定，把测试 handler 注册进默认世界（容器 Tick 直达测试 handler）
-            if (GameServices.Default.TryGetScope(EServiceScopeKind.App, out var scope) &&
-                scope.TryGet(typeof(IAudioService), out var bound))
-            {
-                GameServices.UnregisterHandler(typeof(IAudioService), bound);
-            }
-
-            GameServices.RegisterService(EServiceScopeKind.App, typeof(IAudioService), Handler);
+            _previousHandler = AudioService.Internal_UseHandler(Handler);
         }
 
         public void Dispose()
@@ -67,25 +56,8 @@ namespace Service.Audio
             if (_disposed) return;
             _disposed = true;
 
-            try
-            {
-                // 注册位上的测试 handler 走容器销毁（OnShutdown 由容器驱动，含缓存失效钩子）
-                if (GameServices.Default.TryGetScope(EServiceScopeKind.App, out var scope) &&
-                    scope.TryGet(typeof(IAudioService), out var bound) &&
-                    ReferenceEquals(bound, Handler))
-                {
-                    GameServices.UnregisterHandler(typeof(IAudioService), Handler);
-                }
-                else
-                {
-                    Handler?.StopAll(0f);
-                    ((IServiceLifecycle)Handler)?.Destroy();
-                }
-            }
-            finally
-            {
-                AudioService.Internal_UseHandler(_previousHandler);
-            }
+            // 换回原绑定：测试 handler 由容器注销并关闭
+            AudioService.Internal_UseHandler(_previousHandler);
         }
 
         private static AudioGroupConfig CreateGroup(EAudioTrack track)

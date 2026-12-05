@@ -46,6 +46,7 @@
   - 作用域订阅台账实例级化：`EventBus.SubscribeScoped` 登记进世界实例，新增带 `ServiceWorld` 的重载，世界销毁只清理本世界登记的订阅。
   - 框架内部依赖反转：`DefaultSceneHandler`、`ConfigTableLocalizationHandler`、`UnityAudioHandler` 经容器上下文取兄弟服务，不再经门面静态转发；新增守卫 `HandlerDependencyGuardTests`（Handler 不调兄弟门面、门面不声明业务静态字段、门面不经 `GameServices.GetService` 解析）。
   - 门面只面向契约：`AssetService` / `SaveService` / `DebuggerService` / `ConfigTableService` / `AudioService` / `LocalizationService` 内残留的设置读取迁入各域 `XxxSettingsPolicy`（新增 `AssetSettingsPolicy` / `SaveSettingsPolicy` / `DebuggerSettingsPolicy` / `ConfigTableSettingsPolicy`），门面不再引用具体 Settings 类型。
+  - 门面不再持有业务静态字段：资源卸载 / GC 维护驱动状态归 `AssetMaintenanceState`，本地化编辑器预览状态归 `LocalizationPreviewState`；守卫 `HandlerDependencyGuardTests` 移除存量白名单。
 - `#### Audio`
   - 前后台切换订阅迁入 `UnityAudioHandler` 实例（`OnInit` 建立、`OnShutdown` 摘除）；`AudioService.AttachPauseSubscription` / `DetachPauseSubscription` 静态入口移除。
 - `#### Localization`
