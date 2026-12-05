@@ -44,6 +44,7 @@
 | Save 维护门互锁 / 日志等级过滤 / 跨线程契约 | **已覆盖**（审计证实，勿重建） | — |
 | Timer 0-GC | **已补** TimerHotPathAllocationTests（调度+取消、挂起 Tick、注册+触发） | L3 |
 | 轮询服务空闲 0-GC | **已补** ServiceTickAllocationTests（`[TestCaseSource]` 遍历框架内全部 `IServiceTickable`，`UIService` 的空 Tick 体登记跳过；预热后 600 次空闲轮询 0 事件，2026-12-05 编辑器 PlayMode 绿，玩家侧待跑） | L3 |
+| 容器轮询分发 0-GC | **已补** `Dispatch_RegisteredServices_AllocatesZeroBytes`（同上夹具，量 `ServiceWorld` 三类轮询；玩家侧待跑） | L3 |
 | 事件发布 / 订阅退订 0-GC | **已补** EventChannelAllocationTests（2026-12-05 从 L1 字节尺迁来，玩家侧待跑） | L3 |
 | UI 开窗族 0-GC | **已补** UIOpenCloseAllocationTests / UGUIOpenCloseAllocationTests（2026-10-10：换上事件口径当场逮到「每次停放重取一个委托」，修后稳态 0 事件） | L3 |
 | 取池地址归一化 0-GC | **已补** PoolLocationAllocationTests（从 L1 的字节尺迁来） | L3 |

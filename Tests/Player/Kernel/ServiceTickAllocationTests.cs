@@ -8,7 +8,7 @@ using Testing;
 namespace Service.Kernel
 {
     /// <summary>
-    /// 轮询 0-GC 审计（方案 W8.6）：每个可直驱的轮询服务预热后连续 600 次空闲轮询不得产生托管分配。
+    /// 轮询 0-GC 审计（方案 W8.6）：每个可直驱的轮询服务与容器分发，预热后连续 600 次空闲轮询不得产生托管分配。
     /// </summary>
     /// <remarks>
     /// 处理器脱离容器直驱，发布出口以玩家侧报告为准；构造不了的登记 <see cref="s_WorldBound"/>，未登记即判红。
@@ -73,21 +73,41 @@ namespace Service.Kernel
             ((IServiceLifecycle)tickable).Initialize();
             try
             {
-                MeasureIdle(handlerType, "Tick", () => tickable.Tick(STEP_SECONDS, STEP_SECONDS));
+                MeasureIdle(handlerType.Name + ".Tick", () => tickable.Tick(STEP_SECONDS, STEP_SECONDS));
                 if (tickable is IServiceFixedTickable fixedTickable)
                 {
-                    MeasureIdle(handlerType, "FixedTick", () => fixedTickable.FixedTick(STEP_SECONDS, STEP_SECONDS));
+                    MeasureIdle(handlerType.Name + ".FixedTick", () => fixedTickable.FixedTick(STEP_SECONDS, STEP_SECONDS));
                 }
 
                 if (tickable is IServiceLateTickable lateTickable)
                 {
-                    MeasureIdle(handlerType, "LateTick", () => lateTickable.LateTick(STEP_SECONDS, STEP_SECONDS));
+                    MeasureIdle(handlerType.Name + ".LateTick", () => lateTickable.LateTick(STEP_SECONDS, STEP_SECONDS));
                 }
             }
             finally
             {
                 ((IServiceLifecycle)tickable).Destroy();
             }
+        }
+
+        [Test]
+        public void Dispatch_RegisteredServices_AllocatesZeroBytes()
+        {
+            var tickOnly = new TickProbe();
+            var allPhase = new AllPhaseProbe();
+            using (var world = new ServiceWorld())
+            {
+                world.Register(EServiceScopeKind.App, typeof(ITickProbe), tickOnly);
+                world.Register(EServiceScopeKind.App, typeof(IAllPhaseProbe), allPhase);
+                world.Initialize();
+
+                MeasureIdle("ServiceWorld.Tick", () => world.Tick(STEP_SECONDS, STEP_SECONDS));
+                MeasureIdle("ServiceWorld.FixedTick", () => world.FixedTick(STEP_SECONDS, STEP_SECONDS));
+                MeasureIdle("ServiceWorld.LateTick", () => world.LateTick(STEP_SECONDS, STEP_SECONDS));
+            }
+
+            Assert.AreEqual(MEASURED_POLLS + 1, tickOnly.Polls, "分发应每次都走到 Tick 探针");
+            Assert.AreEqual((MEASURED_POLLS + 1) * 3, allPhase.Polls, "分发应每次都走到三类轮询探针");
         }
 
         private static IEnumerable<Type> TickableTypes()
@@ -101,10 +121,37 @@ namespace Service.Kernel
             }
         }
 
-        private static void MeasureIdle(Type handlerType, string phase, Action poll)
+        private static void MeasureIdle(string name, Action poll)
         {
-            AllocationCapture.MeasureManaged("idle-" + phase + "-" + handlerType.Name, MEASURED_POLLS, poll,
-                allocs => Assert.AreEqual(0, allocs, handlerType.Name + " 空闲 " + phase + " 不得产生托管分配"));
+            AllocationCapture.MeasureManaged("idle-" + name, MEASURED_POLLS, poll,
+                allocs => Assert.AreEqual(0, allocs, name + " 空闲轮询不得产生托管分配"));
+        }
+
+        private interface ITickProbe : IService
+        {
+        }
+
+        private interface IAllPhaseProbe : IService
+        {
+        }
+
+        /// <summary>只计数的探针：证明分发确实走到了服务。</summary>
+        private sealed class TickProbe : ServiceBase, ITickProbe, IServiceTickable
+        {
+            public int Polls;
+
+            public void Tick(float elapseSeconds, float realElapseSeconds) => Polls++;
+        }
+
+        private sealed class AllPhaseProbe : ServiceBase, IAllPhaseProbe, IServiceTickable, IServiceFixedTickable, IServiceLateTickable
+        {
+            public int Polls;
+
+            public void Tick(float elapseSeconds, float realElapseSeconds) => Polls++;
+
+            public void FixedTick(float elapseSeconds, float realElapseSeconds) => Polls++;
+
+            public void LateTick(float elapseSeconds, float realElapseSeconds) => Polls++;
         }
     }
 }
