@@ -13,7 +13,7 @@ namespace Moirai.Atropos.Save
     /// 链契约：触达低于 <see cref="CurrentVersion"/> 的存档沿 <c>FromVersion == 当前步版本</c> 逐段升级，同一边多个迁移器按 <see cref="ISaveMigrator.Priority"/> 升序执行。<br />
     /// 同起始版本多条不同目标版本的边、链缺失或执行异常均为 <see cref="SaveError.MigrationFailed"/> fail-fast（降级为 <see cref="SaveError.UnsupportedVersion"/>）。<br />
     /// 启用版本化且存在旧档时，须注册自版本 0 起的迁移链（旧档无元数据块按版本 0 处理；形状未变可用空迁移器桥接 0→1）。<br />
-    /// 每步向 <see cref="SaveMetadata.MigrationHistory"/> 追加 <c>"{起始}->{目标}|{迁移器类型全名}|{UTC ISO-8601}"</c>，成功后按 <see cref="SaveServiceHandler.MigrationWriteBack"/> 惰性回写（同文件同会话重复迁移经会话级缓存短路）。<br />
+    /// 每步向 <see cref="SaveMetadata.MigrationHistory"/> 追加 <c>"{起始}->{目标}|{迁移器稳定 ID}|{UTC ticks}|ok"</c>（W6.4：不再写类型全名，解析经 <see cref="SaveMigrationHistory.TryParseEntry"/>），成功后按 <see cref="SaveServiceHandler.MigrationWriteBack"/> 惰性回写（同文件同会话重复迁移经会话级缓存短路）。<br />
     /// 注册表在启动期（主线程）写入、管线期（工作线程）只读快照。
     /// </remarks>
     public static class SaveMigrationManager
@@ -469,7 +469,7 @@ namespace Moirai.Atropos.Save
         }
 
         /// <summary>
-        /// 追加迁移历史审计记录。
+        /// 追加迁移历史审计记录（W6.4：稳定迁移器 ID，不写类型全名）。
         /// </summary>
         /// <param name="history">历史列表（null 时创建）。</param>
         /// <param name="fromVersion">迁移步起始版本。</param>
@@ -478,7 +478,10 @@ namespace Moirai.Atropos.Save
         private static void AppendHistory(ref List<string> history, int fromVersion, int toVersion, ISaveMigrator migrator)
         {
             history ??= new List<string>();
-            history.Add(StringUtility.Format("{0}->{1}|{2}|{3:O}", fromVersion, toVersion, migrator.GetType().FullName, DateTime.UtcNow));
+            // 未显式声明稳定 ID 的迁移器以「起始>目标#优先级」兜底（同边同优先级多迁移器会重合，建议显式声明）
+            string migratorId = migrator.MigratorId
+                ?? StringUtility.Format("{0}>{1}#{2}", fromVersion, toVersion, migrator.Priority);
+            history.Add(SaveMigrationHistory.FormatEntry(fromVersion, toVersion, migratorId, DateTime.UtcNow.Ticks, ESaveMigrationResult.Ok));
         }
 
         /// <summary>

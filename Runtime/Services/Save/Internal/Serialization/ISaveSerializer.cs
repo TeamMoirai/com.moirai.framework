@@ -45,5 +45,16 @@ namespace Moirai.Atropos.Save
         /// <param name="bytes">序列化字节。</param>
         /// <returns>反序列化后的数据对象。</returns>
         T Deserialize<T>(byte[] bytes);
+
+        /// <summary>
+        /// 跨后端读取能力声明（W6.5）：本序列化器能否读取指定后端的块载荷。
+        /// </summary>
+        /// <remarks>
+        /// 默认只认自身后端；具备整块转换能力的实现覆写返回 <c>true</c>。 <br />
+        /// 与废弃语义配套：<see cref="SaveSerializerRegistry.MarkDeprecated"/> 后历史块仍可读（读取工厂保留），新写入被禁。
+        /// </remarks>
+        /// <param name="backendId">待读取块记录的后端标识。</param>
+        /// <returns>可读取返回 <c>true</c>。</returns>
+        bool CanRead(ushort backendId) => backendId == BackendId;
     }
 }

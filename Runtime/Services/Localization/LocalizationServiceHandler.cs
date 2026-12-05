@@ -19,7 +19,7 @@ namespace Moirai.Atropos.Localization
     /// </remarks>
     [Serializable]
     [ServiceDependency(typeof(IDebuggerService), typeof(IConfigTableService))]
-    public abstract class LocalizationServiceHandler : ServiceBase, ILocalizationService
+    public abstract class LocalizationServiceHandler : ServiceBase, ILocalizationService, IAsyncShutdownService
     {
         /// <inheritdoc />
         public override int Priority => ServicePriorityOrder.MID_TIER;
@@ -425,6 +425,21 @@ namespace Moirai.Atropos.Localization
 
         /// <summary>异步加载期间是否仍在途（诊断用，不触发任何加载）。</summary>
         internal bool IsLoading => _isAsyncLoading;
+
+        /// <summary>
+        /// 异步关闭（方案 W4.5）：预算内等待在途本地化加载任务收尾，再放行同步兑底。
+        /// </summary>
+        /// <remarks>
+        /// 在途任务经 <c>Preserve</c> 共享（可重复等待）；已加载或未在途时立即完成。 <br />
+        /// 不在此置位任何关停门：加载结果的换入/重注入路径自带幂等判据，同步 <c>OnShutdown</c> 行为不变。
+        /// </remarks>
+        public async UniTask OnShutdownAsync()
+        {
+            if (_isAsyncLoading)
+            {
+                await _pendingLoadAsync;
+            }
+        }
 
         /// <summary>
         /// 异步加载核心：取批、换入、语言解析与首启切换。

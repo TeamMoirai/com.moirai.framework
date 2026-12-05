@@ -35,25 +35,24 @@ namespace Moirai.Atropos.Save
         {
             ValidateBlockData(data);
             ValidateBlockKey(key);
-            SavePaths paths = ResolveSavePaths(fileName, folderName);
-            GateScope scope = GateScope.EnterFile(paths);
-            return SaveBlockWithGateAsync(paths, key, data, backend, dataVersion, scope, cancellationToken);
+            return RunTrackedAsync("SaveBlock", cancellationToken,
+                linked => SaveBlockWithGateAsync(ResolveSavePaths(fileName, folderName), key, data, backend, dataVersion, linked));
         }
 
         /// <summary>
         /// 持串行门执行块写入（先排队后进线程池；取消发生在排队期时不持门）。
         /// </summary>
-        private async UniTask SaveBlockWithGateAsync<T>(SavePaths paths, string key, T data, ushort backend, int dataVersion, GateScope scope, CancellationToken cancellationToken)
+        private async UniTask SaveBlockWithGateAsync<T>(SavePaths paths, string key, T data, ushort backend, int dataVersion, CancellationToken linkedToken)
         {
+            GateScope gate = GateScope.EnterFile(paths);
             try
             {
-                await scope.WaitAsync(cancellationToken);
-                // configureAwait: false —— Leave 在线程池续延执行，避免主线程被同步 gate.Wait() 阻死时无法归还信号量
-                await UniTask.RunOnThreadPool(() => SaveBlockCore(paths, key, data, backend, dataVersion, cancellationToken), configureAwait: false, cancellationToken: cancellationToken);
+                await gate.WaitAsync(linkedToken);
+                await RunWriteOnThreadPool(() => SaveBlockCore(paths, key, data, backend, dataVersion, linkedToken), linkedToken);
             }
             finally
             {
-                scope.Leave();
+                gate.Leave();
             }
         }
 
@@ -72,24 +71,24 @@ namespace Moirai.Atropos.Save
         public UniTask<T> LoadBlockAsync<T>(string fileName, string key, string folderName = DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
             ValidateBlockKey(key);
-            SavePaths paths = ResolveSavePaths(fileName, folderName);
-            GateScope scope = GateScope.EnterFile(paths);
-            return LoadBlockWithGateAsync<T>(paths, key, scope, cancellationToken);
+            return RunTrackedAsync("LoadBlock", cancellationToken,
+                linked => LoadBlockWithGateAsync<T>(ResolveSavePaths(fileName, folderName), key, linked));
         }
 
         /// <summary>
         /// 持串行门执行块读取（与写路径互斥：不读到读-改-写进行中的旧档）。
         /// </summary>
-        private async UniTask<T> LoadBlockWithGateAsync<T>(SavePaths paths, string key, GateScope scope, CancellationToken cancellationToken)
+        private async UniTask<T> LoadBlockWithGateAsync<T>(SavePaths paths, string key, CancellationToken linkedToken)
         {
+            GateScope gate = GateScope.EnterFile(paths);
             try
             {
-                await scope.WaitAsync(cancellationToken);
-                return await UniTask.RunOnThreadPool(() => LoadBlockCore<T>(paths, key), configureAwait: false, cancellationToken: cancellationToken);
+                await gate.WaitAsync(linkedToken);
+                return await UniTask.RunOnThreadPool(() => LoadBlockCore<T>(paths, key), configureAwait: false, linkedToken);
             }
             finally
             {
-                scope.Leave();
+                gate.Leave();
             }
         }
 
@@ -105,28 +104,28 @@ namespace Moirai.Atropos.Save
         public UniTask<SaveResult<T>> TryLoadBlockAsync<T>(string fileName, string key, string folderName = DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
             ValidateBlockKey(key);
-            SavePaths paths = ResolveSavePaths(fileName, folderName);
-            GateScope scope = GateScope.EnterFile(paths);
-            return TryLoadBlockWithGateAsync<T>(paths, key, scope, cancellationToken);
+            return RunTrackedAsync("TryLoadBlock", cancellationToken,
+                linked => TryLoadBlockWithGateAsync<T>(ResolveSavePaths(fileName, folderName), key, linked));
         }
 
         /// <summary>
         /// 持串行门执行块读取（错误判别版）。
         /// </summary>
-        private async UniTask<SaveResult<T>> TryLoadBlockWithGateAsync<T>(SavePaths paths, string key, GateScope scope, CancellationToken cancellationToken)
+        private async UniTask<SaveResult<T>> TryLoadBlockWithGateAsync<T>(SavePaths paths, string key, CancellationToken linkedToken)
         {
+            GateScope gate = GateScope.EnterFile(paths);
             try
             {
-                await scope.WaitAsync(cancellationToken);
+                await gate.WaitAsync(linkedToken);
                 return await UniTask.RunOnThreadPool(() =>
                 {
                     SaveError error = TryLoadBlockCore<T>(paths, key, out T data);
                     return error == SaveError.None ? SaveResult<T>.Success(data) : SaveResult<T>.Failure(error);
-                }, configureAwait: false, cancellationToken: cancellationToken);
+                }, configureAwait: false, linkedToken);
             }
             finally
             {
-                scope.Leave();
+                gate.Leave();
             }
         }
 
@@ -225,6 +224,8 @@ namespace Moirai.Atropos.Save
         internal void SaveBlockCore<T>(SavePaths paths, string key, T data, ushort backend, int dataVersion, CancellationToken cancellationToken)
         {
             cancellationToken.ThrowIfCancellationRequested();
+
+            SaveSerializerRegistry.EnsureNotDeprecated(backend, "SaveBlockCore");
 
             byte[] blockBytes;
             try

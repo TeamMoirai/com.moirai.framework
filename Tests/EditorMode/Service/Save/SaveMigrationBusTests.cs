@@ -82,6 +82,7 @@ namespace Service.Save
             public abstract int FromVersion { get; }
             public abstract int ToVersion { get; }
             public virtual int Priority => 0;
+            public virtual string MigratorId => null;
             public abstract UniTask Migrate(SaveMigrationContext context);
         }
 
@@ -100,6 +101,18 @@ namespace Service.Save
                 context.RenameField("profile", "Gold", "Coins");
                 return UniTask.CompletedTask;
             }
+        }
+
+        /// <summary>
+        /// 显式声明稳定 ID 的探针（W6.4 历史格式断言用；不改数据）。
+        /// </summary>
+        internal sealed class NamedIdMigrator : ProbeMigratorBase
+        {
+            public override int FromVersion => 1;
+            public override int ToVersion => 2;
+            public override string MigratorId => "profile_explicit_1_2";
+
+            public override UniTask Migrate(SaveMigrationContext context) => UniTask.CompletedTask;
         }
 
         /// <summary>
@@ -477,6 +490,42 @@ namespace Service.Save
             Assert.AreEqual(2, metadata.MigrationHistory.Count, "两步迁移各记一条审计");
             Assert.IsTrue(metadata.MigrationHistory[0].StartsWith("1->2|", StringComparison.Ordinal));
             Assert.IsTrue(metadata.MigrationHistory[1].StartsWith("2->3|", StringComparison.Ordinal));
+        }
+
+        [Test]
+        public void Chain_HistoryRecordsExplicitStableMigratorId()
+        {
+            WriteSlotAtVersion("slot", new ProfileData { Gold = 42, Title = "knight" }, 1);
+            SaveMigrationManager.Register(new NamedIdMigrator());
+            SaveMigrationManager.CurrentVersion = 2;
+
+            Assert.AreEqual(SaveError.None, _handler.TryLoadBlockCore<ProfileData>(Paths("slot"), "profile", out _));
+
+            SaveMetadata metadata = ReadMeta("slot");
+            Assert.IsNotEmpty(metadata.MigrationHistory, "迁移历史应已写入");
+            string record = metadata.MigrationHistory[0];
+            Assert.IsTrue(record.StartsWith("1->2|profile_explicit_1_2|", StringComparison.Ordinal),
+                "显式声明稳定 ID 的迁移器应按新格式落史（W6.4：不写类型全名）");
+            Assert.IsTrue(record.EndsWith("|ok", StringComparison.Ordinal), "结果段应为 ok");
+            Assert.IsTrue(SaveMigrationHistory.TryParseEntry(record, out SaveMigrationHistoryEntry entry), "落史条目应可经统一解析器读回");
+            Assert.AreEqual("profile_explicit_1_2", entry.MigratorId);
+        }
+
+        [Test]
+        public void Chain_HistoryFallbackId_UsesEdgeAndPriority()
+        {
+            WriteSlotAtVersion("slot", new ProfileData { Gold = 42, Title = "knight" }, 1);
+            SaveMigrationManager.Register(new RenameGoldMigrator());
+            SaveMigrationManager.CurrentVersion = 2;
+
+            Assert.AreEqual(SaveError.None, _handler.TryLoadBlockCore<ProfileDataV2>(Paths("slot"), "profile", out _));
+
+            SaveMetadata metadata = ReadMeta("slot");
+            Assert.IsNotEmpty(metadata.MigrationHistory, "迁移历史应已写入");
+            string record = metadata.MigrationHistory[0];
+            Assert.IsTrue(record.StartsWith("1->2|1>2#0|", StringComparison.Ordinal),
+                "未声明 MigratorId 的迁移器兜底 ID 应为「起始>目标#优先级」（W6.4：不写类型全名）");
+            Assert.IsTrue(SaveMigrationHistory.TryParseEntry(record, out _), "兜底条目同样可经统一解析器读回");
         }
 
         [Test]

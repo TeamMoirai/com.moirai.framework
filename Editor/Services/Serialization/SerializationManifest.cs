@@ -6,23 +6,56 @@ using UnityEngine;
 
 namespace Moirai.Atropos.Editor
 {
+    /// <summary>Save 域清单条目：声明式注册的序列化后端（W6.1）。BackendId 为运行期实例读数，-1 = 实例化失败未解析（对账只对类型名）。</summary>
+    [System.Serializable]
+    public sealed class SaveBackendEntry
+    {
+        public string TypeName;
+        public int BackendId;
+    }
+
+    /// <summary>Save 域清单条目：[SaveData] 块声明（W6.1）。</summary>
+    [System.Serializable]
+    public sealed class SaveDataTypeEntry
+    {
+        public string Key;
+        public int Version;
+        public string TypeName;
+    }
+
+    /// <summary>Save 域清单条目：迁移器（W6.1；W6.4 稳定 ID 的对账源）。MigratorId 空 = 实例化失败或未声明（对账按空 ID 过滤）。</summary>
+    [System.Serializable]
+    public sealed class MigratorEntry
+    {
+        public string TypeName;
+        public string MigratorId;
+        public int FromVersion;
+        public int ToVersion;
+    }
+
     /// <summary>
-    /// 序列化基线清单 DTO：版本 + 采集时间 + 类型全名集合（零外部依赖，JsonUtility 可序列化）。
+    /// 序列化基线清单 DTO：版本 + 采集时间 + 类型全名集合 + Save 域三段（零外部依赖，JsonUtility 可序列化）。
     /// </summary>
     [System.Serializable]
     public sealed class SerializationManifest
     {
-        /// <summary>当前清单格式版本（格式变更时递增）。</summary>
-        public const int CURRENT_VERSION = 2;
+        /// <summary>当前清单格式版本（格式变更时递增）。v3 起含 Save 域三段（W6.1：后端 / [SaveData] / 迁移器稳定 ID）。</summary>
+        public const int CURRENT_VERSION = 3;
 
         [SerializeField] private int m_Version;
         [SerializeField] private string m_GeneratedAt;
         [SerializeField] private string[] m_Types;
+        [SerializeField] private SaveBackendEntry[] m_SaveBackends;
+        [SerializeField] private SaveDataTypeEntry[] m_SaveDataTypes;
+        [SerializeField] private MigratorEntry[] m_Migrators;
 
         /// <summary>供 JsonUtility 反序列化用的无参构造。</summary>
         public SerializationManifest()
         {
             m_Types = new string[0];
+            m_SaveBackends = new SaveBackendEntry[0];
+            m_SaveDataTypes = new SaveDataTypeEntry[0];
+            m_Migrators = new MigratorEntry[0];
         }
 
         /// <summary>构造清单。</summary>
@@ -31,6 +64,21 @@ namespace Moirai.Atropos.Editor
             m_Version = version;
             m_GeneratedAt = generatedAt;
             m_Types = types == null ? new string[0] : new List<string>(types).ToArray();
+            m_SaveBackends = new SaveBackendEntry[0];
+            m_SaveDataTypes = new SaveDataTypeEntry[0];
+            m_Migrators = new MigratorEntry[0];
+        }
+
+        /// <summary>构造清单（W6.1 全参：含 Save 域三段）。</summary>
+        public SerializationManifest(int version, string generatedAt, IEnumerable<string> types,
+            IEnumerable<SaveBackendEntry> saveBackends, IEnumerable<SaveDataTypeEntry> saveDataTypes, IEnumerable<MigratorEntry> migrators)
+        {
+            m_Version = version;
+            m_GeneratedAt = generatedAt;
+            m_Types = types == null ? new string[0] : new List<string>(types).ToArray();
+            m_SaveBackends = saveBackends == null ? new SaveBackendEntry[0] : new List<SaveBackendEntry>(saveBackends).ToArray();
+            m_SaveDataTypes = saveDataTypes == null ? new SaveDataTypeEntry[0] : new List<SaveDataTypeEntry>(saveDataTypes).ToArray();
+            m_Migrators = migrators == null ? new MigratorEntry[0] : new List<MigratorEntry>(migrators).ToArray();
         }
 
         /// <summary>清单格式版本。</summary>
@@ -41,6 +89,15 @@ namespace Moirai.Atropos.Editor
 
         /// <summary>类型全名集合。</summary>
         public IReadOnlyList<string> Types => m_Types;
+
+        /// <summary>Save 后端条目（W6.1）。</summary>
+        public IReadOnlyList<SaveBackendEntry> SaveBackends => m_SaveBackends;
+
+        /// <summary>[SaveData] 类型条目（W6.1）。</summary>
+        public IReadOnlyList<SaveDataTypeEntry> SaveDataTypes => m_SaveDataTypes;
+
+        /// <summary>迁移器条目（W6.1）。</summary>
+        public IReadOnlyList<MigratorEntry> Migrators => m_Migrators;
     }
 
     /// <summary>
@@ -54,9 +111,13 @@ namespace Moirai.Atropos.Editor
         public const string BASELINE_PATH = "Packages/com.moirai.framework/Editor/Serialization/serialization-manifest.baseline.json";
 
         /// <summary>
-        /// 由类型名集合生成规范清单（去重、排序）。
+        /// 由类型名集合生成规范清单（去重、排序；Save 域三段按类型名排序，W6.1）。
         /// </summary>
-        public static SerializationManifest BuildManifest(IEnumerable<string> types, string generatedAt)
+        public static SerializationManifest BuildManifest(
+            IEnumerable<string> types, string generatedAt,
+            IReadOnlyList<SaveBackendEntry> saveBackends = null,
+            IReadOnlyList<SaveDataTypeEntry> saveDataTypes = null,
+            IReadOnlyList<MigratorEntry> migrators = null)
         {
             if (types == null)
             {
@@ -65,7 +126,18 @@ namespace Moirai.Atropos.Editor
 
             var unique = new System.Collections.Generic.SortedSet<string>(
                 types, System.StringComparer.Ordinal);
-            return new SerializationManifest(SerializationManifest.CURRENT_VERSION, generatedAt, unique);
+            return new SerializationManifest(SerializationManifest.CURRENT_VERSION, generatedAt, unique,
+                CopySorted(saveBackends, (a, b) => System.StringComparer.Ordinal.Compare(a.TypeName, b.TypeName)),
+                CopySorted(saveDataTypes, (a, b) => System.StringComparer.Ordinal.Compare(a.TypeName, b.TypeName)),
+                CopySorted(migrators, (a, b) => System.StringComparer.Ordinal.Compare(a.TypeName, b.TypeName)));
+        }
+
+        /// <summary>拷贝并排序（null 视为空集合）。</summary>
+        private static List<T> CopySorted<T>(IEnumerable<T> source, System.Comparison<T> comparison)
+        {
+            var list = source == null ? new List<T>() : new List<T>(source);
+            list.Sort(comparison);
+            return list;
         }
 
         /// <summary>
@@ -111,6 +183,106 @@ namespace Moirai.Atropos.Editor
             }
 
             return manifest;
+        }
+
+        /// <summary>
+        /// 采集声明式注册的存档序列化后端（W6.1 清单扩展：[RegisterSerializer] 声明面）。
+        /// </summary>
+        /// <remarks>BackendId 由实例读出（序列化器契约无状态、须无参构造）；实例化失败记 -1，对账只对类型名。</remarks>
+        public static IReadOnlyList<SaveBackendEntry> CollectSaveBackends()
+        {
+            var result = new List<SaveBackendEntry>();
+            foreach (System.Type type in UnityEditor.TypeCache.GetTypesWithAttribute<Moirai.Atropos.Save.RegisterSerializerAttribute>())
+            {
+                if (type.IsAbstract || type.IsInterface || string.IsNullOrEmpty(type.FullName) || IsTestAssembly(type))
+                {
+                    continue;
+                }
+
+                int backendId = -1;
+                try
+                {
+                    if (System.Activator.CreateInstance(type) is Moirai.Atropos.Save.ISaveSerializer instance)
+                    {
+                        backendId = instance.BackendId;
+                    }
+                }
+                catch (System.Exception)
+                {
+                    // 实例化失败只记类型名（对账不依赖 ID 读数）
+                }
+
+                result.Add(new SaveBackendEntry { TypeName = type.FullName, BackendId = backendId });
+            }
+
+            result.Sort((a, b) => System.StringComparer.Ordinal.Compare(a.TypeName, b.TypeName));
+            return result;
+        }
+
+        /// <summary>
+        /// 采集 [SaveData] 存档块声明类型（W6.1 清单扩展）。
+        /// </summary>
+        public static IReadOnlyList<SaveDataTypeEntry> CollectSaveDataTypes()
+        {
+            var result = new List<SaveDataTypeEntry>();
+            foreach (System.Type type in UnityEditor.TypeCache.GetTypesWithAttribute<Moirai.Atropos.Save.SaveDataAttribute>())
+            {
+                if (type.IsAbstract || type.IsInterface || string.IsNullOrEmpty(type.FullName) || IsTestAssembly(type))
+                {
+                    continue;
+                }
+
+                var attribute = (Moirai.Atropos.Save.SaveDataAttribute)System.Attribute.GetCustomAttribute(
+                    type, typeof(Moirai.Atropos.Save.SaveDataAttribute));
+                if (attribute == null)
+                {
+                    continue;
+                }
+
+                result.Add(new SaveDataTypeEntry { Key = attribute.Key, Version = attribute.Version, TypeName = type.FullName });
+            }
+
+            result.Sort((a, b) => System.StringComparer.Ordinal.Compare(a.TypeName, b.TypeName));
+            return result;
+        }
+
+        /// <summary>
+        /// 采集存档迁移器实现（W6.1 清单扩展；W6.4 稳定 ID 的对账源）。
+        /// </summary>
+        /// <remarks>MigratorId 由实例读出（迁移器契约须无参构造）；实例化失败或未声明为空，对账按空 ID 过滤。</remarks>
+        public static IReadOnlyList<MigratorEntry> CollectSaveMigrators()
+        {
+            var result = new List<MigratorEntry>();
+            foreach (System.Type type in UnityEditor.TypeCache.GetTypesDerivedFrom<Moirai.Atropos.Save.ISaveMigrator>())
+            {
+                if (type.IsAbstract || type.IsInterface || type.ContainsGenericParameters ||
+                    string.IsNullOrEmpty(type.FullName) || IsTestAssembly(type))
+                {
+                    continue;
+                }
+
+                string migratorId = null;
+                int fromVersion = 0;
+                int toVersion = 0;
+                try
+                {
+                    if (System.Activator.CreateInstance(type) is Moirai.Atropos.Save.ISaveMigrator instance)
+                    {
+                        migratorId = instance.MigratorId;
+                        fromVersion = instance.FromVersion;
+                        toVersion = instance.ToVersion;
+                    }
+                }
+                catch (System.Exception)
+                {
+                    // 实例化失败只记类型名
+                }
+
+                result.Add(new MigratorEntry { TypeName = type.FullName, MigratorId = migratorId, FromVersion = fromVersion, ToVersion = toVersion });
+            }
+
+            result.Sort((a, b) => System.StringComparer.Ordinal.Compare(a.TypeName, b.TypeName));
+            return result;
         }
 
         /// <summary>

@@ -24,10 +24,13 @@ namespace Moirai.Atropos.Save
         public UniTask<SaveFileInfo[]> GetSaveFilesAsync(string folderName = DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
             ValidateFolderName(folderName);
-            string directoryPath = BuildFolderPath(folderName);
-            string extension = SaveServiceSettings.SaveFileExtension;
-            SaveStorageBackend storage = StorageBackend;
-            return UniTask.RunOnThreadPool(() => storage.EnumerateFiles(directoryPath, extension), configureAwait: false, cancellationToken: cancellationToken);
+            return RunTrackedAsync("GetSaveFiles", cancellationToken, linked =>
+            {
+                string directoryPath = BuildFolderPath(folderName);
+                string extension = SaveServiceSettings.SaveFileExtension;
+                SaveStorageBackend storage = StorageBackend;
+                return UniTask.RunOnThreadPool(() => storage.EnumerateFiles(directoryPath, extension), configureAwait: false, cancellationToken: linked);
+            });
         }
 
         /// <summary>

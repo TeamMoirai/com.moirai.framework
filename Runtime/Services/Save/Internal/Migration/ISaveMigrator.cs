@@ -29,5 +29,12 @@ namespace Moirai.Atropos.Save
         /// <param name="context">迁移上下文（纯数据操作面：块改名/变换/删除与字段改名/改型）。</param>
         /// <returns>迁移完成的异步任务（实现须同步完成，不得返回未完成任务）。</returns>
         UniTask Migrate(SaveMigrationContext context);
+
+        /// <summary>迁移器稳定 ID（W6.4：迁移历史以此对账，不存类型全名——混淆/热更后类型名会漂移）。</summary>
+        /// <remarks>
+        /// 显式声明（如 <c>"profile_1_2"</c>）并随版本评审固定；未声明时写史以 <c>{FromVersion}&gt;{ToVersion}#{Priority}</c> 兜底， <br />
+        /// 同边同优先级的多个迁移器兜底 ID 会重合，建议显式声明。
+        /// </remarks>
+        string MigratorId => null;
     }
 }

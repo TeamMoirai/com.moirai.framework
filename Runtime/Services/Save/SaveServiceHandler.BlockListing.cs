@@ -27,20 +27,20 @@ namespace Moirai.Atropos.Save
         public UniTask DeleteBlockAsync(string fileName, string key, string folderName = DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
             ValidateBlockKey(key);
-            SavePaths paths = ResolveSavePaths(fileName, folderName);
-            GateScope scope = GateScope.EnterFile(paths);
-            return DeleteBlockWithGateAsync(paths, key, scope, cancellationToken);
+            return RunTrackedAsync("DeleteBlock", cancellationToken,
+                linked => DeleteBlockWithGateAsync(ResolveSavePaths(fileName, folderName), key, linked));
         }
 
         /// <summary>
         /// 持串行门执行块删除。
         /// </summary>
-        private async UniTask DeleteBlockWithGateAsync(SavePaths paths, string key, GateScope scope, CancellationToken cancellationToken)
+        private async UniTask DeleteBlockWithGateAsync(SavePaths paths, string key, CancellationToken linkedToken)
         {
+            GateScope scope = GateScope.EnterFile(paths);
             try
             {
-                await scope.WaitAsync(cancellationToken);
-                await UniTask.RunOnThreadPool(() => DeleteBlockCore(paths, key, cancellationToken), configureAwait: false, cancellationToken: cancellationToken);
+                await scope.WaitAsync(linkedToken);
+                await RunWriteOnThreadPool(() => DeleteBlockCore(paths, key, linkedToken), linkedToken);
             }
             finally
             {

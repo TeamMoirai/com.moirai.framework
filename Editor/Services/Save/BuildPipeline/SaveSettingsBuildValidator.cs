@@ -71,6 +71,22 @@ namespace Moirai.Atropos.Save
                              "存档块会写得出读不回；详见 SaveServiceSettings → Default Backend。");
             }
 
+#if HYBRIDCLR_INSTALLED
+            // D2（方案 W6.3）：settings 引用后端必须位于 AOT 程序集（热更程序集内的实现在 AOT 侧读档前不存在）
+            System.Type serializerType = settings.m_DefaultSerializer != null
+                ? settings.m_DefaultSerializer.GetType()
+                : null;
+            if (serializerType != null)
+            {
+                System.Collections.Generic.IReadOnlyList<string> violations = SaveBackendAotGate.FindHotUpdateViolations(
+                    new[] { serializerType }, HybridCLR.Editor.SettingsUtil.HotUpdateAssemblyNamesIncludePreserved);
+                foreach (string violation in violations)
+                {
+                    problems.Add(violation);
+                }
+            }
+#endif
+
             return problems;
         }
 

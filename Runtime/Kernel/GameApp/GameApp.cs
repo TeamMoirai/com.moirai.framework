@@ -1,5 +1,6 @@
 using System;
 using System.Collections;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 
@@ -117,13 +118,45 @@ namespace Moirai.Atropos
 
             LogUtility.Info("GameApp Shutdown");
             IsShutdown = true;
+            ShutdownCore(quitting);
+        }
 
-            // 放在最前：下面的清理与关闭后的续跑帧（重启场景 / 退出期异步落盘）都不该跑在冻结的时钟上
-            if (s_PauseDepth > 0)
-            {
-                s_PauseDepth = 0;
-                Time.timeScale = s_GameSpeed;
-            }
+        /// <summary>
+        /// 异步关闭游戏框架（优雅退出入口，方案 W4.4）：先在关闭预算内排空各服务的在途操作（<see cref="GameServices.ShutdownAsync"/>），再执行同步收尾。
+        /// </summary>
+        /// <remarks>
+        /// 能 await 的退出流程（宿主“退出游戏”入口）应调用本方法或 <see cref="QuitAsync"/>； <br />
+        /// <c>Application.quitting</c> 与编辑器退出 Play 无法等待，仍走同步 <see cref="Shutdown"/> 兜底——强退可能丢失最后一次写入。 <br />
+        /// 关闭期间框架 Tick 停止：<c>OnShutdownAsync</c> 不得依赖框架 Tick 推进（UniTask 自身的 PlayerLoop 仍运行）。
+        /// </remarks>
+        public static async UniTask ShutdownAsync()
+        {
+            if (IsShutdown) return;
+
+            LogUtility.Info("GameApp ShutdownAsync");
+            IsShutdown = true;
+            ResetPauseDepth();
+
+            await GameServices.ShutdownAsync();
+            ShutdownCore(quitting: false);
+        }
+
+        /// <summary>
+        /// 优雅退出应用：异步关闭框架（预算内排空在途 IO）后退出。宿主的退出入口应使用本方法而非直接 <c>Application.Quit</c>。
+        /// </summary>
+        public static async UniTask QuitAsync()
+        {
+            await ShutdownAsync();
+            UnityUtility.Quit();
+        }
+
+        /// <summary>
+        /// 同步收尾（同步 / 异步关闭共用）：暂停归零、摘掉引擎事件、卸载帧驱动、同步关闭服务世界（异步路径下为空操作）。
+        /// </summary>
+        /// <param name="quitting">是否处于应用退出流程；退出期跳过 <see cref="GameAppHost.Release"/> 的主动销毁。</param>
+        private static void ShutdownCore(bool quitting)
+        {
+            ResetPauseDepth();
 
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.playModeStateChanged -= HandlePlayModeStateChanged;
@@ -145,6 +178,18 @@ namespace Moirai.Atropos
 
             // 释放缓存的从进程的非托管内存中分配的内存。
             MarshalUtility.FreeCachedHGlobal();
+        }
+
+        /// <summary>
+        /// 退出未配对的暂停并回放游戏速度：关闭后的清理与续跑帧（重启场景 / 退出期异步落盘）都不该跑在冻结的时钟上。
+        /// </summary>
+        private static void ResetPauseDepth()
+        {
+            if (s_PauseDepth > 0)
+            {
+                s_PauseDepth = 0;
+                Time.timeScale = s_GameSpeed;
+            }
         }
 
         #endregion

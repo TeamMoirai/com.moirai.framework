@@ -158,6 +158,40 @@ namespace Foundation.Utility
 
         #endregion
 
+        #region 冲刷 [Flush]
+
+        [Test]
+        public void FlushPending_WithBacklog_DrainsImmediately()
+        {
+            int executed = 0;
+            for (int i = 0; i < 8; i++)
+            {
+                MainThreadDispatcher.Post(() => Interlocked.Increment(ref executed));
+            }
+
+            MainThreadDispatcher.FlushPending();
+
+            Assert.AreEqual(8, executed, "冲刷须排空整队列");
+            Assert.AreEqual(0, MainThreadDispatcher.PendingCount);
+        }
+
+        [Test]
+        public void FlushPending_PoisonTask_DoesNotTruncateDrain()
+        {
+            // 毒任务的 Fatal 经 Debug.LogException（LogType.Exception）
+            UtfLogExpect.Exception();
+            int afterCount = 0;
+            MainThreadDispatcher.Post(() => throw new InvalidOperationException("boom"));
+            MainThreadDispatcher.Post(() => afterCount++);
+
+            Assert.DoesNotThrow(() => MainThreadDispatcher.FlushPending());
+
+            Assert.AreEqual(1, afterCount, "毒回调不得截断冲刷");
+            Assert.AreEqual(0, MainThreadDispatcher.PendingCount);
+        }
+
+        #endregion
+
         #region 异常分级 [Exception Policy]
 
         [Test]

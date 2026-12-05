@@ -20,7 +20,8 @@ namespace Moirai.Atropos
     /// 可等待 API（<c>PostAsync/SendAsync</c>）基于池化 <see cref="AutoResetUniTaskCompletionSource{T}"/>：稳态每次 2 次堆分配、主线程快速路径零分配； <br />
     /// 停机（<see cref="BeginShutdown"/>）统一取消挂起任务，等待方收到携带调用方令牌的 <see cref="OperationCanceledException"/>，不会永久挂起。
     /// <c>CancellationToken</c> 取消的是「等待」：任务未执行则跳过、执行中则运行完毕并放弃结果，任务自身抛 OCE 亦按取消处理；泵每帧受 <see cref="MAX_TIME_BUDGET_MS"/> 预算约束。
-    /// 停机在主线程走优雅排水：已入队任务内联执行完毕（副作用照常完成，如存档落盘回执），等待方仍按取消终结，见 <see cref="BeginShutdown"/>。
+    /// 停机在主线程走优雅排水：已入队任务内联执行完毕（副作用照常完成，如存档落盘回执），等待方仍按取消终结，见 <see cref="BeginShutdown"/>。 <br />
+    /// 服务异步关闭排空后由容器调用 <see cref="FlushPending"/> 立即排空，在途操作入队的回调先于服务的同步收尾派发。
     /// 队列无上限、入队永不阻塞或拒绝（停机除外），积压超 <see cref="BACKLOG_WARN_THRESHOLD"/> 仅告警，调用方须自行限流；实例在 <c>BeforeSceneLoad</c> 于主线程物化， <br />
     /// 勿在此之前启动访问本类的后台线程。编辑器暂停（<c>isPaused</c>）期间实例 <c>Update</c> 停摆、泵不运行——后台任务与等待方冻结至解除暂停。
     /// </remarks>
@@ -41,6 +42,9 @@ namespace Moirai.Atropos
         /// <summary>积压采样掩码：每 256 次入队采样一次队列深度（ConcurrentQueue.Count 非零成本，避免高频路径每次读取）。
         /// 计数器 int 溢出不影响采样节奏：补码自增保持低 8 位连续跨越符号边界；非原子自增的并发丢失仅让采样点偶发后移，诊断用途可接受。</summary>
         private const int BACKLOG_SAMPLE_MASK = 0xFF;
+
+        /// <summary>单次冲刷的最大轮数（防自旋护栏）：队列被并发生产者持续填充时到此为止并告警。</summary>
+        private const int MAX_FLUSH_ROUNDS = 1024;
 
         /// <summary>任务异常分级策略：开发期（编辑器 / Development Build）Fatal 后上抛中止本次泵（fail-fast），发布期隔离续跑。</summary>
         /// <remarks><c>const</c> 门控，发布构建裁掉死分支，零运行时成本。与 <see cref="PlayerLoopDriver"/> 的订户异常策略同构。</remarks>
@@ -326,6 +330,41 @@ namespace Moirai.Atropos
             finally
             {
                 s_PumpMarker.End();
+            }
+        }
+
+        /// <summary>
+        /// 立即排空积压队列（主线程调用）：容器在服务的异步关闭阶段之后、同步收尾之前调用，
+        /// 保证在途操作入队的主线程回调先于关闭完成派发。
+        /// </summary>
+        /// <remarks>
+        /// 逐轮复用 <see cref="Pump"/>（单轮受帧预算约束）直至队列为空。排水异常就地收敛——Fatal 已由 <see cref="Execute"/> 记录， <br />
+        /// 单个毒回调不得截断关闭收尾，与 <see cref="BeginShutdown"/> 的排水口径一致。 <br />
+        /// 非主线程无法安全排水、停机后排水已归 <see cref="BeginShutdown"/>——两种情形直接返回，余量留给帧泵。
+        /// </remarks>
+        internal static void FlushPending()
+        {
+            if (!IsMainThread || Volatile.Read(ref s_RejectNewWork))
+            {
+                return;
+            }
+
+            for (int round = 0; round < MAX_FLUSH_ROUNDS && !s_PendingQueue.IsEmpty; round++)
+            {
+                try
+                {
+                    Pump();
+                }
+                catch (Exception)
+                {
+                    // 开发档的 rethrow 在此收敛：Fatal 已由 Execute 记录，排水必须继续
+                }
+            }
+
+            if (!s_PendingQueue.IsEmpty)
+            {
+                LogUtility.Warning("MainThreadDispatcher flush stopped after {0} rounds; {1} action(s) still pending.",
+                    MAX_FLUSH_ROUNDS, s_PendingQueue.Count);
             }
         }
 

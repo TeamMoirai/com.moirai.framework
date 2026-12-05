@@ -6,7 +6,7 @@
 
 ## [Unreleased]
 
-架构评审落地：发布保障与故障可观测性一批。
+架构评审落地：发布保障与故障可观测性一批；服务层重构 M1：异步关闭带预算、存档兼容门与迁移稳定 ID。
 
 ### Changed
 
@@ -25,8 +25,19 @@
   - 序列化后端注册改为登记工厂：`[RegisterSerializer]` 由源生成器在模块初始化器登记构造工厂，首次用到才构造；撞号与重复登记不再从模块初始化器抛出，改为记 Fatal 并保留先到的一份。
   - `SaveSerializerRegistry.Register(ushort, Type)` 标记过时：改用 `Register(backendId, factory)`，`[RegisterSerializer]` 登记的工厂不再反射构造后端实例。
   - 出包前新增 `[SaveData]` 块后端自检：声明的后端未注册、或二进制后端（MessagePack / MemoryPack / Protobuf）缺类型标注时告警，发布构建阻断（严格开关同 `MOIRAI_SAVE_SETTINGS_STRICT`）。
+  - ⚠ 存档关闭语义定版：`SaveServiceHandler` 实现 `IAsyncShutdownService`，全部异步入口（块读写 / 删块 / 删档 / 迁移 / 枚举 / 组件块 / 截图）登记在途并链接服务令牌，关闭请求后调用同步抛 `GameException`（此前关闭后仍可调用）；未过提交点的在途写入被取消且原档不变，已过提交点的照常落盘并回报成功，均不留临时文件；处理器复活后恢复可用。
+  - 迁移历史改记迁移器稳定 ID（`ISaveMigrator.MigratorId`，未声明回落 `{From}>{To}#{Priority}`），不再存类型全名：新格式 `{起始}->{目标}|{ID}|{UTC ticks}|ok`，旧格式记录原样保留、按不透明串读取。
+  - ⚠ 字段级迁移操作（`RenameField` / `RetypeField`）命中二进制后端块时由告警跳过改为判迁移失败并中止整条链；整块迁移走 `TransformBlock<T>`。
+  - 新增后端废弃通道 `SaveSerializerRegistry.MarkDeprecated`：历史块仍可读、新写入 fail-fast，内置线格式与组件捕获格式不可废弃，`Unregister` 连废弃标记清除；`ISaveSerializer.CanRead(backendId)` 声明跨后端读取能力（接缝，读取管线暂未消费）。
+  - 序列化清单升 v3：`serialization-manifest.baseline.json` 另收录存档后端、`[SaveData]` 块与迁移器稳定 ID；出包前对账新增「迁移器 ID 消失」阻断与「`[SaveData]` 块键删除」告警，重建基线走菜单 `Moirai/Serialization/Regenerate Serialization Baseline`。
+  - 热更 DLL 构建前跑 `SerializationCompatibilityGate`：同一套清单对账，加 `SaveBackendAotGate` 阻断位于热更程序集内的存档序列化器实现。
 - `#### Foundation`
   - `AssemblyUtility` 程序集清单改为实时枚举（热更后加载的程序集可见），类型查找带界缓存并新增 `InvalidateTypeCache()`；类型扫描入口与 `ReflectionUtility.ResolveImplType` 标记过时，只供编辑器与诊断使用。
+- `#### Kernel`
+  - ⚠ 异步关闭带预算：`GameAppSettings` 新增单作用域总预算（默认 5 秒）与单服务预算（默认 2 秒），`ShutdownAsync` / `DisposeAsync` 超时记 Fatal 后放行同步兜底，服务不得自行约定预算。
+  - 服务异步关闭阶段结束后容器冲刷 `MainThreadDispatcher` 积压（新增 `FlushPending`）：在途操作入队的主线程回调先于同步 `OnShutdown` 派发，不再出现关闭后回调。
+  - 新增 `GameApp.ShutdownAsync()` / `GameApp.QuitAsync()` 优雅退出入口；`Application.quitting` 无法等待，仍走同步兜底。
+  - 守卫：持有 `CancellationTokenSource` / 缓存后台任务 / Timer 字段的服务必须实现 `IAsyncShutdownService`，`Runtime/` 源码禁止 `async void`；`UIService` 与本地化处理器接入异步关闭。
 
 ### Fixed
 

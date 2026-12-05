@@ -62,6 +62,32 @@ namespace Moirai.Atropos.Editor
         }
 
         /// <summary>
+        /// 找出基线中已消失的迁移器稳定 ID（W6.1：旧档迁移历史无法对账，阻断级）。
+        /// </summary>
+        /// <param name="baselineIds">基线记录的稳定 ID 集合。</param>
+        /// <param name="currentIds">当前声明的稳定 ID 集合。</param>
+        /// <returns>基线有而当前无的 ID（有序）。</returns>
+        public static IReadOnlyList<string> FindMissingMigratorIds(
+            IEnumerable<string> baselineIds,
+            IEnumerable<string> currentIds)
+        {
+            return FindUnprotectedRemovals(baselineIds, currentIds, _ => false);
+        }
+
+        /// <summary>
+        /// 找出基线中已删除的 [SaveData] 块键（W6.1：旧档孤儿块，告警级——可能是刻意的数据清理决策）。
+        /// </summary>
+        /// <param name="baselineKeys">基线记录的块键集合。</param>
+        /// <param name="currentKeys">当前声明的块键集合。</param>
+        /// <returns>基线有而当前无的块键（有序）。</returns>
+        public static IReadOnlyList<string> FindRemovedSaveDataKeys(
+            IEnumerable<string> baselineKeys,
+            IEnumerable<string> currentKeys)
+        {
+            return FindUnprotectedRemovals(baselineKeys, currentKeys, _ => false);
+        }
+
+        /// <summary>
         /// 找出必需却为 null 的后端引用。
         /// </summary>
         /// <param name="findings">扫描到的 null 后端候选。</param>
@@ -262,16 +288,149 @@ namespace Moirai.Atropos.Editor
                 return;
             }
 
+            var warnings = new List<string>();
+            List<string> problems = CollectProblems(baseline, warnings);
+            foreach (string warning in warnings)
+            {
+                Debug.LogWarning("[SerializationBaseline] " + warning);
+            }
+
+            if (problems.Count == 0)
+            {
+                return;
+            }
+
+            string detail = string.Join(" | ", problems);
+            string message = "Serialization baseline / AOT coverage problem(s): " + detail;
+            if (!IsStrict(report))
+            {
+                Debug.LogWarning("[SerializationBaseline] " + message + " (dev build: warning only)");
+                return;
+            }
+
+            Debug.LogError("[SerializationBaseline] " + message);
+            throw new BuildFailedException(message);
+        }
+
+        /// <summary>
+        /// 基线对账核心（W6.1 扩展：类型对账四源合一 + 迁移器稳定 ID 缩小阻断 + [SaveData] 块键缩小告警）。
+        /// </summary>
+        /// <remarks>与构建上下文解耦：发布构建 validator 与 HybridCLR 兼容门（SerializationCompatibilityGate）共用同一判据。</remarks>
+        /// <param name="baseline">入库基线清单。</param>
+        /// <param name="warnings">告警级发现（不阻断构建）。</param>
+        /// <returns>阻断级问题清单。</returns>
+        internal static List<string> CollectProblems(SerializationManifest baseline, List<string> warnings)
+        {
             var problems = new List<string>();
 
-            IReadOnlyList<string> current = SerializationManifestScanner.CollectDeclaredTypes();
+            // 当前声明面四源合一：[SerializeReference] 宿主/派生 + Save 后端 + [SaveData] 类型 + 迁移器（W6.1）
+            IReadOnlyList<string> declared = SerializationManifestScanner.CollectDeclaredTypes();
+            IReadOnlyList<SaveBackendEntry> backends = SerializationManifestScanner.CollectSaveBackends();
+            IReadOnlyList<SaveDataTypeEntry> saveDataTypes = SerializationManifestScanner.CollectSaveDataTypes();
+            IReadOnlyList<MigratorEntry> migrators = SerializationManifestScanner.CollectSaveMigrators();
+
+            var currentTypes = new HashSet<string>(declared, System.StringComparer.Ordinal);
+            foreach (SaveBackendEntry entry in backends)
+            {
+                currentTypes.Add(entry.TypeName);
+            }
+
+            foreach (SaveDataTypeEntry entry in saveDataTypes)
+            {
+                currentTypes.Add(entry.TypeName);
+            }
+
+            foreach (MigratorEntry entry in migrators)
+            {
+                currentTypes.Add(entry.TypeName);
+            }
+
+            var baselineTypes = new HashSet<string>(baseline.Types, System.StringComparer.Ordinal);
+            if (baseline.Version >= 3)
+            {
+                foreach (SaveBackendEntry entry in baseline.SaveBackends)
+                {
+                    baselineTypes.Add(entry.TypeName);
+                }
+
+                foreach (SaveDataTypeEntry entry in baseline.SaveDataTypes)
+                {
+                    baselineTypes.Add(entry.TypeName);
+                }
+
+                foreach (MigratorEntry entry in baseline.Migrators)
+                {
+                    baselineTypes.Add(entry.TypeName);
+                }
+            }
+            else
+            {
+                warnings.Add("Baseline manifest v" + baseline.Version + " lacks save-domain sections " +
+                             "(save backends, [SaveData] types, migrator IDs); regenerate the baseline to cover the save domain.");
+            }
+
             ICollection<string> movedFromNames = SerializationBaselineGuard.CollectMovedFromNames(
                 TypeCache.GetTypesWithAttribute<MovedFromAttribute>());
             IReadOnlyList<string> removed = SerializationBaselineGuard.FindUnprotectedRemovals(
-                baseline.Types, current, movedFromNames.Contains);
+                baselineTypes, currentTypes, movedFromNames.Contains);
             if (removed.Count > 0)
             {
                 problems.Add("Baseline types removed without migration protection: " + string.Join(", ", removed));
+            }
+
+            if (baseline.Version >= 3)
+            {
+                // 迁移器稳定 ID 缩小 = 旧档迁移历史无法对账（W6.4 动机闭环），阻断
+                var baselineIds = new List<string>();
+                foreach (MigratorEntry entry in baseline.Migrators)
+                {
+                    if (!string.IsNullOrEmpty(entry.MigratorId))
+                    {
+                        baselineIds.Add(entry.MigratorId);
+                    }
+                }
+
+                var currentIds = new List<string>();
+                foreach (MigratorEntry entry in migrators)
+                {
+                    if (!string.IsNullOrEmpty(entry.MigratorId))
+                    {
+                        currentIds.Add(entry.MigratorId);
+                    }
+                }
+
+                IReadOnlyList<string> missingIds = SerializationBaselineGuard.FindMissingMigratorIds(baselineIds, currentIds);
+                if (missingIds.Count > 0)
+                {
+                    problems.Add("Migrator stable IDs removed (old saves can no longer be reconciled): " +
+                                 string.Join(", ", missingIds));
+                }
+
+                // [SaveData] 块键缩小 = 旧档孤儿块，告警级（可能是刻意的数据清理决策）
+                var baselineKeys = new List<string>();
+                foreach (SaveDataTypeEntry entry in baseline.SaveDataTypes)
+                {
+                    if (!string.IsNullOrEmpty(entry.Key))
+                    {
+                        baselineKeys.Add(entry.Key);
+                    }
+                }
+
+                var currentKeys = new List<string>();
+                foreach (SaveDataTypeEntry entry in saveDataTypes)
+                {
+                    if (!string.IsNullOrEmpty(entry.Key))
+                    {
+                        currentKeys.Add(entry.Key);
+                    }
+                }
+
+                IReadOnlyList<string> removedKeys = SerializationBaselineGuard.FindRemovedSaveDataKeys(baselineKeys, currentKeys);
+                if (removedKeys.Count > 0)
+                {
+                    warnings.Add("Save data block keys removed (old saves will keep orphan blocks): " +
+                                 string.Join(", ", removedKeys));
+                }
             }
 
             IReadOnlyList<NullBackendFinding> nullBackends = SerializationBaselineGuard.FindNullBackends(
@@ -307,21 +466,7 @@ namespace Moirai.Atropos.Editor
                              string.Join(", ", uncovered));
             }
 
-            if (problems.Count == 0)
-            {
-                return;
-            }
-
-            string detail = string.Join(" | ", problems);
-            string message = "Serialization baseline / AOT coverage problem(s): " + detail;
-            if (!IsStrict(report))
-            {
-                Debug.LogWarning("[SerializationBaseline] " + message + " (dev build: warning only)");
-                return;
-            }
-
-            Debug.LogError("[SerializationBaseline] " + message);
-            throw new BuildFailedException(message);
+            return problems;
         }
     }
 }
