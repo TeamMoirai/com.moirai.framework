@@ -211,7 +211,8 @@ namespace Moirai.Atropos.SourceGenerators
         /// <remarks>
         /// 豁免面（按设计）：① <c>[ProviderHandlerHost]</c> 特性参数——宿主声明契约本身要点名 Handler 类型； <br />
         /// ② <c>CreateDefaultHandler</c> / <c>GetHandlerFromSettings</c> 方法体——宿主工厂是 Handler/Settings 类型的合法装配点； <br />
-        /// ③ using 指令与泛型参数名（类型参数不是具体类型引用）。生成代码不分析（GeneratedCodeAnalysisFlags.None）。
+        /// ③ using 指令与泛型参数名（类型参数不是具体类型引用）； <br />
+        /// ④ XML 文档注释里的 <c>cref</c> / <c>name</c>——文档引用不是代码依赖。生成代码不分析（GeneratedCodeAnalysisFlags.None）。
         /// </remarks>
         private static void AnalyzeFacadeTypeReference(SyntaxNodeAnalysisContext context)
         {
@@ -222,8 +223,13 @@ namespace Moirai.Atropos.SourceGenerators
 
             for (SyntaxNode? ancestor = identifier.Parent; ancestor != null; ancestor = ancestor.Parent)
             {
-                if (ancestor is AttributeSyntax || ancestor is UsingDirectiveSyntax)
+                if (ancestor is AttributeSyntax
+                    || ancestor is XmlCrefAttributeSyntax
+                    || ancestor is XmlNameAttributeSyntax
+                    || ancestor is UsingDirectiveSyntax)
+                {
                     return;
+                }
             }
 
             var referenced = context.SemanticModel.GetSymbolInfo(identifier).Symbol as INamedTypeSymbol;

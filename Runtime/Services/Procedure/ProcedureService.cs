@@ -9,7 +9,7 @@ using System.Runtime.CompilerServices;
 namespace Moirai.Atropos.Procedure
 {
     /// <summary>
-    /// 流程服务外观（Facade），通过替换 <see cref="Handler"/> 即可切换流程状态机后端。
+    /// 流程服务外观（Facade）；流程状态机后端经 <see cref="ProcedureServiceSettings"/> 选择。
     /// </summary>
     /// <remarks>
     /// 依赖组合：世界初始化按 <c>[ServiceDependency]</c> 声明拓扑排序，缺失/循环 fail-fast；调试面板注册要求 <see cref="DebuggerService"/> 拓扑先行。<br />

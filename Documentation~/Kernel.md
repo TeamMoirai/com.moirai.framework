@@ -9,7 +9,8 @@
 - **可实例化服务世界**：`ServiceWorld` 可 `new` 构造隔离世界（测试/沙盒），`GameServices` 静态外观仅是默认世界 `Default` 的投影；3 作用域固定序槽位（App/Scene/Gameplay，零排序）+ 内联 3 槽绑定值类型 struct O(1) 跨作用域查找
 - **特性声明依赖 + 拓扑初始化**：`[ServiceDependency(typeof(DepA), typeof(DepB))]` 单特性声明多依赖，编译期由 `ServiceDependencyAnalyzer`（MA2001/MA2002）校验类型实现 `IService`；世界初始化按声明图 Kahn 拓扑排序统一驱动 OnInit（初始化顺序与注册顺序无关）
 - **两阶段构建**：`Register` 仅入图（注册期不驱动 OnInit）；`Initialize()`/`InitializeAsync()` 提交第二阶段——缺失依赖与循环依赖在初始化期 fail-fast（错误消息含环成员）；世界已初始化后的运行时注册要求全部依赖已就绪（缺失即 fail-fast），通过后立即 OnInit——**不做拓扑插入**，新服务总是排在既有服务之后（实现 `IServiceInitializableAsync` 的服务禁止运行时注册）
-- **ProviderHandlerHost 静态门面 + 绑定即注册**：框架服务均为 `static partial class XxxService` 门面（标记 `[ProviderHandlerHost(typeof(IXxxService), typeof(默认后端))]`——缓存宿主 + 绑定声明）+ 可序列化后端 `XxxHandler : ServiceBase, IXxxService`（注册实体，生命周期/轮询/诊断归属此层）+ `XxxSettings`（`[SerializeReference]` + `[ProviderDropdown]`）选择后端实现；门面缓存槽回填容器注册结果——槽位 ≡ 容器实例
+- **ProviderHandlerHost 静态门面 + 绑定即注册**：框架服务均为 `static partial class XxxService` 门面（标记 `[ProviderHandlerHost(typeof(IXxxService), typeof(默认后端))]`——绑定声明，自身不持有静态槽）+ 可序列化后端 `XxxHandler : ServiceBase, IXxxService`（注册实体，生命周期/轮询/诊断归属此层）+ `XxxSettings`（`[SerializeReference]` + `[ProviderDropdown]`）选择后端实现；门面读面经 `AppServiceCache<T>` 读默认世界的 App 级注册实例——读面 ≡ 容器实例，Gameplay/Scene 同名覆盖不影响门面
+- **门面测试接缝与作用域订阅实例级化**：换门面后端走生成的 `Internal_UseHandler(next)`（替换默认世界 App 绑定并返回旧绑定，桩须派生 `ServiceBase`）；`EventBus.SubscribeScoped` 的台账随世界实例化，世界销毁只清理本世界登记（见〈世界隔离与作用域订阅〉）
 - **三级作用域**（`EServiceScopeKind.App` / `Scene` / `Gameplay`），跨作用域按 Gameplay > Scene > App 优先级查找
 - **生命周期能力接口按需实现**：`IServiceTickable`、`IServiceFixedTickable`、`IServiceLateTickable`、`IServiceGizmoDrawable`、`IAsyncShutdownService`（均继承 `IService`）
 - **`Priority` 优先级**控制轮询顺序（高优先先轮询、后关闭）。框架内置服务统一 ≤ -1000（见 `ServicePriorityOrder`），业务服务默认 0 及以上
@@ -23,7 +24,7 @@
 - **主线程亲和守卫**：`GameServices` 的注册/注销/关闭/查找/轮询入口在编辑器与开发构建断言主线程；发布构建下该断言不参与编译（`#if UNITY_EDITOR || DEVELOPMENT_BUILD`），零开销。隔离世界（`new ServiceWorld()`）自身不断言，可跨线程用于并行测试
 - **生命周期状态机**：每个服务跟踪 `EServiceState`，装配与关停均幂等（见〈生命周期状态机〉）
 - **MonoBehaviour 轮询约束**：MonoBehaviour 服务不可实现 `IServiceTickable` / `IServiceFixedTickable` / `IServiceLateTickable` / `IServiceGizmoDrawable`——一律由 Unity 自身的 `Update`/`FixedUpdate`/`LateUpdate`/`OnDrawGizmos` 驱动，注册时即拒绝
-- **统一查找入口**：动态服务查找统一走 `GameServices.GetRequiredService<T>()` / `GetService<T>()` / `TryGetService<T>(out T)`，按 Gameplay > Scene > App 优先级返回最优服务
+- **统一查找入口**：动态服务查找统一走 `GameServices.GetRequiredService<T>()` / `GetService<T>()` / `TryGetService<T>(out T)`，按 Gameplay > Scene > App 优先级返回最优服务；只要 App 级实例用 `GetAppService<T>()` / `GetRequiredAppService<T>()`（不看作用域覆盖）
 
 ## 核心类型
 
@@ -34,10 +35,10 @@
 | `IService` | 服务核心契约：`Priority`、`Scope`、`OnInit()`、`OnShutdown()`。**必须由 `ServiceBase`（纯 C#）或 `ServiceMono<TScope>`（MonoBehaviour）派生**——容器经 `IServiceLifecycle` 驱动并读取状态，裸实现 `IService` 的类型在注册时即被拒 |
 | `ServiceBase` | 纯 C# 服务抽象基类；依赖通过 `[ServiceDependency]` 特性声明，世界初始化时拓扑校验（生命周期状态机由容器经 `IServiceLifecycle` 唯一驱动，`State` 为只读投影）；内置服务 `Priority` 统一 ≤ -1000 |
 | `ServiceMono<TScope>` | MonoBehaviour 服务基类（泛型作用域标记），Awake 自动注册、OnDestroy 自动注销；生命期钩子 `protected`，只由框架经状态机驱动 |
-| `ServiceWorld` | 可实例化统一服务世界（`new ServiceWorld()` 构造隔离世界）：3 作用域固定序槽位 + 内联绑定值类型 O(1) 跨作用域查找；两阶段构建 `Register`/`Initialize(Async)`；关闭严格逆拓扑；初始化进行中禁止注销与关闭作用域（fail-fast）；自身不做线程断言 |
+| `ServiceWorld` | 可实例化统一服务世界（`new ServiceWorld()` 构造隔离世界）：3 作用域固定序槽位 + 内联绑定值类型 O(1) 跨作用域查找；两阶段构建 `Register`/`Initialize(Async)`；关闭严格逆拓扑；初始化进行中禁止注销与关闭作用域（fail-fast）；自身不做线程断言；`IsShuttingDown` 为关闭中单向标志（懒装配闸据此拒绝注册），`AppBindingVersion` 在 App 绑定增删时递增（门面缓存的失效依据） |
 | `ServiceScope` | 单作用域注册表、轮询列表（lazy-sort + swap-remove）、迭代安全（延迟变更队列）与 Tick 异常熔断（按轮询类别独立计数，阈值取自所属世界） |
 | `TopologySorter` | 内部 Kahn 拓扑排序器：同入度按注册序稳定出队；缺失依赖/循环依赖 fail-fast（错误消息含环成员） |
-| `GameServices` | 静态外观（默认世界 `Default` 投影）：注册入口 `RegisterService<T>(scope, service, deferMode)` 与显式契约重载、注销、作用域管理（`ShutdownContainer`/`HasApp`/`HasScene`/`HasGameplay`）、服务后端懒链注册与预热（内部）、轮询驱动、帧边界拦截器 |
+| `GameServices` | 静态外观（默认世界 `Default` 投影）：注册入口 `RegisterService<T>(scope, service, deferMode)` 与显式契约重载、注销、作用域管理（`ShutdownContainer`/`HasApp`/`HasScene`/`HasGameplay`）、服务后端懒链注册与预热（内部）、轮询驱动、帧边界拦截器；App-only 解析 `GetAppService<T>()` / `GetRequiredAppService<T>()` 与门面读面缓存 `AppServiceCache<T>`（内部） |
 | `ServiceDependencyAttribute` | 依赖声明特性：`[ServiceDependency(typeof(DepA), typeof(DepB))]` 单特性多依赖；编译期 MA2001/MA2002 校验 + 初始化期拓扑排序 |
 | `IServiceInitializableAsync` | 异步初始化能力接口（`UniTask OnInitAsync()`）；须在 `InitializeAsync` 前注册（运行时注册 fail-fast） |
 | `IServiceInterceptor` | 拦截器接口：注册/注销/关闭回调 + 作用域帧边界（`OnBeforeScopeTick`/`OnAfterScopeTick`），按 Priority 降序；除 `OnServiceRegistering` 外异常被容器隔离 |
@@ -110,11 +111,11 @@ GameServices.ShutdownContainer(EServiceScopeKind.Gameplay);
 
 | 层 | 形态 | 职责 |
 |------|------|------|
-| `static partial class XxxService` | 静态门面，标记 `[ProviderHandlerHost(typeof(IXxxService), typeof(默认后端))]`（缓存宿主 + 绑定声明） | 全部静态 API（`s_Handler?.` 转发热路径）；容器实例的公共缓存 + 高层封装（跨后端编排、高频入口组合）；`RequireHandler` fail-fast 写路径 |
+| `static partial class XxxService` | 静态门面，标记 `[ProviderHandlerHost(typeof(IXxxService), typeof(默认后端))]`（绑定声明；只面向契约接口，MA1005 守卫） | 全部静态 API（`Internal_PeekHandler()?.` 读 `AppServiceCache` 热路径）；高层封装（跨后端编排、高频入口组合）；`RequireHandler` 缓存落空走懒装配、世界未就绪即 fail-fast |
 | `XxxHandler : ServiceBase, IXxxService` | 可序列化后端类，**注册实体** | 直接实现契约承载核心逻辑；`[ServiceDependency]`/`Priority`/轮询/诊断归属此层；`OnShutdown` 末尾调门面缓存失效钩子 |
 | `XxxSettings : FrameworkSettings<XxxSettings>` | ScriptableObject 设置 | `[ProviderDropdown]` + `[SerializeReference]` 选择后端实现 |
 
-**绑定即注册**：懒加载链解析出后端实例后注册进容器（契约 = `IXxxService`），缓存回填注册结果——**门面槽位 ≡ 容器登记实例**是构造性不变量；组合根 `RegisterAll` 对 static 服务宿主发射 `WarmHandler` 预热（settings 解析 → 注册 → 回填），运行期首次访问静态 API 走同一懒链，但只在**世界已初始化或初始化在途**的窗口内放行（未建/未初始化/已关闭 → 抛 `GameException`，见「懒加载装配窗口」）。槽位失效由写侧推送：后端注销/销毁经失效钩子同步清槽，世界关停时内核再按装配期登记的回调逐个落槽——读侧不回查容器，`IsValid` 随之翻转。
+**绑定即注册**：懒加载链解析出后端实例后注册进容器（契约 = `IXxxService`）——**门面读面 ≡ 容器登记实例**是构造性不变量，门面自身不持有任何静态槽：读面统一走 `AppServiceCache<IXxxService>`（默认世界引用 + `ServiceWorld.AppBindingVersion` 共同判失效，热路径只有引用比较与整数比较）；注册/注销都会递增版本，下一次读自动重绑定，不需要写侧推送清槽。组合根 `RegisterAll` 对 static 服务宿主发射 `WarmHandler` 预热（settings 解析 → 注册），运行期首次访问静态 API 走同一懒链，但只在**世界已初始化或初始化在途且未在关闭中**的窗口内放行（未建/未初始化/已关闭/关闭中 → 抛 `GameException`，见「懒加载装配窗口」）。世界关闭一开始门面读面即降级为未绑定，不在关闭中落新绑定，世界重建后自然重绑。
 
 **消费政策三车道**（谁是消费方决定走哪条通道）：
 
@@ -122,11 +123,11 @@ GameServices.ShutdownContainer(EServiceScopeKind.Gameplay);
 |---|---|
 | 游戏业务代码 | 门面静态 API（产品面，方便优先） |
 | 框架内部服务互调 | `Context.GetRequiredService<T>()` 契约注入（解析到真实现） |
-| 测试 / 编辑器工具 | 门面 `Handler` setter（注销旧 → 注册新 → 回填）+ `Internal_Peek/UseHandler` 接缝 |
+| 测试 / 编辑器工具 | 生成的 `Internal_UseHandler(next)`（替换默认世界的 App 绑定并返回旧绑定，`next` 传 `null` 解绑；桩须派生 `ServiceBase`）+ `Internal_PeekHandler()` 只读窥视；工具处理器宿主（类契约）仍走 `Handler` setter |
 
-> **门面槽 ≡ App 级注册实例**。作用域遮蔽（Scene/Gameplay 同契约覆盖）只影响契约解析通道（`GetService<T>` 按 Gameplay > Scene > App 取最优），门面静态 API 永远指向 App 级那份——两通道语义差异是设计定案。
+> **门面读面 ≡ App 级注册实例**。作用域遮蔽（Scene/Gameplay 同契约覆盖）只影响契约解析通道（`GetService<T>` 按 Gameplay > Scene > App 取最优），门面静态 API 永远指向 App 级那份——两通道语义差异是设计定案。
 
-读写路径分级容错：读路径 `s_Handler?.` 优雅降级（未就绪返回默认值，不抛）；写路径 `RequireHandler` 不触发懒加载、未就绪抛 `GameException`（fail-fast）。
+读写路径分级容错：读路径 `Internal_PeekHandler()?.` 优雅降级（未就绪返回默认值，不抛，不告警）；写路径 `RequireHandler` 先读缓存、落空才走懒装配，世界未就绪或关闭中即抛 `GameException`（fail-fast）。工具处理器宿主（类契约）仍读 `s_Handler` 静态槽：`RequireHandler` 不触发懒加载，未就绪读在编辑器/开发构建一次性告警。
 
 默认处理器经 `[ProviderHandlerHost]` 第二构造参数声明，由 `ProviderHandlerHostGenerator` 生成 `CreateDefaultHandler` 兜底工厂（非法声明编译期报 MA1003：接口契约的后端须继承 `ServiceBase`，`FrameworkHandler` 派生**不再放行**——服务侧只有一条经容器的装配路径，生成代码不再按实例类型运行期分派）；懒加载优先读 settings，未配置回退声明默认——**不按已安装包自动优选**，切换后端一律在 settings 里显式选择（引擎宏分派的宿主如 `InputService` 保留手写工厂）。自定义后端：继承家族基座覆写 → 在 `XxxSettings` 的 Provider 下拉框中切换。空壳基座（无共享实现的 `XxxServiceHandler`）已删除；有真实共享实现或被插件继承的家族基座保留（`AssetRecordHostHandler` 链、`SaveServiceHandler`、`MiddlewareAudioHandler`、`LocalizationServiceHandler`）。
 
@@ -227,6 +228,8 @@ public class BattleService : ServiceBase
 | `GetRequiredService<T>()` | 跨作用域查找服务，未找到抛 `GameException`（Gameplay > Scene > App 优先级）；容器未构建时同样抛出 |
 | `GetService<T>()` | 跨作用域查找服务，未找到返回 null |
 | `TryGetService<T>(out T)` | 跨作用域尝试查找服务，返回 bool |
+| `GetAppService<T>()` | App-only 解析：只查 App 作用域，不看 Gameplay/Scene 覆盖（门面缓存绑定语义）；世界未建/未初始化抛 `GameException`，未注册返回 null |
+| `GetRequiredAppService<T>()` | 同上，未注册抛 `GameException` |
 
 ### 组合根与内置服务注册
 
@@ -234,7 +237,7 @@ public class BattleService : ServiceBase
 
 ```csharp
 // 注册清单由 BuiltinServiceRegistrationGenerator 生成：对每个 static 服务宿主发射 WarmHandler 预热
-// （settings 解析 → 注册进容器 → 缓存回填）
+// （settings 解析 → 注册进容器；门面不持有静态槽，读面经 AppServiceCache 可见）
 BuiltinServiceRegistration.RegisterAll(GameServices.Default);   // 仅入图，顺序无关
 
 // UI 服务为例外：项目组合根经 GameApp.onServicesComposing 以 UIServiceBuilder 构建注册（实例服务，无静态门面）
@@ -386,16 +389,25 @@ GameServices.DuplicateContractPolicy = EDuplicateContractPolicy.Throw;
 
 ### 懒加载装配窗口
 
-服务后端有两条注册路径，**同形而权限不同**：组合根 `WarmHandler` 预热（免装配闸，先入图、拓扑统一驱动）与运行期访问静态 API 的懒链（settings 解析（null 回退声明默认工厂）→ 注册进容器（契约 = `IXxxService`）→ 注册结果回填门面缓存）。懒链只在**世界已初始化或初始化在途**的窗口内放行：
+服务后端有两条注册路径，**同形而权限不同**：组合根 `WarmHandler` 预热（免装配闸，先入图、拓扑统一驱动）与运行期访问静态 API 的懒链（settings 解析（null 回退声明默认工厂）→ 注册进容器（契约 = `IXxxService`）→ 读面经 `AppServiceCache` 看到注册结果）。懒链只在**世界已初始化或初始化在途、且未在关闭中**的窗口内放行：
 
 ```csharp
-// 世界就绪后首次访问——懒链解析后端、注册进 App 作用域并回填缓存槽
+// 世界就绪后首次访问——懒链解析后端、注册进 App 作用域，读面经缓存可见
 ObjectPoolService.Spawn(...);
 ```
 
-- 闸在工厂之前：世界未建立、已建立但尚未初始化、`GameApp` 已关闭三种情形一律抛 `GameException`（正文带门面名），不再静默返回未初始化的后端——预热缺失属启动序问题，判红比半装配易查
+- 闸在工厂之前：世界未建立、已建立但尚未初始化、`GameApp` 已关闭、世界关闭中（`ServiceWorld.IsShuttingDown`）四种情形一律抛 `GameException`（正文带门面名），不再静默返回未初始化的后端——预热缺失属启动序问题，判红比半装配易查；关闭中拒绝是为了不把后端注册回正在销毁的世界（`FacadeAppScopeTests`）
 - 走的是标准 `RegisterService` 路径，依赖校验规则不变：世界已初始化时依赖必须当场就绪（否则抛 `GameException`）
 - 组合根已对全部内置服务宿主预热；项目侧自建服务经门面懒加载，须在世界初始化之后访问
+
+### 世界隔离与作用域订阅
+
+框架内置服务固定为**默认世界的 App 级单例**：静态门面只是默认世界 App 服务的 API 投影，不承载第二套实例；隔离世界（`new ServiceWorld()`）只用于业务服务、测试桩与沙盒，其内的服务经世界实例或注入的 `Context` 访问，门面看不到它们。
+
+- **门面缓存只认默认世界**：`AppServiceCache<T>` 以「默认世界引用 + `AppBindingVersion`」判失效，世界重建、服务注销/换绑后自动重解析（`AppServiceCacheTests`）。
+- **换门面后端**：测试/编辑器工具经生成的 `Internal_UseHandler(next)` 替换默认世界的 App 绑定并返回旧绑定，`next` 为 `null` 即解绑，替换期间其它 App 服务不受影响（`FacadeTestSeamTests`）。
+- **作用域订阅**：`EventBus.SubscribeScoped(scope, handler)` 登记进默认世界的作用域台账，`EventBus.SubscribeScoped(world, scope, handler)` 登记进指定世界；`ShutdownScope` / 世界销毁只清理本世界登记的订阅，多世界互不干扰（`ScopedEventIsolationTests`）。清账在该作用域全部服务 `OnShutdown` 之后，退订幂等。
+- **进程级通道**：事件通道本身不世界化——未登记作用域的订阅跨世界存活，须手动成对退订。
 
 ### 异步关闭
 
@@ -441,6 +453,8 @@ await GameApp.QuitAsync();
 - `GameServices` 仅允许主线程调用（编辑器/开发构建由断言强制，发布构建不参与编译）；后台线程/异步回调请通过 `MainThreadDispatcher` 的 `Post`/`Send` 切回主线程。隔离世界（`new ServiceWorld()`）不做该断言，可跨线程用于并行测试。
 - 消费政策三车道（详见「ProviderHandlerHost 服务架构」）：游戏业务代码走门面静态 API（如 `AudioService.Play(...)`；UI 服务为例外的实例服务，走 `UIService` 实例方法）；框架服务互调走 `Context` 契约注入；动态服务查找统一走 `GameServices.GetRequiredService<T>()` / `TryGetService<T>()`。
 - `GameServices.GetRequiredService<T>()` 未注册时抛出 `GameException`；`GetService<T>()` 返回 null；`TryGetService<T>()` 返回 bool。
+- 静态门面只面向契约接口：门面文件内引用具体 `XxxHandler` / `XxxSettings` 类型报 MA1005（`[ProviderHandlerHost]` 特性参数与 `CreateDefaultHandler` / `GetHandlerFromSettings` 工厂体按设计豁免）；Handler 之间互调走 `Context.GetRequiredService<T>()`，不调兄弟门面（`HandlerDependencyGuardTests` 源码扫描守卫）。
+- `AppServiceCache<T>` 是 `GameServices` 与生成代码的内部读面，Runtime 内手写代码不得直接引用；`GameServices.SetAppServiceForTests` 只由生成的 `Internal_UseHandler` 委托调用，生产代码禁止调用。
 - 同一作用域重复注册同契约幂等跳过（返回既有实例），嵌套依赖链重复注册免疫；以不同实例抢占已占用契约按 `DuplicateContractPolicy` 处置（开发默认告警、发布静默、可配 Throw）。注意 `Warn`/`Skip` 下**被丢弃的那个实例不会被框架关闭**——它从未入图，框架无从接管其生命周期。
 - 单个服务在轮询中抛异常：编辑器与开发构建记录后立即上抛（fail-fast）；发布构建记录后隔离续跑，不影响同帧其他服务。同一服务在同一轮询类别连续失败达到阈值（默认 300）即被摘除出该轮询列表并汇总告警一次（熔断）；服务条目保留、重新注册即完全重置。阈值挂在世界上（`ServiceWorld.TickFailureTripThreshold`，框架内部可调，不对外暴露），隔离世界各持一份、互不污染。
 - 服务必须派生 `ServiceBase` 或 `ServiceMono<TScope>`：容器经 `IServiceLifecycle` 驱动并读取状态，裸实现 `IService` 的类型在注册时即被拒（其状态永远读不到 `Initialized`，声明它为依赖的服务会误报"依赖未就绪"）。

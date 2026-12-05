@@ -166,7 +166,7 @@ public abstract class XxxFixture
 - **需要触达的成员把访问级别 `private` → `internal`**，不要用反射。
 - 反射把字段名变成测试依赖：改名不报编译错，只在运行期 `GetField` 返回 null 后 NRE；`internal` 由编译器把关。
 - 序列化字段改 `internal` 不影响 Unity 序列化（`[SerializeField]` 不要求 `private`），前缀仍走 `m_`/`s_`/`_` 私有家族口径。
-- 已有窄接缝的成员不为此放开字段：换处理器走生成的 `Internal_PeekHandler()` / `Internal_UseHandler(next)`，`s_Handler` 保持 `private`。
+- 已有窄接缝的成员不为此放开字段：换服务门面的后端走生成的 `Internal_UseHandler(next)`（替换默认世界的 App 绑定并返回旧绑定，桩须派生 `ServiceBase`），只读窥视走 `Internal_PeekHandler()`；工具处理器宿主的 `s_Handler` 保持 `private`。
 
 **反射白名单**（仅这三类正当用途，且必须在文件头写明理由）：
 

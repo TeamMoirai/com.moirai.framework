@@ -60,6 +60,25 @@ namespace Moirai.Atropos
     public sealed class ProbeServiceBackend : ServiceBase, IProbeService { }
     public sealed class ProbeLegacyBackend : FrameworkHandler, IProbeService { }
     public sealed class ProbeUtilityBackend : FrameworkHandler { }
+    public sealed class ProbeServiceSettings { }
+
+    /// <summary>文档引用门面：<see cref=""ProbeServiceSettings"" /> 只出现在文档注释与豁免面（工厂体）。</summary>
+    [ProviderHandlerHost(typeof(IProbeService), typeof(ProbeServiceBackend))]
+    public static partial class ProbeDocFacadeService
+    {
+        /// <remarks>工厂体按设计豁免：<see cref=""ProbeServiceSettings"" />。</remarks>
+        private static IProbeService GetHandlerFromSettings()
+        {
+            _ = new ProbeServiceSettings();
+            return null;
+        }
+    }
+
+    /// <summary>违规门面：普通成员里引用具体 Settings 类型。</summary>
+    public static class ProbeLeakyService
+    {
+        public static object Leak() => new ProbeServiceSettings();
+    }
 
     [ProviderHandlerHost(typeof(IProbeService), typeof(ProbeLegacyBackend))]
     public static partial class LegacyHost { }
@@ -235,7 +254,7 @@ namespace Moirai.Atropos
         Record(failures, utilityAccepted, "类契约 + FrameworkHandler 派生须判合法，理由：" + utilityReasons);
     }
 
-    /// <summary>过渡形态在编译期由 MA1005 改判 MA1003：合法的服务/工具宿主声明不得带出任何诊断。</summary>
+    /// <summary>合法的服务/工具宿主声明不得带出任何诊断；MA1005 只打门面普通成员里的具体类型引用。</summary>
     private static void CheckReportedDiagnostics(List<string> failures, CSharpCompilation compilation)
     {
         var diagnostics = compilation
@@ -246,11 +265,20 @@ namespace Moirai.Atropos
         var reported = string.Join(",", diagnostics.Select(d =>
             d.Id + "@L" + d.Location.GetLineSpan().StartLinePosition.Line));
 
-        Record(failures, diagnostics.Count == 1 && diagnostics[0].Id == "MA1003",
-            "只应由 MA1003 对过渡形态判红且无其它诊断，实际：" + reported);
-        Record(failures, !diagnostics.Any(d => d.Id == "MA1005"),
-            "MA1005 不得再被上报，实际：" + reported);
+        Record(failures, diagnostics.Count == 2 && diagnostics.Count(d => d.Id == "MA1003") == 1,
+            "只应由 MA1003（过渡形态）与 MA1005（门面代码引用）判红且无其它诊断，实际：" + reported);
+
+        // —— MA1005 射程：XML 文档 cref 与工厂体不是代码依赖，不得上报 ——
+        var facadeRuleHits = diagnostics.Where(d => d.Id == "MA1005").ToList();
+        Record(failures, facadeRuleHits.Count == 1
+                && facadeRuleHits[0].Location.GetLineSpan().StartLinePosition.Line == LeakLine,
+            "MA1005 应只对门面普通成员里的具体类型引用上报一次（文档 cref / 特性参数 / 工厂体豁免），实际：" + reported);
     }
+
+    /// <summary>违规门面里具体类型引用所在行（0 基，与 <c>GetLineSpan</c> 同口径）。</summary>
+    private static int LeakLine => Array.FindIndex(
+        ContractStubSource.Split('\n'),
+        line => line.Contains("public static object Leak()", StringComparison.Ordinal));
 
     private static CSharpCompilation? BuildContractCompilation(List<string> failures)
     {

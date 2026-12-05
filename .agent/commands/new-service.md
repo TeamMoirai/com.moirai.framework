@@ -48,14 +48,14 @@ namespace Moirai.Atropos.<Module>
 ```
 
 ```csharp
-// <Module>Service.cs —— 静态门面：[ProviderHandlerHost] 的宿主，缓存槽 + 高层封装
+// <Module>Service.cs —— 静态门面：[ProviderHandlerHost] 的宿主，绑定声明 + 高层封装（自身不持有静态槽）
 namespace Moirai.Atropos.<Module>
 {
     /// <summary>
     /// <Module> 服务外观（Facade）：全框架统一的静态访问入口。
     /// </summary>
     /// <remarks>
-    /// 生成的 <c>s_Handler</c> 槽 ≡ 容器登记实例（绑定即注册）；读成员容忍未就绪，写成员走 <c>RequireHandler()</c> fail-fast。
+    /// 读面 ≡ 容器登记实例（绑定即注册，经生成的 <c>Internal_PeekHandler()</c> 读默认世界的 App 绑定）；读成员容忍未就绪，写成员走 <c>RequireHandler()</c> fail-fast。
     /// </remarks>
     [ProviderHandlerHost(typeof(I<Module>Service), typeof(Default<Module>Handler))]
     [UnityEngine.Scripting.Preserve]
@@ -69,7 +69,7 @@ namespace Moirai.Atropos.<Module>
         private static I<Module>Service GetHandlerFromSettings() => <Module>ServiceSettings.<Module>ServiceHandler;
 
         /// <summary>静态 API：转发到就绪后端，未就绪返回安全默认值。</summary>
-        public static Result DoSomething(Input arg) => s_Handler?.DoSomething(arg) ?? default;
+        public static Result DoSomething(Input arg) => Internal_PeekHandler()?.DoSomething(arg) ?? default;
     }
 }
 ```
@@ -99,7 +99,7 @@ namespace Moirai.Atropos.<Module>
         /// <inheritdoc />
         protected override void OnShutdown()
         {
-            // 槽位失效只在真实容器拆除时发生（State 门）：内部复用 OnShutdown 做引导重置时不清槽
+            // 缓存定点失效只在真实容器拆除时发生（State 门）：内部复用 OnShutdown 做引导重置时不失效
             if (State >= EServiceState.ShuttingDown)
             {
                 <Module>Service.InvalidateHandler(this);
@@ -131,12 +131,12 @@ namespace Moirai.Atropos.<Module>
 
 ## 要点
 
-- **静态门面不派生任何基座**：只是缓存宿主 + API 面，不是注册实体，`ServiceBase` 由后端继承。
-  入图来路是组合根的 `BuiltinServiceRegistration.RegisterAll` 逐宿主发射 `WarmHandler`（settings 解析 → 注册 → 回填槽位）。
-- 生成成员**不要手写**（写了就是重复定义）：`s_Handler` / `Handler` / `IsValid` / `RequireHandler` /
+- **静态门面不派生任何基座**：只是绑定声明 + API 面，不是注册实体，`ServiceBase` 由后端继承。
+  入图来路是组合根的 `BuiltinServiceRegistration.RegisterAll` 逐宿主发射 `WarmHandler`（settings 解析 → 注册，读面经 `AppServiceCache` 可见）。
+- 生成成员**不要手写**（写了就是重复定义）：`Handler` / `IsValid` / `RequireHandler` /
   `CreateDefaultHandler` / `WarmHandler` / `InvalidateHandler` /
-  `Internal_PeekHandler()`（读侧窥视；未就绪即读在编辑器/开发构建一次性告警 `Facade unready read:`，Release 静默——
-  门面读路径的降级站点请走它而非直读 `s_Handler`）/ `Internal_UseHandler(next)` 都由 `ProviderHandlerHostGenerator` 发出。
+  `Internal_PeekHandler()`（读侧窥视，只读缓存、不触发装配；服务门面不再有未就绪读告警——
+  门面读路径的降级站点请走它）/ `Internal_UseHandler(next)`（换后端的测试接缝）都由 `ProviderHandlerHostGenerator` 发出。
 - `[ServiceDependency]` 声明的是**契约接口**（`typeof(IAssetService)`），不是具体门面类：static 门面既不实现 `IService`
   也不是自报的契约接口，编译期 MA2001 判红（空参数表另有 MA2002）。
 - 后端钩子只有 `protected override OnInit()`/`OnShutdown()`：装配与释放由容器经 `IServiceLifecycle` 转 `LifecycleMachine` 单点驱动。
