@@ -88,6 +88,41 @@ namespace Moirai.Atropos.Editor
         }
 
         /// <summary>
+        /// 找出基线没有而当前声明面新增的类型全名（有序）。
+        /// </summary>
+        /// <remarks>自动重建的判据输入：新增类型一律放行，出包前顺带把基线补齐到当前声明面；输入须为四源合一后的类型集合。</remarks>
+        public static IReadOnlyList<string> FindAdditions(
+            IEnumerable<string> baseline,
+            IEnumerable<string> current)
+        {
+            if (baseline == null)
+            {
+                throw new ArgumentNullException(nameof(baseline));
+            }
+
+            if (current == null)
+            {
+                throw new ArgumentNullException(nameof(current));
+            }
+
+            var baselineSet = new HashSet<string>(baseline, StringComparer.Ordinal);
+            var additions = new List<string>();
+            var seen = new HashSet<string>(StringComparer.Ordinal);
+            foreach (string name in current)
+            {
+                if (string.IsNullOrEmpty(name) || baselineSet.Contains(name) || !seen.Add(name))
+                {
+                    continue;
+                }
+
+                additions.Add(name);
+            }
+
+            additions.Sort(StringComparer.Ordinal);
+            return additions;
+        }
+
+        /// <summary>
         /// 找出必需却为 null 的后端引用。
         /// </summary>
         /// <param name="findings">扫描到的 null 后端候选。</param>
@@ -245,7 +280,34 @@ namespace Moirai.Atropos.Editor
     }
 
     /// <summary>
-    /// 构建期序列化基线检查：发布构建中未受保护的改名直接阻断。
+    /// 基线审计结果：阻断级问题、告警级发现、纯新增类型全名，及四源采集快照（自动重建复用，避免二次扫描）。
+    /// </summary>
+    internal sealed class BaselineAuditResult
+    {
+        /// <summary>阻断级问题清单。</summary>
+        public readonly List<string> Problems = new List<string>();
+
+        /// <summary>告警级发现（不阻断构建）。</summary>
+        public readonly List<string> Warnings = new List<string>();
+
+        /// <summary>基线没有而当前声明面新增的类型全名（有序）。</summary>
+        public readonly List<string> Additions = new List<string>();
+
+        /// <summary>四源快照：[SerializeReference] 可达类型。</summary>
+        public IReadOnlyList<string> DeclaredTypes;
+
+        /// <summary>四源快照：存档序列化后端。</summary>
+        public IReadOnlyList<SaveBackendEntry> SaveBackends;
+
+        /// <summary>四源快照：[SaveData] 块声明。</summary>
+        public IReadOnlyList<SaveDataTypeEntry> SaveDataTypes;
+
+        /// <summary>四源快照：迁移器。</summary>
+        public IReadOnlyList<MigratorEntry> Migrators;
+    }
+
+    /// <summary>
+    /// 构建期序列化基线检查：发布构建中未受保护的改名直接阻断；纯新增差异自动重建基线。
     /// </summary>
     public sealed class SerializationBaselineBuildValidator : IPreprocessBuildWithReport
     {
@@ -281,26 +343,38 @@ namespace Moirai.Atropos.Editor
                 SerializationManifestScanner.BASELINE_PATH);
             if (baseline == null)
             {
-                // 首次运行尚无基线：只告警，不阻断（.base line 由 Scanner 显式生成后入库）
+                // 首次运行尚无基线：只告警，不阻断（基线由菜单或 Scanner 显式生成后入库）
                 Debug.LogWarning("[SerializationBaseline] No baseline manifest found at '" +
                                  SerializationManifestScanner.BASELINE_PATH +
                                  "'. Run the baseline generator and commit it before shipping.");
                 return;
             }
 
-            var warnings = new List<string>();
-            List<string> problems = CollectProblems(baseline, warnings);
-            foreach (string warning in warnings)
+            BaselineAuditResult audit = Audit(baseline);
+            foreach (string warning in audit.Warnings)
             {
                 Debug.LogWarning("[SerializationBaseline] " + warning);
             }
 
-            if (problems.Count == 0)
+            // 纯新增差异（无任何阻断级问题）：新增类型本就放行，顺带把基线补齐到当前声明面并入库。
+            // 存在阻断级问题时绝不重建——重建会把未受保护的删除/ID 缩小洗进新基线，守卫失效。
+            if (audit.Problems.Count == 0 && audit.Additions.Count > 0)
+            {
+                SerializationManifest regenerated = SerializationManifestScanner.BuildManifest(
+                    audit.DeclaredTypes, System.DateTime.UtcNow.ToString("yyyy-MM-dd"),
+                    audit.SaveBackends, audit.SaveDataTypes, audit.Migrators);
+                SerializationManifestScanner.SaveManifest(regenerated, SerializationManifestScanner.BASELINE_PATH);
+                Debug.LogWarning("[SerializationBaseline] Baseline regenerated with " + audit.Additions.Count +
+                                 " new type(s): " + string.Join(", ", audit.Additions) +
+                                 ". Commit it with this change -> " + SerializationManifestScanner.BASELINE_PATH);
+            }
+
+            if (audit.Problems.Count == 0)
             {
                 return;
             }
 
-            string detail = string.Join(" | ", problems);
+            string detail = string.Join(" | ", audit.Problems);
             string message = "Serialization baseline / AOT coverage problem(s): " + detail;
             if (!IsStrict(report))
             {
@@ -321,13 +395,28 @@ namespace Moirai.Atropos.Editor
         /// <returns>阻断级问题清单。</returns>
         internal static List<string> CollectProblems(SerializationManifest baseline, List<string> warnings)
         {
-            var problems = new List<string>();
+            BaselineAuditResult audit = Audit(baseline);
+            warnings.AddRange(audit.Warnings);
+            return audit.Problems;
+        }
+
+        /// <summary>
+        /// 基线对账完整审计：除阻断级与告警级发现外，另报纯新增类型并携带四源快照（出包前自动重建用）。
+        /// </summary>
+        internal static BaselineAuditResult Audit(SerializationManifest baseline)
+        {
+            var result = new BaselineAuditResult();
+            List<string> problems = result.Problems;
 
             // 当前声明面四源合一：[SerializeReference] 宿主/派生 + Save 后端 + [SaveData] 类型 + 迁移器（W6.1）
             IReadOnlyList<string> declared = SerializationManifestScanner.CollectDeclaredTypes();
             IReadOnlyList<SaveBackendEntry> backends = SerializationManifestScanner.CollectSaveBackends();
             IReadOnlyList<SaveDataTypeEntry> saveDataTypes = SerializationManifestScanner.CollectSaveDataTypes();
             IReadOnlyList<MigratorEntry> migrators = SerializationManifestScanner.CollectSaveMigrators();
+            result.DeclaredTypes = declared;
+            result.SaveBackends = backends;
+            result.SaveDataTypes = saveDataTypes;
+            result.Migrators = migrators;
 
             var currentTypes = new HashSet<string>(declared, System.StringComparer.Ordinal);
             foreach (SaveBackendEntry entry in backends)
@@ -365,7 +454,7 @@ namespace Moirai.Atropos.Editor
             }
             else
             {
-                warnings.Add("Baseline manifest v" + baseline.Version + " lacks save-domain sections " +
+                result.Warnings.Add("Baseline manifest v" + baseline.Version + " lacks save-domain sections " +
                              "(save backends, [SaveData] types, migrator IDs); regenerate the baseline to cover the save domain.");
             }
 
@@ -428,7 +517,7 @@ namespace Moirai.Atropos.Editor
                 IReadOnlyList<string> removedKeys = SerializationBaselineGuard.FindRemovedSaveDataKeys(baselineKeys, currentKeys);
                 if (removedKeys.Count > 0)
                 {
-                    warnings.Add("Save data block keys removed (old saves will keep orphan blocks): " +
+                    result.Warnings.Add("Save data block keys removed (old saves will keep orphan blocks): " +
                                  string.Join(", ", removedKeys));
                 }
             }
@@ -466,7 +555,10 @@ namespace Moirai.Atropos.Editor
                              string.Join(", ", uncovered));
             }
 
-            return problems;
+            // 纯新增类型（基线无、当前有）：自动重建的判据输入（新增一律放行，只补清单）
+            result.Additions.AddRange(SerializationBaselineGuard.FindAdditions(baselineTypes, currentTypes));
+
+            return result;
         }
     }
 }

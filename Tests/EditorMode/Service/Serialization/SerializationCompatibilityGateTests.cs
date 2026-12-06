@@ -52,6 +52,32 @@ namespace Service.Serialization
         }
 
         [Test]
+        public void FindAdditions_NewDeclarations_AreReportedSorted()
+        {
+            IReadOnlyList<string> additions = SerializationBaselineGuard.FindAdditions(
+                new[] { "Moirai.Old.A", "Moirai.Old.B" },
+                new[] { "Moirai.New.Z", "Moirai.Old.A", "Moirai.New.M", "Moirai.New.Z" });
+
+            CollectionAssert.AreEqual(new[] { "Moirai.New.M", "Moirai.New.Z" }, additions, "基线无而当前有的类型按序上报（自动重建判据输入）");
+        }
+
+        [Test]
+        public void FindAdditions_UnchangedOrShrunk_IsEmpty()
+        {
+            Assert.IsEmpty(SerializationBaselineGuard.FindAdditions(
+                new[] { "Moirai.A", "Moirai.B" }, new[] { "Moirai.A" }), "删除走未受保护判定，不进新增集合");
+        }
+
+        [Test]
+        public void FindAdditions_NullOrEmptyEntries_AreSkipped()
+        {
+            IReadOnlyList<string> additions = SerializationBaselineGuard.FindAdditions(
+                new[] { "Moirai.A" }, new[] { null, "", "Moirai.A", "Moirai.A", "Moirai.B" });
+
+            CollectionAssert.AreEqual(new[] { "Moirai.B" }, additions, "空名与重复项跳过不抛");
+        }
+
+        [Test]
         public void FindHotUpdateViolations_SerializerInHotUpdateAssembly_IsReported()
         {
             // 纯集合判定：把桩所在测试程序集列入热更名单即触发违规
