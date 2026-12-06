@@ -14,6 +14,8 @@ namespace Moirai.Atropos.SourceGenerators
     /// 预热与运行期懒链同一条装配序列（settings 解析 → 注册进容器 → 缓存回填），先入图参与初始化拓扑排序； <br />
     /// 初始化顺序仍由 <c>[ServiceDependency]</c> 依赖图在世界初始化时拓扑排序决定，与注册顺序无关。 <br />
     /// 无 static 接口契约宿主时不产出任何源文件（避免空清单类污染其他程序集）。 <br />
+    /// 清单类固定发射在框架程序集（特性所在程序集）：外部程序集的静态宿主走懒装配链， <br />
+    /// 不再在外部程序集发射同名 <c>Moirai.Atropos.BuiltinServiceRegistration</c>——同名类型随 IVT 可见性互撞会产生 CS0433。 <br />
     /// 实例门面（非 static）不发射预热——组合根清单与漏注册审计（<c>BuiltinServiceRegistrationTests</c>）兜底完整性。
     /// </remarks>
     [Generator]
@@ -38,7 +40,8 @@ namespace Moirai.Atropos.SourceGenerators
                 var seenHosts = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var host in hostInfos)
                 {
-                    if (host.IsValid && seenHosts.Add(host.FullyQualifiedName))
+                    // 预热清单只发射在框架程序集：外部程序集的静态宿主走懒装配链，避免同名清单类跨程序集互撞
+                    if (host.IsValid && host.IsFrameworkAssembly && seenHosts.Add(host.FullyQualifiedName))
                         warmHosts.Add(host.FullyQualifiedName);
                 }
 
@@ -84,7 +87,11 @@ namespace Moirai.Atropos.SourceGenerators
                 return default;
             }
 
-            return new ProviderHostWarmInfo(classSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat));
+            // 清单类只属于框架程序集：外部程序集发射同名 Moirai.Atropos.BuiltinServiceRegistration 会随 IVT 可见性互撞（CS0433）
+            var isFrameworkAssembly = SymbolEqualityComparer.Default.Equals(
+                attr.AttributeClass?.ContainingAssembly, classSymbol.ContainingAssembly);
+
+            return new ProviderHostWarmInfo(classSymbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), isFrameworkAssembly);
         }
 
         private static string GenerateCode(List<string> warmHosts)
@@ -126,11 +133,13 @@ namespace Moirai.Atropos.SourceGenerators
         {
             public readonly string FullyQualifiedName;
             public readonly bool IsValid;
+            public readonly bool IsFrameworkAssembly;
 
-            public ProviderHostWarmInfo(string fullyQualifiedName)
+            public ProviderHostWarmInfo(string fullyQualifiedName, bool isFrameworkAssembly)
             {
                 FullyQualifiedName = fullyQualifiedName;
                 IsValid = true;
+                IsFrameworkAssembly = isFrameworkAssembly;
             }
         }
     }

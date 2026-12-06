@@ -16,7 +16,8 @@ namespace Moirai.Atropos
     public abstract class HandlerBase : LifecycleMachine.IHost
     {
         /// <summary>生成宿主与服务门面共用的冷初始化互斥锁（唯一的监视器）；可重入以允许同步解析跨宿主依赖。</summary>
-        internal static readonly object InitializationLock = new object();
+        /// <summary>HandlerBase 家族共用的可重入初始化锁（生成文本的 lock 目标；public 供无 IVT 宿主程序集的生成代码引用）。</summary>
+        public static readonly object InitializationLock = new object();
 
         /// <summary>当前状态；不序列化，域重载后回到 <see cref="EServiceState.Created"/>，避免快照状态污染。</summary>
         [NonSerialized] private EServiceState _state;

@@ -9,9 +9,10 @@ namespace Moirai.Atropos
     /// 缓存不是事实源：默认世界引用 + <see cref="ServiceWorld.AppBindingVersion"/> 共同决定有效性，App 绑定增/删后自动重绑定。 <br />
     /// 热路径只做静态字段读取、引用比较与整数比较——不查字典、不分配；绑定未变时未注册的服务也命中缓存（null 即未注册）。 <br />
     /// 只负责读不负责装配：缓存落空后是否懒装配由门面生成的冷路径决定；世界不存在时返回 null，由冷路径判红，不静默。 <br />
-    /// 线程口径：仅主线程读写；<see cref="Moirai.Atropos.GameServices"/> 外的代码不得直接访问（W7 分析器规则）。
+    /// 线程口径：仅主线程读写；public 读/失效面供 <c>ProviderHandlerHost</c> 生成代码调用（宿主程序集无框架 IVT，生成文本直呼本类）， <br />
+    /// 业务代码不得直接访问——门面 API 是唯一公共服务入口。
     /// </remarks>
-    internal static class AppServiceCache<T> where T : class
+    public static class AppServiceCache<T> where T : class
     {
         private static ServiceWorld s_World;
         private static int s_Version = -1;
@@ -23,7 +24,7 @@ namespace Moirai.Atropos
         /// <remarks>定点失效哨兵：处理器直驱销毁（容器绑定未变）后维持空读数，不把已销毁实例重新投影回读面。</remarks>
         /// <returns>当前绑定的 App 服务实例；未注册、已定点失效或世界不存在返回 null。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static T GetOrNull()
+        public static T GetOrNull()
         {
             GameServices.EnsureMainThread();
             var world = GameServices.GetDefaultWorldOrNull();
@@ -52,7 +53,7 @@ namespace Moirai.Atropos
         /// 定点失效：仅当缓存仍持该实例时进入哨兵态（处理器关停后门面必须降级，不得把已销毁实例重新投影回读面）。
         /// </summary>
         /// <param name="handler">要失效的实例。</param>
-        internal static void InvalidateIf(T handler)
+        public static void InvalidateIf(T handler)
         {
             if (ReferenceEquals(s_Service, handler))
             {

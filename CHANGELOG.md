@@ -54,6 +54,7 @@
   - 轮询优先级口径定版：同优先级服务的轮询顺序不作保证，内置服务方法面即时互调不依赖同帧先后（`ServicePriorityProbeTests`）。
   - 门面只面向契约：`AssetService` / `SaveService` / `DebuggerService` / `ConfigTableService` / `AudioService` / `LocalizationService` 内残留的设置读取迁入各域 `XxxSettingsPolicy`（新增 `AssetSettingsPolicy` / `SaveSettingsPolicy` / `DebuggerSettingsPolicy` / `ConfigTableSettingsPolicy`），门面不再引用具体 Settings 类型。
   - 门面不再持有业务静态字段：资源卸载 / GC 维护驱动状态归 `AssetMaintenanceState`，本地化编辑器预览状态归 `LocalizationPreviewState`；守卫 `HandlerDependencyGuardTests` 移除存量白名单。
+  - 外部 asmdef 可用 `[ProviderHandlerHost]`：生成代码直呼的框架面放宽为 public（`AppServiceCache<T>` 读/失效面、`GameServices.SetAppServiceForTests` / `EnsureFacadeAssemblyAllowed`、`HandlerBase.InitializationLock`、`FrameworkHandler.Internal_Init` / `Internal_Shutdown`；业务代码仍不得直呼，门面 API 是唯一入口），新增无 IVT 样例程序集 `Tests/ExternalHostSample` 常驻编译与行为用例作门禁——游戏侧自定义服务宿主不再报 CS0122。
 - `#### Audio`
   - 前后台切换订阅迁入 `UnityAudioHandler` 实例（`OnInit` 建立、`OnShutdown` 摘除）；`AudioService.AttachPauseSubscription` / `DetachPauseSubscription` 静态入口移除。
   - `AudioService` 门面按职责拆为 partial 文件（`Playback` / `Voice` / `Mix` / `Settings` / `Cache` / `Middleware`），公共 API 与行为不变。

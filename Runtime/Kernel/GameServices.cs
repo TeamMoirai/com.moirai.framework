@@ -272,7 +272,7 @@ namespace Moirai.Atropos
         /// <param name="contractType">契约类型。</param>
         /// <param name="next">要绑定的实例；null 表示解绑。</param>
         /// <returns>替换前的绑定实例；无绑定为 null。</returns>
-        internal static object SetAppServiceForTests(Type contractType, object next)
+        public static object SetAppServiceForTests(Type contractType, object next)
         {
             EnsureMainThread();
             var world = Default;
@@ -317,7 +317,7 @@ namespace Moirai.Atropos
         /// </remarks>
         /// <param name="hostName">门面类名（异常正文用）。</param>
         /// <exception cref="GameException">世界不可用或尚未初始化就绪。</exception>
-        internal static void EnsureFacadeAssemblyAllowed(string hostName)
+        public static void EnsureFacadeAssemblyAllowed(string hostName)
         {
             var world = s_World;
             if (world != null && world.IsShuttingDown)
