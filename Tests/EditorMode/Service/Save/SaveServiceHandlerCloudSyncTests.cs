@@ -1,9 +1,9 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Text;
 using System.Threading;
-using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos;
 using Moirai.Atropos.Save;
@@ -14,7 +14,7 @@ using static Moirai.Atropos.LogHandler;
 namespace Service.Save
 {
     /// <summary>
-    /// 存档处理器云同步泵用例（D3/D4 裁决落地）：登记触发调度并推送镜像最终内容、远端失败保留待同步并恢复后续传、关停后不排程、启动补传自愈上次会话余项。
+    /// 存档处理器云同步泵用例（D3/D4 裁决落地）：登记触发调度并推送镜像最终内容、远端失败保留待同步并恢复后续传、关停后不排程、启动补传自愈上次会话余项、关停收尾直通回传。
     /// </summary>
     /// <remarks>
     /// 经 <see cref="SaveServiceHandler.InitializeForTests"/> 直接装配（Context 为空，跳过调试面板注册）； <br />
@@ -144,6 +144,38 @@ namespace Service.Save
             Assert.IsTrue(_remote.Entries.ContainsKey("Slots/slot1.sav"), "上次会话的意图经启动补传推送");
             CollectionAssert.AreEqual(new byte[] { 7, 7, 7 }, _remote.Entries["Slots/slot1.sav"].Bytes);
             Assert.IsFalse(_backend.HasPendingSync, "启动补传后待同步排空");
+        }
+
+        [Test]
+        public async Task OnShutdownAsync_WithPendingIntents_FlushesWithinBudgetThenDrains()
+        {
+            _handler.InitializeForTests();
+
+            // 存档后立刻退出（合并窗已注入零值）：收尾直通回传应在排空前完成
+            _backend.WriteAtomic(PathFor("slot1"), new byte[] { 4, 5, 6 }, CancellationToken.None);
+
+            await _handler.OnShutdownAsync();
+
+            Assert.IsTrue(_remote.Entries.ContainsKey("Slots/slot1.sav"), "关停收尾把待同步变更回传远端");
+            CollectionAssert.AreEqual(new byte[] { 4, 5, 6 }, _remote.Entries["Slots/slot1.sav"].Bytes);
+            Assert.IsFalse(_backend.HasPendingSync);
+            Assert.AreEqual(0, _handler.ShutdownCoordinatorForTests.InFlightCount, "排空完成");
+        }
+
+        [Test]
+        public async Task OnShutdownAsync_FlushBudgetExceeded_PendingKeptForNextSession()
+        {
+            _handler.InitializeForTests();
+            _remote.Offline = true;
+            GameAppSettings.s_ServiceShutdownTimeoutForTests = TimeSpan.FromMilliseconds(200);
+
+            _backend.WriteAtomic(PathFor("slot1"), new byte[] { 1 }, CancellationToken.None);
+
+            await _handler.OnShutdownAsync();
+
+            Assert.IsTrue(_backend.HasPendingSync, "超预算的回传被取消，记录保留——下次启动补传（镜像已提交不丢档）");
+            Assert.AreEqual(0, _handler.ShutdownCoordinatorForTests.InFlightCount, "取消后仍完成排空收口");
+            Assert.IsTrue(_capturedLogs.Exists(entry => entry.Level == ELogLevel.Fatal), "超预算记 Fatal");
         }
     }
 }

@@ -5,7 +5,7 @@ using Cysharp.Threading.Tasks;
 namespace Moirai.Atropos.Save
 {
     /// <summary>
-    /// 存档处理器云同步泵：待回传意图的后台在途泵——登记触发调度、合并窗并趟、失败指数退避、退出后重查自愈漏触发。
+    /// 存档处理器云同步泵：待回传意图的后台在途泵——登记触发调度、合并窗并趟、失败指数退避、退出后重查自愈漏触发、关停收尾直通回传。
     /// </summary>
     /// <remarks>
     /// 泵经 <see cref="RunTrackedAsync"/> 登记在途并纳入关停排空（W4.5 守卫），网络等待全部发生在工作线程，不阻塞任何调用方。 <br />
@@ -24,7 +24,7 @@ namespace Moirai.Atropos.Save
         /// <summary>泵的失败退避上限（D4 裁决：60 秒）。</summary>
         [NonSerialized] internal static readonly TimeSpan CloudSyncRetryBackoffMax = TimeSpan.FromSeconds(60);
 
-        /// <summary>泵在途/排队守卫（0 = 空闲，1 = 已排队或在途；Interlocked 通道）。</summary>
+        /// <summary>泵在途/排队守卫（0 = 空闲，1 = 已排队或在途；Interlocked 通道，收尾回传接管同一槽位）。</summary>
         private int _cloudSyncQueued;
 
         /// <summary>
@@ -46,12 +46,29 @@ namespace Moirai.Atropos.Save
         }
 
         /// <summary>
-        /// 泵主体：合并窗 → 切线程池 → 排空循环（远端仍不可达时按指数退避重试）。
+        /// 关停收尾直通回传：有待同步变更时启动一次不带合并窗的回传，令牌只受单服务预算约束（不链服务令牌）。
         /// </summary>
         /// <remarks>
-        /// 合并窗与退避等待均响应服务取消（<c>SuppressCancellationThrow</c> 不抛——取消后直接进入收尾）。 <br />
-        /// 退出时守卫复位并重查待同步：登记发生在最后一次空查之后也不会漏触发。
+        /// 「存档后立刻退出」落在合并窗内的回传由这里补上，不必等下次启动。返回的取消源由 <see cref="OnShutdownAsync"/> 在预算耗尽时取消—— <br />
+        /// 被取消的回传留下待同步记录，下次启动补传；镜像已提交，不丢档只延迟同步。 <br />
+        /// 与常规泵共用槽位守卫：已排队/在途的泵会被随后的服务令牌取消收尾，其集合由本入口接管续传。
         /// </remarks>
+        /// <returns>收尾回传的取消源（无待同步变更时为 <c>null</c>，调用方无需取消）。</returns>
+        internal CancellationTokenSource StartCloudSyncFlush()
+        {
+            if (!StorageBackend.HasPendingSync)
+            {
+                return null;
+            }
+
+            var flushCts = new CancellationTokenSource();
+            Interlocked.Exchange(ref _cloudSyncQueued, 1);
+            AsyncShutdownCoordinator.InFlightScope inFlight = _shutdownCoordinator.BeginOperation("CloudSyncFlush");
+            _ = RunTrackedCoreAsync(CancellationToken.None, inFlight, flushCts.Token, RunCloudSyncFlushAsync);
+            return flushCts;
+        }
+
+        /// <summary>常规泵主体：合并窗 → 排空循环；退出时复位守卫并重查待同步（登记晚于最后一次空查也不漏触发）。</summary>
         private async UniTask RunCloudSyncPumpAsync(CancellationToken linkedToken)
         {
             try
@@ -61,23 +78,7 @@ namespace Moirai.Atropos.Save
                     await UniTask.Delay(CloudSyncMergeWindow, cancellationToken: linkedToken, cancelImmediately: true).SuppressCancellationThrow();
                 }
 
-                await UniTask.SwitchToThreadPool();
-                TimeSpan backoff = CloudSyncRetryBackoffInitial;
-                while (!linkedToken.IsCancellationRequested && StorageBackend.HasPendingSync)
-                {
-                    await StorageBackend.SynchronizeAsync(linkedToken);
-                    if (!StorageBackend.HasPendingSync)
-                    {
-                        break;
-                    }
-
-                    if (backoff > TimeSpan.Zero)
-                    {
-                        await UniTask.Delay(backoff, cancellationToken: linkedToken, cancelImmediately: true).SuppressCancellationThrow();
-                    }
-
-                    backoff = TimeSpan.FromTicks(Math.Min(backoff.Ticks * 2, CloudSyncRetryBackoffMax.Ticks));
-                }
+                await RunCloudSyncLoopAsync(linkedToken);
             }
             finally
             {
@@ -86,6 +87,44 @@ namespace Moirai.Atropos.Save
                 {
                     ScheduleCloudSync();
                 }
+            }
+        }
+
+        /// <summary>关停收尾回传主体：无合并窗的排空循环；预算耗尽由 <see cref="OnShutdownAsync"/> 取消，余项留待下次启动补传。</summary>
+        private async UniTask RunCloudSyncFlushAsync(CancellationToken linkedToken)
+        {
+            try
+            {
+                await RunCloudSyncLoopAsync(linkedToken);
+            }
+            finally
+            {
+                Interlocked.Exchange(ref _cloudSyncQueued, 0);
+            }
+        }
+
+        /// <summary>
+        /// 云同步排空循环：切线程池后反复回放待同步变更，远端仍不可达时按指数退避重试（上限 60 秒），取消即止。
+        /// </summary>
+        /// <remarks>退避等待响应取消（<c>SuppressCancellationThrow</c> 不抛——取消后循环条件复核退出，余项留在集合与日志内）。</remarks>
+        private async UniTask RunCloudSyncLoopAsync(CancellationToken token)
+        {
+            await UniTask.SwitchToThreadPool();
+            TimeSpan backoff = CloudSyncRetryBackoffInitial;
+            while (!token.IsCancellationRequested && StorageBackend.HasPendingSync)
+            {
+                await StorageBackend.SynchronizeAsync(token);
+                if (!StorageBackend.HasPendingSync)
+                {
+                    break;
+                }
+
+                if (backoff > TimeSpan.Zero)
+                {
+                    await UniTask.Delay(backoff, cancellationToken: token, cancelImmediately: true).SuppressCancellationThrow();
+                }
+
+                backoff = TimeSpan.FromTicks(Math.Min(backoff.Ticks * 2, CloudSyncRetryBackoffMax.Ticks));
             }
         }
     }

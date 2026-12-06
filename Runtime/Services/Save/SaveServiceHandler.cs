@@ -273,11 +273,15 @@ namespace Moirai.Atropos.Save
                 return;
             }
 
+            // 关停收尾（W4.1 + 云同步 D3 裁决）：先启动收尾直通回传（不带合并窗；服务令牌未取消——预算耗尽由下方取消，
+            // 被取消的回传留下待同步记录下次启动补传，镜像已提交不丢档），再停接收、排空——排空等的正是这次回传。
+            CancellationTokenSource flushCts = StartCloudSyncFlush();
             _shutdownCoordinator.RequestShutdown();
             TimeSpan budget = GameAppSettings.ServiceShutdownTimeout;
             bool drained = await _shutdownCoordinator.WaitDrainAsync(budget);
             if (!drained)
             {
+                flushCts?.Cancel();
                 LogUtility.Fatal("[SaveService] Async shutdown drain budget exceeded ({0}s); pending operations are" +
                                  " cancelled via the service token and sync cleanup proceeds. There is a chance of losing" +
                                  " the last write that has not yet hit the disk.",
