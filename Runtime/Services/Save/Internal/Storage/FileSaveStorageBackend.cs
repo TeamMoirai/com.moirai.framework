@@ -472,7 +472,7 @@ namespace Moirai.Atropos.Save
         /// </summary>
         /// <param name="tempFilePath">临时文件路径。</param>
         /// <param name="saveFilePath">目标存档路径。</param>
-        private static void AtomicReplace(string tempFilePath, string saveFilePath)
+        internal static void AtomicReplace(string tempFilePath, string saveFilePath)
         {
             if (File.Exists(saveFilePath))
             {

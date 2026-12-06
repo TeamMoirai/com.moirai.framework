@@ -58,6 +58,9 @@ namespace Moirai.Atropos.Save
         /// <summary>回传重放入口守卫（防并发重入）。</summary>
         [NonSerialized] private bool _replaying;
 
+        /// <summary>待同步日志完整路径（登记时按条目路径反推缓存；维护段以数据根为准）。</summary>
+        [NonSerialized] private string _pendingJournalPath;
+
         private bool IsCustomPolicy => m_Policy == ESaveSyncPolicy.Custom;
 
         /// <summary>本地镜像（无状态共享实例；任意线程安全）。</summary>
@@ -166,7 +169,7 @@ namespace Moirai.Atropos.Save
         #region 待同步登记 [PENDING INTENT REGISTRATION]
 
         /// <summary>
-        /// 登记待回传上传意图（同键合并为一条——重放推送的是镜像当前内容）。
+        /// 登记待回传上传意图（先记意图后落镜像；同键合并为一条——重放推送的是镜像当前内容）。
         /// </summary>
         /// <remarks>远端未配置（纯本地镜像）与本地隔离诊断 sidecar（<see cref="SaveServiceHandler.CorruptFileSuffix"/>）不登记。</remarks>
         /// <param name="filePath">目标文件完整路径。</param>
@@ -184,6 +187,7 @@ namespace Moirai.Atropos.Save
                 if (!_pendingUploads.ContainsKey(cloudKey))
                 {
                     _pendingUploads.Add(cloudKey, filePath);
+                    AppendJournalIntent(new CloudSyncIntent(ECloudSyncIntentKind.Upload, cloudKey), filePath);
                     added = true;
                 }
             }
@@ -205,10 +209,15 @@ namespace Moirai.Atropos.Save
                 return;
             }
 
+            string cloudKey = ToCloudKey(filePath);
             bool added = false;
             lock (_syncLock)
             {
-                added = _pendingDeletes.Add(ToCloudKey(filePath));
+                if (_pendingDeletes.Add(cloudKey))
+                {
+                    AppendJournalIntent(new CloudSyncIntent(ECloudSyncIntentKind.DeleteKey, cloudKey), filePath);
+                    added = true;
+                }
             }
 
             if (added)
@@ -235,6 +244,7 @@ namespace Moirai.Atropos.Save
                 if (!_pendingDeletePrefixes.Contains(prefix))
                 {
                     _pendingDeletePrefixes.Add(prefix);
+                    AppendJournalIntent(new CloudSyncIntent(ECloudSyncIntentKind.DeletePrefix, prefix), directoryPath);
                     added = true;
                 }
             }
@@ -242,6 +252,68 @@ namespace Moirai.Atropos.Save
             if (added)
             {
                 RaisePendingSyncChanged();
+            }
+        }
+
+        /// <summary>把意图追加落盘（意图在数据内、键在云端——日志路径由条目路径反推，反推失败退维护段缓存；仍为 null 放弃落盘仅内存登记）。</summary>
+        /// <param name="intent">待落盘意图。</param>
+        /// <param name="pathUnderDataRoot">产生意图的本地条目路径。</param>
+        private void AppendJournalIntent(in CloudSyncIntent intent, string pathUnderDataRoot)
+        {
+            string journalPath;
+            if (CloudSyncPendingJournal.TryResolveDataRoot(pathUnderDataRoot, out string dataRootDirectory))
+            {
+                journalPath = CloudSyncPendingJournal.ResolvePath(dataRootDirectory);
+                _pendingJournalPath ??= journalPath;
+            }
+            else
+            {
+                journalPath = _pendingJournalPath;
+            }
+
+            try
+            {
+                CloudSyncPendingJournal.Append(journalPath, intent);
+            }
+            catch (Exception exception)
+            {
+                LogUtility.Warning("[SaveService] Failed to append cloud sync journal (intent kept in memory for this session), path: {0}, exception: {1}.",
+                    journalPath, exception.GetType().Name);
+            }
+        }
+
+        /// <summary>按当前待同步集合整写日志（须持 <see cref="_syncLock"/> 调用；每项回放成功后调用，使日志与内存集合保持一致）。</summary>
+        private void RewriteJournalFromStateLocked()
+        {
+            string journalPath = _pendingJournalPath;
+            if (journalPath == null)
+            {
+                return;
+            }
+
+            var intents = new List<CloudSyncIntent>(_pendingDeletePrefixes.Count + _pendingDeletes.Count + _pendingUploads.Count);
+            for (int i = 0; i < _pendingDeletePrefixes.Count; i++)
+            {
+                intents.Add(new CloudSyncIntent(ECloudSyncIntentKind.DeletePrefix, _pendingDeletePrefixes[i]));
+            }
+
+            foreach (string deleteKey in _pendingDeletes)
+            {
+                intents.Add(new CloudSyncIntent(ECloudSyncIntentKind.DeleteKey, deleteKey));
+            }
+
+            foreach (KeyValuePair<string, string> upload in _pendingUploads)
+            {
+                intents.Add(new CloudSyncIntent(ECloudSyncIntentKind.Upload, upload.Key));
+            }
+
+            try
+            {
+                CloudSyncPendingJournal.Rewrite(journalPath, intents);
+            }
+            catch (Exception exception)
+            {
+                LogUtility.Warning("[SaveService] Failed to rewrite cloud sync journal, path: {0}, exception: {1}.", journalPath, exception.GetType().Name);
             }
         }
 
@@ -292,19 +364,19 @@ namespace Moirai.Atropos.Save
         }
 
         /// <summary>
-        /// 原子写入本地镜像（登记待回传上传意图——远端回传由云同步泵异步完成；语义见类注释）。
+        /// 原子写入本地镜像（登记待回传上传意图——先记意图后落镜像，崩溃只多出一条无害记录，重放推送镜像当前内容）。
         /// </summary>
         /// <param name="filePath">目标文件完整路径。</param>
         /// <param name="bytes">完整文件字节。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         public override void WriteAtomic(string filePath, byte[] bytes, CancellationToken cancellationToken)
         {
-            Mirror.WriteAtomic(filePath, bytes, cancellationToken);
             RegisterUploadIntent(filePath);
+            Mirror.WriteAtomic(filePath, bytes, cancellationToken);
         }
 
         /// <summary>
-        /// 原子写入本地镜像（两段式：镜像为文件后端，真分段落盘零拼接；登记待回传上传意图）。
+        /// 原子写入本地镜像（两段式：镜像为文件后端，真分段落盘零拼接；先记意图后落镜像）。
         /// </summary>
         /// <param name="filePath">目标文件完整路径。</param>
         /// <param name="head">文件头部字节（先写入）。</param>
@@ -312,20 +384,20 @@ namespace Moirai.Atropos.Save
         /// <param name="cancellationToken">取消令牌。</param>
         public override void WriteAtomic(string filePath, ReadOnlySpan<byte> head, ReadOnlySpan<byte> payload, CancellationToken cancellationToken)
         {
-            Mirror.WriteAtomic(filePath, head, payload, cancellationToken);
             RegisterUploadIntent(filePath);
+            Mirror.WriteAtomic(filePath, head, payload, cancellationToken);
         }
 
         /// <summary>
-        /// 流式原子写入本地镜像（镜像为文件后端，真临时文件流落盘零整档聚合；登记待回传上传意图）。
+        /// 流式原子写入本地镜像（镜像为文件后端，真临时文件流落盘零整档聚合；先记意图后落镜像）。
         /// </summary>
         /// <param name="filePath">目标文件完整路径。</param>
         /// <param name="writeFile">写入委托（收到的临时文件流生命周期仅限本次调用）。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         public override void WriteAtomic(string filePath, Action<Stream> writeFile, CancellationToken cancellationToken)
         {
-            Mirror.WriteAtomic(filePath, writeFile, cancellationToken);
             RegisterUploadIntent(filePath);
+            Mirror.WriteAtomic(filePath, writeFile, cancellationToken);
         }
 
         /// <summary>
@@ -400,12 +472,44 @@ namespace Moirai.Atropos.Save
         }
 
         /// <summary>
-        /// 抬回本地镜像上次写入中断留下的中转日志（远端无此语义；镜像写入与本地文件后端同路径）。
+        /// 抬回本地镜像上次写入中断留下的中转日志（远端无此语义；镜像写入与本地文件后端同路径），并加载待同步日志复原上次会话的回传意图。
         /// </summary>
         /// <param name="rootDirectory">存档数据根目录。</param>
         public override void RecoverInterruptedWrites(string rootDirectory)
         {
             Mirror.RecoverInterruptedWrites(rootDirectory);
+            _pendingJournalPath = CloudSyncPendingJournal.ResolvePath(rootDirectory);
+            List<CloudSyncIntent> intents = CloudSyncPendingJournal.Load(_pendingJournalPath);
+            lock (_syncLock)
+            {
+                for (int i = 0; i < intents.Count; i++)
+                {
+                    CloudSyncIntent intent = intents[i];
+                    switch (intent.Kind)
+                    {
+                        case ECloudSyncIntentKind.DeletePrefix:
+                            if (!_pendingDeletePrefixes.Contains(intent.Key))
+                            {
+                                _pendingDeletePrefixes.Add(intent.Key);
+                            }
+
+                            break;
+                        case ECloudSyncIntentKind.DeleteKey:
+                            _pendingDeletes.Add(intent.Key);
+                            break;
+                        case ECloudSyncIntentKind.Upload:
+                            // 日志只记键：本地镜像路径由数据根 + 键反推（与登记路径文件系统等价）
+                            _pendingUploads[intent.Key] = Path.Combine(rootDirectory, intent.Key.Replace('/', Path.DirectorySeparatorChar));
+                            break;
+                    }
+                }
+            }
+
+            if (intents.Count > 0)
+            {
+                LogUtility.Info("[SaveService] Cloud sync journal restored {0} pending intent(s) from last session, path: {1}.", intents.Count, _pendingJournalPath);
+                RaisePendingSyncChanged();
+            }
         }
 
         #endregion
@@ -968,6 +1072,7 @@ namespace Moirai.Atropos.Save
                         lock (_syncLock)
                         {
                             _pendingDeletePrefixes.RemoveAt(0);
+                            RewriteJournalFromStateLocked();
                         }
                     }
                     else if (deleteKey != null)
@@ -976,6 +1081,7 @@ namespace Moirai.Atropos.Save
                         lock (_syncLock)
                         {
                             _pendingDeletes.Remove(deleteKey);
+                            RewriteJournalFromStateLocked();
                         }
                     }
                     else if (hasUpload)
@@ -991,6 +1097,7 @@ namespace Moirai.Atropos.Save
                         lock (_syncLock)
                         {
                             _pendingUploads.Remove(upload.Key);
+                            RewriteJournalFromStateLocked();
                         }
                     }
                     else

@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
+using System.Text;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos;
@@ -755,6 +756,83 @@ namespace Service.Save
 
             Assert.IsFalse(backend.HasPendingSync);
         }
+
+        #endregion
+
+        #region 待同步日志 [PENDING JOURNAL]
+
+        /// <summary>数据根目录（<c>&lt;临时根&gt;/Data</c>；日志与数据同根）。</summary>
+        private string DataRootPath => Path.Combine(_rootPath, SaveServiceDefaults.DATA_FOLDER_NAME);
+
+        /// <summary>待同步日志完整路径。</summary>
+        private string JournalPath => CloudSyncPendingJournal.ResolvePath(DataRootPath);
+
+        [Test]
+        public void SyncPrimitives_WriteAtomic_IntentJournalizedBeforeMirrorCommit()
+        {
+            _backend.WriteAtomic(PathFor("slot1"), s_LocalBytes, CancellationToken.None);
+
+            Assert.IsTrue(File.Exists(JournalPath), "登记即落盘（意图先于数据）");
+            string[] lines = File.ReadAllLines(JournalPath);
+            Assert.AreEqual(1, lines.Length);
+            Assert.AreEqual("U\t" + KeyFor("slot1"), lines[0]);
+        }
+
+        [Test]
+        public void Journal_SameKeyWrites_SingleLine()
+        {
+            _backend.WriteAtomic(PathFor("slot1"), s_LocalBytes, CancellationToken.None);
+            _backend.WriteAtomic(PathFor("slot1"), s_RemoteBytes, CancellationToken.None);
+
+            Assert.AreEqual(1, File.ReadAllLines(JournalPath).Length, "同键合并在日志层面同样只记一条");
+        }
+
+        [Test]
+        public void Journal_RoundTripAfterRecoverInterruptedWrites_RestoresIntents()
+        {
+            WriteMirror("slot1", s_LocalBytes, s_TimeNew);
+            _backend.WriteAtomic(PathFor("slot1"), s_LocalBytes, CancellationToken.None);
+            _backend.DeleteFile(PathFor("slot2"));
+            _backend.DeleteDirectory(Path.Combine(DataRootPath, "Folder"));
+
+            var reloaded = new CloudSaveStorageBackend { RemoteStore = _remote, Policy = ESaveSyncPolicy.Latest };
+            reloaded.RecoverInterruptedWrites(DataRootPath);
+
+            Assert.AreEqual(1, reloaded.PendingUploadCount, "上传意图复原（键 → 数据根反推本地路径）");
+            Assert.AreEqual(2, reloaded.PendingDeleteCount, "待删单键与前缀复原");
+            Assert.IsTrue(reloaded.HasPendingSync);
+        }
+
+        [Test]
+        public void Journal_TornLastLine_DroppedWithWarning()
+        {
+            // 完整行必以换行收尾；末行无换行 = 上次进程追加中途被截断
+            File.WriteAllText(JournalPath, "U\t" + KeyFor("slot1") + "\nU\t" + KeyFor("torn"), new UTF8Encoding(false));
+
+            var reloaded = new CloudSaveStorageBackend { RemoteStore = _remote, Policy = ESaveSyncPolicy.Latest };
+            ExpectWarningLogForUtf();
+            reloaded.RecoverInterruptedWrites(DataRootPath);
+
+            Assert.AreEqual(1, reloaded.PendingUploadCount, "撕裂末行丢弃，完整行保留");
+            Assert.IsTrue(_capturedLogs.Exists(entry => entry.Level == ELogLevel.Warning));
+        }
+
+        [UnityTest]
+        public IEnumerator Journal_RewrittenAfterReplayRemovesSucceededIntents() => WaitForTask(async () =>
+        {
+            WriteMirror("slot1", s_LocalBytes, s_TimeNew);
+            _backend.WriteAtomic(PathFor("slot1"), s_LocalBytes, CancellationToken.None);
+
+            _remote.Offline = true;
+            ExpectWarningLogForUtf();
+            await _backend.SynchronizeAsync(CancellationToken.None);
+            Assert.AreEqual(1, File.ReadAllLines(JournalPath).Length, "回放失败不重写（记录保留）");
+
+            _remote.Offline = false;
+            await _backend.SynchronizeAsync(CancellationToken.None);
+            Assert.AreEqual(0, _backend.PendingUploadCount);
+            Assert.AreEqual(0, File.ReadAllLines(JournalPath).Length, "全部回放成功后日志整写清空");
+        });
 
         #endregion
     }
