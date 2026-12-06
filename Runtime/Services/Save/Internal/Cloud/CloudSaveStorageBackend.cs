@@ -13,6 +13,7 @@ namespace Moirai.Atropos.Save
     /// </summary>
     /// <remarks>
     /// 写：镜像原子提交后双发远端；远端失败不阻断本地提交，记入待回传集合，下次远端操作成功时 backfill 回传（删除同理，目录删除按前缀尽力删、失败记待删前缀重放）；远端不可达降级为镜像直通并记告警。 <br />
+    /// 同步原语只作用本地镜像，并登记待回传意图；远端回传由 <see cref="SynchronizeAsync"/>（处理器云同步泵与关停收尾触发）统一驱动。 <br />
     /// 裁决去时钟化：远端修订号（<see cref="CloudKvEntry.Version"/> &gt; 0）优先比较版本号，镜像已同步修订号存于 <c>{file}.cloudver</c> sidecar， <br />
     /// 镜像脏由镜像与 sidecar 的本地 mtime 失配判定；无版本号时回退时间戳比较（下载已转写远端戳）。 <br />
     /// 同步 API 只作用于本地镜像，远端内容须经异步 API 族获取；单槽备份 <c>.bak</c> 为本地概念，不随云同步。
@@ -116,7 +117,137 @@ namespace Moirai.Atropos.Save
             return index >= 0 ? normalized.Substring(index + marker.Length) : normalized.TrimStart('/');
         }
 
-        #region 同步原语（镜像直通） [SYNC PRIMITIVES — MIRROR ONLY]
+        /// <summary>
+        /// 本地目录路径转云端键前缀（补齐结尾分隔符后规范化——数据根目录本身得到空前缀，即整个远端命名空间）。
+        /// </summary>
+        /// <param name="directoryPath">本地目录完整路径。</param>
+        /// <returns>云端键前缀（<c>/</c> 结尾；数据根为空串）。</returns>
+        private static string ToCloudPrefix(string directoryPath)
+        {
+            string normalized = directoryPath.Replace('\\', '/');
+            if (!normalized.EndsWith("/", StringComparison.Ordinal))
+            {
+                normalized += "/";
+            }
+
+            return ToCloudKey(normalized);
+        }
+
+        /// <summary>
+        /// 是否存在待回传变更（待传上传、待删单键或待删前缀任一非空）。
+        /// </summary>
+        public override bool HasPendingSync
+        {
+            get
+            {
+                lock (_syncLock)
+                {
+                    return _pendingUploads.Count > 0 || _pendingDeletes.Count > 0 || _pendingDeletePrefixes.Count > 0;
+                }
+            }
+        }
+
+        /// <summary>
+        /// 回放待同步变更（远端未配置直接返回；失败不抛，保留待同步记录——重试节奏由触发方决定）。
+        /// </summary>
+        /// <param name="cancellationToken">取消令牌。</param>
+        /// <returns>回放完成的异步任务。</returns>
+        public override UniTask SynchronizeAsync(CancellationToken cancellationToken = default)
+        {
+            CloudSaveKvStore remote = m_RemoteStore;
+            if (remote == null)
+            {
+                return UniTask.CompletedTask;
+            }
+
+            return ReplayPendingAsync(remote, cancellationToken);
+        }
+
+        #region 待同步登记 [PENDING INTENT REGISTRATION]
+
+        /// <summary>
+        /// 登记待回传上传意图（同键合并为一条——重放推送的是镜像当前内容）。
+        /// </summary>
+        /// <remarks>远端未配置（纯本地镜像）与本地隔离诊断 sidecar（<see cref="SaveServiceHandler.CorruptFileSuffix"/>）不登记。</remarks>
+        /// <param name="filePath">目标文件完整路径。</param>
+        private void RegisterUploadIntent(string filePath)
+        {
+            if (m_RemoteStore == null || filePath.EndsWith(SaveServiceHandler.CorruptFileSuffix, StringComparison.OrdinalIgnoreCase))
+            {
+                return;
+            }
+
+            string cloudKey = ToCloudKey(filePath);
+            bool added = false;
+            lock (_syncLock)
+            {
+                if (!_pendingUploads.ContainsKey(cloudKey))
+                {
+                    _pendingUploads.Add(cloudKey, filePath);
+                    added = true;
+                }
+            }
+
+            if (added)
+            {
+                RaisePendingSyncChanged();
+            }
+        }
+
+        /// <summary>
+        /// 登记待回传单键删除意图（幂等——重复登记合并）。
+        /// </summary>
+        /// <param name="filePath">目标文件完整路径。</param>
+        private void RegisterDeleteKeyIntent(string filePath)
+        {
+            if (m_RemoteStore == null)
+            {
+                return;
+            }
+
+            bool added = false;
+            lock (_syncLock)
+            {
+                added = _pendingDeletes.Add(ToCloudKey(filePath));
+            }
+
+            if (added)
+            {
+                RaisePendingSyncChanged();
+            }
+        }
+
+        /// <summary>
+        /// 登记待回传前缀删除意图（目录级删除；幂等——重复登记合并）。
+        /// </summary>
+        /// <param name="directoryPath">目标目录完整路径（数据根目录登记为空前缀，重放时清空整个远端命名空间）。</param>
+        private void RegisterDeletePrefixIntent(string directoryPath)
+        {
+            if (m_RemoteStore == null)
+            {
+                return;
+            }
+
+            string prefix = ToCloudPrefix(directoryPath);
+            bool added = false;
+            lock (_syncLock)
+            {
+                if (!_pendingDeletePrefixes.Contains(prefix))
+                {
+                    _pendingDeletePrefixes.Add(prefix);
+                    added = true;
+                }
+            }
+
+            if (added)
+            {
+                RaisePendingSyncChanged();
+            }
+        }
+
+        #endregion
+
+        #region 同步原语（镜像直通 + 意图登记） [SYNC PRIMITIVES — MIRROR + PENDING INTENT]
 
         /// <summary>
         /// 是否存在目标文件（仅查本地镜像；远端状态不影响同步 API）。
@@ -161,7 +292,7 @@ namespace Moirai.Atropos.Save
         }
 
         /// <summary>
-        /// 原子写入本地镜像（不同步远端——远端同步由异步 API 族驱动；语义见类注释）。
+        /// 原子写入本地镜像（登记待回传上传意图——远端回传由云同步泵异步完成；语义见类注释）。
         /// </summary>
         /// <param name="filePath">目标文件完整路径。</param>
         /// <param name="bytes">完整文件字节。</param>
@@ -169,10 +300,11 @@ namespace Moirai.Atropos.Save
         public override void WriteAtomic(string filePath, byte[] bytes, CancellationToken cancellationToken)
         {
             Mirror.WriteAtomic(filePath, bytes, cancellationToken);
+            RegisterUploadIntent(filePath);
         }
 
         /// <summary>
-        /// 原子写入本地镜像（两段式：镜像为文件后端，真分段落盘零拼接；不同步远端）。
+        /// 原子写入本地镜像（两段式：镜像为文件后端，真分段落盘零拼接；登记待回传上传意图）。
         /// </summary>
         /// <param name="filePath">目标文件完整路径。</param>
         /// <param name="head">文件头部字节（先写入）。</param>
@@ -181,10 +313,11 @@ namespace Moirai.Atropos.Save
         public override void WriteAtomic(string filePath, ReadOnlySpan<byte> head, ReadOnlySpan<byte> payload, CancellationToken cancellationToken)
         {
             Mirror.WriteAtomic(filePath, head, payload, cancellationToken);
+            RegisterUploadIntent(filePath);
         }
 
         /// <summary>
-        /// 流式原子写入本地镜像（镜像为文件后端，真临时文件流落盘零整档聚合；不同步远端）。
+        /// 流式原子写入本地镜像（镜像为文件后端，真临时文件流落盘零整档聚合；登记待回传上传意图）。
         /// </summary>
         /// <param name="filePath">目标文件完整路径。</param>
         /// <param name="writeFile">写入委托（收到的临时文件流生命周期仅限本次调用）。</param>
@@ -192,6 +325,7 @@ namespace Moirai.Atropos.Save
         public override void WriteAtomic(string filePath, Action<Stream> writeFile, CancellationToken cancellationToken)
         {
             Mirror.WriteAtomic(filePath, writeFile, cancellationToken);
+            RegisterUploadIntent(filePath);
         }
 
         /// <summary>
@@ -206,7 +340,7 @@ namespace Moirai.Atropos.Save
         }
 
         /// <summary>
-        /// 删除本地镜像文件（幂等；远端删除由异步 API 族驱动）。
+        /// 删除本地镜像文件（幂等；登记待回传单键删除意图——远端删除由云同步泵异步完成）。
         /// </summary>
         /// <remarks>级联清理版本 sidecar，避免同名新档误用陈旧修订号。</remarks>
         /// <param name="filePath">文件完整路径。</param>
@@ -214,15 +348,17 @@ namespace Moirai.Atropos.Save
         {
             Mirror.DeleteFile(filePath);
             DeleteMirrorVersion(filePath);
+            RegisterDeleteKeyIntent(filePath);
         }
 
         /// <summary>
-        /// 递归删除本地镜像目录树（幂等）。
+        /// 递归删除本地镜像目录树（幂等；登记待回传前缀删除意图——数据根目录登记为空前缀）。
         /// </summary>
         /// <param name="directoryPath">目录完整路径。</param>
         public override void DeleteDirectory(string directoryPath)
         {
             Mirror.DeleteDirectory(directoryPath);
+            RegisterDeletePrefixIntent(directoryPath);
         }
 
         /// <summary>
@@ -444,10 +580,7 @@ namespace Moirai.Atropos.Save
             }
             catch (Exception exception)
             {
-                lock (_syncLock)
-                {
-                    _pendingUploads[cloudKey] = filePath;
-                }
+                RegisterUploadIntent(filePath);
 
                 LogUtility.Warning("[SaveService] Cloud write deferred (local committed, will backfill), key: {0}, exception: {1}.", cloudKey, exception.GetType().Name);
             }
@@ -481,10 +614,7 @@ namespace Moirai.Atropos.Save
             }
             catch (Exception exception)
             {
-                lock (_syncLock)
-                {
-                    _pendingDeletes.Add(cloudKey);
-                }
+                RegisterDeleteKeyIntent(filePath);
 
                 LogUtility.Warning("[SaveService] Cloud delete deferred (local deleted, will backfill), key: {0}, exception: {1}.", cloudKey, exception.GetType().Name);
             }
@@ -505,7 +635,7 @@ namespace Moirai.Atropos.Save
                 return;
             }
 
-            string prefix = ToCloudKey(directoryPath);
+            string prefix = ToCloudPrefix(directoryPath);
             try
             {
                 await DeleteRemotePrefixAsync(remote, prefix, cancellationToken);
@@ -517,10 +647,7 @@ namespace Moirai.Atropos.Save
             }
             catch (Exception exception)
             {
-                lock (_syncLock)
-                {
-                    _pendingDeletePrefixes.Add(prefix);
-                }
+                RegisterDeletePrefixIntent(directoryPath);
 
                 LogUtility.Warning("[SaveService] Cloud directory delete deferred (local deleted, will backfill), prefix: {0}, exception: {1}.", prefix, exception.GetType().Name);
             }

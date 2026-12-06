@@ -127,5 +127,14 @@ namespace Service.Save
                 "推荐上限语义自洽（正数或显式 -1）");
             Assert.DoesNotThrow(() => _ = backend.IsWriteIdempotent, "幂等声明必须可读（未声明语义见 IoResilience.md）");
         }
+
+        [Test, TestCaseSource(nameof(BackendCases))]
+        public void 待同步成员_默认空操作_状态恒假(SaveStorageBackend backend)
+        {
+            // 待同步状态是云镜像类后端的可选增强：基类默认无待回传语义（本地文件后端恒假、回放为空操作）
+            Assert.IsFalse(backend.HasPendingSync, "基类默认无待同步状态");
+            Assert.DoesNotThrow(() => backend.SynchronizeAsync(CancellationToken.None), "基类默认回放为空操作");
+            Assert.IsFalse(backend.HasPendingSync, "空操作后仍无待同步状态");
+        }
     }
 }

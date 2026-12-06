@@ -659,5 +659,103 @@ namespace Service.Save
         });
 
         #endregion
+
+        #region 待同步登记 [PENDING INTENT REGISTRATION]
+
+        [Test]
+        public void SyncPrimitives_WriteAtomic_RegistersUploadIntentWithoutTouchingRemote()
+        {
+            int raised = 0;
+            _backend.PendingSyncChanged += () => raised++;
+
+            _backend.WriteAtomic(PathFor("slot1"), s_LocalBytes, CancellationToken.None);
+
+            Assert.IsTrue(_backend.HasPendingSync, "同步写后应存在待回传意图");
+            Assert.AreEqual(1, _backend.PendingUploadCount);
+            Assert.AreEqual(1, raised, "新登记应触发一次待同步回调");
+            Assert.AreEqual(0, _remote.WriteCallCount, "同步原语只登记意图，不得触远端");
+        }
+
+        [Test]
+        public void SyncPrimitives_WriteAtomic_SameKeyCoalescesToOneIntent()
+        {
+            int raised = 0;
+            _backend.PendingSyncChanged += () => raised++;
+
+            _backend.WriteAtomic(PathFor("slot1"), s_LocalBytes, CancellationToken.None);
+            _backend.WriteAtomic(PathFor("slot1"), s_RemoteBytes, CancellationToken.None);
+            _backend.WriteAtomic(PathFor("slot1"), s_LocalBytes, CancellationToken.None);
+
+            Assert.AreEqual(1, _backend.PendingUploadCount, "同键重复写合并为一条待回传意图（重放推送镜像当前内容）");
+            Assert.AreEqual(1, raised, "合并不重复触发回调");
+        }
+
+        [Test]
+        public void SyncPrimitives_WriteAtomic_CorruptSidecar_NotRegistered()
+        {
+            _backend.WriteAtomic(PathFor("slot1") + SaveServiceHandler.CorruptFileSuffix, s_LocalBytes, CancellationToken.None);
+
+            Assert.IsFalse(_backend.HasPendingSync, "本地隔离诊断 sidecar 不入云");
+            Assert.AreEqual(0, _backend.PendingUploadCount);
+        }
+
+        [Test]
+        public void SyncPrimitives_DeleteFile_RegistersDeleteIntent()
+        {
+            WriteMirror("slot1", s_LocalBytes, s_TimeNew);
+            _remote.Seed(KeyFor("slot1"), s_LocalBytes, s_TimeNew);
+
+            _backend.DeleteFile(PathFor("slot1"));
+
+            Assert.AreEqual(1, _backend.PendingDeleteCount, "同步删除应登记待删意图");
+            Assert.AreEqual(1, _remote.Entries.Count, "同步删除只登记意图，远端暂不动");
+        }
+
+        [UnityTest]
+        public IEnumerator SynchronizeAsync_ReplaysRegisteredIntentsAndDrains() => WaitForTask(async () =>
+        {
+            WriteMirror("slot1", s_LocalBytes, s_TimeNew);
+            _remote.Seed(KeyFor("stale"), s_RemoteBytes, s_TimeNew);
+
+            _backend.WriteAtomic(PathFor("slot1"), s_LocalBytes, CancellationToken.None);
+            _backend.DeleteFile(PathFor("slot1") + ".ghost");
+            _backend.DeleteDirectory(_directoryPath);
+
+            Assert.IsTrue(_backend.HasPendingSync, "登记后应有待同步变更");
+
+            await _backend.SynchronizeAsync(CancellationToken.None);
+
+            Assert.AreEqual(0, _remote.Entries.Count, "前缀删除应清空目录命名空间（含既有 stale 键）；上传意图因镜像已被目录删除而自然丢弃");
+            Assert.IsFalse(_backend.HasPendingSync, "回放成功后应排空");
+            Assert.AreEqual(0, _backend.PendingUploadCount);
+            Assert.AreEqual(0, _backend.PendingDeleteCount);
+        });
+
+        [UnityTest]
+        public IEnumerator SynchronizeAsync_RemoteOffline_KeepsPendingRecordsWithoutThrowing() => WaitForTask(async () =>
+        {
+            WriteMirror("slot1", s_LocalBytes, s_TimeNew);
+            _backend.WriteAtomic(PathFor("slot1"), s_LocalBytes, CancellationToken.None);
+            _remote.Offline = true;
+
+            ExpectWarningLogForUtf();
+            await _backend.SynchronizeAsync(CancellationToken.None);
+
+            Assert.AreEqual(1, _backend.PendingUploadCount, "远端失败保留待同步记录（重试节奏由触发方决定）");
+            Assert.IsTrue(_backend.HasPendingSync);
+        });
+
+        [Test]
+        public void SynchronizeAsync_WithoutRemoteStore_CompletesWithoutPending()
+        {
+            var backend = new CloudSaveStorageBackend { RemoteStore = null, Policy = ESaveSyncPolicy.Latest };
+
+            // 无远端（纯本地镜像）：同步原语不登记、回放为空操作——待同步状态恒假
+            backend.WriteAtomic(Path.Combine(_directoryPath, "local-only.sav"), s_LocalBytes, CancellationToken.None);
+
+            Assert.IsFalse(backend.HasPendingSync);
+        }
+
+        #endregion
     }
 }
