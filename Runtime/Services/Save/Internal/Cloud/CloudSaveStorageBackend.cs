@@ -1092,6 +1092,11 @@ namespace Moirai.Atropos.Save
                             long version = await remote.WriteAsync(upload.Key, bytes, cancellationToken);
                             WriteMirrorVersion(upload.Value, version);
                         }
+                        else
+                        {
+                            LogUtility.Warning("[SaveService] Pending cloud upload dropped (mirror file unreadable at replay), key: {0}, path: {1}, error: {2}.",
+                                upload.Key, upload.Value, readError);
+                        }
 
                         // 镜像已消失（如先写后删的交错时序）→ 丢弃该待传项
                         lock (_syncLock)

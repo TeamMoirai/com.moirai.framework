@@ -15,9 +15,6 @@ namespace Moirai.Atropos.Save
     /// </remarks>
     public abstract partial class SaveServiceHandler
     {
-        /// <summary>拉取对账的远端键前缀（存档命名空间；截图 sidecar 随档同命名空间）。</summary>
-        private const string CLOUD_SYNC_PULL_PREFIX = SaveServiceDefaults.DEFAULT_FOLDER_NAME + "/";
-
         /// <summary>拉取对账关注的扩展名（存档容器与截图 sidecar；截图固定 <c>.screenshot.png</c>，存档扩展名经设置读取）。</summary>
         private static readonly string[] s_CloudSyncPullExtensions = { SaveScreenshotUtility.SCREENSHOT_FILE_SUFFIX };
         /// <summary>泵的合并窗（连续提交并成一趟；测试注入零值跳过等待）。</summary>
@@ -109,10 +106,11 @@ namespace Moirai.Atropos.Save
         }
 
         /// <summary>
-        /// 云同步对账（D1 裁决：显式入口，宿主在启动或进入存档界面时 await）：推送待同步变更 → 列远端键 → 持文件门逐档裁决拉取。
+        /// 云同步对账（D1 裁决：显式入口，宿主在启动或进入存档界面时 await）：推送待同步变更 → 按数据根全命名空间列远端键 → 持文件门逐档裁决拉取。
         /// </summary>
         /// <remarks>
         /// 推送先于拉取——本机删除的档不会被拉取复活（待删记录在远端确认前一直留在日志里）。 <br />
+        /// 列键不限默认文件夹：云端键是数据根相对路径，拉取面与推送面对称。 <br />
         /// 每档持文件门调 <see cref="SaveStorageBackend.ReadAllBytesAsync"/>：等门的读方不会读到同步中途的档； <br />
         /// 远端失败在门内逐档降级（后端自身语义），不扩大取消面。
         /// </remarks>
@@ -120,6 +118,9 @@ namespace Moirai.Atropos.Save
         /// <returns>对账完成的异步任务。</returns>
         private async UniTask SynchronizeCoreAsync(CancellationToken cancellationToken)
         {
+            // 设置实例经 Resources.Load 惰性装载，仅主线程可用：切线程池前物化一次，
+            // 拉取过滤与路径解析在线程池上只做字段读，不再触发装载
+            string saveFileExtension = SaveServiceSettings.SaveFileExtension;
             await RunCloudSyncLoopAsync(cancellationToken);
             CloudSaveKvStore remote = (StorageBackend as CloudSaveStorageBackend)?.RemoteStore;
             if (remote == null)
@@ -130,7 +131,8 @@ namespace Moirai.Atropos.Save
             CloudKvEntryInfo[] entries;
             try
             {
-                entries = await remote.EnumerateAsync(CLOUD_SYNC_PULL_PREFIX, cancellationToken);
+                // 空前缀 = 数据根全命名空间：云端键为数据根相对路径，自定义文件夹（如 Slots/）的档推得上也要拉得回，与推送对称
+                entries = await remote.EnumerateAsync(string.Empty, cancellationToken);
             }
             catch (OperationCanceledException)
             {
@@ -145,12 +147,12 @@ namespace Moirai.Atropos.Save
             for (int i = 0; i < entries.Length; i++)
             {
                 string key = entries[i].Key;
-                if (string.IsNullOrEmpty(key) || !key.StartsWith(CLOUD_SYNC_PULL_PREFIX, StringComparison.Ordinal))
+                if (string.IsNullOrEmpty(key))
                 {
                     continue;
                 }
 
-                if (!IsPullTargetExtension(key))
+                if (!IsPullTargetExtension(key, saveFileExtension))
                 {
                     continue;
                 }
@@ -180,10 +182,10 @@ namespace Moirai.Atropos.Save
             }
         }
 
-        /// <summary>键是否为拉取目标扩展名（存档容器 / 截图 sidecar；其余键不参与对账）。</summary>
-        private static bool IsPullTargetExtension(string key)
+        /// <summary>键是否为拉取目标扩展名（存档容器 / 截图 sidecar；其余键不参与对账；扩展名取主线程物化的快照）。</summary>
+        private static bool IsPullTargetExtension(string key, string saveFileExtension)
         {
-            if (key.EndsWith(SaveServiceSettings.SaveFileExtension, StringComparison.OrdinalIgnoreCase))
+            if (key.EndsWith(saveFileExtension, StringComparison.OrdinalIgnoreCase))
             {
                 return true;
             }

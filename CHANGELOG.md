@@ -36,7 +36,7 @@
   - 出包前基线对账带自动重建：无阻断级问题且差异仅为新增时，`SerializationBaselineBuildValidator` 自动把基线补齐到当前声明面（告警提示随变更提交）；存在未受保护删除或迁移器 ID 缩小时不重建、照常阻断。
   - 热更 DLL 构建前跑 `SerializationCompatibilityGate`：同一套清单对账，加 `SaveBackendAotGate` 阻断位于热更程序集内的存档序列化器实现。
   - ⚠ `ISaveServiceBackend` 拆为核心契约与可选能力（`ISaveBackendScreenshotCapability` / `ISaveBackendSyncBlockWriteCapability`），门面经 `TryGetCapability` 协商可选能力：写路径能力缺失 fail-fast 并给接入指引，读路径与截图按未就绪降级（会话级告警一次）。
-  - 云存档接入管线级同步（此前配置云后端后块存档行为与本地文件后端相同）：同步原语落镜像时登记待回传意图（先记意图后落数据，追加式日志 `<数据根>/.cloud-sync.pending`，强退/崩溃后启动补传），处理器后台泵 1 秒合并窗并趟回传、远端失败指数退避（上限 60 秒）、关停收尾直通回传（超预算留待下次启动）；新增 `SaveService.SynchronizeAsync()` 显式对账（先推后拉，持文件门逐档裁决）。**注意：清空全部存档（`DeleteAllSaveFiles`）现会传播删除远端整个存档命名空间。**
+  - 云存档接入管线级同步（此前配置云后端后块存档行为与本地文件后端相同）：同步原语落镜像时登记待回传意图（先记意图后落数据，追加式日志 `<数据根>/.cloud-sync.pending`，强退/崩溃后启动补传），处理器后台泵 1 秒合并窗并趟回传、远端失败指数退避（上限 60 秒）、关停收尾直通回传（超预算留待下次启动）；新增 `SaveService.SynchronizeAsync()` 显式对账（先推后拉，按数据根全命名空间列键对账、不限默认文件夹，持文件门逐档裁决）。**注意：清空全部存档（`DeleteAllSaveFiles`）现会传播删除远端整个存档命名空间。**
   - `ISaveServiceBackend` 可选能力新增 `ISaveBackendCloudSyncCapability`（云同步对账）；缺失时 `SaveService.SynchronizeAsync` 按未就绪降级空完成。
 - `#### Foundation`
   - `AssemblyUtility` 程序集清单改为实时枚举（热更后加载的程序集可见），类型查找带界缓存并新增 `InvalidateTypeCache()`；类型扫描入口与 `ReflectionUtility.ResolveImplType` 标记过时，只供编辑器与诊断使用。
