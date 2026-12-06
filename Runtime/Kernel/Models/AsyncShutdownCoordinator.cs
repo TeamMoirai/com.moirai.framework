@@ -14,34 +14,36 @@ namespace Moirai.Atropos
     /// </remarks>
     public sealed class AsyncShutdownCoordinator
     {
-        private readonly CancellationTokenSource s_Cts = new CancellationTokenSource();
-        private int s_InFlight;
-        private volatile bool s_ShutdownRequested;
+        private readonly CancellationTokenSource _cts = new CancellationTokenSource();
+        private int _inFlight;
+        private volatile bool _shutdownRequested;
 
         /// <summary>请求关闭（幂等）：此后 <see cref="BeginOperation"/> 抛异常，令牌进入取消态。</summary>
         public void RequestShutdown()
         {
-            if (s_ShutdownRequested)
+            if (_shutdownRequested)
             {
                 return;
             }
 
-            s_ShutdownRequested = true;
-            s_Cts.Cancel();
+            _shutdownRequested = true;
+            _cts.Cancel();
         }
 
         /// <summary>登记一个在途操作；已请求关闭时抛 <see cref="GameException"/>。</summary>
+        /// <remarks>先计数后复查关闭标志：与 <see cref="RequestShutdown"/> 并发时，要么计数先落位（排空必可见），要么拒绝并回滚——不存在滑过拒绝又不被排空看见的在途操作。</remarks>
         /// <param name="operationName">操作名（异常消息用于定位拒绝来源）。</param>
         /// <returns>在途生命周期，Dispose 时在途数减一。</returns>
         public InFlightScope BeginOperation(string operationName)
         {
-            if (s_ShutdownRequested)
+            Interlocked.Increment(ref _inFlight);
+            if (Volatile.Read(ref _shutdownRequested))
             {
+                Interlocked.Decrement(ref _inFlight);
                 throw new GameException(StringUtility.Format(
                     "Operation '{0}' was rejected: the service is shutting down.", operationName));
             }
 
-            Interlocked.Increment(ref s_InFlight);
             return new InFlightScope(this);
         }
 
@@ -51,7 +53,7 @@ namespace Moirai.Atropos
         public async UniTask<bool> WaitDrainAsync(TimeSpan budget)
         {
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
-            while (Volatile.Read(ref s_InFlight) > 0)
+            while (Volatile.Read(ref _inFlight) > 0)
             {
                 if (stopwatch.Elapsed >= budget)
                 {
@@ -65,13 +67,13 @@ namespace Moirai.Atropos
         }
 
         /// <summary>服务令牌（请求关闭即取消；读写管线应与外部令牌链接使用）。</summary>
-        public CancellationToken Token => s_Cts.Token;
+        public CancellationToken Token => _cts.Token;
 
         /// <summary>是否已请求关闭。</summary>
-        public bool IsShutdownRequested => s_ShutdownRequested;
+        public bool IsShutdownRequested => _shutdownRequested;
 
         /// <summary>当前在途操作数（诊断用）。</summary>
-        public int InFlightCount => Volatile.Read(ref s_InFlight);
+        public int InFlightCount => Volatile.Read(ref _inFlight);
 
         /// <summary>一个在途操作的生命周期（Dispose 时在途数减一）。</summary>
         public readonly struct InFlightScope : IDisposable
@@ -92,7 +94,7 @@ namespace Moirai.Atropos
 
         private void Release()
         {
-            Interlocked.Decrement(ref s_InFlight);
+            Interlocked.Decrement(ref _inFlight);
         }
     }
 }
