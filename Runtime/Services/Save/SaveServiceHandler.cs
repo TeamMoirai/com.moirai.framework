@@ -19,7 +19,7 @@ namespace Moirai.Atropos.Save
     /// </remarks>
     [Serializable]
     [ServiceDependency(typeof(IDebuggerService))]
-    public abstract partial class SaveServiceHandler : ServiceBase, ISaveService, ISaveServiceBackend, ISaveBackendScreenshotCapability, ISaveBackendSyncBlockWriteCapability, IAsyncShutdownService
+    public abstract partial class SaveServiceHandler : ServiceBase, ISaveService, ISaveServiceBackend, ISaveBackendScreenshotCapability, ISaveBackendSyncBlockWriteCapability, ISaveBackendCloudSyncCapability, IAsyncShutdownService
     {
         /// <summary>存档数据根目录名（persistentDataPath 下）。源自 <see cref="SaveServiceDefaults"/>（中立宿主）。</summary>
         public const string DATA_FOLDER_NAME = SaveServiceDefaults.DATA_FOLDER_NAME;

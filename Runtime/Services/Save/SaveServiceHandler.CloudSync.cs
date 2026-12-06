@@ -15,6 +15,11 @@ namespace Moirai.Atropos.Save
     /// </remarks>
     public abstract partial class SaveServiceHandler
     {
+        /// <summary>拉取对账的远端键前缀（存档命名空间；截图 sidecar 随档同命名空间）。</summary>
+        private const string CLOUD_SYNC_PULL_PREFIX = SaveServiceDefaults.DEFAULT_FOLDER_NAME + "/";
+
+        /// <summary>拉取对账关注的扩展名（存档容器与截图 sidecar；截图固定 <c>.screenshot.png</c>，存档扩展名经设置读取）。</summary>
+        private static readonly string[] s_CloudSyncPullExtensions = { SaveScreenshotUtility.SCREENSHOT_FILE_SUFFIX };
         /// <summary>泵的合并窗（连续提交并成一趟；测试注入零值跳过等待）。</summary>
         [NonSerialized] internal TimeSpan CloudSyncMergeWindow = TimeSpan.FromSeconds(1);
 
@@ -101,6 +106,117 @@ namespace Moirai.Atropos.Save
             {
                 Interlocked.Exchange(ref _cloudSyncQueued, 0);
             }
+        }
+
+        /// <summary>
+        /// 云同步对账（D1 裁决：显式入口，宿主在启动或进入存档界面时 await）：推送待同步变更 → 列远端键 → 持文件门逐档裁决拉取。
+        /// </summary>
+        /// <remarks>
+        /// 推送先于拉取——本机删除的档不会被拉取复活（待删记录在远端确认前一直留在日志里）。 <br />
+        /// 每档持文件门调 <see cref="SaveStorageBackend.ReadAllBytesAsync"/>：等门的读方不会读到同步中途的档； <br />
+        /// 远端失败在门内逐档降级（后端自身语义），不扩大取消面。
+        /// </remarks>
+        /// <param name="cancellationToken">调用方取消令牌（与服务令牌链接后交给管线）。</param>
+        /// <returns>对账完成的异步任务。</returns>
+        private async UniTask SynchronizeCoreAsync(CancellationToken cancellationToken)
+        {
+            await RunCloudSyncLoopAsync(cancellationToken);
+            CloudSaveKvStore remote = (StorageBackend as CloudSaveStorageBackend)?.RemoteStore;
+            if (remote == null)
+            {
+                return;
+            }
+
+            CloudKvEntryInfo[] entries;
+            try
+            {
+                entries = await remote.EnumerateAsync(CLOUD_SYNC_PULL_PREFIX, cancellationToken);
+            }
+            catch (OperationCanceledException)
+            {
+                throw;
+            }
+            catch (Exception exception)
+            {
+                LogUtility.Warning("[SaveService] Cloud sync pull skipped (remote listing failed), exception: {0}.", exception.GetType().Name);
+                return;
+            }
+
+            for (int i = 0; i < entries.Length; i++)
+            {
+                string key = entries[i].Key;
+                if (string.IsNullOrEmpty(key) || !key.StartsWith(CLOUD_SYNC_PULL_PREFIX, StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                if (!IsPullTargetExtension(key))
+                {
+                    continue;
+                }
+
+                // 键 → SavePaths（经路径解析器校验；不合规键跳过不阻断整趟对账）
+                SavePaths paths;
+                try
+                {
+                    paths = ResolveSavePaths(fileNameOf(key), folderNameOf(key));
+                }
+                catch (Exception exception)
+                {
+                    LogUtility.Warning("[SaveService] Cloud sync pull skips invalid remote key, key: {0}, exception: {1}.", key, exception.GetType().Name);
+                    continue;
+                }
+
+                GateScope scope = GateScope.EnterFile(paths);
+                await scope.WaitAsync(cancellationToken);
+                try
+                {
+                    await StorageBackend.ReadAllBytesAsync(paths.SaveFilePath, cancellationToken);
+                }
+                finally
+                {
+                    scope.Leave();
+                }
+            }
+        }
+
+        /// <summary>键是否为拉取目标扩展名（存档容器 / 截图 sidecar；其余键不参与对账）。</summary>
+        private static bool IsPullTargetExtension(string key)
+        {
+            if (key.EndsWith(SaveServiceSettings.SaveFileExtension, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+
+            for (int i = 0; i < s_CloudSyncPullExtensions.Length; i++)
+            {
+                if (key.EndsWith(s_CloudSyncPullExtensions[i], StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>云端键切出文件夹名（首段；无文件夹段回退默认）。</summary>
+        private static string folderNameOf(string cloudKey)
+        {
+            int slash = cloudKey.IndexOf('/');
+            return slash > 0 ? cloudKey.Substring(0, slash) : SaveServiceDefaults.DEFAULT_FOLDER_NAME;
+        }
+
+        /// <summary>云端键切出文件名（末段）。</summary>
+        private static string fileNameOf(string cloudKey)
+        {
+            int slash = cloudKey.LastIndexOf('/');
+            return slash >= 0 ? cloudKey.Substring(slash + 1) : cloudKey;
+        }
+
+        /// <summary>云同步对账能力实现（门面经 <see cref="ISaveBackendCloudSyncCapability"/> 协商取用）。</summary>
+        UniTask ISaveBackendCloudSyncCapability.SynchronizeAsync(CancellationToken cancellationToken)
+        {
+            return RunTrackedAsync("CloudSyncPull", cancellationToken, SynchronizeCoreAsync);
         }
 
         /// <summary>

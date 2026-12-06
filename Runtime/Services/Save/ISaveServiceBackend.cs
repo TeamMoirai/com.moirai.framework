@@ -57,4 +57,16 @@ namespace Moirai.Atropos.Save
         /// <summary>同步写入数据块（扩展重载：带 backend/dataVersion 的完整管线，门面同步 API 专用）。</summary>
         void SaveBlock<T>(T data, string fileName, string key, string folderName, ushort backend, int dataVersion);
     }
+
+    /// <summary>
+    /// 云同步对账能力（internal，可选增强）：后端具备「推送待同步 + 拉取远端对账」的完整同步管线时声明。
+    /// </summary>
+    /// <remarks>
+    /// 能力缺失时 <see cref="SaveService.SynchronizeAsync"/> 按未就绪同款降级（会话级告警 + 空完成）——本地文件后端无远端可对账，属正常形态。
+    /// </remarks>
+    internal interface ISaveBackendCloudSyncCapability
+    {
+        /// <summary>云同步对账：推送待同步变更 → 拉取远端存档到本地镜像（持文件门逐档裁决）。</summary>
+        UniTask SynchronizeAsync(CancellationToken cancellationToken);
+    }
 }

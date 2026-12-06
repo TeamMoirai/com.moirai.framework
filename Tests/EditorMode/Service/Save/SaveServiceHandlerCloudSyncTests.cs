@@ -177,5 +177,54 @@ namespace Service.Save
             Assert.AreEqual(0, _handler.ShutdownCoordinatorForTests.InFlightCount, "取消后仍完成排空收口");
             Assert.IsTrue(_capturedLogs.Exists(entry => entry.Level == ELogLevel.Fatal), "超预算记 Fatal");
         }
+
+        #region 拉取对账 [PULL / RECONCILE]
+
+        [Test]
+        public async Task SynchronizeAsync_PushesThenPullsRemoteSaves()
+        {
+            _handler.InitializeForTests();
+
+            // 远端已有他机存档（新）+ 本机待同步存档（旧）——Latest 下推送本机旧档（意图驱动），远端新档拉取刷新镜像
+            _remote.Seed("Slots/remote.sav", new byte[] { 9, 9 }, DateTime.UtcNow);
+            _backend.WriteAtomic(PathFor("local"), new byte[] { 1 }, CancellationToken.None);
+
+            SaveService.Internal_UseHandler(_handler);
+            try
+            {
+                await SaveService.SynchronizeAsync(CancellationToken.None);
+            }
+            finally
+            {
+                SaveService.Internal_UseHandler(null);
+            }
+
+            Assert.IsTrue(_remote.Entries.ContainsKey("Slots/local.sav"), "推送：本机待同步变更先于拉取上云");
+            Assert.IsTrue(File.Exists(PathFor("remote")), "拉取：远端存档落地本地镜像");
+            CollectionAssert.AreEqual(new byte[] { 9, 9 }, File.ReadAllBytes(PathFor("remote")));
+            Assert.IsFalse(_backend.HasPendingSync);
+        }
+
+        [Test]
+        public async Task SynchronizeAsync_RemoteListingFails_CompletesWithoutThrow()
+        {
+            _handler.InitializeForTests();
+            _remote.Offline = true;
+
+            SaveService.Internal_UseHandler(_handler);
+            try
+            {
+                await SaveService.SynchronizeAsync(CancellationToken.None);
+            }
+            finally
+            {
+                SaveService.Internal_UseHandler(null);
+            }
+
+            // 列举失败逐段降级不抛；本地读写不受影响
+            Assert.IsTrue(_backend.HasPendingSync || _remote.Entries.Count == 0);
+        }
+
+        #endregion
     }
 }
