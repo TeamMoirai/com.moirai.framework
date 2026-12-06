@@ -99,6 +99,19 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Navigation
         });
 
         [UnityTest]
+        public IEnumerator ReplaceAsync_目标打开失败_保留原页与历史() => UniTask.ToCoroutine(async () =>
+        {
+            await _navigation.PushAsync<FirstPage, EmptyArgs>(default, CancellationToken.None);
+            _opener.FailNext = EUIErrorCode.ViewAssetMissing;
+
+            var result = await _navigation.ReplaceAsync<SecondPage, EmptyArgs>(default, CancellationToken.None);
+
+            Assert.AreEqual(EUINavigationStatus.OpenFailed, result.Status);
+            Assert.AreEqual(1, _navigation.Depth, "目标页打开失败时历史深度不变。");
+            CollectionAssert.DoesNotContain(_opener.CloseOrder, nameof(FirstPage), "目标页提交前不得关闭原页。");
+        });
+
+        [UnityTest]
         public IEnumerator ResetAsync_清空历史并打开根页() => UniTask.ToCoroutine(async () =>
         {
             await _navigation.PushAsync<FirstPage, EmptyArgs>(default, CancellationToken.None);

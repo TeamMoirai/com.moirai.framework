@@ -67,6 +67,33 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         });
 
         [UnityTest]
+        public IEnumerator Shutdown_Loading与Parked并存_全部清理且在途结果完成() => UniTask.ToCoroutine(async () =>
+        {
+            UIWindowRegistry.Register(typeof(ShutdownWindow),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0, -1f),
+                () => new ShutdownWindow());
+            var backend = new UIConcurrencyTestSupport.GatedBackend();
+            var service = new UIServiceBuilder().WithBackend(new ProbeBackendFactory(backend)).Build();
+            backend.HoldNextLoad = false;
+            var parked = await service.OpenAsync<ShutdownWindow, ShutdownArgs>("parked", new ShutdownArgs(1));
+            Assert.IsTrue(parked.IsSuccess, parked.ErrorCode.ToString());
+            await service.CloseAsync(parked.WindowHandle);
+            Assert.AreEqual(EUIWindowState.Parked, parked.Window.Runtime.State);
+
+            backend.HoldNextLoad = true;
+            var loading = service.OpenAsync<ShutdownWindow, ShutdownArgs>("loading", new ShutdownArgs(2));
+            await UniTask.Yield();
+            Assert.AreEqual(1, backend.LoadCount);
+
+            service.ShutdownForTests();
+            var loadingResult = await loading;
+
+            Assert.AreEqual(EUIErrorCode.Cancelled, loadingResult.ErrorCode);
+            Assert.AreEqual(0, service.Ledger.GetAllWindows().Count, "关停后账本不得残留 Parked/Loading 窗口。");
+            Assert.AreEqual(EUIWindowState.Destroyed, parked.Window.Runtime.State);
+        });
+
+        [UnityTest]
         public IEnumerator OpenAsync_后端初始化失败_返回BackendUnavailable并关停后端() => UniTask.ToCoroutine(async () =>
         {
             var backend = new ProbeBackend(EUIBackendCapability.Window)
