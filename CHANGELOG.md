@@ -75,6 +75,8 @@
   - 服务 `OnInit` 抛异常时立即摘出轮询列表再上抛，未完成初始化的服务不再被逐帧驱动；世界销毁时未激活桶兜底关闭语义保持不变。
   - 服务轮询异常日志限流：同一服务同一轮询类别仅首错 Fatal 带栈记录，后续失败静默计数，熔断摘除仍汇总告警一次——连续故障不再逐帧刷屏。
   - 熔断外显：服务诊断信息新增 `TrippedFromPoll` 标记，服务内核调试窗口的服务行以 `T` 标志展示——「在位但停转」对排障者可见。
+- `#### UI`
+  - `UIService` 服务间调用改经当前上下文按契约解析（Input/Debugger/ConfigTable/Localization）：隔离世界不再经静态门面误路由到默认世界，软消费语义保持（未注册时调用降级为空操作）；依赖守卫扩展到 UI 模块根目录。
   - 服务关停路径的调试器解析从 `GetRequiredService` 改为 `GetService`（可选）：世界销毁兜底对未激活服务驱动关停时，调试服务可能已先被拆走，不再抛解析异常。
   - 组合根预热清单不再混入 UI 宿主：`BuiltinServiceRegistrationTests.RegisterAll_WarmsExactlyProviderContractHosts` 恢复通过（UI 宿主改非 static 后不进清单）。
 - `#### 文档`

@@ -86,6 +86,44 @@ namespace Service.Kernel
         }
 
         [Test]
+        public void UIServiceRootFiles_DoNotCallSiblingServiceFacades()
+        {
+            string uiRoot = Path.Combine(ResolvePackageRoot(), "Runtime", "Services", "UI");
+            Assert.IsTrue(Directory.Exists(uiRoot), "取不到 UI 模块根目录：" + uiRoot);
+
+            var offenders = new List<string>();
+            int scanned = 0;
+            foreach (var file in Directory.GetFiles(uiRoot, "*.cs", SearchOption.TopDirectoryOnly))
+            {
+                scanned++;
+                int lineNo = 0;
+                foreach (string raw in File.ReadLines(file))
+                {
+                    lineNo++;
+                    string line = raw;
+                    int comment = line.IndexOf("//", StringComparison.Ordinal);
+                    if (comment >= 0) line = line.Substring(0, comment);
+
+                    foreach (var fac in s_FacadeNames)
+                    {
+                        if (fac == "UIServiceHost") continue;
+
+                        foreach (Match m in Regex.Matches(line, @"\b" + fac + @"\.(\w+)"))
+                        {
+                            if (m.Groups[1].Value.Contains("ForEditor")) continue;
+                            offenders.Add(file.Substring(ResolvePackageRoot().Length + 1) + "(" + lineNo + "): " + m.Value);
+                        }
+                    }
+                }
+            }
+
+            Assert.Greater(scanned, 0, "没有扫到任何 UI 根目录文件，守卫空转");
+            Assert.IsEmpty(offenders,
+                "UIService/UI Host 根目录文件不得调用兄弟服务静态门面（服务间引用范式：经当前上下文按契约解析）："
+                + Environment.NewLine + string.Join(Environment.NewLine, offenders));
+        }
+
+        [Test]
         public void FacadeFiles_DeclareNoStaticFields_BeyondDiagnosticLatches()
         {
             var offenders = new List<string>();

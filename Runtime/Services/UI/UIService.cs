@@ -33,9 +33,6 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>UI 诊断。</summary>
         private readonly UIDiagnostics _diagnostics = new UIDiagnostics();
 
-        /// <summary>生产本地化提供器。</summary>
-        private static readonly ILocalizationProvider s_LocalizationProvider = new MoiraiLocalizationProvider();
-
         /// <summary>构建器注入的后端工厂。</summary>
         private readonly List<IUIBackendFactory> _backendFactories;
 
@@ -80,6 +77,18 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>统一输入协调器。</summary>
         private readonly UIInputCoordinator _inputCoordinator;
 
+        /// <summary>输入服务契约（OnInit 经当前上下文软解析；未注册时调用降级为空操作）。</summary>
+        private IInputService _input;
+
+        /// <summary>调试器服务契约（调试窗口注册/注销经实例）。</summary>
+        private IDebuggerService _debugger;
+
+        /// <summary>配置表服务契约（窗口资产地址解析经实例）。</summary>
+        private IConfigTableService _configTable;
+
+        /// <summary>本地化服务契约（窗口文本经实例）。</summary>
+        private ILocalizationService _localization;
+
         /// <summary>调试窗口是否已注册（关停时成对注销）。</summary>
         private bool _debugWindowRegistered;
 
@@ -115,7 +124,7 @@ namespace Moirai.Atropos.UI.Runtime
             _defaultBackendId = defaultBackendId;
             _bindingScopeFactory = bindingScopeFactory ?? (() => new BindingContext
             {
-                Localization = s_LocalizationProvider,
+                Localization = new MoiraiLocalizationProvider(this),
                 CollectionDispatcher = collectionDispatcher
             });
             _openCoordinator = new UIOpenCoordinator(_ledger, _diagnostics, ResolveBackend,
@@ -321,16 +330,23 @@ namespace Moirai.Atropos.UI.Runtime
             _shutdownCancellation?.Dispose();
             _shutdownCancellation = new CancellationTokenSource();
 
+            // 服务间引用范式：兄弟服务经当前上下文按契约解析（软消费——未注册时调用降级为空操作，
+            // 与旧静态门面 Peek 落空同语义，但只认本世界绑定，不再误路由到默认世界）
+            _input = Context?.GetService<IInputService>();
+            _debugger = Context?.GetService<IDebuggerService>();
+            _configTable = Context?.GetService<IConfigTableService>();
+            _localization = Context?.GetService<ILocalizationService>();
+
             var error = EnsureBackendsInitialized();
             if (error != EUIErrorCode.None)
             {
                 throw new UIException(error, "UISERVICE: 后端初始化失败。");
             }
 
-            // 直连调试器模块：未就绪时 DebuggerService 内部空安全跳过。
-            if (!_debugWindowRegistered)
+            // 直连调试器模块：未注册时跳过（软消费，与旧静态门面空安全语义一致）。
+            if (_debugger != null && !_debugWindowRegistered)
             {
-                DebuggerService.RegisterDebuggerWindow(DebugWindowPath, new UIDebuggerWindow(this));
+                _debugger.RegisterDebuggerWindow(DebugWindowPath, new UIDebuggerWindow(this));
                 _debugWindowRegistered = true;
             }
         }
@@ -381,10 +397,14 @@ namespace Moirai.Atropos.UI.Runtime
 
             _focusCoordinator.ClearFocus();
             _navigation.Reset();
-            InputService.PreventInteractionUI = false;
-            if (_debugWindowRegistered)
+            if (_input != null)
             {
-                DebuggerService.UnregisterDebuggerWindow(DebugWindowPath);
+                _input.PreventInteractionUI = false;
+            }
+
+            if (_debugger != null && _debugWindowRegistered)
+            {
+                _debugger.UnregisterDebuggerWindow(DebugWindowPath);
                 _debugWindowRegistered = false;
             }
 
@@ -531,13 +551,16 @@ namespace Moirai.Atropos.UI.Runtime
         /// <remarks>
         /// <see cref="Overlay"/> 后端不受模态压制（只叠渲染），其余后端在压制位翻转时收到一次
         /// <see cref="IUIBackend.SetInteractionBlocked"/>，用于压制账本之外的后端自有元素。
-        /// 直连 InputService：同步静态交互压制位与输入处理器模态状态，未就绪时静默忽略。
+        /// 直连输入服务契约：同步交互压制位与输入处理器模态状态，未注册时静默忽略。
         /// </remarks>
         private void SynchronizeModalSuppression()
         {
             var isBlocked = _ledger.CurrentModal != null;
-            InputService.PreventInteractionUI = isBlocked;
-            InputService.RefreshUIModal(isBlocked);
+            if (_input != null)
+            {
+                _input.PreventInteractionUI = isBlocked;
+                _input.SetUIModal(isBlocked);
+            }
             if (isBlocked == _isInteractionBlocked)
             {
                 return;
@@ -560,24 +583,41 @@ namespace Moirai.Atropos.UI.Runtime
         /// <param name="windowId">窗口标识。</param>
         /// <param name="fromResources">是否内置资源档。</param>
         /// <returns>资产地址；解析为空时由开窗协调器回退窗口自身地址。</returns>
-        private static string ResolveAssetLocation(string windowId, bool fromResources)
+        private string ResolveAssetLocation(string windowId, bool fromResources)
         {
             if (!fromResources)
             {
-                return ConfigTableService.GetUIWindowLocation(windowId);
+                return _configTable?.GetUIWindowLocation(windowId);
             }
 
             var folder = UIServiceSettings.Instance.ResourcesFolder;
             return string.IsNullOrEmpty(folder) ? windowId : string.Concat(folder, "/", windowId);
         }
 
-        /// <summary>Moirai 本地化服务适配。</summary>
+        /// <summary>Moirai 本地化服务适配：经所属服务在 OnInit 解析的契约实例取文（未注册时降级为空文本）。</summary>
         private sealed class MoiraiLocalizationProvider : ILocalizationProvider
         {
+            /// <summary>所属服务。</summary>
+            private readonly UIService _service;
+
+            /// <summary>
+            /// 构造本地化提供器。
+            /// </summary>
+            /// <param name="service">所属服务。</param>
+            public MoiraiLocalizationProvider(UIService service)
+            {
+                _service = service;
+            }
+
             /// <inheritdoc />
             public string Get(string key)
             {
-                return string.IsNullOrEmpty(key) ? key : LocalizationService.GetTextFromId(key);
+                if (string.IsNullOrEmpty(key))
+                {
+                    return key;
+                }
+
+                return _service._localization?.GetTextFromId(key);
             }
         }
 
