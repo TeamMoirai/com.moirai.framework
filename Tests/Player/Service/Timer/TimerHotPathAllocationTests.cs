@@ -72,21 +72,39 @@ namespace Service.Timer
         [Test]
         public void RegisterAndFire_AfterWarmup_AllocatesZeroBytes()
         {
-            // 虚拟时钟让测量窗内每次注册都触发；用例不跨帧，换回前世界读不到这只时钟
+            // 虚拟时钟让测量窗内每次注册都触发；用例不跨帧，换回前世界读不到这只时钟。
+            // 起点取当前引擎时刻（轮游标由构造时时钟锚定，绝对值跳变会让游标永远追不上）；
+            // 步长 52 tick（TICKS_PER_SECOND=1000）≤ 单 Tick 64 tick 的追赶预算——1.0s 步长=1000 tick，
+            // 游标每轮落后 936 tick，测量窗内一火不发（0 触发缺陷的机制）。
             Moirai.Atropos.GameTimeHandler original = Moirai.Atropos.GameTime.Handler;
-            double now = 100.0;
+            double now = Moirai.Atropos.GameTime.Handler.ScaledNow;
             Moirai.Atropos.GameTime.Handler = new VirtualClockHandler(() => now, () => now);
+            int fired = 0;
+            Action counted = () => fired++;
+            const float fireDelay = 0.05f;
+            const float fireStep = 0.052f;
             try
             {
-                for (int i = 0; i < 64; i++) _handler.Delay(1f, s_NoOp);
-                now += 1.0;
+                for (int i = 0; i < 64; i++) _handler.Delay(fireDelay, s_NoOp);
+                now += fireStep;
                 _handler.Tick(1f, 1f);
                 _handler.CancelAll();
 
+                // 派发计数自证（精确 1000），不借 MeasureManaged：它的契约含一次预热调用，计数会差一。
+                int before = fired;
+                for (int i = 0; i < 1_000; i++)
+                {
+                    _handler.Delay(fireDelay, counted);
+                    now += fireStep;
+                    _handler.Tick(1f, 1f);
+                }
+
+                Assert.AreEqual(1_000, fired - before, "测量窗内每只定时器都必须真实触发一次");
+
                 AllocationCapture.MeasureManaged("timer-register-fire", 1_000, () =>
                 {
-                    _handler.Delay(1f, s_NoOp);
-                    now += 1.0;
+                    _handler.Delay(fireDelay, counted);
+                    now += fireStep;
                     _handler.Tick(1f, 1f);
                 }, b => Assert.AreEqual(0, b, "注册与触发不得产生任何托管分配"));
             }

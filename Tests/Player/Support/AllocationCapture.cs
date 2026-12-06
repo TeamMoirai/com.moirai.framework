@@ -88,8 +88,8 @@ namespace Testing
             {
                 if (!IsCounterUsable())
                 {
-                    TestContext.WriteLine($"MANAGED_ALLOC,{name},unavailable");
-                    Assert.Ignore("当前运行时收不到 GC.Alloc 采样，无法观测托管分配");
+                    TestContext.WriteLine($"MANAGED_ALLOC,{name},unverified");
+                    Assert.Ignore("未验证：当前运行时收不到 GC.Alloc 采样，无法观测托管分配；本用例结果不计入通过结论");
                 }
 
                 // 预热：JIT、池扩容、字典容量增长都落在这一发里，结果丢弃
@@ -98,8 +98,8 @@ namespace Testing
                 Recorder recorder = Recorder.Get("GC.Alloc");
                 if (recorder == null || !recorder.isValid)
                 {
-                    TestContext.WriteLine($"MANAGED_ALLOC,{name},unavailable");
-                    Assert.Ignore("当前运行时收不到 GC.Alloc 采样，无法观测托管分配");
+                    TestContext.WriteLine($"MANAGED_ALLOC,{name},unverified");
+                    Assert.Ignore("未验证：当前运行时收不到 GC.Alloc 采样，无法观测托管分配；本用例结果不计入通过结论");
                 }
 
                 recorder.enabled = true;

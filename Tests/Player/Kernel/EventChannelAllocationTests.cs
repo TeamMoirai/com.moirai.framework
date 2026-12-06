@@ -37,6 +37,12 @@ namespace Service.Kernel
                 // 预热：jit 与快照数组扩容收敛
                 for (int i = 0; i < 64; i++) s_Publish();
 
+                // 先证明操作真实发生（订阅确实派发到回调），再测分配——否则 0 分配可能是空操作假绿。
+                // 派发计数自证（精确 10000），不借 MeasureManaged：它的契约含一次预热调用，计数会差一。
+                int before = s_Received;
+                for (int i = 0; i < 10_000; i++) s_Publish();
+                Assert.AreEqual(10_000, s_Received - before, "测量窗内每次发布都必须真实派发到订阅者");
+
                 AllocationCapture.MeasureManaged("event-publish", 10_000, s_Publish,
                     allocs => Assert.AreEqual(0, allocs, "单订阅稳态发布不得产生托管分配"));
             }
@@ -54,6 +60,11 @@ namespace Service.Kernel
 
             AllocationCapture.MeasureManaged("event-subscribe-unsubscribe", 10_000, cycle,
                 allocs => Assert.AreEqual(0, allocs, "订阅退订不得产生托管分配"));
+
+            // 成对操作不得残留订阅：发一次事件，接收计数不应变化
+            int before = s_Received;
+            EventBus.Publish(new Ping { Value = 1 });
+            Assert.AreEqual(before, s_Received, "订阅/退订必须成对，不得残留订阅");
         }
     }
 }
