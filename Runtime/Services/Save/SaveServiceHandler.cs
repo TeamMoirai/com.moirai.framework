@@ -64,6 +64,9 @@ namespace Moirai.Atropos.Save
         /// <summary>关闭协作者（partial 管线入口登记在途用；测试接缝由此取令牌）。</summary>
         internal AsyncShutdownCoordinator ShutdownCoordinatorForTests => _shutdownCoordinator;
 
+        /// <summary>驱动 <see cref="OnInit"/>（测试接缝：容器编排外直接装配，验证云同步挂接与启动补传）。</summary>
+        internal void InitializeForTests() => OnInit();
+
         #region 关闭协调 [ASYNC SHUTDOWN]
 
         /// <summary>
@@ -229,6 +232,9 @@ namespace Moirai.Atropos.Save
             // 后台先抬回上次写入中断留下的旧档，再清扫孤儿临时文件；根目录须在主线程解析（persistentDataPath 为 Unity API）
             SaveStorageBackend backend = StorageBackend;
             string rootDirectory = BuildDataRootDirectory();
+            // 云同步：待同步登记回调接到调度入口（-/+ 幂等——复活轮换不重复挂接）
+            backend.PendingSyncChanged -= ScheduleCloudSync;
+            backend.PendingSyncChanged += ScheduleCloudSync;
             _ = UniTask.RunOnThreadPool(() =>
             {
                 // 维护段持根级门，与所有存档 IO 互斥：恢复会在回退替换的两步改名中间把 journal 抬成主档，
@@ -243,6 +249,12 @@ namespace Moirai.Atropos.Save
                 finally
                 {
                     scope.Leave();
+                }
+
+                // 启动补传：云后端待同步日志加载成功即有待同步——离线存档与强退意图自愈，无需宿主配合
+                if (backend.HasPendingSync)
+                {
+                    ScheduleCloudSync();
                 }
             }, configureAwait: false);
         }

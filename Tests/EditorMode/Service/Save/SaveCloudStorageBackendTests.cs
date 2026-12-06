@@ -17,6 +17,100 @@ using static Moirai.Atropos.LogHandler;
 namespace Service.Save
 {
     /// <summary>
+    /// 内存 Fake 远端 KV（时钟偏移模拟云端权威时钟偏差；故障注入模拟离线/远端失败）。
+    /// </summary>
+    internal sealed class FakeCloudKvStore : CloudSaveKvStore
+    {
+        public readonly Dictionary<string, CloudKvEntry> Entries = new Dictionary<string, CloudKvEntry>(StringComparer.Ordinal);
+        public TimeSpan ClockOffset;
+        public bool Offline;
+        public int FailNextOperations;
+
+        /// <summary>单调修订号发生器（远端写入递增；版本通道裁决依据）。</summary>
+        public long NextVersion;
+
+        /// <summary>远端写调用计数（冷却抑制断言用）。</summary>
+        public int WriteCallCount;
+
+        /// <summary>仅写路径离线（读可达——镜像独有回传场景注入）。</summary>
+        public bool WritesOffline;
+
+        /// <summary>最近一次前缀枚举请求（前缀下推断言用；null = 未走前缀重载）。</summary>
+        public string LastEnumeratePrefix;
+
+        private DateTime Now => DateTime.UtcNow + ClockOffset;
+
+        private void ThrowIfUnavailable()
+        {
+            if (FailNextOperations > 0)
+            {
+                FailNextOperations--;
+                throw new IOException("fake cloud failure (injected)");
+            }
+
+            if (Offline)
+            {
+                throw new IOException("fake cloud offline");
+            }
+        }
+
+        public void Seed(string key, byte[] bytes, DateTime lastWriteTimeUtc, long version = 0L)
+        {
+            Entries[key] = new CloudKvEntry(bytes, lastWriteTimeUtc, version);
+        }
+
+        public override UniTask<CloudKvEntry?> ReadAsync(string key, CancellationToken cancellationToken)
+        {
+            ThrowIfUnavailable();
+            return UniTask.FromResult(Entries.TryGetValue(key, out CloudKvEntry entry) ? (CloudKvEntry?)entry : null);
+        }
+
+        public override UniTask<bool> ExistsAsync(string key, CancellationToken cancellationToken)
+        {
+            ThrowIfUnavailable();
+            return UniTask.FromResult(Entries.ContainsKey(key));
+        }
+
+        public override UniTask<long> WriteAsync(string key, byte[] bytes, CancellationToken cancellationToken)
+        {
+            WriteCallCount++;
+            if (WritesOffline)
+            {
+                throw new IOException("fake cloud write offline");
+            }
+
+            ThrowIfUnavailable();
+            long version = ++NextVersion;
+            Entries[key] = new CloudKvEntry(bytes, Now, version);
+            return UniTask.FromResult(version);
+        }
+
+        public override UniTask DeleteAsync(string key, CancellationToken cancellationToken)
+        {
+            ThrowIfUnavailable();
+            Entries.Remove(key);
+            return UniTask.CompletedTask;
+        }
+
+        public override UniTask<CloudKvEntryInfo[]> EnumerateAsync(CancellationToken cancellationToken)
+        {
+            ThrowIfUnavailable();
+            var infos = new List<CloudKvEntryInfo>(Entries.Count);
+            foreach (KeyValuePair<string, CloudKvEntry> pair in Entries)
+            {
+                infos.Add(new CloudKvEntryInfo(pair.Key, pair.Value.Bytes.LongLength, pair.Value.LastWriteTimeUtc, pair.Value.Version));
+            }
+
+            return UniTask.FromResult(infos.ToArray());
+        }
+
+        public override UniTask<CloudKvEntryInfo[]> EnumerateAsync(string prefix, CancellationToken cancellationToken)
+        {
+            LastEnumeratePrefix = prefix;
+            return base.EnumerateAsync(prefix, cancellationToken);
+        }
+    }
+    /// <summary>
     /// 云存档一体测试：写双发、读策略裁决矩阵（Latest/LocalWins/CloudWins/Custom）、单侧对齐、离线降级、待回传 backfill 重放、枚举并集、同步原语镜像直通、云端键规范化。
     /// </summary>
     /// <remarks>
@@ -25,101 +119,6 @@ namespace Service.Save
     /// </remarks>
     public class SaveCloudStorageBackendTests
     {
-        /// <summary>
-        /// 内存 Fake 远端 KV（时钟偏移模拟云端权威时钟偏差；故障注入模拟离线/远端失败）。
-        /// </summary>
-        private sealed class FakeCloudKvStore : CloudSaveKvStore
-        {
-            public readonly Dictionary<string, CloudKvEntry> Entries = new Dictionary<string, CloudKvEntry>(StringComparer.Ordinal);
-            public TimeSpan ClockOffset;
-            public bool Offline;
-            public int FailNextOperations;
-
-            /// <summary>单调修订号发生器（远端写入递增；版本通道裁决依据）。</summary>
-            public long NextVersion;
-
-            /// <summary>远端写调用计数（冷却抑制断言用）。</summary>
-            public int WriteCallCount;
-
-            /// <summary>仅写路径离线（读可达——镜像独有回传场景注入）。</summary>
-            public bool WritesOffline;
-
-            /// <summary>最近一次前缀枚举请求（前缀下推断言用；null = 未走前缀重载）。</summary>
-            public string LastEnumeratePrefix;
-
-            private DateTime Now => DateTime.UtcNow + ClockOffset;
-
-            private void ThrowIfUnavailable()
-            {
-                if (FailNextOperations > 0)
-                {
-                    FailNextOperations--;
-                    throw new IOException("fake cloud failure (injected)");
-                }
-
-                if (Offline)
-                {
-                    throw new IOException("fake cloud offline");
-                }
-            }
-
-            public void Seed(string key, byte[] bytes, DateTime lastWriteTimeUtc, long version = 0L)
-            {
-                Entries[key] = new CloudKvEntry(bytes, lastWriteTimeUtc, version);
-            }
-
-            public override UniTask<CloudKvEntry?> ReadAsync(string key, CancellationToken cancellationToken)
-            {
-                ThrowIfUnavailable();
-                return UniTask.FromResult(Entries.TryGetValue(key, out CloudKvEntry entry) ? (CloudKvEntry?)entry : null);
-            }
-
-            public override UniTask<bool> ExistsAsync(string key, CancellationToken cancellationToken)
-            {
-                ThrowIfUnavailable();
-                return UniTask.FromResult(Entries.ContainsKey(key));
-            }
-
-            public override UniTask<long> WriteAsync(string key, byte[] bytes, CancellationToken cancellationToken)
-            {
-                WriteCallCount++;
-                if (WritesOffline)
-                {
-                    throw new IOException("fake cloud write offline");
-                }
-
-                ThrowIfUnavailable();
-                long version = ++NextVersion;
-                Entries[key] = new CloudKvEntry(bytes, Now, version);
-                return UniTask.FromResult(version);
-            }
-
-            public override UniTask DeleteAsync(string key, CancellationToken cancellationToken)
-            {
-                ThrowIfUnavailable();
-                Entries.Remove(key);
-                return UniTask.CompletedTask;
-            }
-
-            public override UniTask<CloudKvEntryInfo[]> EnumerateAsync(CancellationToken cancellationToken)
-            {
-                ThrowIfUnavailable();
-                var infos = new List<CloudKvEntryInfo>(Entries.Count);
-                foreach (KeyValuePair<string, CloudKvEntry> pair in Entries)
-                {
-                    infos.Add(new CloudKvEntryInfo(pair.Key, pair.Value.Bytes.LongLength, pair.Value.LastWriteTimeUtc, pair.Value.Version));
-                }
-
-                return UniTask.FromResult(infos.ToArray());
-            }
-
-            public override UniTask<CloudKvEntryInfo[]> EnumerateAsync(string prefix, CancellationToken cancellationToken)
-            {
-                LastEnumeratePrefix = prefix;
-                return base.EnumerateAsync(prefix, cancellationToken);
-            }
-        }
-
         /// <summary>
         /// 测试裁决器（固定决策注入）。
         /// </summary>
