@@ -55,6 +55,14 @@ namespace Moirai.Atropos.UI.Contracts
         public virtual EUIBackendCapability RequiredCapabilities => EUIBackendCapability.None;
 
         /// <summary>
+        /// 获取是否为常驻窗口：TrimCache（主场景切换/低内存）豁免销毁；默认 false，常驻 HUD 类窗口覆写声明。
+        /// </summary>
+        /// <remarks>
+        /// 停放 TTL 到期销毁不受本标记影响；预设定档（HUD）接入后由描述符承载并经源生成发射。
+        /// </remarks>
+        public virtual bool IsPersistent => false;
+
+        /// <summary>
         /// 设置或清除窗口的后端视图句柄；由 Core 生命周期管理。
         /// </summary>
         /// <param name="view">后端视图；传空清除。</param>

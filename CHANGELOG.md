@@ -15,6 +15,7 @@
 - 停放缓存 TTL 接入服务 `Tick`：`CacheTimeToDestroy` 大于 0 停放并在到期销毁（假时间可注入），等于 0 关闭即销毁，小于 0 永久停放；新增 `UIServiceSettings.TransitionTimeoutSeconds`（默认 2 秒），开/关转场超时 Snap 到终态并记诊断。
 - UI 服务接入平台钩子：主场景切换与低内存清空停放缓存，运行期订阅应用暂停（成对注销）；`GameProfiler` 采样 `UI.Tick`。
 - 新增 `IUIWindowActivation`（Activated/Deactivated/WindowDisposed）：Core 在开启、停放、销毁时调用，窗口转发自身 ViewModel；导航 `Back` 对停放/销毁目标按历史参数恢复重建。
+- 相机/命中/宿主改经可选能力接口（`IUIViewCamera`/`IUIViewHitTesting`/`IUIHostProvider`）：`UIService.UICamera` 与模态豁免不再引用具体后端类型；新增安全区适配（Tick 检测分辨率/安全区变化推送各宿主）；`UIWindow.IsPersistent` 常驻窗口豁免 TrimCache。
 
 ### Fixed
 

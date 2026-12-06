@@ -54,6 +54,9 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>转场超时调度（Tick 驱动）。</summary>
         private readonly UITransitionTimeoutScheduler _transitionTimeout = new UITransitionTimeoutScheduler();
 
+        /// <summary>安全区适配（Tick 驱动，宿主按能力探测）。</summary>
+        private readonly UISafeAreaController _safeAreaController;
+
         /// <summary>停放到期窗口缓冲（跨帧复用，稳态零分配）。</summary>
         private readonly List<UIWindow> _expiredParkedBuffer = new List<UIWindow>(8);
 
@@ -144,6 +147,7 @@ namespace Moirai.Atropos.UI.Runtime
                 Localization = new MoiraiLocalizationProvider(this),
                 CollectionDispatcher = collectionDispatcher
             });
+            _safeAreaController = new UISafeAreaController(_backends);
             _openCoordinator = new UIOpenCoordinator(_ledger, _diagnostics, ResolveBackend,
                 _bindingScopeFactory, ResolveAssetLocation, _transitionTimeout);
             _closeCoordinator = new UICloseCoordinator(_ledger, _diagnostics, ClearFocusFor,
@@ -178,6 +182,9 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>获取当前是否处于应用暂停（内部诊断与 R4 计时冻结消费）。</summary>
         internal bool IsApplicationPaused => _isApplicationPaused;
 
+        /// <summary>获取安全区适配器（测试注入假屏幕快照）。</summary>
+        internal UISafeAreaController SafeAreaController => _safeAreaController;
+
         /// <summary>获取首个 UGUI 后端宿主的 UI 相机；无 UGUI 后端或宿主未初始化为 <c>null</c>。</summary>
         /// <remarks>供业务胶水层做射线/悬停判定使用（旧静态门面 <c>UIService.UICamera</c> 同职责）。</remarks>
         public Camera UICamera
@@ -186,9 +193,9 @@ namespace Moirai.Atropos.UI.Runtime
             {
                 for (var i = 0; i < _backends.Count; i++)
                 {
-                    if (_backends[i] is UGUIBackend ugui)
+                    if (_backends[i] is IUIViewCamera cameraBackend)
                     {
-                        return ugui.Host?.UICamera;
+                        return cameraBackend.Camera;
                     }
                 }
 
@@ -486,6 +493,7 @@ namespace Moirai.Atropos.UI.Runtime
             {
                 // 时间基准唯一取 realElapseSeconds（GameTime.unscaledTime 增量）：转场超时与停放 TTL。
                 _transitionTimeout.Tick(realElapseSeconds);
+                _safeAreaController.Tick();
                 _ledger.AccumulateParkedAges(realElapseSeconds, _expiredParkedBuffer);
                 for (var i = 0; i < _expiredParkedBuffer.Count; i++)
                 {
@@ -522,12 +530,17 @@ namespace Moirai.Atropos.UI.Runtime
             TrimCache();
         }
 
-        /// <summary>清空停放缓存：销毁全部停放窗口；常驻窗口豁免随 R4 预设档接入。</summary>
+        /// <summary>清空停放缓存：销毁全部停放窗口；常驻窗口（<see cref="UIWindow.IsPersistent"/>）豁免。</summary>
         private void TrimCache()
         {
             var parked = _ledger.GetParkedWindows();
             for (var i = 0; i < parked.Count; i++)
             {
+                if (parked[i].IsPersistent)
+                {
+                    continue;
+                }
+
                 _closeCoordinator.DestroyParked(parked[i]);
             }
         }

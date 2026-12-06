@@ -93,6 +93,26 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.Pass();
         });
 
+        [UnityTest]
+        public IEnumerator 主场景切换_常驻窗口保留_非常驻销毁() => UniTask.ToCoroutine(async () =>
+        {
+            UIWindowRegistry.Register(typeof(PersistentWindow),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0, -1f),
+                () => new PersistentWindow());
+            _service = NewInitializedService();
+            var normal = await _service.OpenAsync<PlatformWindow, UIEmptyArgs>("normal", default, default, CancellationToken.None);
+            var persistent = await _service.OpenAsync<PersistentWindow, UIEmptyArgs>("persistent", default, default, CancellationToken.None);
+            await _service.CloseAsync(normal.WindowHandle);
+            await _service.CloseAsync(persistent.WindowHandle);
+            Assert.AreEqual(EUIWindowState.Parked, normal.Window.Runtime.State);
+            Assert.AreEqual(EUIWindowState.Parked, persistent.Window.Runtime.State);
+
+            SceneService.InvokeMainSceneChangedEvent("Main");
+
+            Assert.AreEqual(EUIWindowState.Destroyed, normal.Window.Runtime.State);
+            Assert.AreEqual(EUIWindowState.Parked, persistent.Window.Runtime.State, "常驻窗口必须豁免 TrimCache。");
+        });
+
         /// <summary>构造并初始化服务（平台钩子在 OnInit 订阅）。</summary>
         private static UIService NewInitializedService()
         {
@@ -104,6 +124,13 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         /// <summary>平台钩子探针窗口（永久停放档）。</summary>
         private sealed class PlatformWindow : UIWindow
         {
+        }
+
+        /// <summary>常驻窗口探针（豁免 TrimCache）。</summary>
+        private sealed class PersistentWindow : UIWindow
+        {
+            /// <inheritdoc />
+            public override bool IsPersistent => true;
         }
     }
 }

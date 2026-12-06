@@ -4,7 +4,6 @@ using Moirai.Atropos.Input;
 using Moirai.Atropos.UI.Contracts;
 using Moirai.Atropos.UI.Core;
 using Moirai.Atropos.UI.Runtime;
-using Moirai.Atropos.UI.UGUI;
 using UnityEngine;
 
 namespace Moirai.Atropos.UI
@@ -82,13 +81,7 @@ namespace Moirai.Atropos.UI
         /// <summary>判断对象是否属于当前模态窗的视图（视图根自身或其子物体）。</summary>
         private static bool IsCurrentModalObject(GameObject uiObject)
         {
-            var modal = Service?.CurrentModal;
-            if (modal?.View is UGUIView view && view.Root != null)
-            {
-                return view.Root == uiObject || uiObject.IsChildOf(view.Root);
-            }
-
-            return false;
+            return Service?.CurrentModal?.View is IUIViewHitTesting hit && hit.ContainsViewObject(uiObject);
         }
 
         /// <summary>关闭全部窗口（含停放）。</summary>

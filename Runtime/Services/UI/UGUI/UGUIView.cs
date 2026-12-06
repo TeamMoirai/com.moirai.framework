@@ -1,4 +1,5 @@
 using Moirai.Atropos.UI.Contracts;
+using Moirai.Atropos.UI.Core;
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -7,7 +8,7 @@ namespace Moirai.Atropos.UI.UGUI
     /// <summary>
     /// UGUI 窗口视图：IUIView 状态落地到视图根的 Canvas/Raycaster/CanvasGroup。
     /// </summary>
-    public sealed class UGUIView : IUIView
+    public sealed class UGUIView : IUIView, IUIViewHitTesting
     {
         /// <summary>视图根节点。</summary>
         private readonly GameObject _root;
@@ -56,6 +57,13 @@ namespace Moirai.Atropos.UI.UGUI
 
         /// <summary>获取视图根节点。</summary>
         public GameObject Root => _root;
+
+        /// <inheritdoc />
+        public bool ContainsViewObject(GameObject uiObject)
+        {
+            return Root != null && uiObject != null
+                && (ReferenceEquals(Root, uiObject) || uiObject.IsChildOf(Root));
+        }
 
         /// <summary>获取视图自持 Canvas。</summary>
         public Canvas ViewCanvas => _viewCanvas;

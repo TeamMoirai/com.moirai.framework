@@ -10,7 +10,7 @@ namespace Moirai.Atropos.UI.UITK
     /// <summary>
     /// UITK 后端：独立 UI Toolkit 宿主（UIDocument + PanelSettings），不依赖 UGUI Root/Camera/EventSystem。
     /// </summary>
-    public sealed class UITKBackend : IUIBackend, IUILayerAware
+    public sealed class UITKBackend : IUIBackend, IUILayerAware, IUIHostProvider
     {
         /// <summary>后端描述符。</summary>
         private readonly UITKBackendDescriptor _descriptor;
@@ -76,6 +76,9 @@ namespace Moirai.Atropos.UI.UITK
 
         /// <summary>获取当前宿主；未初始化为 <c>null</c>。</summary>
         public UITKHost Host => _host;
+
+        /// <inheritdoc />
+        IUIHost IUIHostProvider.Host => _host;
 
         /// <summary>初始化 UITK 后端：创建并初始化宿主。</summary>
         /// <returns>初始化结果错误码。</returns>
