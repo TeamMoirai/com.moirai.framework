@@ -25,6 +25,7 @@ namespace Moirai.Atropos
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static T GetOrNull()
         {
+            GameServices.EnsureMainThread();
             var world = GameServices.GetDefaultWorldOrNull();
             var cachedWorld = s_World;
             var cachedVersion = s_Version;
@@ -63,6 +64,7 @@ namespace Moirai.Atropos
 
         private static T Rebind(ServiceWorld world)
         {
+            GameServices.EnsureMainThread();
             s_World = world;
             s_Service = null;
             s_Version = -1;

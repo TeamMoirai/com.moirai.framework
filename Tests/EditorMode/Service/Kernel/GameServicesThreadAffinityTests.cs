@@ -20,6 +20,7 @@ namespace Service.Kernel
         [TestCase("GetService")]
         [TestCase("TryGetService")]
         [TestCase("ShutdownContainer")]
+        [TestCase("FacadeRead")]
         public void Entry_FromBackgroundThread_FailsFast(string entry)
         {
             Exception caught = null;
@@ -64,6 +65,10 @@ namespace Service.Kernel
                     break;
                 case "ShutdownContainer":
                     GameServices.ShutdownContainer(EServiceScopeKind.Gameplay);
+                    break;
+                case "FacadeRead":
+                    // 业务门面读路径（生成的 Handler → AppServiceCache）也须 fail-fast
+                    _ = Moirai.Atropos.ConfigTable.ConfigTableService.Internal_PeekHandler();
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(entry));
