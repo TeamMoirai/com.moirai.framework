@@ -19,7 +19,7 @@ SaveService（静态外观，写路径未就绪抛 GameException，读路径降�
 │     AESEncryptedSaveHandler AES-256-CBC + HMAC（encrypt-then-MAC），内嵌 [SerializeReference] 密钥提供方
 ├── 存储后端（[SerializeReference] 可切换，ISaveStorage + SaveStorageBackend）
 │     FileSaveStorageBackend  本地文件（临时文件 + Flush(true) + 原子替换，默认）
-│     CloudSaveStorageBackend 本地镜像 + 远端 KV 双写（远端插拔件：RestCloudSaveKvStore 框架内置 / Unity Cloud Save 由 unity-cloud-save 插件提供）
+│     CloudSaveStorageBackend 本地镜像 + 远端 KV（远端插拔件：RestCloudSaveKvStore 框架内置 / Unity Cloud Save 由 unity-cloud-save 插件提供）；管线级云同步（意图登记 → 后台泵回传 → 显式对账）
 ├── 转换链（顺序固定：Serialize → Compress? → Encrypt? → CRC）
 │     压缩：ICompressionProvider + SaveCompressionRegistry（GZip 内建 ID=1；未知 ID 读侧拒载）
 │     密钥：ISaveKeyProvider + SaveKeyProvider（内嵌于 AES 处理器；Static 静态口令默认 / Passphrase 运行期注入 / HkdfPerUser 按用户派生）
@@ -234,17 +234,19 @@ await SaveService.RestoreEntitiesAsync("slot1");
 
 ## 云存档一体（本地镜像 + 远端 KV）
 
-`CloudSaveStorageBackend`（存储后端插拔件，经处理器的 `m_StorageBackend` 配置）：本地文件镜像 + 远端 KV 双写，读按冲突策略裁决。远端 KV 语义抽象为 `CloudSaveKvStore`（[SerializeReference] 插拔件）——框架内置 **`RestCloudSaveKvStore`**（自定义 REST），UGS 云端后端由 `plugin` 分支的 `unity-cloud-save` 插件提供，项目亦可实现自定义后端。
+`CloudSaveStorageBackend`（存储后端插拔件，经处理器的 `m_StorageBackend` 配置）：本地文件镜像 + 远端 KV，读按冲突策略裁决；经存档管线的每次写入与删除**最终**到达远端（意图登记 → 后台泵回传 → 显式对账拉取），离线与强退不丢意图。远端 KV 语义抽象为 `CloudSaveKvStore`（[SerializeReference] 插拔件）——框架内置 **`RestCloudSaveKvStore`**（自定义 REST），UGS 云端后端由 `plugin` 分支的 `unity-cloud-save` 插件提供，项目亦可实现自定义后端。
 
 - **键规范**：云端键 = 相对存档数据根目录（`persistentDataPath/Data/`）的路径，`/` 分隔（如 `Save/slot1.sav`）——不携带本机目录结构，跨设备一致。
 - **错误语义**：远端不可达/失败/未登录一律抛异常，后端归一为**离线降级**（降级本地镜像直通并记告警）；缺档非错误（读 `null` / 存在性 `false` / 删除幂等）。
 - **REST 后端（`RestCloudSaveKvStore`）**：配置端点根地址 / 键前缀（多租户命名空间）/ 认证头 / 超时；认证值经代码注入的动态令牌提供方优先于静态配置（防密钥随设置资产入库）。REST 契约：`GET/HEAD/PUT/DELETE {baseUrl}/{keyPrefix}{key}`（路径段逐段 URL 转义；读 404 = 缺档）+ `GET {baseUrl}?prefix=` 枚举下推（JSON 信封 `[{"key","size","modified","revision"}]`，返回键须含键前缀——本端剥离并二次校验，前缀外键防御性跳过）。修订号双通道（`X-Save-Revision` 首选 / `ETag` 回退，均无 = 0 回退时间戳裁决）；远端时间戳 `Last-Modified` → 响应 `Date` 回退链；超时归一 `TimeoutException`、非约定状态码归一 `IOException`。HttpClient 纯 .NET 传输（任意线程可调；**WebGL 无 raw socket 不可用**，WebGL 项目选 UGS 或 UnityWebRequest 自定义后端）。
 - **UGS 后端（`plugin` 分支的 `unity-cloud-save` 插件，程序集 `Moirai.Plugin.UnityCloudSave`）**：装了 `com.unity.services.cloudsave` 后由该插件 asmdef 的 versionDefines 自动定义 `UNITY_CLOUD_SAVE_INSTALLED`，后端才编得进来、才进 `SaveServiceSettings` 的 Provider 下拉（该包的版本以工程 UPM 面板实际能装到的为准，插件清单未把它写成 `upmDependencies`，需自行安装）。前置 `UnityServices.InitializeAsync()` + 玩家登录（Authentication），未就绪抛异常走离线降级；缺档经 `CloudSaveException.Reason == NotFound` 判 null/false/幂等。Player Files API 承载（配额：每玩家 200 文件 / 1GB）；WriteLock 为 etag 语义字符串（非单调数值）——`WriteAsync` 恒返回 0，裁决走 `FileItem.Modified` 远端权威时间戳通道；SDK 不接收取消令牌（调用前协作式检查，已发出的请求无法中止）。
-- **写双发**：本地镜像原子提交后远端跟随；远端失败**不阻断本地提交**——记入待回传集合，下次远端操作成功时 backfill 重放（待传上传 / 待删单键 / 待删前缀，按序弹出，失败即停余项保留）。镜像独有回传有失败冷却（默认 30s，冷却期内读路径不重试，积压由 backfill 兜底）。
+- **管线级云同步（推送）**：同步原语在落镜像的同时登记待回传意图（先记意图后落数据——意图追加进待同步日志 `<数据根>/.cloud-sync.pending`，进程在两步之间崩溃只多一条无害记录，重放推送镜像当前内容）；处理器持有的后台泵（`RunTrackedAsync` 在途登记，纳入关停排空）以 1 秒合并窗并趟回传（连续提交并成一趟），远端失败按指数退避重试（上限 60 秒），日志随每项回放成功整写收敛。存档后立刻退出由关停收尾直通回传补上（不带合并窗，受单服务预算约束；超预算取消，记录留待下次启动补传——镜像已提交不丢档）；启动维护段加载日志复原上次会话意图并自动补传。远端失败**不阻断本地提交**——本地提交是唯一事实源，远端回传是幂等的事后步骤。镜像独有回传另有失败冷却（默认 30s，冷却期内读路径不重试，积压由重放兜底）。
+- **管线级云同步（拉取）**：`SaveService.SynchronizeAsync()` 显式对账（宿主在启动或进入存档界面时 `await`，零隐式网络等待）——先推送待同步变更（本机删除先于拉取确认，不被拉取复活），再列远端键、持文件门逐档调读裁决拉取（等门的读方不会读到同步中途的档）；完成后宿主再列档/读档即见远端最新状态。后端无云同步能力（本地文件后端）空完成。
+- **语义表**：同步门面 `SaveBlock` / `DeleteSave` 与异步门面写入删档 = 镜像提交 + 记意图后立即返回（完成 ≠ 已上传）；远端不可达 = 泵按退避重试，日志保留，本地读写不受影响；离线存档 → 联网 = 下一轮重试把积压全部推出（同键合并为一次）；强退 / 崩溃 = 意图先于数据落盘，下次启动维护段后补传；**清空全部存档（`DeleteAllSaveFiles`）= 记为空前缀删除，传播到远端整个命名空间——与 API「清空全部」的语义一致，属高危操作**；读恒走本地镜像，远端内容经 `SynchronizeAsync` 对账后可见。
 - **枚举下推**：`EnumerateAsync(prefix, ct)` 前缀重载——默认实现全量枚举后客户端过滤；支持服务端前缀过滤的后端覆写即降低流量（槽位枚举与前缀删除均经此通道）。
 - **读裁决**（`ESaveSyncPolicy`）：`Latest` 新者优先 / `LocalWins` 本地权威 / `CloudWins` 云端权威 / `Custom` 逐键委托 `SaveSyncConflictResolver`（未配置回退 Latest 并记告警；裁决条目携带双方尺寸与修订号——枚举路径远端尺寸取清单 SizeBytes，不从空载荷推导）。**裁决去时钟化**：远端提供单调修订号（`CloudKvEntry.Version` > 0）时按版本号裁决——镜像已同步修订号记录于 `{file}.cloudver` sidecar，镜像脏判定用镜像与 sidecar 的本地 mtime 失配（同一本地时钟，客户端与远端时钟偏移不参与）；无版本号后端回退时间戳比较（下载已把远端权威时间戳转写镜像）。单侧存在时自动对齐另一侧（远端独有 → 下载刷新镜像并保留远端时间戳与版本；镜像独有 → 回传补传远端）。`WriteAsync` 返回远端分配的修订号（0 = 后端不提供版本号）。
-- **同步原语仅作用本地镜像**（同步裸名 API 不见远端；远端同步由异步 API 族驱动）；单槽备份（`.bak`）为本地概念不随云同步；目录级删除对远端按前缀尽力删除。
-- **能力声明**：`Capabilities.SupportsTrueAsyncIO = true`（远端网络 IO 为真异步）；`SyncReadsAuthoritative = false`（同步读非权威——同步原语只读本地镜像不见远端，外观裸名同步读在本后端上记一次性告警，引导改用异步 API 获取裁决结果）；WebGL 等平台同步读不可用的约束不适用于本后端——同步 API 只读本地镜像恒可用。
+- **同步原语只作用本地镜像，并登记待回传意图**（同步裸名 API 不见远端；远端同步由后台泵与 `SynchronizeAsync` 驱动）；单槽备份（`.bak`）与本地隔离诊断 sidecar（`.corrupt`）为本地概念不随云同步；目录级删除登记前缀删除意图（数据根目录 = 空前缀，重放清空整个远端命名空间）。
+- **能力声明**：`Capabilities.SupportsTrueAsyncIO = true`（远端网络 IO 为真异步）；`SyncReadsAuthoritative = false`（同步读非权威——同步原语只读本地镜像，外观裸名同步读在本后端上记一次性告警，引导经 `SynchronizeAsync` 对账后获取远端内容）；WebGL 等平台同步读不可用的约束不适用于本后端——同步 API 只读本地镜像恒可用。
 
 ## 工具链（调试器与编辑器）
 

@@ -1,7 +1,7 @@
 # IO 类后端韧性边界
 
 > 状态：**契约口径**（重构方案 W9.2）。读写超时 / 重试 / 幂等声明与结果语义的权威口径；由文末契约测试固定。
-> 适用范围：存档（`Save` 域）、资源（`AssetService` 底层 YooAsset）、云存档（未来后端）三类 IO 后端。
+> 适用范围：存档（`Save` 域）、资源（`AssetService` 底层 YooAsset）、云存档（`CloudSaveStorageBackend`：管线级云同步的推送重试与超时口径见 `Save.md` 云存档节）三类 IO 后端。
 
 ## 超时与重试口径
 

@@ -151,6 +151,7 @@ com.moirai.framework/
 5. 存档线格式有意变更时另起语料版本目录（`Tests/Fixtures~/Save/<版本>/`），旧目录原样保留；回归语料只读，不得为让用例转绿而重建。
 6. 迁移历史以 `ISaveMigrator.MigratorId` 对账，不存类型全名；同边同级的多个迁移器必须显式声明 ID。基线登记过的迁移器 ID 不得消失，`[SaveData]` 块键删除会在出包前告警。
 7. 热更程序集内不得放存档序列化器实现（热更构建被 `SerializationCompatibilityGate` 阻断）：实现移入 AOT 程序集，或在 AOT 侧显式 `SaveSerializerRegistry.Register(backendId, factory)`。
+8. 云镜像类存储后端（派生 `SaveStorageBackend` 带下沉远端）的同步原语本地提交**必须登记待同步意图，且意图先于数据落盘**（追加式日志 + `RecoverInterruptedWrites` 加载复原）；后台回传任务归处理器持有（`RunTrackedAsync` 在途登记纳入关停排空），不得在后端内部自持后台任务。
 8. 已发行的后端 ID 用 `SaveSerializerRegistry.MarkDeprecated` 下线（历史块仍可读、新写入 fail-fast），不要 `Unregister`。
 
 ## 异步关闭（硬规则）
