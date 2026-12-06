@@ -30,6 +30,9 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>所有 UI 对象统一使用的层。</summary>
         private int _uiLayer = 5;
 
+        /// <summary>转场超时秒数覆盖；NaN 表示读设置资产。</summary>
+        private float _transitionTimeoutSeconds = float.NaN;
+
         /// <summary>登记一个后端工厂。</summary>
         /// <param name="factory">后端工厂。</param>
         /// <returns>构建器本身。</returns>
@@ -71,6 +74,17 @@ namespace Moirai.Atropos.UI.Runtime
             var factory = new UIFakeBackendFactory(new UIFakeBackend(descriptor));
             RegisterCatalogOnce(descriptor.Id, descriptor, factory);
             return WithBackend(factory);
+        }
+
+        /// <summary>
+        /// 覆盖开/关转场超时秒数；不大于 0 表示不限。未调用时读取 <see cref="UIServiceSettings"/> 配置。
+        /// </summary>
+        /// <param name="seconds">超时秒数。</param>
+        /// <returns>构建器本身。</returns>
+        public UIServiceBuilder WithTransitionTimeoutSeconds(float seconds)
+        {
+            _transitionTimeoutSeconds = seconds;
+            return this;
         }
 
         /// <summary>
@@ -233,7 +247,7 @@ namespace Moirai.Atropos.UI.Runtime
         public UIService Build()
         {
             return new UIService(_factories, _bindingScopeFactory, _defaultBackendId, _collectionDispatcher,
-                _uiLayer);
+                _uiLayer, _transitionTimeoutSeconds);
         }
     }
 }

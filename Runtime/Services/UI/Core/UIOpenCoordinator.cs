@@ -31,6 +31,9 @@ namespace Moirai.Atropos.UI.Core
         /// <summary>地址解析回调：由服务层直连配置表/资源目录（旧 UIService.ResolveWindowLocation 同口径）。</summary>
         private readonly Func<string, bool, string> _resolveLocation;
 
+        /// <summary>转场超时调度；空表示不限时。</summary>
+        private readonly UITransitionTimeoutScheduler _transitionTimeout;
+
         /// <summary>等待者取消回调：静态委托配引用 state，避免每次登记分配闭包。</summary>
         private static readonly Action<object> s_LeaveOpenWaiter = state => ((UIWindowOpenWaiter)state).Leave();
 
@@ -45,15 +48,18 @@ namespace Moirai.Atropos.UI.Core
         /// <param name="backendResolver">后端解析器：按标识取后端，空取默认。</param>
         /// <param name="bindingScopeFactory">绑定作用域工厂。</param>
         /// <param name="resolveLocation">可选地址解析回调；空值沿用窗口自身地址。</param>
+        /// <param name="transitionTimeout">转场超时调度；空表示不限时。</param>
         public UIOpenCoordinator(UIWindowLedger ledger, UIDiagnostics diagnostics,
             Func<string, IUIBackend> backendResolver, Func<IBindingScope> bindingScopeFactory,
-            Func<string, bool, string> resolveLocation = null)
+            Func<string, bool, string> resolveLocation = null,
+            UITransitionTimeoutScheduler transitionTimeout = null)
         {
             _ledger = ledger ?? throw new ArgumentNullException(nameof(ledger));
             _diagnostics = diagnostics ?? throw new ArgumentNullException(nameof(diagnostics));
             _backendResolver = backendResolver ?? throw new ArgumentNullException(nameof(backendResolver));
             _bindingScopeFactory = bindingScopeFactory ?? throw new ArgumentNullException(nameof(bindingScopeFactory));
             _resolveLocation = resolveLocation;
+            _transitionTimeout = transitionTimeout;
         }
 
         /// <summary>
@@ -349,6 +355,7 @@ namespace Moirai.Atropos.UI.Core
                 parked.View?.SetVisible(true);
                 parked.Runtime.Visible = true;
                 (parked as IUIWindowLifecycle)?.OnOpened();
+                (parked as IUIWindowActivation)?.OnActivated();
                 _diagnostics.OnWindowOpened();
                 return UniTask.FromResult(new UIOpenResult(EUIErrorCode.None, parked));
             }
@@ -489,9 +496,35 @@ namespace Moirai.Atropos.UI.Core
                 {
                     window.Runtime.Interactable = false;
                     view.SetInteractable(false);
+
+                    // 开窗过渡：超时/异常退 Snap 终态，不让窗口卡在 Opening（§7.6）。
+                    var snapRequired = false;
                     try
                     {
-                        await openTransition.Play(true, ct);
+                        if (_transitionTimeout != null && _transitionTimeout.TimeoutSeconds > 0f)
+                        {
+                            var timeout = _transitionTimeout.Begin();
+                            int winner;
+                            try
+                            {
+                                winner = await UniTask.WhenAny(openTransition.Play(true, ct),
+                                    timeout.Completion.Task);
+                            }
+                            finally
+                            {
+                                timeout.End();
+                            }
+
+                            if (winner == 1)
+                            {
+                                _diagnostics.OnTransitionTimeout();
+                                snapRequired = true;
+                            }
+                        }
+                        else
+                        {
+                            await openTransition.Play(true, ct);
+                        }
                     }
                     catch (OperationCanceledException)
                     {
@@ -500,6 +533,11 @@ namespace Moirai.Atropos.UI.Core
                     catch (Exception)
                     {
                         _diagnostics.OnWindowHookFailed();
+                        snapRequired = true;
+                    }
+
+                    if (snapRequired)
+                    {
                         try
                         {
                             openTransition.Snap(true);
@@ -522,6 +560,7 @@ namespace Moirai.Atropos.UI.Core
                 window.Runtime.TransitionTo(EUIWindowState.Opened);
                 window.Runtime.Visible = true;
                 lifecycle?.OnOpened();
+                (window as IUIWindowActivation)?.OnActivated();
                 _diagnostics.OnWindowOpened();
                 return new UIOpenResult(EUIErrorCode.None, window);
             }

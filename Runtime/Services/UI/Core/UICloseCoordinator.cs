@@ -24,18 +24,23 @@ namespace Moirai.Atropos.UI.Core
         /// <summary>关窗终止回调（含过渡续体路径）：停放/销毁出栈后刷新焦点与模态压制位。</summary>
         private readonly Action<UIWindowHandle> _onFinalized;
 
+        /// <summary>转场超时调度；空表示不限时。</summary>
+        private readonly UITransitionTimeoutScheduler _transitionTimeout;
+
         /// <summary>
         /// 构造关窗协调器。
         /// </summary>
         /// <param name="ledger">共享窗口栈。</param>
         /// <param name="diagnostics">UI 诊断。</param>
         /// <param name="onFinalized">关窗终止回调；停放/销毁出栈后刷新压制位用，可为空。</param>
+        /// <param name="transitionTimeout">转场超时调度；空表示不限时。</param>
         public UICloseCoordinator(UIWindowLedger ledger, UIDiagnostics diagnostics,
-            Action<UIWindowHandle> onFinalized = null)
+            Action<UIWindowHandle> onFinalized = null, UITransitionTimeoutScheduler transitionTimeout = null)
         {
             _ledger = ledger ?? throw new ArgumentNullException(nameof(ledger));
             _diagnostics = diagnostics ?? throw new ArgumentNullException(nameof(diagnostics));
             _onFinalized = onFinalized;
+            _transitionTimeout = transitionTimeout;
         }
 
         /// <summary>
@@ -104,13 +109,43 @@ namespace Moirai.Atropos.UI.Core
         private async UniTaskVoid CloseWithTransitionAsync(UIWindow window, IUITransition transition,
             UITransitionEpoch epoch, UIWindowEntry entry)
         {
+            // 关窗过渡：超时/异常退 Snap 终态，不悬挂等待者（§7.6）。
+            var snapRequired = false;
             try
             {
-                await transition.Play(false, CancellationToken.None);
+                if (_transitionTimeout != null && _transitionTimeout.TimeoutSeconds > 0f)
+                {
+                    var timeout = _transitionTimeout.Begin();
+                    int winner;
+                    try
+                    {
+                        winner = await UniTask.WhenAny(transition.Play(false, CancellationToken.None),
+                            timeout.Completion.Task);
+                    }
+                    finally
+                    {
+                        timeout.End();
+                    }
+
+                    if (winner == 1)
+                    {
+                        _diagnostics.OnTransitionTimeout();
+                        snapRequired = true;
+                    }
+                }
+                else
+                {
+                    await transition.Play(false, CancellationToken.None);
+                }
             }
             catch (Exception)
             {
                 _diagnostics.OnWindowHookFailed();
+                snapRequired = true;
+            }
+
+            if (snapRequired)
+            {
                 try
                 {
                     transition.Snap(false);
@@ -125,15 +160,132 @@ namespace Moirai.Atropos.UI.Core
             FinalizeClose(window, entry);
         }
 
+        /// <summary>
+        /// 关停路径：对账本中全部 Record（含停放）强制终止——跳过关窗过渡，不等待异步续体（§7.5）。
+        /// </summary>
+        public void ShutdownAll()
+        {
+            var windows = _ledger.GetAllWindows();
+            for (var i = 0; i < windows.Count; i++)
+            {
+                ForceFinalize(windows[i]);
+            }
+        }
+
+        /// <summary>关停强制终止单个窗口：停放销毁、其余跳过过渡直接终止；已终态跳过。</summary>
+        /// <param name="window">目标窗口。</param>
+        private void ForceFinalize(UIWindow window)
+        {
+            var state = window.Runtime.State;
+            if (state is EUIWindowState.Destroyed or EUIWindowState.Failed or EUIWindowState.Cancelled)
+            {
+                return;
+            }
+
+            if (state == EUIWindowState.Parked)
+            {
+                DestroyParked(window);
+                return;
+            }
+
+            if (!_ledger.TryGetEntryByHandle(window.Handle, out var entry))
+            {
+                DestroyParked(window);
+                return;
+            }
+
+            if (state == EUIWindowState.Loading)
+            {
+                // 装载中：视图未挂接，不补 OnClosing、不落 Closing（非法迁移），直接销毁。
+                ForceDestroy(window, entry);
+                return;
+            }
+
+            if (entry.IsClosing)
+            {
+                // Closing 中途（转场未完）：跳过等待直接终止。
+                FinalizeClose(window, entry);
+                return;
+            }
+
+            try
+            {
+                (window as IUIWindowLifecycle)?.OnClosing();
+            }
+            catch (Exception)
+            {
+                _diagnostics.OnWindowHookFailed();
+            }
+
+            window.Runtime.TransitionTo(EUIWindowState.Closing);
+            window.ReleaseBindingScope();
+            entry.RequestClose();
+            FinalizeClose(window, entry);
+        }
+
+        /// <summary>销毁停放档（缓存到期/Trim/低内存/关停）：移出停放表、销毁视图与实例并落终态。</summary>
+        /// <param name="window">停放中的窗口。</param>
+        internal void DestroyParked(UIWindow window)
+        {
+            window.View?.SetVisible(false);
+            window.View?.Destroy();
+            window.SetView(null);
+            _ledger.TakeParked(window.WindowId);
+            window.Runtime.TransitionTo(EUIWindowState.Destroyed);
+            try
+            {
+                (window as IUIWindowLifecycle)?.OnDestroyed();
+            }
+            catch (Exception)
+            {
+                _diagnostics.OnWindowHookFailed();
+            }
+
+            (window as IUIWindowActivation)?.OnWindowDisposed();
+            _onFinalized?.Invoke(window.Handle);
+            _diagnostics.OnWindowClosed();
+        }
+
+        /// <summary>装载中窗口的强制销毁：出栈、销毁视图并直接落 Destroyed。</summary>
+        /// <param name="window">目标窗口。</param>
+        /// <param name="entry">窗口条目。</param>
+        private void ForceDestroy(UIWindow window, UIWindowEntry entry)
+        {
+            window.ReleaseBindingScope();
+            window.View?.Destroy();
+            window.SetView(null);
+            _ledger.Pop(window.Handle);
+            window.Runtime.TransitionTo(EUIWindowState.Destroyed);
+            try
+            {
+                (window as IUIWindowLifecycle)?.OnDestroyed();
+            }
+            catch (Exception)
+            {
+                _diagnostics.OnWindowHookFailed();
+            }
+
+            (window as IUIWindowActivation)?.OnWindowDisposed();
+            _onFinalized?.Invoke(window.Handle);
+            _diagnostics.OnWindowClosed();
+            entry.CompleteClose();
+        }
+
         /// <summary>终止路径：停放档交还视图，其余销毁视图与窗口实例；终止后刷新压制位并结算关窗完成源。</summary>
         /// <param name="window">终止中的窗口。</param>
         /// <param name="entry">窗口条目。</param>
         private void FinalizeClose(UIWindow window, UIWindowEntry entry)
         {
-            // 永久停放档（CacheTimeToDestroy < 0）：视图停放、窗口保留实例，重开走 0GC 复用路径；
-            // 其余档位销毁视图与窗口实例（延时销毁随停放计时接入）。
+            // 幂等守卫：关停已强制终止后，迟到的过渡续体不再重复销毁。
+            if (!entry.IsClosing)
+            {
+                return;
+            }
+
+            // 缓存档（CacheTimeToDestroy ≠ 0）：视图停放、窗口保留实例，TTL 由服务 Tick 结算，重开走复用路径；
+            // 其余档位销毁视图与窗口实例。
             if (UIWindowRegistry.TryGetDescriptor(window.GetType(), out var descriptor)
-                && descriptor.CacheTimeToDestroy < 0f)
+                && descriptor.CacheTimeToDestroy != 0f)
             {
                 window.View?.Park();
                 _ledger.Park(window.Handle);
@@ -147,6 +299,7 @@ namespace Moirai.Atropos.UI.Core
                     _diagnostics.OnWindowHookFailed();
                 }
 
+                (window as IUIWindowActivation)?.OnDeactivated();
                 _onFinalized?.Invoke(window.Handle);
                 _diagnostics.OnWindowClosed();
                 entry.CompleteClose();
@@ -167,6 +320,9 @@ namespace Moirai.Atropos.UI.Core
                 _diagnostics.OnWindowHookFailed();
             }
 
+            // §8.4：Destroy 先 Deactivate（若仍激活）再 Dispose，均由窗口转发 VM。
+            (window as IUIWindowActivation)?.OnDeactivated();
+            (window as IUIWindowActivation)?.OnWindowDisposed();
             _onFinalized?.Invoke(window.Handle);
             _diagnostics.OnWindowClosed();
             entry.CompleteClose();

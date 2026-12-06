@@ -21,6 +21,12 @@ namespace Moirai.Atropos.UI.Core
         private readonly Dictionary<string, UIWindow> _parked =
             new Dictionary<string, UIWindow>(32, StringComparer.Ordinal);
 
+        /// <summary>停放计时：窗口标识到已停放秒数（与 _parkedTtls 成对）。</summary>
+        private readonly Dictionary<string, float> _parkedAges = new Dictionary<string, float>(16);
+
+        /// <summary>停放计时：窗口标识到销毁倒计时；负值（永久停放）不计时。</summary>
+        private readonly Dictionary<string, float> _parkedTtls = new Dictionary<string, float>(16);
+
         /// <summary>模态交互租约。</summary>
         private readonly UIInteractionLease _lease = new UIInteractionLease();
 
@@ -57,6 +63,8 @@ namespace Moirai.Atropos.UI.Core
             }
 
             _parked.Remove(window.WindowId);
+            _parkedAges.Remove(window.WindowId);
+            _parkedTtls.Remove(window.WindowId);
 
             var layer = window.WindowLayer;
             // 手写循环定位插入点：FindIndex 的 lambda 闭包会在热路径分配（0GC 门禁）。
@@ -129,6 +137,13 @@ namespace Moirai.Atropos.UI.Core
             }
 
             _parked[entry.Window.WindowId] = entry.Window;
+            // 停放计时以描述符 CacheTimeToDestroy 为倒计时（Tick 注入 realElapseSeconds 推进）。
+            if (UIWindowRegistry.TryGetDescriptor(entry.Window.GetType(), out var parkedDescriptor))
+            {
+                _parkedTtls[entry.Window.WindowId] = parkedDescriptor.CacheTimeToDestroy;
+                _parkedAges[entry.Window.WindowId] = 0f;
+            }
+
             RecalculateInteractable();
             return true;
         }
@@ -176,6 +191,8 @@ namespace Moirai.Atropos.UI.Core
             }
 
             _parked.Remove(windowId);
+            _parkedAges.Remove(windowId);
+            _parkedTtls.Remove(windowId);
             return window;
         }
 
@@ -249,6 +266,48 @@ namespace Moirai.Atropos.UI.Core
             }
 
             return result;
+        }
+
+        /// <summary>获取停放中的窗口快照（TrimCache/诊断用）。</summary>
+        /// <returns>停放窗口列表（新分配，仅低频路径调用）。</returns>
+        internal List<UIWindow> GetParkedWindows()
+        {
+            var result = new List<UIWindow>(_parked.Count);
+            foreach (var pair in _parked)
+            {
+                result.Add(pair.Value);
+            }
+
+            return result;
+        }
+
+        /// <summary>
+        /// 推进停放计时并收集到期窗口（CacheTimeToDestroy 大于 0 的档；负值为永久停放不计时）。
+        /// </summary>
+        /// <param name="realElapseSeconds">本帧真实秒增量。</param>
+        /// <param name="expired">到期窗口缓冲（调用方持有并跨帧复用，稳态零分配）。</param>
+        internal void AccumulateParkedAges(float realElapseSeconds, List<UIWindow> expired)
+        {
+            if (_parked.Count == 0)
+            {
+                return;
+            }
+
+            foreach (var pair in _parked)
+            {
+                if (!_parkedTtls.TryGetValue(pair.Key, out var ttl) || ttl < 0f)
+                {
+                    continue;
+                }
+
+                var age = (_parkedAges.TryGetValue(pair.Key, out var current) ? current : 0f)
+                    + realElapseSeconds;
+                _parkedAges[pair.Key] = age;
+                if (age >= ttl)
+                {
+                    expired.Add(pair.Value);
+                }
+            }
         }
 
         /// <summary>获取栈顶窗口；空栈为 <c>null</c>。</summary>

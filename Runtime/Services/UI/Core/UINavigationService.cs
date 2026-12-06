@@ -25,7 +25,7 @@ namespace Moirai.Atropos.UI.Core
         private readonly UIDiagnostics _diagnostics;
 
         /// <summary>页面历史：索引越大越靠栈顶。</summary>
-        private readonly List<UIWindow> _history = new List<UIWindow>(16);
+        private readonly List<UIPageHistoryItem> _history = new List<UIPageHistoryItem>(16);
 
         /// <summary>导航代次版本；Begin 递增。</summary>
         private int _version;
@@ -64,7 +64,7 @@ namespace Moirai.Atropos.UI.Core
         {
             for (var i = 0; i < _history.Count; i++)
             {
-                if (_history[i].Handle.Equals(handle))
+                if (_history[i].Window.Handle.Equals(handle))
                 {
                     return true;
                 }
@@ -105,7 +105,7 @@ namespace Moirai.Atropos.UI.Core
                 return new UINavigationResult(EUINavigationStatus.OpenFailed, null);
             }
 
-            _history.Add(openResult.Window);
+            AddTypedHistory<TWindow, TArgs>(openResult, windowId, args);
             return new UINavigationResult(EUINavigationStatus.Success, openResult.Window);
         }
 
@@ -162,7 +162,7 @@ namespace Moirai.Atropos.UI.Core
                 return new UINavigationResult(EUINavigationStatus.OpenFailed, null);
             }
 
-            _history.Add(openResult.Window);
+            AddRouteHistory(openResult, routeId, args, typed);
             return new UINavigationResult(EUINavigationStatus.Success, openResult.Window);
         }
 
@@ -177,26 +177,8 @@ namespace Moirai.Atropos.UI.Core
 
             var version = Begin();
             var windowId = typeof(TWindow).Name;
-            if (_history.Count > 0)
-            {
-                var previous = _history[_history.Count - 1];
-                try
-                {
-                    await _opener.CloseAsync(previous.Handle, ct);
-                }
-                catch (OperationCanceledException)
-                {
-                    return new UINavigationResult(EUINavigationStatus.Cancelled, null);
-                }
 
-                // 旧页已关闭：无论代次是否失配都必须先从历史移除，避免历史持有已关闭窗口污染状态。
-                _history.RemoveAt(_history.Count - 1);
-                if (version != _version)
-                {
-                    return new UINavigationResult(EUINavigationStatus.Cancelled, null);
-                }
-            }
-
+            // 目标页成功并提交后再关旧页（§8.2）：目标失败保留原页与历史。
             UIOpenResult openResult;
             try
             {
@@ -218,7 +200,35 @@ namespace Moirai.Atropos.UI.Core
                 return new UINavigationResult(EUINavigationStatus.OpenFailed, null);
             }
 
-            _history.Add(openResult.Window);
+            if (_history.Count > 0)
+            {
+                var previous = _history[_history.Count - 1];
+                bool closed;
+                try
+                {
+                    closed = await _opener.CloseAsync(previous.Window.Handle, ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    closed = false;
+                }
+
+                // 无论旧页是否关闭成功都移出历史，避免历史持有被替换页污染状态。
+                _history.RemoveAt(_history.Count - 1);
+                if (!closed)
+                {
+                    RollbackFailureCount++;
+                    _diagnostics?.OnWindowHookFailed();
+                }
+
+                if (version != _version)
+                {
+                    await RollbackAsync(openResult, ct);
+                    return new UINavigationResult(EUINavigationStatus.Cancelled, null);
+                }
+            }
+
+            AddTypedHistory<TWindow, TArgs>(openResult, windowId, args);
             return new UINavigationResult(EUINavigationStatus.Success, openResult.Window);
         }
 
@@ -234,7 +244,7 @@ namespace Moirai.Atropos.UI.Core
             var top = _history[_history.Count - 1];
             try
             {
-                await _opener.CloseAsync(top.Handle, ct);
+                await _opener.CloseAsync(top.Window.Handle, ct);
             }
             catch (OperationCanceledException)
             {
@@ -248,7 +258,35 @@ namespace Moirai.Atropos.UI.Core
 
             _history.RemoveAt(_history.Count - 1);
             var previous = _history.Count > 0 ? _history[_history.Count - 1] : null;
-            return new UINavigationResult(EUINavigationStatus.Success, previous);
+
+            // Back 先确定目标再恢复/重建（§8.2）：目标停放/销毁时按历史参数重开。
+            if (previous != null && previous.NeedsReopen)
+            {
+                UIOpenResult reopened;
+                try
+                {
+                    reopened = await previous.Reopen(ct);
+                }
+                catch (OperationCanceledException)
+                {
+                    return new UINavigationResult(EUINavigationStatus.Cancelled, null);
+                }
+
+                if (version != _version)
+                {
+                    await RollbackAsync(reopened, ct);
+                    return new UINavigationResult(EUINavigationStatus.Cancelled, null);
+                }
+
+                if (!reopened.IsSuccess)
+                {
+                    return new UINavigationResult(EUINavigationStatus.OpenFailed, null);
+                }
+
+                previous.Window = reopened.Window;
+            }
+
+            return new UINavigationResult(EUINavigationStatus.Success, previous?.Window);
         }
 
         /// <inheritdoc />
@@ -266,7 +304,7 @@ namespace Moirai.Atropos.UI.Core
                 var top = _history[_history.Count - 1];
                 try
                 {
-                    await _opener.CloseAsync(top.Handle, ct);
+                    await _opener.CloseAsync(top.Window.Handle, ct);
                 }
                 catch (OperationCanceledException)
                 {
@@ -303,7 +341,7 @@ namespace Moirai.Atropos.UI.Core
                 return new UINavigationResult(EUINavigationStatus.OpenFailed, null);
             }
 
-            _history.Add(openResult.Window);
+            AddTypedHistory<TWindow, TArgs>(openResult, windowId, args);
             return new UINavigationResult(EUINavigationStatus.Success, openResult.Window);
         }
 
@@ -343,6 +381,68 @@ namespace Moirai.Atropos.UI.Core
                 RollbackFailureCount++;
                 _diagnostics?.OnWindowHookFailed();
             }
+        }
+
+        /// <summary>历史入栈：typed 开窗页携带按历史参数重开的回调。</summary>
+        /// <typeparam name="TWindow">页面窗口类型。</typeparam>
+        /// <typeparam name="TArgs">页面参数类型。</typeparam>
+        /// <param name="openResult">开窗结果。</param>
+        /// <param name="windowId">页面标识。</param>
+        /// <param name="args">页面参数。</param>
+        private void AddTypedHistory<TWindow, TArgs>(UIOpenResult openResult, string windowId, TArgs args)
+            where TWindow : UIWindow, new()
+        {
+            _history.Add(new UIPageHistoryItem(openResult.Window,
+                token => _opener.OpenAsync<TWindow, TArgs>(windowId, args, token)));
+        }
+
+        /// <summary>历史入栈：路由页携带按路由重开的回调。</summary>
+        /// <typeparam name="TArgs">页面参数类型。</typeparam>
+        /// <param name="openResult">开窗结果。</param>
+        /// <param name="routeId">路由标识。</param>
+        /// <param name="args">页面参数。</param>
+        /// <param name="typed">是否 typed 路由。</param>
+        private void AddRouteHistory<TArgs>(UIOpenResult openResult, string routeId, TArgs args, bool typed)
+            where TArgs : IUIParameterSet
+        {
+            if (typed)
+            {
+                _history.Add(new UIPageHistoryItem(openResult.Window,
+                    token => _opener.OpenRouteAsync(routeId, args, token)));
+            }
+            else
+            {
+                _history.Add(new UIPageHistoryItem(openResult.Window,
+                    token => _opener.OpenRouteAsync(routeId, token)));
+            }
+        }
+
+        /// <summary>
+        /// 页面历史项：窗口实例与重开回调；目标停放/销毁后按回调恢复重建（§8.2）。
+        /// </summary>
+        private sealed class UIPageHistoryItem
+        {
+            /// <summary>当前页面窗口实例。</summary>
+            internal UIWindow Window;
+
+            /// <summary>重开回调（捕获页面标识与参数）。</summary>
+            internal readonly Func<CancellationToken, UniTask<UIOpenResult>> Reopen;
+
+            /// <summary>
+            /// 构造历史项。
+            /// </summary>
+            /// <param name="window">页面窗口。</param>
+            /// <param name="reopen">重开回调。</param>
+            internal UIPageHistoryItem(UIWindow window, Func<CancellationToken, UniTask<UIOpenResult>> reopen)
+            {
+                Window = window;
+                Reopen = reopen;
+            }
+
+            /// <summary>获取是否需要恢复/重建（停放、销毁或失败终态）。</summary>
+            internal bool NeedsReopen => Window == null
+                || Window.Runtime.State is EUIWindowState.Parked or EUIWindowState.Destroyed
+                    or EUIWindowState.Failed or EUIWindowState.Cancelled;
         }
     }
 }

@@ -20,6 +20,9 @@ namespace Moirai.Atropos.UI.Core
         /// <summary>获取累计窗口生命周期钩子失败数。</summary>
         public int HookFailureCount { get; private set; }
 
+        /// <summary>获取累计转场超时（超时 Snap）数。</summary>
+        public int TransitionTimeoutCount { get; private set; }
+
         /// <summary>记录一次成功开窗。</summary>
         internal void OnWindowOpened()
         {
@@ -41,6 +44,12 @@ namespace Moirai.Atropos.UI.Core
         internal void OnWindowHookFailed()
         {
             HookFailureCount++;
+        }
+
+        /// <summary>记录一次转场超时（超时 Snap）。</summary>
+        internal void OnTransitionTimeout()
+        {
+            TransitionTimeoutCount++;
         }
     }
 }

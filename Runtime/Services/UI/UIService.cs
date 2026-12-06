@@ -51,6 +51,21 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>关窗协调器。</summary>
         private readonly UICloseCoordinator _closeCoordinator;
 
+        /// <summary>转场超时调度（Tick 驱动）。</summary>
+        private readonly UITransitionTimeoutScheduler _transitionTimeout = new UITransitionTimeoutScheduler();
+
+        /// <summary>停放到期窗口缓冲（跨帧复用，稳态零分配）。</summary>
+        private readonly List<UIWindow> _expiredParkedBuffer = new List<UIWindow>(8);
+
+        /// <summary>应用暂停位（运行期由 GameApp 派发；R4 Toast/Loading 计时冻结消费）。</summary>
+        private bool _isApplicationPaused;
+
+        /// <summary>应用暂停订阅（成对注销）。</summary>
+        private GameApp.Subscription _pauseSubscription;
+
+        /// <summary>转场超时秒数覆盖；NaN 表示读设置资产。</summary>
+        private readonly float _transitionTimeoutSecondsOverride;
+
         /// <summary>页面导航服务。</summary>
         private readonly UINavigationService _navigation;
 
@@ -105,9 +120,11 @@ namespace Moirai.Atropos.UI.Runtime
         /// <param name="uiLayer">所有 UI 对象统一使用的层；默认 UI(5)。</param>
         public UIService(IEnumerable<IUIBackendFactory> backendFactories,
             Func<IBindingScope> bindingScopeFactory = null, string defaultBackendId = null,
-            ICollectionBindDispatcher collectionDispatcher = null, int uiLayer = 5)
+            ICollectionBindDispatcher collectionDispatcher = null, int uiLayer = 5,
+            float transitionTimeoutSeconds = float.NaN)
         {
             _uiLayer = uiLayer < 0 ? 0 : uiLayer > 31 ? 31 : uiLayer;
+            _transitionTimeoutSecondsOverride = transitionTimeoutSeconds;
             _backendFactories = backendFactories != null
                 ? new List<IUIBackendFactory>(backendFactories)
                 : new List<IUIBackendFactory>();
@@ -128,8 +145,9 @@ namespace Moirai.Atropos.UI.Runtime
                 CollectionDispatcher = collectionDispatcher
             });
             _openCoordinator = new UIOpenCoordinator(_ledger, _diagnostics, ResolveBackend,
-                _bindingScopeFactory, ResolveAssetLocation);
-            _closeCoordinator = new UICloseCoordinator(_ledger, _diagnostics, ClearFocusFor);
+                _bindingScopeFactory, ResolveAssetLocation, _transitionTimeout);
+            _closeCoordinator = new UICloseCoordinator(_ledger, _diagnostics, ClearFocusFor,
+                _transitionTimeout);
             _navigation = new UINavigationService(new ServiceNavigationOpener(this), null, _diagnostics);
             _inputCoordinator = new UIInputCoordinator(_focusCoordinator, () => _ledger.GetTopWindow());
         }
@@ -156,6 +174,9 @@ namespace Moirai.Atropos.UI.Runtime
 
         /// <summary>获取当前最上层模态窗口；无模态为 <c>null</c>。</summary>
         public UIWindow CurrentModal => _ledger.CurrentModal;
+
+        /// <summary>获取当前是否处于应用暂停（内部诊断与 R4 计时冻结消费）。</summary>
+        internal bool IsApplicationPaused => _isApplicationPaused;
 
         /// <summary>获取首个 UGUI 后端宿主的 UI 相机；无 UGUI 后端或宿主未初始化为 <c>null</c>。</summary>
         /// <remarks>供业务胶水层做射线/悬停判定使用（旧静态门面 <c>UIService.UICamera</c> 同职责）。</remarks>
@@ -352,6 +373,21 @@ namespace Moirai.Atropos.UI.Runtime
                 throw new UIException(error, "UISERVICE: 后端初始化失败。");
             }
 
+            _transitionTimeout.TimeoutSeconds = float.IsNaN(_transitionTimeoutSecondsOverride)
+                ? UIServiceSettings.Instance.TransitionTimeoutSeconds
+                : _transitionTimeoutSecondsOverride;
+
+            // 平台钩子（§9.5）：运行期订阅应用暂停（MonoBehaviour 派发，EditMode 不可用），场景切换与低内存直连事件；
+            // 先退订再订阅保证复活路径不重复挂接。
+            if (Application.isPlaying)
+            {
+                _pauseSubscription ??= GameApp.AddOnApplicationPauseListener(OnApplicationPause);
+            }
+
+            Support.UISceneEventBridge.AddMainSceneChanged(OnMainSceneChanged);
+            Application.lowMemory -= OnLowMemory;
+            Application.lowMemory += OnLowMemory;
+
             // 直连调试器模块：未注册时跳过（软消费，与旧静态门面空安全语义一致）。
             if (_debugger != null && !_debugWindowRegistered)
             {
@@ -407,6 +443,12 @@ namespace Moirai.Atropos.UI.Runtime
                 _debugWindowRegistered = false;
             }
 
+            // 平台钩子成对注销。
+            Support.UISceneEventBridge.RemoveMainSceneChanged(OnMainSceneChanged);
+            Application.lowMemory -= OnLowMemory;
+            _pauseSubscription?.Dispose();
+            _pauseSubscription = null;
+
             // 按 ShutdownPriority 升序关停（数值小的先关），同档保持稳定注册顺序。
             if (_backends.Count > 1)
             {
@@ -439,7 +481,55 @@ namespace Moirai.Atropos.UI.Runtime
         public void Tick(float elapseSeconds, float realElapseSeconds)
         {
             UIOperationScheduler.AssertMainThread("UIService.Tick");
-            // 停放到期销毁（CacheTimeToDestroy）随缓存计时接入。
+            GameProfiler.BeginSample("UI.Tick");
+            try
+            {
+                // 时间基准唯一取 realElapseSeconds（GameTime.unscaledTime 增量）：转场超时与停放 TTL。
+                _transitionTimeout.Tick(realElapseSeconds);
+                _ledger.AccumulateParkedAges(realElapseSeconds, _expiredParkedBuffer);
+                for (var i = 0; i < _expiredParkedBuffer.Count; i++)
+                {
+                    _closeCoordinator.DestroyParked(_expiredParkedBuffer[i]);
+                }
+
+                _expiredParkedBuffer.Clear();
+            }
+            finally
+            {
+                GameProfiler.EndSample();
+            }
+        }
+
+        /// <summary>
+        /// 应用暂停/恢复（GameApp 派发，运行期成对注销）：记录暂停位，供 R4 Toast/Loading 计时冻结消费。
+        /// </summary>
+        /// <param name="isPaused">是否暂停。</param>
+        internal void OnApplicationPause(bool isPaused)
+        {
+            _isApplicationPaused = isPaused;
+        }
+
+        /// <summary>主场景切换（SceneService 投影事件）：清空停放缓存。</summary>
+        /// <param name="sceneName">场景名（未使用）。</param>
+        private void OnMainSceneChanged(string sceneName)
+        {
+            TrimCache();
+        }
+
+        /// <summary>低内存（与 AssetService 同构直连 Application.lowMemory）：清空停放缓存。</summary>
+        internal void OnLowMemory()
+        {
+            TrimCache();
+        }
+
+        /// <summary>清空停放缓存：销毁全部停放窗口；常驻窗口豁免随 R4 预设档接入。</summary>
+        private void TrimCache()
+        {
+            var parked = _ledger.GetParkedWindows();
+            for (var i = 0; i < parked.Count; i++)
+            {
+                _closeCoordinator.DestroyParked(parked[i]);
+            }
         }
 
         #endregion 生命周期 [LIFECYCLE]

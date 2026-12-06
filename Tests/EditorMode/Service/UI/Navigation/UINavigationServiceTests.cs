@@ -99,6 +99,39 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Navigation
         });
 
         [UnityTest]
+        public IEnumerator BackAsync_目标已销毁_经历史重开返回新实例() => UniTask.ToCoroutine(async () =>
+        {
+            var first = await _navigation.PushAsync<FirstPage, EmptyArgs>(default, CancellationToken.None);
+            await _navigation.PushAsync<SecondPage, EmptyArgs>(default, CancellationToken.None);
+            first.Window.Runtime.TransitionTo(EUIWindowState.Destroyed);
+
+            var result = await _navigation.BackAsync(CancellationToken.None);
+
+            Assert.AreEqual(EUINavigationStatus.Success, result.Status);
+            Assert.AreNotSame(first.Window, result.Window, "目标已销毁必须重开新实例。");
+            Assert.AreEqual(1, _navigation.Depth);
+            Assert.Contains(nameof(FirstPage), _opener.OpenOrder, "重开必须再次调用开窗缝。");
+        });
+
+        [UnityTest]
+        public IEnumerator BackAsync_目标已停放_重开成功() => UniTask.ToCoroutine(async () =>
+        {
+            var first = await _navigation.PushAsync<FirstPage, EmptyArgs>(default, CancellationToken.None);
+            await _navigation.PushAsync<SecondPage, EmptyArgs>(default, CancellationToken.None);
+            first.Window.Runtime.TransitionTo(EUIWindowState.Ready);
+            first.Window.Runtime.TransitionTo(EUIWindowState.Opening);
+            first.Window.Runtime.TransitionTo(EUIWindowState.Opened);
+            first.Window.Runtime.TransitionTo(EUIWindowState.Closing);
+            first.Window.Runtime.TransitionTo(EUIWindowState.Parked);
+
+            var result = await _navigation.BackAsync(CancellationToken.None);
+
+            Assert.AreEqual(EUINavigationStatus.Success, result.Status);
+            Assert.AreNotSame(first.Window, result.Window);
+            Assert.AreEqual(1, _navigation.Depth);
+        });
+
+        [UnityTest]
         public IEnumerator ReplaceAsync_目标打开失败_保留原页与历史() => UniTask.ToCoroutine(async () =>
         {
             await _navigation.PushAsync<FirstPage, EmptyArgs>(default, CancellationToken.None);

@@ -83,7 +83,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             backend.HoldNextLoad = true;
             var loading = service.OpenAsync<ShutdownWindow, ShutdownArgs>("loading", new ShutdownArgs(2));
             await UniTask.Yield();
-            Assert.AreEqual(1, backend.LoadCount);
+            Assert.AreEqual(2, backend.LoadCount, "停放档开窗与挂起开窗各计一次装载。");
 
             service.ShutdownForTests();
             var loadingResult = await loading;

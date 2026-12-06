@@ -8,6 +8,14 @@
 
 架构评审落地：发布保障与故障可观测性一批；服务层重构 M1：异步关闭带预算、存档兼容门与迁移稳定 ID；M2：静态门面收口与依赖反转；M3：契约测试、遥测与韧性口径。
 
+### Changed
+
+#### UI
+
+- 停放缓存 TTL 接入服务 `Tick`：`CacheTimeToDestroy` 大于 0 停放并在到期销毁（假时间可注入），等于 0 关闭即销毁，小于 0 永久停放；新增 `UIServiceSettings.TransitionTimeoutSeconds`（默认 2 秒），开/关转场超时 Snap 到终态并记诊断。
+- UI 服务接入平台钩子：主场景切换与低内存清空停放缓存，运行期订阅应用暂停（成对注销）；`GameProfiler` 采样 `UI.Tick`。
+- 新增 `IUIWindowActivation`（Activated/Deactivated/WindowDisposed）：Core 在开启、停放、销毁时调用，窗口转发自身 ViewModel；导航 `Back` 对停放/销毁目标按历史参数恢复重建。
+
 ### Fixed
 
 #### UI
