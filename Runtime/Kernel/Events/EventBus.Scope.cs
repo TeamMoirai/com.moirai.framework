@@ -33,8 +33,9 @@ namespace Moirai.Atropos
             if (world == null) throw new ArgumentNullException(nameof(world));
             if (handler == null) throw new ArgumentNullException(nameof(handler));
 
-            Subscribe(handler);
-            world.RegisterScopedUnsubscriber(scope, () => Unsubscribe(handler));
+            // 按唯一句柄退订：同一目标方法跨世界/作用域重复订阅时，关闭一个世界只摘自己的那份
+            int subscriptionId = EventChannel<TEvent>.Instance.SubscribeScopedHandler(handler);
+            world.RegisterScopedUnsubscriber(scope, () => EventChannel<TEvent>.Instance.UnsubscribeById(subscriptionId));
         }
 
         #endregion

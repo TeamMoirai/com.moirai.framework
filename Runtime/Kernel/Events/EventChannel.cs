@@ -31,6 +31,11 @@ namespace Moirai.Atropos
         // 订阅桶：派发顺序即订阅序；快照拷贝保证发布期安全
         private readonly List<EventDelegate<TEvent>> _handlers = new List<EventDelegate<TEvent>>(4);
 
+        // 与 _handlers 平行的订阅身份：作用域台账按唯一 ID 精确退订，不按委托值删第一个匹配。
+        // 0 = 普通 Subscribe（按值退订语义）；正数为作用域订阅的唯一句柄。
+        private readonly List<int> _subscriptionIds = new List<int>(4);
+        private int _nextSubscriptionId;
+
         // 快照缓存数组：容量足够时复用（稳态发布零分配），仅扩容时分配
         private EventDelegate<TEvent>[] _snapshot;
 
@@ -52,7 +57,36 @@ namespace Moirai.Atropos
         public void Subscribe(EventDelegate<TEvent> handler)
         {
             _handlers.Add(handler);
+            _subscriptionIds.Add(0);
         }
+
+        /// <summary>
+        /// 作用域订阅：返回唯一句柄供台账精确退订（同一目标方法跨世界重复订阅时身份不混淆）。
+        /// </summary>
+        internal int SubscribeScopedHandler(EventDelegate<TEvent> handler)
+        {
+            int id = ++_nextSubscriptionId;
+            _handlers.Add(handler);
+            _subscriptionIds.Add(id);
+            return id;
+        }
+
+        /// <summary>
+        /// 按唯一句柄退订（幂等；发布期排队）。
+        /// </summary>
+        internal void UnsubscribeById(int id)
+        {
+            if (_publishingDepth > 0)
+            {
+                _pendingUnsubscribes.Add(new PendingUnsubscribe(id));
+                return;
+            }
+
+            UnsubscribeByIdCore(id);
+        }
+
+        /// <summary>当前订阅数（诊断用）：作用域精确退订的回归判据。</summary>
+        internal int SubscriberCount => _handlers.Count;
 
         /// <summary>
         /// 退订（幂等；发布期排队）。
@@ -136,6 +170,7 @@ namespace Moirai.Atropos
         public void Clear()
         {
             _handlers.Clear();
+            _subscriptionIds.Clear();
             _pendingUnsubscribes.Clear();
         }
 
@@ -147,6 +182,20 @@ namespace Moirai.Atropos
                 if (Equals(_handlers[i], handler))
                 {
                     _handlers.RemoveAt(i);
+                    _subscriptionIds.RemoveAt(i);
+                    return;
+                }
+            }
+        }
+
+        private void UnsubscribeByIdCore(int id)
+        {
+            for (int i = 0; i < _subscriptionIds.Count; i++)
+            {
+                if (_subscriptionIds[i] == id)
+                {
+                    _handlers.RemoveAt(i);
+                    _subscriptionIds.RemoveAt(i);
                     return;
                 }
             }
@@ -155,15 +204,30 @@ namespace Moirai.Atropos
         private readonly struct PendingUnsubscribe
         {
             private readonly EventDelegate<TEvent> _handler;
+            private readonly int _id;
 
             public PendingUnsubscribe(EventDelegate<TEvent> handler)
             {
                 _handler = handler;
+                _id = 0;
+            }
+
+            public PendingUnsubscribe(int id)
+            {
+                _handler = null;
+                _id = id;
             }
 
             public void Apply(EventChannel<TEvent> channel)
             {
-                channel.UnsubscribeCore(_handler);
+                if (_id > 0)
+                {
+                    channel.UnsubscribeByIdCore(_id);
+                }
+                else
+                {
+                    channel.UnsubscribeCore(_handler);
+                }
             }
         }
     }

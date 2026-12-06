@@ -43,6 +43,43 @@ namespace Service.Kernel
         }
 
         [Test]
+        public void SameHandlerMethod_AcrossWorlds_TeardownRemovesOwnSubscriptionOnly()
+        {
+            int received = 0;
+            EventDelegate<Ping> handler = (in Ping _) => received++;
+
+            using (var worldB = new ServiceWorld())
+            using (var worldA = new ServiceWorld())
+            {
+                // B 先订阅、A 后订阅，委托值相等（同一目标方法）
+                EventBus.SubscribeScoped<Ping>(worldB, EServiceScopeKind.Scene, handler);
+                EventBus.SubscribeScoped<Ping>(worldA, EServiceScopeKind.Scene, handler);
+                Assert.AreEqual(2, EventChannel<Ping>.Instance.SubscriberCount, "前提：两份值相等的订阅都在册");
+
+                worldA.ShutdownScope(EServiceScopeKind.Scene);
+                Assert.AreEqual(1, EventChannel<Ping>.Instance.SubscriberCount,
+                    "关停一个世界只摘自己的订阅；按值删第一个匹配会误删另一世界的登记");
+            }
+        }
+
+        [Test]
+        public void Channel_UniqueSubscriptionId_RemovesExactEntry()
+        {
+            int received = 0;
+            EventDelegate<Ping> handler = (in Ping _) => received++;
+            var channel = EventChannel<Ping>.Instance;
+            int first = channel.SubscribeScopedHandler(handler);
+            int second = channel.SubscribeScopedHandler(handler);
+
+            channel.UnsubscribeById(first);
+            EventBus.Publish(new Ping());
+
+            Assert.AreEqual(1, channel.SubscriberCount, "按唯一句柄退订只摘一份，不动值相等的另一份");
+            Assert.AreEqual(1, received, "剩余订阅仍可派发");
+            channel.UnsubscribeById(second);
+        }
+
+        [Test]
         public void WorldDispose_ClearsOnlyOwnScopedSubscriptions()
         {
             var aReceived = 0;
