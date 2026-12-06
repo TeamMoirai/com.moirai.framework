@@ -94,7 +94,7 @@ namespace Service.Save
         public void GetRequiredTypeAttribute_三个二进制后端_标注全名对齐各自序列化库()
         {
             Assert.AreEqual("MessagePack.MessagePackObjectAttribute", SaveDataBackendPolicy.GetRequiredTypeAttribute(SaveBackendIds.MESSAGE_PACK));
-            Assert.AreEqual("MemoryPack.MemoryPackObjectAttribute", SaveDataBackendPolicy.GetRequiredTypeAttribute(SaveBackendIds.MEMORY_PACK));
+            Assert.AreEqual("MemoryPack.MemoryPackableAttribute", SaveDataBackendPolicy.GetRequiredTypeAttribute(SaveBackendIds.MEMORY_PACK));
             Assert.AreEqual("ProtoBuf.ProtoContractAttribute", SaveDataBackendPolicy.GetRequiredTypeAttribute(SaveBackendIds.PROTOBUF));
             Assert.IsNull(SaveDataBackendPolicy.GetRequiredTypeAttribute(SaveBackendIds.JSON));
             Assert.IsNull(SaveDataBackendPolicy.GetRequiredTypeAttribute(CUSTOM_BACKEND));

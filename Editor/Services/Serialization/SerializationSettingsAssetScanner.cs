@@ -88,6 +88,19 @@ namespace Moirai.Atropos.Editor
                     continue;
                 }
 
+                // List<T> 等泛型集合与数组同待遇：逐元素下钻具体后端与嵌套引用，null 元素同样计入必填判据
+                if (field.GetValue(holder) is System.Collections.IEnumerable sequence && !(field.GetValue(holder) is string))
+                {
+                    int index = 0;
+                    foreach (object item in sequence)
+                    {
+                        Visit(item, fieldPath + "[" + index + "]", isRequired, assetPath, createDefaults, findings, visited, depth);
+                        index++;
+                    }
+
+                    continue;
+                }
+
                 Visit(field.GetValue(holder), fieldPath, isRequired, assetPath, createDefaults, findings, visited, depth);
             }
         }

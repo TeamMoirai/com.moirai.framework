@@ -106,6 +106,42 @@ namespace Service.Serialization
         }
 
         [Test]
+        public void IsTypePreserved_PreserveNothing_NotCovered()
+        {
+            const string xml = @"<linker><assembly fullname=""Moirai.Atropos"" preserve=""nothing""/></linker>";
+
+            Assert.IsFalse(LinkXmlCoverageParser.IsTypePreserved(xml, "Moirai.Atropos", "Moirai.Atropos.SomeType"));
+        }
+
+        [Test]
+        public void IsTypePreserved_UnrelatedType_NotCovered()
+        {
+            const string xml = @"<linker><assembly fullname=""Moirai.Atropos"">
+  <type fullname=""Moirai.Atropos.OtherType"" preserve=""all""/>
+</assembly></linker>";
+
+            Assert.IsFalse(LinkXmlCoverageParser.IsTypePreserved(xml, "Moirai.Atropos", "Moirai.Atropos.SomeType"));
+        }
+
+        [Test]
+        public void IsTypePreserved_AssemblyPreserveAll_Covered()
+        {
+            const string xml = @"<linker><assembly fullname=""Moirai.Atropos"" preserve=""all""/></linker>";
+
+            Assert.IsTrue(LinkXmlCoverageParser.IsTypePreserved(xml, "Moirai.Atropos", "Moirai.Atropos.SomeType"));
+        }
+
+        [Test]
+        public void IsTypePreserved_MatchingType_Covered()
+        {
+            const string xml = @"<linker><assembly fullname=""Moirai.Atropos"">
+  <type fullname=""Moirai.Atropos.SomeType"" preserve=""all""/>
+</assembly></linker>";
+
+            Assert.IsTrue(LinkXmlCoverageParser.IsTypePreserved(xml, "Moirai.Atropos", "Moirai.Atropos.SomeType"));
+        }
+
+        [Test]
         public void FindUncovered_OnlyXmlFilesCount()
         {
             var declarations = new[]

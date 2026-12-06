@@ -43,5 +43,19 @@ namespace Service.Serialization
             System.Environment.SetEnvironmentVariable(ENV, "1");
             Assert.IsTrue(SerializationBaselineBuildValidator.IsStrict(null));
         }
+
+        [Test]
+        public void MissingBaseline_StrictMode_BlocksBuild()
+        {
+            Assert.IsTrue(SerializationBaselineBuildValidator.ShouldBlockOnMissingBaseline(strict: true),
+                "严格模式缺宿主基线必须阻断，不能只告警跳过——UPM/Git 安装形态会整段漏检");
+        }
+
+        [Test]
+        public void MissingBaseline_DevMode_WarnsOnly()
+        {
+            Assert.IsFalse(SerializationBaselineBuildValidator.ShouldBlockOnMissingBaseline(strict: false),
+                "开发构建首次运行允许无基线，仅告警");
+        }
     }
 }

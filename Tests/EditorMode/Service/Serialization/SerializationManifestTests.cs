@@ -114,6 +114,77 @@ namespace Service.Serialization
         }
 
         [Test]
+        public void GetSerializeReferenceElementType_List_ReturnsElementType()
+        {
+            Assert.AreEqual(typeof(string),
+                SerializationManifestScanner.GetSerializeReferenceElementType(typeof(List<string>)),
+                "List<T> 须展开到元素类型，否则清单采集只扫到集合类型本身");
+            Assert.AreEqual(typeof(string),
+                SerializationManifestScanner.GetSerializeReferenceElementType(typeof(string[])),
+                "数组口径保持不变");
+            Assert.AreEqual(typeof(string),
+                SerializationManifestScanner.GetSerializeReferenceElementType(typeof(string)),
+                "非集合原样返回");
+        }
+
+        [Test]
+        public void ResolveMigratorId_NoExplicitId_UsesDefaultEdgeAndPriority()
+        {
+            Assert.AreEqual("1>2#0",
+                Moirai.Atropos.Save.SaveMigrationManager.ResolveMigratorId(1, 2, 0, null));
+            Assert.AreEqual("profile_1_2",
+                Moirai.Atropos.Save.SaveMigrationManager.ResolveMigratorId(1, 2, 0, "profile_1_2"));
+        }
+
+        [Test]
+        public void FindDuplicateMigratorIds_TwoTypesSameId_ReportsCollision()
+        {
+            var winners = new[]
+            {
+                new MigratorEntry { TypeName = "M.A", MigratorId = "1>2#0" },
+                new MigratorEntry { TypeName = "M.B", MigratorId = "1>2#0" },
+            };
+
+            IReadOnlyList<string> problems = SerializationBaselineGuard.FindDuplicateMigratorIds(winners);
+
+            Assert.AreEqual(1, problems.Count, "默认兜底 ID 撞号须在发布账中阻断");
+        }
+
+        [Test]
+        public void FindBackendIdProblems_TypeReassigned_ReturnsReassignment()
+        {
+            var baseline = new[]
+            {
+                new SaveBackendEntry { TypeName = "S.Json", BackendId = 1 },
+                new SaveBackendEntry { TypeName = "S.Binary", BackendId = 2 },
+            };
+            var current = new[]
+            {
+                new SaveBackendEntry { TypeName = "S.Json", BackendId = 2 },
+                new SaveBackendEntry { TypeName = "S.Binary", BackendId = 1 },
+            };
+
+            IReadOnlyList<string> problems = SerializationBaselineGuard.FindBackendIdProblems(baseline, current);
+
+            Assert.IsTrue(problems.Count > 0, "类型 ↔ BackendId 历史改号必须阻断");
+        }
+
+        [Test]
+        public void FindBackendIdProblems_CurrentDuplicateIds_ReturnsConflict()
+        {
+            var baseline = new[] { new SaveBackendEntry { TypeName = "S.Json", BackendId = 1 } };
+            var current = new[]
+            {
+                new SaveBackendEntry { TypeName = "S.Json", BackendId = 1 },
+                new SaveBackendEntry { TypeName = "S.Binary", BackendId = 1 },
+            };
+
+            IReadOnlyList<string> problems = SerializationBaselineGuard.FindBackendIdProblems(baseline, current);
+
+            Assert.IsTrue(problems.Count > 0, "当前声明全局重号必须阻断，不得依赖初始化顺序");
+        }
+
+        [Test]
         public void LoadManifest_MissingFile_ReturnsNull()
         {
             string path = System.IO.Path.Combine(

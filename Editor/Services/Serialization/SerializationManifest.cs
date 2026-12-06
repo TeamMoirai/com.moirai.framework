@@ -265,13 +265,17 @@ namespace Moirai.Atropos.Editor
                 string migratorId = null;
                 int fromVersion = 0;
                 int toVersion = 0;
+                int priority = 0;
                 try
                 {
                     if (System.Activator.CreateInstance(type) is Moirai.Atropos.Save.ISaveMigrator instance)
                     {
-                        migratorId = instance.MigratorId;
                         fromVersion = instance.FromVersion;
                         toVersion = instance.ToVersion;
+                        priority = instance.Priority;
+                        // 采集实际生效 ID（含默认的 {From}>{To}#{Priority} 兜底），与运行期历史同一身份
+                        migratorId = Moirai.Atropos.Save.SaveMigrationManager.ResolveMigratorId(
+                            fromVersion, toVersion, priority, instance.MigratorId);
                     }
                 }
                 catch (System.Exception)
@@ -337,6 +341,44 @@ namespace Moirai.Atropos.Editor
         }
 
         /// <summary>
+        /// 采集序列化候选类型（程序集短名 → 类型全名集合），供 link.xml 按类型验证实际保留。
+        /// </summary>
+        /// <remarks>与 <see cref="CollectRequiredAssemblies"/> 同源同判据，只是保留类型粒度而非投影到程序集。</remarks>
+        /// <returns>程序集短名到候选类型全名的映射。</returns>
+        public static IReadOnlyDictionary<string, IReadOnlyList<string>> CollectRequiredTypesByAssembly()
+        {
+            CollectPersistedTypes(out _, out HashSet<Type> candidates);
+            HashSet<string> editorOnlyAssemblies = CollectEditorOnlyAssemblyNames();
+            var result = new Dictionary<string, List<string>>(System.StringComparer.Ordinal);
+            foreach (Type type in candidates)
+            {
+                string assemblyName = type.Assembly.GetName().Name;
+                if (string.IsNullOrEmpty(assemblyName) || editorOnlyAssemblies.Contains(assemblyName) ||
+                    string.IsNullOrEmpty(type.FullName))
+                {
+                    continue;
+                }
+
+                if (!result.TryGetValue(assemblyName, out List<string> names))
+                {
+                    names = new List<string>();
+                    result.Add(assemblyName, names);
+                }
+
+                names.Add(type.FullName);
+            }
+
+            var ordered = new Dictionary<string, IReadOnlyList<string>>(System.StringComparer.Ordinal);
+            foreach (KeyValuePair<string, List<string>> pair in result)
+            {
+                pair.Value.Sort(System.StringComparer.Ordinal);
+                ordered.Add(pair.Key, pair.Value);
+            }
+
+            return ordered;
+        }
+
+        /// <summary>
         /// 自设置宿主逐层下钻，采集经 <c>[SerializeReference]</c> 链可达的类型。
         /// </summary>
         /// <param name="hosts">带引用字段（含继承而来）的类型。</param>
@@ -370,7 +412,7 @@ namespace Moirai.Atropos.Editor
                         hosts.Add(type);
                     }
 
-                    Type fieldType = field.FieldType.IsArray ? field.FieldType.GetElementType() : field.FieldType;
+                    Type fieldType = GetSerializeReferenceElementType(field.FieldType);
                     if (fieldType == null)
                     {
                         continue;
@@ -389,6 +431,43 @@ namespace Moirai.Atropos.Editor
                     }
                 }
             }
+        }
+
+        /// <summary>
+        /// 取 [SerializeReference] 字段的持久化元素类型：数组与常见泛型集合展开到元素类型，其余原样返回。
+        /// </summary>
+        /// <remarks>
+        /// Unity 序列化 List&lt;T&gt; 时真正被 [SerializeReference] 持有的是元素，不是集合本身； <br />
+        /// 不展开会把集合类型当契约去扫派生，实际后端漏进不了清单。
+        /// </remarks>
+        /// <param name="fieldType">字段声明类型。</param>
+        /// <returns>元素类型；无法确定时返回 <c>null</c>。</returns>
+        internal static Type GetSerializeReferenceElementType(Type fieldType)
+        {
+            if (fieldType == null)
+            {
+                return null;
+            }
+
+            if (fieldType.IsArray)
+            {
+                return fieldType.GetElementType();
+            }
+
+            if (!fieldType.IsGenericType)
+            {
+                return fieldType;
+            }
+
+            Type definition = fieldType.GetGenericTypeDefinition();
+            if (definition == typeof(List<>) || definition == typeof(IList<>) ||
+                definition == typeof(IReadOnlyList<>) || definition == typeof(ICollection<>) ||
+                definition == typeof(IReadOnlyCollection<>) || definition == typeof(IEnumerable<>))
+            {
+                return fieldType.GetGenericArguments()[0];
+            }
+
+            return fieldType;
         }
 
         /// <summary>列出类型自声明与继承而来的引用字段：私有字段只挂在声明它的那一层，须沿基类链逐级取。</summary>

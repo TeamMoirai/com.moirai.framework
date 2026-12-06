@@ -12,17 +12,20 @@ namespace Moirai.Atropos.Editor
     /// </remarks>
     public static class SerializationBaselineMenu
     {
-        [MenuItem("Moirai/Serialization/Regenerate Serialization Baseline")]
+        [MenuItem("Tools/Moirai/Serialization/Regenerate Serialization Baseline", false, 101)]
         public static void Regenerate()
         {
             var backends = SerializationManifestScanner.CollectSaveBackends();
             var dataTypes = SerializationManifestScanner.CollectSaveDataTypes();
             var migrators = SerializationManifestScanner.CollectSaveMigrators();
+            
             SerializationManifest manifest = SerializationManifestScanner.BuildManifest(
                 SerializationManifestScanner.CollectDeclaredTypes(),
                 System.DateTime.UtcNow.ToString("yyyy-MM-dd"), backends, dataTypes, migrators);
             SerializationManifestScanner.SaveManifest(manifest, SerializationManifestScanner.BASELINE_PATH);
+            
             AssetDatabase.ImportAsset(SerializationManifestScanner.BASELINE_PATH, ImportAssetOptions.ForceUpdate);
+            
             Debug.Log("[SerializationBaseline] Regenerated: " + manifest.Types.Count + " types, " +
                       backends.Count + " save backends, " + dataTypes.Count + " [SaveData] types, " +
                       migrators.Count + " migrators -> " + SerializationManifestScanner.BASELINE_PATH);

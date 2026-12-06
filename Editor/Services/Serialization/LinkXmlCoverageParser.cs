@@ -31,6 +31,90 @@ namespace Moirai.Atropos.Editor
             }
         }
 
+        /// <summary>
+        /// 判断给定 link.xml 文本是否实际保留了指定程序集中的指定类型。
+        /// </summary>
+        /// <remarks>
+        /// 只声明 assembly 名不算覆盖：<c>preserve="nothing"</c> 明确不保留、只列无关 <c>type</c> 同样不覆盖。 <br />
+        /// 程序集级 <c>preserve="all"</c> / <c>preserve="references"</c> 覆盖该程序集全部类型； <br />
+        /// 否则要求同名程序集下有对应 <c>type fullname</c> 且该类型的 preserve 不为 <c>nothing</c>。类型全名支持结尾 <c>*</c> 通配。
+        /// </remarks>
+        /// <param name="xml">link.xml 文本。</param>
+        /// <param name="assemblyName">程序集短名。</param>
+        /// <param name="typeFullName">候选类型全名。</param>
+        /// <returns>实际覆盖返回 <c>true</c>。</returns>
+        public static bool IsTypePreserved(string xml, string assemblyName, string typeFullName)
+        {
+            if (string.IsNullOrWhiteSpace(xml) || string.IsNullOrEmpty(assemblyName) || string.IsNullOrEmpty(typeFullName))
+            {
+                return false;
+            }
+
+            XDocument document;
+            try
+            {
+                document = XDocument.Parse(xml);
+            }
+            catch (System.Exception)
+            {
+                return false;
+            }
+
+            foreach (XElement assembly in document.Descendants("assembly"))
+            {
+                XAttribute fullName = assembly.Attribute("fullname");
+                if (fullName == null || !string.Equals(fullName.Value, assemblyName, System.StringComparison.Ordinal))
+                {
+                    continue;
+                }
+
+                string assemblyPreserve = GetPreserve(assembly);
+                if (string.Equals(assemblyPreserve, "all", System.StringComparison.OrdinalIgnoreCase) ||
+                    string.Equals(assemblyPreserve, "references", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    return true;
+                }
+
+                if (string.Equals(assemblyPreserve, "nothing", System.StringComparison.OrdinalIgnoreCase))
+                {
+                    continue;
+                }
+
+                foreach (XElement type in assembly.Elements("type"))
+                {
+                    XAttribute typeName = type.Attribute("fullname");
+                    if (typeName == null || string.Equals(GetPreserve(type), "nothing", System.StringComparison.OrdinalIgnoreCase))
+                    {
+                        continue;
+                    }
+
+                    if (MatchesTypePattern(typeName.Value, typeFullName))
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private static string GetPreserve(XElement element)
+        {
+            XAttribute attribute = element.Attribute("preserve");
+            return attribute == null ? string.Empty : attribute.Value;
+        }
+
+        private static bool MatchesTypePattern(string pattern, string typeFullName)
+        {
+            if (pattern.EndsWith("*", System.StringComparison.Ordinal))
+            {
+                string prefix = pattern.Substring(0, pattern.Length - 1);
+                return typeFullName.StartsWith(prefix, System.StringComparison.Ordinal);
+            }
+
+            return string.Equals(pattern, typeFullName, System.StringComparison.Ordinal);
+        }
+
         /// <summary>解析 link.xml 文本中的 assembly fullname。</summary>
         public static IReadOnlyList<string> ParseAssemblies(string xml)
         {

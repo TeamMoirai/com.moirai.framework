@@ -80,6 +80,8 @@ namespace Moirai.Atropos.Save
             lock (s_RegistryLock)
             {
                 Type migratorType = migrator.GetType();
+                // 稳定 ID 撞号的阻断在构建门（FindDuplicateMigratorIds，排除测试程序集）：
+                // 本方法可能跑在 <Module>.cctor，抛异常会原生崩溃编辑器，且测试探针本就允许同边同级默认 ID
                 for (int i = s_Migrators.Count - 1; i >= 0; i--)
                 {
                     if (s_Migrators[i].GetType() == migratorType)
@@ -491,10 +493,27 @@ namespace Moirai.Atropos.Save
         private static void AppendHistory(ref List<string> history, int fromVersion, int toVersion, ISaveMigrator migrator)
         {
             history ??= new List<string>();
-            // 未显式声明稳定 ID 的迁移器以「起始>目标#优先级」兜底（同边同优先级多迁移器会重合，建议显式声明）
-            string migratorId = migrator.MigratorId
-                ?? StringUtility.Format("{0}>{1}#{2}", fromVersion, toVersion, migrator.Priority);
+            string migratorId = ResolveMigratorId(fromVersion, toVersion, migrator.Priority, migrator.MigratorId);
             history.Add(SaveMigrationHistory.FormatEntry(fromVersion, toVersion, migratorId, DateTime.UtcNow.Ticks, ESaveMigrationResult.Ok));
+        }
+
+        /// <summary>
+        /// 解析迁移器实际生效的稳定 ID：显式声明优先，缺省以「起始&gt;目标#优先级」兜底。
+        /// </summary>
+        /// <remarks>基线清单与运行期历史共用本收口，保证发布对账查的是同一身份。</remarks>
+        /// <param name="fromVersion">起始版本。</param>
+        /// <param name="toVersion">目标版本。</param>
+        /// <param name="priority">同边执行优先级。</param>
+        /// <param name="explicitId">显式声明的稳定 ID（可为 null）。</param>
+        /// <returns>实际生效的稳定 ID。</returns>
+        public static string ResolveMigratorId(int fromVersion, int toVersion, int priority, string explicitId)
+        {
+            // 模块初始化期调用（<Module>.cctor）：不能用 StringUtility（其 Handler 此时尚未装配）
+            return string.IsNullOrEmpty(explicitId)
+                ? fromVersion.ToString(System.Globalization.CultureInfo.InvariantCulture) + ">" +
+                  toVersion.ToString(System.Globalization.CultureInfo.InvariantCulture) + "#" +
+                  priority.ToString(System.Globalization.CultureInfo.InvariantCulture)
+                : explicitId;
         }
 
         /// <summary>

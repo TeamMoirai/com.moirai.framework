@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.IO;
 using System.Linq;
 using System.Reflection;
 using UnityEditor;
@@ -72,6 +73,116 @@ namespace Moirai.Atropos.Editor
             IEnumerable<string> currentIds)
         {
             return FindUnprotectedRemovals(baselineIds, currentIds, _ => false);
+        }
+
+        /// <summary>
+        /// 找出当前声明中重复的迁移器稳定 ID（阻断级：历史身份歧义）。
+        /// </summary>
+        /// <param name="entries">当前迁移器声明。</param>
+        /// <returns>重复 ID 描述（有序）。</returns>
+        public static IReadOnlyList<string> FindDuplicateMigratorIds(IEnumerable<MigratorEntry> entries)
+        {
+            if (entries == null)
+            {
+                throw new ArgumentNullException(nameof(entries));
+            }
+
+            var owners = new Dictionary<string, string>(System.StringComparer.Ordinal);
+            var duplicates = new List<string>();
+            foreach (MigratorEntry entry in entries)
+            {
+                if (entry == null || string.IsNullOrEmpty(entry.MigratorId))
+                {
+                    continue;
+                }
+
+                if (owners.TryGetValue(entry.MigratorId, out string owner) &&
+                    !string.Equals(owner, entry.TypeName, System.StringComparison.Ordinal))
+                {
+                    duplicates.Add(StringUtility.Format("Migrator id '{0}' is declared by both '{1}' and '{2}'.",
+                        entry.MigratorId, owner, entry.TypeName));
+                }
+                else
+                {
+                    owners[entry.MigratorId] = entry.TypeName;
+                }
+            }
+
+            duplicates.Sort(System.StringComparer.Ordinal);
+            return duplicates;
+        }
+
+        /// <summary>
+        /// 找出后端身份不稳定处：类型 ↔ BackendId 历史改号，以及当前声明中的全局重号（阻断级）。
+        /// </summary>
+        /// <remarks>
+        /// 已发行 ID 一经落盘即不可改号（旧档按 ID 解析），当前多个类型共用同一 ID 的依据初始化顺序决定行为，二者都必须阻断。 <br />
+        /// <c>BackendId &lt; 0</c> 表示实例化失败未解析出 ID，不参与对账。
+        /// </remarks>
+        /// <param name="baselineBackends">基线后端声明。</param>
+        /// <param name="currentBackends">当前后端声明。</param>
+        /// <returns>问题描述（有序）。</returns>
+        public static IReadOnlyList<string> FindBackendIdProblems(
+            IEnumerable<SaveBackendEntry> baselineBackends,
+            IEnumerable<SaveBackendEntry> currentBackends)
+        {
+            if (baselineBackends == null)
+            {
+                throw new ArgumentNullException(nameof(baselineBackends));
+            }
+
+            if (currentBackends == null)
+            {
+                throw new ArgumentNullException(nameof(currentBackends));
+            }
+
+            var problems = new List<string>();
+            var baselineById = new Dictionary<string, int>(System.StringComparer.Ordinal);
+            foreach (SaveBackendEntry entry in baselineBackends)
+            {
+                if (entry != null && !string.IsNullOrEmpty(entry.TypeName) && entry.BackendId >= 0)
+                {
+                    baselineById[entry.TypeName] = entry.BackendId;
+                }
+            }
+
+            var currentById = new Dictionary<string, int>(System.StringComparer.Ordinal);
+            var ownersByWireId = new Dictionary<int, string>();
+            foreach (SaveBackendEntry entry in currentBackends)
+            {
+                if (entry == null || string.IsNullOrEmpty(entry.TypeName) || entry.BackendId < 0)
+                {
+                    continue;
+                }
+
+                currentById[entry.TypeName] = entry.BackendId;
+                if (ownersByWireId.TryGetValue(entry.BackendId, out string owner) &&
+                    !string.Equals(owner, entry.TypeName, System.StringComparison.Ordinal))
+                {
+                    problems.Add(StringUtility.Format(
+                        "Backend id {0} is declared by both '{1}' and '{2}'; existing saves become ambiguous.",
+                        entry.BackendId, owner, entry.TypeName));
+                }
+                else
+                {
+                    ownersByWireId[entry.BackendId] = entry.TypeName;
+                }
+            }
+
+            var reassigned = new List<string>();
+            foreach (KeyValuePair<string, int> pair in baselineById)
+            {
+                if (currentById.TryGetValue(pair.Key, out int currentId) && currentId != pair.Value)
+                {
+                    reassigned.Add(StringUtility.Format(
+                        "'{0}' backend id changed from {1} to {2}; old saves cannot be read.",
+                        pair.Key, pair.Value, currentId));
+                }
+            }
+
+            reassigned.Sort(System.StringComparer.Ordinal);
+            problems.AddRange(reassigned);
+            return problems;
         }
 
         /// <summary>
@@ -333,20 +444,48 @@ namespace Moirai.Atropos.Editor
             return (report.summary.options & BuildOptions.Development) == 0;
         }
 
+        /// <summary>
+        /// 宿主工程缺基线时的处置：严格模式阻断，开发构建只告警。
+        /// </summary>
+        /// <remarks>
+        /// UPM / Git 子模块形态下包内路径可能整体不可达，基线缺失即等于整段序列化检查被跳过； <br />
+        /// 严格发布构建不允许这种静默漏检，缺基线一律视同守卫失效。
+        /// </remarks>
+        /// <param name="strict">当前构建是否严格模式。</param>
+        /// <returns>严格模式返回 <c>true</c>（阻断）。</returns>
+        internal static bool ShouldBlockOnMissingBaseline(bool strict) => strict;
+
         /// <inheritdoc />
         public int callbackOrder => 101;
 
         /// <inheritdoc />
         public void OnPreprocessBuild(BuildReport report)
         {
+            // 直接 Build Player 与完整 ReleaseTools 流程走同一道 D2 门：全量声明式序列化器的 AOT/热更归属
+            // （SaveSettingsBuildValidator 只查 settings 默认引用，覆盖不到其它声明式后端）
+            IReadOnlyList<string> hotUpdateViolations = SerializationCompatibilityGate.FindDeclaredSerializerViolations();
+            if (hotUpdateViolations.Count > 0)
+            {
+                string hotUpdateMessage = "Serializer implementations in hot-update assemblies: " +
+                                          string.Join(", ", hotUpdateViolations);
+                Debug.LogError("[SerializationBaseline] " + hotUpdateMessage);
+                throw new BuildFailedException(hotUpdateMessage);
+            }
+
             SerializationManifest baseline = SerializationManifestScanner.LoadManifest(
                 SerializationManifestScanner.BASELINE_PATH);
             if (baseline == null)
             {
-                // 首次运行尚无基线：只告警，不阻断（基线由菜单或 Scanner 显式生成后入库）
-                Debug.LogWarning("[SerializationBaseline] No baseline manifest found at '" +
-                                 SerializationManifestScanner.BASELINE_PATH +
-                                 "'. Run the baseline generator and commit it before shipping.");
+                string missingMessage = "No baseline manifest found at '" + SerializationManifestScanner.BASELINE_PATH +
+                                 "'. Run the baseline generator and commit it before shipping.";
+                if (ShouldBlockOnMissingBaseline(IsStrict(report)))
+                {
+                    Debug.LogError("[SerializationBaseline] " + missingMessage);
+                    throw new BuildFailedException(missingMessage);
+                }
+
+                // 首次运行的开发构建：只告警，不阻断（基线由菜单或 Scanner 显式生成后入库）
+                Debug.LogWarning("[SerializationBaseline] " + missingMessage + " (dev build: warning only)");
                 return;
             }
 
@@ -469,6 +608,14 @@ namespace Moirai.Atropos.Editor
 
             if (baseline.Version >= 3)
             {
+                // 后端 ID 改号 / 当前全局重号 = 旧档按 ID 解析失效或依赖初始化顺序，阻断
+                IReadOnlyList<string> backendIdProblems = SerializationBaselineGuard.FindBackendIdProblems(
+                    baseline.SaveBackends, backends);
+                foreach (string problem in backendIdProblems)
+                {
+                    problems.Add("Save backend identity unstable: " + problem);
+                }
+
                 // 迁移器稳定 ID 缩小 = 旧档迁移历史无法对账（W6.4 动机闭环），阻断
                 var baselineIds = new List<string>();
                 foreach (MigratorEntry entry in baseline.Migrators)
@@ -493,6 +640,12 @@ namespace Moirai.Atropos.Editor
                 {
                     problems.Add("Migrator stable IDs removed (old saves can no longer be reconciled): " +
                                  string.Join(", ", missingIds));
+                }
+
+                IReadOnlyList<string> duplicateIds = SerializationBaselineGuard.FindDuplicateMigratorIds(migrators);
+                foreach (string duplicate in duplicateIds)
+                {
+                    problems.Add("Migrator stable ID collision: " + duplicate);
                 }
 
                 // [SaveData] 块键缩小 = 旧档孤儿块，告警级（可能是刻意的数据清理决策）
@@ -540,10 +693,63 @@ namespace Moirai.Atropos.Editor
                 covered.Add(declaration.AssemblyName);
             }
 
+            // 按候选类型验证实际保留：只声明 assembly 名（含 preserve="nothing" 或仅列无关类型）不算覆盖
+            IReadOnlyDictionary<string, IReadOnlyList<string>> requiredTypes =
+                SerializationManifestScanner.CollectRequiredTypesByAssembly();
+            var preservedXmlByAssembly = new Dictionary<string, List<string>>(System.StringComparer.Ordinal);
+            foreach (string path in linkXmlPaths)
+            {
+                if (!LinkXmlCoverageParser.IsEffectiveLinkXml(path) || !File.Exists(path))
+                {
+                    continue;
+                }
+
+                string xml;
+                try
+                {
+                    xml = File.ReadAllText(path);
+                }
+                catch (System.Exception)
+                {
+                    continue;
+                }
+
+                foreach (string assembly in LinkXmlCoverageParser.ParseAssemblies(xml))
+                {
+                    if (!preservedXmlByAssembly.TryGetValue(assembly, out List<string> texts))
+                    {
+                        texts = new List<string>();
+                        preservedXmlByAssembly.Add(assembly, texts);
+                    }
+
+                    texts.Add(xml);
+                }
+            }
+
             var uncovered = new List<string>();
             foreach (string assembly in requiredAssemblies)
             {
-                if (!covered.Contains(assembly))
+                bool assemblyCovered = covered.Contains(assembly);
+                if (assemblyCovered && requiredTypes.TryGetValue(assembly, out IReadOnlyList<string> types) && types.Count > 0)
+                {
+                    assemblyCovered = false;
+                    if (preservedXmlByAssembly.TryGetValue(assembly, out List<string> texts))
+                    {
+                        for (int i = 0; i < texts.Count && !assemblyCovered; i++)
+                        {
+                            foreach (string type in types)
+                            {
+                                if (LinkXmlCoverageParser.IsTypePreserved(texts[i], assembly, type))
+                                {
+                                    assemblyCovered = true;
+                                    break;
+                                }
+                            }
+                        }
+                    }
+                }
+
+                if (!assemblyCovered)
                 {
                     uncovered.Add(assembly);
                 }

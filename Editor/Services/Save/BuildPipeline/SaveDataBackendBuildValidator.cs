@@ -91,7 +91,7 @@ namespace Moirai.Atropos.Save
             switch (backendId)
             {
                 case SaveBackendIds.MESSAGE_PACK: return "MessagePack.MessagePackObjectAttribute";
-                case SaveBackendIds.MEMORY_PACK: return "MemoryPack.MemoryPackObjectAttribute";
+                case SaveBackendIds.MEMORY_PACK: return "MemoryPack.MemoryPackableAttribute";
                 case SaveBackendIds.PROTOBUF: return "ProtoBuf.ProtoContractAttribute";
                 default: return null;
             }
