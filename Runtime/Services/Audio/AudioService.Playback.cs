@@ -49,7 +49,7 @@ namespace Moirai.Atropos.Audio
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static ulong Play(string path, in AudioPlayOptions options, bool bAsync = true) =>
             Internal_PeekHandler()?.Play(path, options, bAsync) ?? 0UL;
-        
+
         /// <summary>
         /// 在指定位置播放音频（常用 3D SFX 入口）；其余参数从 <see cref="AudioPlayOptions.Create(EAudioTrack)"/> 起覆盖。
         /// </summary>

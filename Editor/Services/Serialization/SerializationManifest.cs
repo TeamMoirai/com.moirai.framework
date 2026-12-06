@@ -106,9 +106,10 @@ namespace Moirai.Atropos.Editor
     public static class SerializationManifestScanner
     {
         /// <summary>
-        /// 基线清单在工程内的权威路径（相对工程根）。
+        /// 基线清单在工程内的权威路径（相对工程根，随宿主工程入库）。
         /// </summary>
-        public const string BASELINE_PATH = "Packages/com.moirai.framework/Editor/Serialization/serialization-manifest.baseline.json";
+        /// <remarks>置于宿主 <c>Assets/Settings/Framework/Editor</c>（Editor 目录不入包体）：各项目按自身声明面迭代基线，框架包不承载项目级快照。</remarks>
+        public const string BASELINE_PATH = "Assets/Settings/Framework/Editor/serialization-manifest.baseline.json";
 
         /// <summary>
         /// 由类型名集合生成规范清单（去重、排序；Save 域三段按类型名排序，W6.1）。

@@ -364,7 +364,7 @@ await SaveService.RestoreEntitiesAsync("slot1");
 
 | 判据 | 说明 |
 |---|---|
-| 基线类型消失 | `Editor/Serialization/serialization-manifest.baseline.json` 里的类型找不到，且没有 `[MovedFrom]` 自述该旧名；新增类型直接通过 |
+| 基线类型消失 | `Assets/Settings/Framework/Editor/serialization-manifest.baseline.json`（随宿主工程入库）里的类型找不到，且没有 `[MovedFrom]` 自述该旧名；新增类型直接通过 |
 | 迁移器稳定 ID 消失 | 基线里登记过的 `ISaveMigrator` ID（声明值或 `{From}>{To}#{Priority}` 兜底）在当前程序集中找不到——旧档的迁移历史无法再对账 |
 | `[SaveData]` 块键删除 | 基线里的块键不再有声明类型：旧档里成了孤儿块。告警级，不阻断（可能是刻意的数据清理） |
 | 设置资产必填后端引用为 null | 设置上的引用字段一律必填；后端内部的引用以代码初值非 null 为必填（压缩提供方这类可选件初值即 null，不计） |
@@ -372,7 +372,8 @@ await SaveService.RestoreEntitiesAsync("slot1");
 
 - 基线清单是四源合一的 v3 格式：`[SerializeReference]` 可达类型、存档序列化后端、`[SaveData]` 块声明、迁移器稳定 ID。
 - 改名、挪命名空间、挪程序集须在新类型上标 `[MovedFrom]`。
-- 改动被持有的类型、后端、`[SaveData]` 块或迁移器后重建基线并随同一提交入库：菜单 `Moirai/Serialization/Regenerate Serialization Baseline`（等价于 `SerializationManifestScanner` 四源采集 → `BuildManifest` → `SaveManifest`，路径取 `SerializationManifestScanner.BASELINE_PATH`）。
+- 改动被持有的类型、后端、`[SaveData]` 块或迁移器后重建基线并随同一提交入库：菜单 `Moirai/Serialization/Regenerate Serialization Baseline`（等价于 `SerializationManifestScanner` 四源采集 → `BuildManifest` → `SaveManifest`，路径取 `SerializationManifestScanner.BASELINE_PATH`，随宿主工程入库）。
+- 出包前对账另带一步自动重建：对账无任何阻断级问题、且基线与当前声明面的差异**仅为新增**时，`SerializationBaselineBuildValidator` 直接把基线重建到当前声明面并告警提示随本次变更提交；存在未受保护删除或迁移器 ID 缩小时绝不自动重建（重建会把删除洗进新基线，守卫失效），照常阻断。
 - 热更 DLL 构建前另有一道 `SerializationCompatibilityGate`（挂在 `BuildDLLCommand.BuildAndCopyDlls` 开头）：跑同一套对账，再加 `SaveBackendAotGate`——位于热更程序集内的序列化器实现一律阻断。存档读写在 AOT 侧管线进行，热更程序集里的实现要到热更域加载后才存在，救不了 AOT 侧读档；要么把实现移进 AOT 程序集，要么在 AOT 侧显式 `Register(backendId, factory)`。
 
 存档后端的持久化身份另有两条，都不含类型名：容器逐块记录的 2 字节 `BackendId`（一经发行不得重排）与 `[RegisterSerializer]` 声明（见《依赖》一节）。

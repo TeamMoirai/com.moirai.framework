@@ -229,14 +229,33 @@ namespace Moirai.Atropos.Save
                 LogUtility.Warning("[SaveService] Storage backend is not configured, falling back to FileSaveStorageBackend.");
             }
 
-            // 后台先抬回上次写入中断留下的旧档，再清扫孤儿临时文件；根目录须在主线程解析（persistentDataPath 为 Unity API）
+            // 后台先抬回上次写入中断留下的旧档，再清扫孤儿临时文件；根目录须在主线程解析（persistentDataPath 为 Unity API）。
+            // 维护段经在途登记纳入关闭排空（OnShutdownAsync 会等它退出，预算兜底）；初始化与关闭竞态时登记被拒即跳过——不为正在关闭的服务做恢复。
             SaveStorageBackend backend = StorageBackend;
             string rootDirectory = BuildDataRootDirectory();
             // 云同步：待同步登记回调接到调度入口（-/+ 幂等——复活轮换不重复挂接）
             backend.PendingSyncChanged -= ScheduleCloudSync;
             backend.PendingSyncChanged += ScheduleCloudSync;
-            _ = UniTask.RunOnThreadPool(() =>
+            AsyncShutdownCoordinator.InFlightScope maintenance;
+            try
             {
+                maintenance = _shutdownCoordinator.BeginOperation("SaveMaintenance");
+            }
+            catch (GameException)
+            {
+                return;
+            }
+
+            _ = RunMaintenanceAsync(maintenance, backend, rootDirectory);
+        }
+
+        /// <summary>后台维护管线：恢复中断写入与清扫孤儿临时文件，随后启动补传上次会话的云同步余项；异常记日志不外抛，避免未观察任务异常。</summary>
+        /// <remarks>维护段不接服务令牌、不因关闭中断：恢复在两步改名中途弃置会留半改名 journal 状态，跑完退出是安全边界；关闭排空对其只有等待语义，预算兜底。</remarks>
+        private async UniTask RunMaintenanceAsync(AsyncShutdownCoordinator.InFlightScope inFlight, SaveStorageBackend backend, string rootDirectory)
+        {
+            try
+            {
+                await UniTask.SwitchToThreadPool();
                 // 维护段持根级门，与所有存档 IO 互斥：恢复会在回退替换的两步改名中间把 journal 抬成主档，
                 // 清空全部存档也可能与恢复对撞——持门写法与 TryDeleteAllSaveFiles 同一把根级门。
                 GateScope scope = GateScope.EnterRoot(rootDirectory);
@@ -256,7 +275,15 @@ namespace Moirai.Atropos.Save
                 {
                     ScheduleCloudSync();
                 }
-            }, configureAwait: false);
+            }
+            catch (Exception exception)
+            {
+                LogUtility.Error(exception);
+            }
+            finally
+            {
+                inFlight.Dispose();
+            }
         }
 
         /// <summary>
