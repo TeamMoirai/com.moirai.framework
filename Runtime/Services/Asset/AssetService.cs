@@ -74,7 +74,13 @@ namespace Moirai.Atropos.Asset
             // AssetSettingsBuildValidator），这里只负责在启动时打一次。
             AssetSettingsPolicy.ReportStartupConfiguration();
 
-            Application.lowMemory += OnLowMemory;
+            // 引擎全局回调只挂一次扇出入口；各 Handler 按实例登记，隔离世界互不误转发
+            AssetMaintenanceState.RegisterLowMemoryHandler(handler, handler.OnLowMemory);
+            if (!AssetMaintenanceState.LowMemorySubscribed)
+            {
+                Application.lowMemory += OnLowMemory;
+                AssetMaintenanceState.LowMemorySubscribed = true;
+            }
 
             debugger.RegisterDebuggerWindow("Profiler/Resource", new AssetServiceDebuggerWindow());
         }
@@ -82,13 +88,19 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 容器收尾（后端 OnShutdown 经 Manager 钩子调用）：低内存退订、调试面板注销与维护驱动状态归零。
         /// </summary>
-        internal static void OnHandlerShuttingDown(IDebuggerService debugger)
+        /// <param name="handler">退订的后端实例（只摘本实例的低内存登记）。</param>
+        internal static void OnHandlerShuttingDown(IAssetService handler, IDebuggerService debugger)
         {
             debugger?.UnregisterDebuggerWindow("Profiler/Resource");
 
-            Application.lowMemory -= OnLowMemory;
+            if (AssetMaintenanceState.UnregisterLowMemoryHandler(handler) &&
+                AssetMaintenanceState.LowMemorySubscribed)
+            {
+                Application.lowMemory -= OnLowMemory;
+                AssetMaintenanceState.LowMemorySubscribed = false;
+            }
 
-            AssetMaintenanceState.Reset();
+            AssetMaintenanceState.ResetDriveState();
         }
 
         /// <summary>
@@ -592,7 +604,7 @@ namespace Moirai.Atropos.Asset
         /// 低内存行为。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void OnLowMemory() => Internal_PeekHandler()?.OnLowMemory();
+        internal static void OnLowMemory() => AssetMaintenanceState.RaiseLowMemory();
 
         /// <summary>
         /// 低内存回调保护。
