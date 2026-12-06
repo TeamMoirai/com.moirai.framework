@@ -51,6 +51,7 @@
 | 对象池暖池往返 0-GC | **未覆盖**：L1 的 `HotPath_ZeroGcAlloc_WarmPoolRoundtrip` 用恒 0 的字节尺，2026-12-05 删除；补测须把池夹具搬进 L3 | L3（待补） |
 | UI 命令执行 0-GC | **未覆盖**：`UICommandAllocationTests` 用恒 0 的字节尺，2026-12-05 删除 | L3（待补） |
 | 加密与路径工具契约（AES 往返/防篡改、XOR 自逆、路径规范化/远程前缀） | **已补** EncryptionUtilityTests / PathUtilityTests（2026-10-06） | L1 |
+| 云存档管线级同步（意图登记/日志往返/撕裂容错/泵推送与退避/关停收尾/拉取对账） | **已补** SaveCloudStorageBackendTests 扩 + SaveServiceHandlerCloudSyncTests（2026-12-06，feat/save-cloud-sync；合并窗与退避等待的真实帧循环路径归 L2 待补） | L1（等待路径 L2） |
 | `CommandLineUtility` / `VersionUtility` / `FileUtility` 等其余无直接用例的工具 | 待补（按用例价值判据滚动，不追数字） | L1 |
 | `PathUtility.CommonPath` / `TruncatePath` | 运行时零调用方且 CommonPath 对更短路径会越界——死 API，不锁用例；复活前先修实现 | — |
 
