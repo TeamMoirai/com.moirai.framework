@@ -48,11 +48,12 @@ namespace Moirai.Atropos.UI.Core
         /// 压栈一个窗口：已停放的同标识窗口先移出停放表；按层级稳定插入后重算交互与租约。
         /// </summary>
         /// <param name="window">待压栈窗口。</param>
-        public void Push(UIWindow window)
+        /// <returns>入栈的条目；窗口为空时为 <c>null</c>。</returns>
+        public UIWindowEntry Push(UIWindow window)
         {
             if (window == null)
             {
-                return;
+                return null;
             }
 
             _parked.Remove(window.WindowId);
@@ -80,6 +81,7 @@ namespace Moirai.Atropos.UI.Core
             }
 
             RecalculateInteractable();
+            return entry;
         }
 
         /// <summary>
@@ -175,6 +177,42 @@ namespace Moirai.Atropos.UI.Core
 
             _parked.Remove(windowId);
             return window;
+        }
+
+        /// <summary>按窗口标识取栈内条目（含在途操作状态）；停放中的窗口不参与此查询。</summary>
+        /// <param name="windowId">窗口标识。</param>
+        /// <param name="entry">命中的条目；未命中为 <c>null</c>。</param>
+        /// <returns>命中时为真。</returns>
+        internal bool TryGetEntry(string windowId, out UIWindowEntry entry)
+        {
+            for (var i = 0; i < _stack.Count; i++)
+            {
+                if (string.Equals(_stack[i].Window.WindowId, windowId, StringComparison.Ordinal))
+                {
+                    entry = _stack[i];
+                    return true;
+                }
+            }
+
+            entry = null;
+            return false;
+        }
+
+        /// <summary>按句柄取栈内条目（含在途操作状态）。</summary>
+        /// <param name="handle">窗口句柄。</param>
+        /// <param name="entry">命中的条目；未命中为 <c>null</c>。</param>
+        /// <returns>命中时为真。</returns>
+        internal bool TryGetEntryByHandle(UIWindowHandle handle, out UIWindowEntry entry)
+        {
+            var index = FindIndex(handle);
+            if (index >= 0)
+            {
+                entry = _stack[index];
+                return true;
+            }
+
+            entry = null;
+            return false;
         }
 
         /// <summary>

@@ -183,6 +183,7 @@ namespace Moirai.Atropos.UI.Runtime
         public async UniTask<UIOpenResult> OpenAsync<TWindow, TArgs>(string windowId, TArgs args,
             UIOpenOptions options = default, CancellationToken ct = default) where TWindow : UIWindow, new()
         {
+            UIOperationScheduler.AssertMainThread("UIService.OpenAsync");
             if (_isShutdown)
             {
                 return new UIOpenResult(EUIErrorCode.BackendUnavailable, null);
@@ -205,6 +206,7 @@ namespace Moirai.Atropos.UI.Runtime
         public async UniTask<UIOpenResult> OpenAsync<TArgs>(UIOpenRequest<TArgs> request,
             CancellationToken ct = default) where TArgs : IUIParameterSet
         {
+            UIOperationScheduler.AssertMainThread("UIService.OpenAsync");
             if (_isShutdown)
             {
                 return new UIOpenResult(EUIErrorCode.BackendUnavailable, null);
@@ -226,6 +228,7 @@ namespace Moirai.Atropos.UI.Runtime
         public UIWindowHandle ShowUISync<TWindow, TArgs>(string windowId, in TArgs args,
             UIOpenOptions options = default) where TWindow : UIWindow, new()
         {
+            UIOperationScheduler.AssertMainThread("UIService.ShowUISync");
             if (_isShutdown)
             {
                 return default;
@@ -247,6 +250,7 @@ namespace Moirai.Atropos.UI.Runtime
         public async UniTask CloseAsync(UIWindowHandle handle, UICloseOptions options = default,
             CancellationToken ct = default)
         {
+            UIOperationScheduler.AssertMainThread("UIService.CloseAsync");
             if (_isShutdown)
             {
                 return;
@@ -259,6 +263,7 @@ namespace Moirai.Atropos.UI.Runtime
         /// <inheritdoc />
         public void CloseUISync(UIWindowHandle handle, UICloseOptions options = default)
         {
+            UIOperationScheduler.AssertMainThread("UIService.CloseUISync");
             if (_isShutdown)
             {
                 return;
@@ -277,24 +282,28 @@ namespace Moirai.Atropos.UI.Runtime
         /// <inheritdoc />
         public UIWindow GetWindow(string windowId)
         {
+            UIOperationScheduler.AssertMainThread("UIService.GetWindow");
             return _ledger.TryGet(windowId, out var window) ? window : null;
         }
 
         /// <inheritdoc />
         public bool HasWindow(string windowId)
         {
+            UIOperationScheduler.AssertMainThread("UIService.HasWindow");
             return _ledger.TryGet(windowId, out _);
         }
 
         /// <inheritdoc />
         public UIWindow GetTopWindow()
         {
+            UIOperationScheduler.AssertMainThread("UIService.GetTopWindow");
             return _ledger.GetTopWindow();
         }
 
         /// <inheritdoc />
         public bool HandleSystemBack()
         {
+            UIOperationScheduler.AssertMainThread("UIService.HandleSystemBack");
             var modal = _ledger.CurrentModal;
             if (modal != null && !_navigation.Contains(modal.Handle))
             {
@@ -381,20 +390,10 @@ namespace Moirai.Atropos.UI.Runtime
             }
 
             _isShutdown = true;
+            // §7.5：先取消在途开窗/等待——等待者离开即取消共享装载并在同步续体里回滚。
             _shutdownCancellation.Cancel();
-            var windows = _ledger.GetAllWindows();
-            for (var i = 0; i < windows.Count; i++)
-            {
-                var window = windows[i];
-                if (window.Runtime.State != EUIWindowState.Opened)
-                {
-                    continue;
-                }
-
-                _closeCoordinator.CloseAsync(window.Handle, default, CancellationToken.None)
-                    .GetAwaiter().GetResult();
-            }
-
+            // 对全部 Record（Loading/Ready/Opening/Opened/Closing/Parked）跳过过渡强制终止。
+            _closeCoordinator.ShutdownAll();
             _focusCoordinator.ClearFocus();
             _navigation.Reset();
             if (_input != null)
@@ -439,6 +438,7 @@ namespace Moirai.Atropos.UI.Runtime
         /// <inheritdoc />
         public void Tick(float elapseSeconds, float realElapseSeconds)
         {
+            UIOperationScheduler.AssertMainThread("UIService.Tick");
             // 停放到期销毁（CacheTimeToDestroy）随缓存计时接入。
         }
 
