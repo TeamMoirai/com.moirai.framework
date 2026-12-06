@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Service.Serialization
 {
     /// <summary>
-    /// 兼容门对账验收（方案 W6.1/W6.3）：迁移器稳定 ID 缩小阻断；[SaveData] 块键缩小告警级；热更程序集序列化器判定。
+    /// 兼容门对账验收（方案 W6.1/W6.3）：迁移器稳定 ID 缩小阻断；[SaveData] 块键缩小告警级；热更程序集序列化器判定；入库基线对当前工程全量对账。
     /// </summary>
     public class SerializationCompatibilityGateTests
     {
@@ -75,6 +75,24 @@ namespace Service.Serialization
                 new[] { "Moirai.A" }, new[] { null, "", "Moirai.A", "Moirai.A", "Moirai.B" });
 
             CollectionAssert.AreEqual(new[] { "Moirai.B" }, additions, "空名与重复项跳过不抛");
+        }
+
+        /// <summary>
+        /// 发布出口的 manifest 兼容检查随 L1 执行（方案 §8.2 第 6 项补守卫）：入库基线 × 当前工程全量对账，判据同玩家构建预处理器（Audit），不必出包。
+        /// </summary>
+        [Test]
+        public void Audit_CommittedBaseline_MatchesCurrentDeclaration()
+        {
+            SerializationManifest baseline = SerializationManifestScanner.LoadManifest(
+                SerializationManifestScanner.BASELINE_PATH);
+            Assert.IsNotNull(baseline, "入库基线缺失：先经菜单重建并提交 serialization-manifest.baseline.json");
+
+            BaselineAuditResult audit = SerializationBaselineBuildValidator.Audit(baseline);
+
+            Assert.IsEmpty(audit.Problems, "阻断级问题： " + string.Join(" | ", audit.Problems));
+            Assert.IsEmpty(audit.Warnings, "告警级发现： " + string.Join(" | ", audit.Warnings));
+            Assert.IsEmpty(audit.Additions, "基线落后于当前声明面（纯新增）： " + string.Join(", ", audit.Additions)
+                + " —— 重建基线并随本变更入库");
         }
 
         [Test]
