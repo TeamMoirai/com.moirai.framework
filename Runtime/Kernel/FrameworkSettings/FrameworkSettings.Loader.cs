@@ -158,22 +158,6 @@ namespace Moirai.Atropos
         private static string DescribeAction(string action)
             => action == FrameworkSettingsAssetResolver.ACTION_RENAMED ? "改名同步" : "复制到期望路径";
 
-        /// <summary>
-        /// 获取资源数据库中给定类型的所有实例。
-        /// </summary>
-        private static TSetting[] GetAllSettings<TSetting>() where TSetting : ScriptableObject
-        {
-            // 参考自 https://answers.unity.com/questions/1425758/how-can-i-find-all-instances-of-a-scriptable-objec.html
-            string[] guids = AssetDatabase.FindAssets("t:" + typeof(T).Name);
-            TSetting[] results = new TSetting[guids.Length];
-            for (int i = 0; i < guids.Length; i++) // 可能会得到优化
-            {
-                string path = AssetDatabase.GUIDToAssetPath(guids[i]);
-                results[i] = AssetDatabase.LoadAssetAtPath<TSetting>(path);
-            }
-
-            return results;
-        }
     }
 }
 #endif
