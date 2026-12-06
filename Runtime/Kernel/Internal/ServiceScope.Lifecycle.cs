@@ -164,16 +164,26 @@ namespace Moirai.Atropos
         /// 等待受 <paramref name="budget"/> 约束（方案 W4.6）：单项超时或作用域预算耗尽即记 Fatal 并放行同步兜底； <br />
         /// <c>OnShutdownAsync</c> 本身始终被调用（同步段负责取消服务令牌），放弃的只是等待。
         /// </remarks>
-        internal async UniTask DisposeAsync(ShutdownBudget budget)
+        internal UniTask DisposeAsync(ShutdownBudget budget)
         {
-            if (IsDisposed) return;
+            if (IsDisposed) return UniTask.CompletedTask;
 
             if (_isIterating)
             {
-                _disposePending = true;
-                return;
+                // 迭代中不能驱动异步排空：登记意图并交同一枚收尾任务，帧末按预算执行。
+                _asyncDisposePending = true;
+                _pendingDisposeBudget = budget;
+                return (_deferredDisposeCompletion ??= new UniTaskCompletionSource()).Task;
             }
 
+            return DisposeAsyncCore(budget);
+        }
+
+        /// <summary>
+        /// 执行异步关闭的实际流程（调用时已退出轮询迭代）。
+        /// </summary>
+        private async UniTask DisposeAsyncCore(ShutdownBudget budget)
+        {
             PrepareDisposal();
 
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();

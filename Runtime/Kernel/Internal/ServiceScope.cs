@@ -47,6 +47,11 @@ namespace Moirai.Atropos
         private bool _isIterating;
         private bool _disposePending;
 
+        // 迭代中 DisposeAsync 的延迟意图：帧末按预算执行异步排空，调用方 await 同一枚收尾任务。
+        private bool _asyncDisposePending;
+        private ShutdownBudget _pendingDisposeBudget;
+        private UniTaskCompletionSource _deferredDisposeCompletion;
+
         // --- 轮询失败粘性标记：发生过任一轮询异常后置位，启用成功路径的失败计数清零检查。
         // 常态 false——健康服务热路径零字典访问；一旦发生过异常则保持置位（会话级）。 ---
 
@@ -146,8 +151,35 @@ namespace Moirai.Atropos
 
         private void FlushDisposeIfPending()
         {
+            if (_asyncDisposePending)
+            {
+                _asyncDisposePending = false;
+                var completion = _deferredDisposeCompletion;
+                var budget = _pendingDisposeBudget;
+                // 帧末已退出迭代：按预算执行真正的异步排空，不退回同步收尾。
+                RunDeferredDisposeAsync(completion, budget).Forget();
+                return;
+            }
+
             if (_disposePending)
                 DisposeInternal();
+        }
+
+        /// <summary>
+        /// 帧末执行延迟异步关闭，并把完成/异常回写给迭代中的调用方。
+        /// </summary>
+        private async UniTask RunDeferredDisposeAsync(UniTaskCompletionSource completion, ShutdownBudget budget)
+        {
+            try
+            {
+                await DisposeAsyncCore(budget);
+                completion?.TrySetResult();
+            }
+            catch (Exception ex)
+            {
+                completion?.TrySetException(ex);
+                if (completion == null) LogUtility.Error("Deferred service scope dispose failed:\n{0}", ex);
+            }
         }
 
         /// <summary>

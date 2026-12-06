@@ -116,6 +116,39 @@ namespace Service.Kernel
             AssertLateAssemblyRejected(probe);
         }
 
+        [Test]
+        public void ShutdownSceneScope_WorldStaysAlive_LazyAssemblyAllowed()
+        {
+            var app = new StubConfigTableHandler();
+            GameServices.RegisterService(EServiceScopeKind.App, typeof(IConfigTableService), app);
+            GameServices.Default.Initialize();
+
+            // 模拟场景卸载：只关 Gameplay/Scene，App 世界仍在
+            GameServices.ShutdownContainer(EServiceScopeKind.Gameplay);
+            GameServices.ShutdownContainer(EServiceScopeKind.Scene);
+
+            Assert.IsFalse(GameServices.Default.IsShuttingDown,
+                "关闭 Scene/Gameplay 作用域后世界仍在，IsShuttingDown 必须为 false");
+        }
+
+        [Test]
+        public void ShutdownSceneScope_AppCacheInvalidated_RebindsAppHandler()
+        {
+            var first = new StubConfigTableHandler();
+            GameServices.RegisterService(EServiceScopeKind.App, typeof(IConfigTableService), first);
+            GameServices.Default.Initialize();
+            Assert.AreSame(first, ConfigTableService.Internal_PeekHandler());
+
+            GameServices.ShutdownContainer(EServiceScopeKind.Scene);
+
+            var second = new StubConfigTableHandler();
+            GameServices.UnregisterService(EServiceScopeKind.App, typeof(IConfigTableService));
+            GameServices.RegisterService(EServiceScopeKind.App, typeof(IConfigTableService), second);
+
+            Assert.AreSame(second, ConfigTableService.Internal_PeekHandler(),
+                "场景卸载后 App 绑定版本变化，门面缓存应能重绑定新 App 实例");
+        }
+
         private static LazyAssemblyOnShutdownService RegisterShutdownProbe()
         {
             var probe = new LazyAssemblyOnShutdownService();

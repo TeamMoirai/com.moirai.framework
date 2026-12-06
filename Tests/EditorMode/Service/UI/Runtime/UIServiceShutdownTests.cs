@@ -37,6 +37,20 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         });
 
         [UnityTest]
+        public IEnumerator Revive_AfterShutdown_RebuildsCancellationAndAcceptsOpen() => UniTask.ToCoroutine(async () =>
+        {
+            var service = new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
+            var lifecycle = (IServiceLifecycle)service;
+            lifecycle.Initialize();
+
+            lifecycle.Destroy();
+            lifecycle.Initialize();
+
+            var result = await service.OpenAsync<ShutdownWindow, ShutdownArgs>("revive", new ShutdownArgs(1));
+            Assert.IsTrue(result.IsSuccess, "复活后的 UI 服务须重建令牌并接受开窗：" + result.ErrorCode);
+        });
+
+        [UnityTest]
         public IEnumerator Shutdown_取消在途装载_结果Cancelled且不留栈() => UniTask.ToCoroutine(async () =>
         {
             var backend = new ProbeBackend(EUIBackendCapability.Window) { DelayLoad = true };

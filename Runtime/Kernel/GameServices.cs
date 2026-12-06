@@ -23,6 +23,9 @@ namespace Moirai.Atropos
 
         private static ServiceWorld s_World;
 
+        // 并发异步关闭合并：所有调用方等待同一轮排空，不重复驱动 DisposeAsync。
+        private static UniTaskCompletionSource s_ShutdownCompletion;
+
         /// <summary>默认服务世界（首次访问时创建）。</summary>
         public static ServiceWorld Default => s_World ??= new ServiceWorld();
 
@@ -128,7 +131,7 @@ namespace Moirai.Atropos
         /// 关闭全部作用域。逆序：Gameplay → Scene → App（依赖方先于被依赖方释放）。
         /// </summary>
         /// <remarks>
-        /// 门面缓存一致性：世界销毁置 <c>IsShuttingDown</c> 并递增绑定版本，读面读到的都是未绑定（W7.3 后无静态槽可清）。
+        /// 门面缓存一致性：世界销毁置 <c>IsShuttingDown</c>，读面拒接迟到懒装配；App 绑定变化另行递增版本驱动缓存重绑定。
         /// </remarks>
         public static void Shutdown()
         {
@@ -145,12 +148,37 @@ namespace Moirai.Atropos
         /// 对实现 <see cref="IAsyncShutdownService"/> 的服务先异步关闭，等待受 <see cref="GameAppSettings"/> 配置的关闭预算约束（方案 W4.6）。 <br />
         /// 游戏驱动的优雅退出应在 OnApplicationQuit 之前调用本方法——Unity 的退出回调无法等待异步操作，OnApplicationQuit 内只做同步兜底关闭。
         /// </remarks>
-        public static async UniTask ShutdownAsync()
+        public static UniTask ShutdownAsync()
         {
             EnsureMainThread();
-            if (s_World == null) return;
-            await s_World.DisposeAsync(GameAppSettings.ShutdownBudget);
-            s_World = null;
+            var pending = s_ShutdownCompletion;
+            if (pending != null) return pending.Task;
+            if (s_World == null) return UniTask.CompletedTask;
+
+            s_ShutdownCompletion = new UniTaskCompletionSource();
+            return ShutdownWorldAsync(s_ShutdownCompletion);
+        }
+
+        /// <summary>
+        /// 排空并销毁默认世界，完成后放行所有并发等待方。
+        /// </summary>
+        private static async UniTask ShutdownWorldAsync(UniTaskCompletionSource completion)
+        {
+            try
+            {
+                await s_World.DisposeAsync(GameAppSettings.ShutdownBudget);
+                s_World = null;
+                completion.TrySetResult();
+            }
+            catch (Exception ex)
+            {
+                s_World = null;
+                completion.TrySetException(ex);
+            }
+            finally
+            {
+                if (ReferenceEquals(s_ShutdownCompletion, completion)) s_ShutdownCompletion = null;
+            }
         }
 
         #endregion

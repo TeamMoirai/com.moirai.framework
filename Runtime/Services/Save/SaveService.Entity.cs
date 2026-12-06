@@ -151,20 +151,36 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
         /// <returns>恢复完成的异步任务。</returns>
-        public static async UniTask RestoreEntitiesAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
+        public static UniTask RestoreEntitiesAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
-            if (Internal_PeekHandler() is null)
+            ISaveService handler = Internal_PeekHandler();
+            if (handler is null)
             {
-                return;
+                return UniTask.CompletedTask;
             }
 
-            ISaveServiceBackend backend = PeekBackend(Internal_PeekHandler());
+            // 完整恢复链（读块 + 模板加载 + 实体重建 + 写回）统一经 handler 在途登记与令牌链接；
+            // 自定义后端未实现该能力时退回分段路径，保持既有接入兼容
+            if (handler is ISaveBackendEntityRestoreCapability restore)
+            {
+                return restore.RestoreEntitiesTrackedAsync(fileName, folderName, cancellationToken);
+            }
+
+            ISaveServiceBackend backend = PeekBackend(handler);
             if (backend is null)
             {
                 WarnCapabilityMissingOnce(nameof(RestoreEntitiesAsync));
-                return;
+                return UniTask.CompletedTask;
             }
 
+            return RestoreEntitiesCoreAsync(backend, fileName, folderName, cancellationToken);
+        }
+
+        /// <summary>
+        /// 分段恢复兜底（未声明完整恢复能力的后端）：读块经后端登记，恢复段不纳入在途。
+        /// </summary>
+        private static async UniTask RestoreEntitiesCoreAsync(ISaveServiceBackend backend, string fileName, string folderName, CancellationToken cancellationToken)
+        {
             SavePaths paths = SavePathResolver.ResolveSavePaths(fileName, folderName);
             Dictionary<string, byte[]> blocks = await backend.ReadRawBlocksAsync(paths, cancellationToken);
 

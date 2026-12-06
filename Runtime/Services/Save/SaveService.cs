@@ -625,7 +625,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void DeleteSave(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
-            Internal_PeekHandler()?.DeleteSave(fileName, folderName);
+            RequireHandler().DeleteSave(fileName, folderName);
 
         /// <summary>
         /// 删除整个存档文件夹。
@@ -633,14 +633,14 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void DeleteSaveFolder(string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
-            Internal_PeekHandler()?.DeleteSaveFolder(folderName);
+            RequireHandler().DeleteSaveFolder(folderName);
 
         /// <summary>
         /// 删除存档数据根目录及其下所有存档。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void DeleteAllSaveFiles() =>
-            Internal_PeekHandler()?.DeleteAllSaveFiles();
+            RequireHandler().DeleteAllSaveFiles();
 
         /// <summary>
         /// 从磁盘中异步删除单个存档（含全部数据块，删除退避重试在工作线程执行）。
@@ -651,7 +651,7 @@ namespace Moirai.Atropos.Save
         /// <returns>删除完成的异步任务。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask DeleteSaveAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
-            Internal_PeekHandler()?.DeleteSaveAsync(fileName, folderName, cancellationToken) ?? UniTask.CompletedTask;
+            RequireHandler().DeleteSaveAsync(fileName, folderName, cancellationToken);
 
         /// <summary>
         /// 异步删除整个存档文件夹。
@@ -661,7 +661,7 @@ namespace Moirai.Atropos.Save
         /// <returns>删除完成的异步任务。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask DeleteSaveFolderAsync(string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
-            Internal_PeekHandler()?.DeleteSaveFolderAsync(folderName, cancellationToken) ?? UniTask.CompletedTask;
+            RequireHandler().DeleteSaveFolderAsync(folderName, cancellationToken);
 
         /// <summary>
         /// 异步删除存档数据根目录及其下所有存档。
@@ -670,7 +670,7 @@ namespace Moirai.Atropos.Save
         /// <returns>删除完成的异步任务。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask DeleteAllSaveFilesAsync(CancellationToken cancellationToken = default) =>
-            Internal_PeekHandler()?.DeleteAllSaveFilesAsync(cancellationToken) ?? UniTask.CompletedTask;
+            RequireHandler().DeleteAllSaveFilesAsync(cancellationToken);
 
         /// <summary>
         /// 删除单个存档并返回目标先前的存在性（幂等语义与 <see cref="DeleteSave"/> 一致；<c>false</c> = 目标本不存在）。
@@ -769,16 +769,16 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void CreateBackup(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
-            Internal_PeekHandler()?.CreateBackup(fileName, folderName);
+            RequireHandler().CreateBackup(fileName, folderName);
 
         /// <summary>
-        /// 从单槽备份恢复存档（备份缺失时抛出 <see cref="GameException"/>；处理器未就绪时静默降级为空操作）。
+        /// 从单槽备份恢复存档（备份缺失或处理器未就绪时抛出 <see cref="GameException"/>）。
         /// </summary>
         /// <param name="fileName">文件名。</param>
         /// <param name="folderName">文件夹名称。</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void RestoreBackup(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
-            Internal_PeekHandler()?.RestoreBackup(fileName, folderName);
+            RequireHandler().RestoreBackup(fileName, folderName);
 
         #endregion
 

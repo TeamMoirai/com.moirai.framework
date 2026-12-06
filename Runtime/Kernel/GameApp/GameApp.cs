@@ -17,7 +17,8 @@ namespace Moirai.Atropos
     /// </remarks>
     public partial class GameApp
     {
-
+        // 并发异步关闭合并：缓存同一枚关闭任务，所有 QuitAsync 等待方等到排空完成再退出。
+        private static UniTaskCompletionSource s_ShutdownCompletion;
 
         #region 生命周期事件 [LIFECYCLE EVENTS]
 
@@ -69,6 +70,7 @@ namespace Moirai.Atropos
             s_NeverSleep = false;
             s_PauseDepth = 0;
             IsShutdown = true;
+            s_ShutdownCompletion = null;
 
             onApplicationFocus = null;
             onApplicationQuit = null;
@@ -129,16 +131,36 @@ namespace Moirai.Atropos
         /// <c>Application.quitting</c> 与编辑器退出 Play 无法等待，仍走同步 <see cref="Shutdown"/> 兜底——强退可能丢失最后一次写入。 <br />
         /// 关闭期间框架 Tick 停止：<c>OnShutdownAsync</c> 不得依赖框架 Tick 推进（UniTask 自身的 PlayerLoop 仍运行）。
         /// </remarks>
-        public static async UniTask ShutdownAsync()
+        public static UniTask ShutdownAsync()
         {
-            if (IsShutdown) return;
+            var pending = s_ShutdownCompletion;
+            if (pending != null) return pending.Task;
+            if (IsShutdown) return UniTask.CompletedTask;
 
-            LogUtility.Info("GameApp ShutdownAsync");
-            IsShutdown = true;
-            ResetPauseDepth();
+            s_ShutdownCompletion = new UniTaskCompletionSource();
+            return ShutdownAsyncCore(s_ShutdownCompletion);
+        }
 
-            await GameServices.ShutdownAsync();
-            ShutdownCore(quitting: false);
+        private static async UniTask ShutdownAsyncCore(UniTaskCompletionSource completion)
+        {
+            try
+            {
+                LogUtility.Info("GameApp ShutdownAsync");
+                IsShutdown = true;
+                ResetPauseDepth();
+
+                await GameServices.ShutdownAsync();
+                ShutdownCore(quitting: false);
+                completion.TrySetResult();
+            }
+            catch (Exception ex)
+            {
+                completion.TrySetException(ex);
+            }
+            finally
+            {
+                if (ReferenceEquals(s_ShutdownCompletion, completion)) s_ShutdownCompletion = null;
+            }
         }
 
         /// <summary>

@@ -59,6 +59,21 @@ namespace Moirai.Atropos.Save
     }
 
     /// <summary>
+    /// 实体恢复能力（internal，可选增强）：后端把读块后的模板加载/实体恢复/写回纳入同一条在途登记管线。
+    /// </summary>
+    /// <remarks>
+    /// 缺失时 <see cref="SaveService.RestoreEntitiesAsync"/> 退回分段路径（读块经后端登记、恢复段不登记），并按未就绪同款告警。 <br />
+    /// 实现约束：返回值须在读块前登记在途、链接服务令牌，全程结束才释放。
+    /// </remarks>
+    internal interface ISaveBackendEntityRestoreCapability
+    {
+        /// <summary>
+        /// 完整实体恢复：读块 → 主线程恢复 → 写回，全程在途登记与令牌链接。
+        /// </summary>
+        UniTask RestoreEntitiesTrackedAsync(string fileName, string folderName, CancellationToken cancellationToken);
+    }
+
+    /// <summary>
     /// 云同步对账能力（internal，可选增强）：后端具备「推送待同步 + 拉取远端对账」的完整同步管线时声明。
     /// </summary>
     /// <remarks>

@@ -30,6 +30,7 @@ namespace Moirai.Atropos.Localization
         /// <remarks>容器外直驱（测试沙盒）只走后端自身初始化——与旧 <c>Internal_Init</c> 语义对齐。</remarks>
         protected override void OnInit()
         {
+            _loadGeneration++;
             if (Context != null)
             {
                 LocalizationService.OnHandlerInitialized(this, Context.GetRequiredService<IDebuggerService>());
@@ -74,6 +75,8 @@ namespace Moirai.Atropos.Localization
         // 异步预加载在途标记：在途期间同步懒加载按未就绪降级（查询返回 ID 原文），并发 LoadAsync 共享同一任务
         [NonSerialized] private bool _isAsyncLoading;
         [NonSerialized] private UniTask _pendingLoadAsync;
+        // 加载代际：每次 OnInit 递增；await 续体据此丢弃上一会话的迟到结果，不写回新 Store
+        [NonSerialized] private int _loadGeneration;
         // 自报缓存：只在解析那趟问后端一次——候选面被 Inspector 逐拍重绘读到，
         // 逐拍问后端在未转表（装了兜底后端，每次查询都打 Error）时会把面板与日志一起淹掉
         [NonSerialized] private bool _exportedResolved;
@@ -446,12 +449,17 @@ namespace Moirai.Atropos.Localization
         /// </summary>
         private async UniTask LoadAsyncCore()
         {
+            int generation = _loadGeneration;
+            // 会话失效：关停中、已关闭，或 await 期间发生复活（代际变化）。三种情况的迟到结果一律不写回。
+            bool IsCurrent() => generation == _loadGeneration && State < EServiceState.ShuttingDown;
+
             try
             {
                 if (SupportsPerLanguageLoad)
                 {
                     // 列模式无"整批"可取：让出一帧后装语言头，列按需装载
                     await UniTask.Yield();
+                    if (!IsCurrent()) return;
                     EnsurePerLanguageHeaderLoaded();
                 }
                 else
@@ -469,19 +477,23 @@ namespace Moirai.Atropos.Localization
                         sourceError = ex;
                     }
 
-                    // 加载在途时处理器已开始关停（含关停中与已关闭）：结果一律丢弃，不得把批写进下一次会话的新存储
-                    if (State >= EServiceState.ShuttingDown) return;
+                    // 加载在途时处理器已开始关停或已复活：结果一律丢弃，不得把批写进下一次会话的新存储
+                    if (!IsCurrent()) return;
 
                     ApplyLoadedBatch(batch, sourceError);
                 }
             }
             finally
             {
-                _isAsyncLoading = false;
-                _pendingLoadAsync = default;
+                // 旧会话续体不得清掉新会话的在途标记
+                if (generation == _loadGeneration)
+                {
+                    _isAsyncLoading = false;
+                    _pendingLoadAsync = default;
+                }
             }
 
-            if (Store.LanguageCount == 0) return;
+            if (!IsCurrent() || Store.LanguageCount == 0) return;
 
             CompleteLoad();
         }

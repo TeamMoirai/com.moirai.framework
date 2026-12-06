@@ -63,14 +63,19 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>默认后端标识；空表示取初始化顺序首个后端。</summary>
         private readonly string _defaultBackendId;
 
-        /// <summary>服务关停取消源。</summary>
-        private readonly CancellationTokenSource _shutdownCancellation = new CancellationTokenSource();
+        /// <summary>服务关停取消源（关停时 Dispose，复活时重建）。</summary>
+        private CancellationTokenSource _shutdownCancellation = new CancellationTokenSource();
 
         /// <summary>异步关闭阶段已启动（与同步关停门分离，避免异步阶段置位后同步兑底被跳过）。</summary>
         private bool _asyncShutdownStarted;
 
         /// <summary>服务是否已关停。</summary>
         private bool _isShutdown;
+
+        /// <summary>
+        /// 生命周期代际：每次 OnInit 递增，异步续体据此识别自己是否属于被关闭的旧会话。
+        /// </summary>
+        private int _lifecycleGeneration;
 
         /// <summary>统一输入协调器。</summary>
         private readonly UIInputCoordinator _inputCoordinator;
@@ -174,9 +179,15 @@ namespace Moirai.Atropos.UI.Runtime
                 return new UIOpenResult(EUIErrorCode.BackendUnavailable, null);
             }
 
+            int generation = _lifecycleGeneration;
             using var linked = CreateLinkedCancellation(ct);
             var result = await _openCoordinator.OpenAsync<TWindow, TArgs>(windowId, args, options.BackendId,
                 linked.Token);
+            if (generation != _lifecycleGeneration || _isShutdown)
+            {
+                return new UIOpenResult(EUIErrorCode.Cancelled, null);
+            }
+
             SynchronizeFocus(result);
             return result;
         }
@@ -190,8 +201,14 @@ namespace Moirai.Atropos.UI.Runtime
                 return new UIOpenResult(EUIErrorCode.BackendUnavailable, null);
             }
 
+            int generation = _lifecycleGeneration;
             using var linked = CreateLinkedCancellation(ct);
             var result = await _openCoordinator.OpenDynamicAsync(request, linked.Token);
+            if (generation != _lifecycleGeneration || _isShutdown)
+            {
+                return new UIOpenResult(EUIErrorCode.Cancelled, null);
+            }
+
             SynchronizeFocus(result);
             return result;
         }
@@ -297,6 +314,13 @@ namespace Moirai.Atropos.UI.Runtime
         /// <inheritdoc />
         protected override void OnInit()
         {
+            // 复活：关闭标记/异步阶段标记复位，已 Dispose 的令牌源重建；代际递增使旧会话续体失效
+            _isShutdown = false;
+            _asyncShutdownStarted = false;
+            _lifecycleGeneration++;
+            _shutdownCancellation?.Dispose();
+            _shutdownCancellation = new CancellationTokenSource();
+
             var error = EnsureBackendsInitialized();
             if (error != EUIErrorCode.None)
             {

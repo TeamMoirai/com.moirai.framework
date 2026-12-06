@@ -81,6 +81,36 @@ namespace Service.Save
             Assert.IsTrue(coordinator.Token.IsCancellationRequested, "关闭完成后服务令牌必须取消");
         }
 
+        private sealed class TelemetrySink : ITelemetrySink
+        {
+            public readonly List<TelemetryEvent> Events = new List<TelemetryEvent>();
+            public void Report(in TelemetryEvent telemetryEvent) => Events.Add(telemetryEvent);
+        }
+
+        [Test]
+        public async Task OnShutdownAsync_InnerDrainTimeout_ReportsTelemetry()
+        {
+            UtfLogExpect.Error();
+            GameAppSettings.s_ServiceShutdownTimeoutForTests = TimeSpan.FromMilliseconds(30);
+            var sink = new TelemetrySink();
+            GameServices.SetTelemetrySink(sink);
+            try
+            {
+                var coordinator = _handler.ShutdownCoordinatorForTests;
+                AsyncShutdownCoordinator.InFlightScope stuck = coordinator.BeginOperation("StuckWrite");
+
+                await _handler.OnShutdownAsync();
+                stuck.Dispose();
+
+                Assert.AreEqual(1, sink.Events.Count, "内层排空超时须上报一次结构化遥测");
+                Assert.AreEqual(ETelemetryEventKind.ServiceShutdownTimeout, sink.Events[0].Kind);
+            }
+            finally
+            {
+                GameServices.SetTelemetrySink(null);
+            }
+        }
+
         [Test]
         public async Task OnShutdownAsync_Timeout_LogsFatalOnce()
         {
@@ -96,6 +126,30 @@ namespace Service.Save
             Assert.AreEqual(1, _capturedLogs.FindAll(l => l.Level == ELogLevel.Fatal &&
                     l.Message.Contains("drain budget")).Count,
                 "超时兜底应记一次 Fatal");
+        }
+
+        [Test]
+        public void SyncShutdown_ClosesCoordinatorAndCancelsToken()
+        {
+            var lifecycle = (IServiceLifecycle)_handler;
+            lifecycle.Initialize();
+
+            lifecycle.Destroy();
+
+            var coordinator = _handler.ShutdownCoordinatorForTests;
+            Assert.IsTrue(coordinator.IsShutdownRequested, "同步关闭必须立即封口在途登记");
+            Assert.IsTrue(coordinator.Token.IsCancellationRequested, "同步关闭必须立即取消服务令牌");
+        }
+
+        [Test]
+        public void RestoreEntitiesTracked_AfterShutdownRequest_RejectsSynchronously()
+        {
+            _handler.ShutdownCoordinatorForTests.RequestShutdown();
+            var restore = (ISaveBackendEntityRestoreCapability)_handler;
+
+            Assert.Throws<GameException>(() =>
+                restore.RestoreEntitiesTrackedAsync("slot", "Slots", CancellationToken.None),
+                "实体恢复全链须在读块前同步拒绝，不得靠分段读块间接拦住");
         }
 
         [Test]

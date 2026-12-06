@@ -19,7 +19,7 @@ namespace Moirai.Atropos.Save
     /// </remarks>
     [Serializable]
     [ServiceDependency(typeof(IDebuggerService))]
-    public abstract partial class SaveServiceHandler : ServiceBase, ISaveService, ISaveServiceBackend, ISaveBackendScreenshotCapability, ISaveBackendSyncBlockWriteCapability, ISaveBackendCloudSyncCapability, IAsyncShutdownService
+    public abstract partial class SaveServiceHandler : ServiceBase, ISaveService, ISaveServiceBackend, ISaveBackendScreenshotCapability, ISaveBackendSyncBlockWriteCapability, ISaveBackendEntityRestoreCapability, ISaveBackendCloudSyncCapability, IAsyncShutdownService
     {
         /// <summary>存档数据根目录名（persistentDataPath 下）。源自 <see cref="SaveServiceDefaults"/>（中立宿主）。</summary>
         public const string DATA_FOLDER_NAME = SaveServiceDefaults.DATA_FOLDER_NAME;
@@ -184,7 +184,27 @@ namespace Moirai.Atropos.Save
         void ISaveBackendSyncBlockWriteCapability.SaveBlock<T>(T data, string fileName, string key, string folderName, ushort backend, int dataVersion)
             => SaveBlock(data, fileName, key, folderName, backend, dataVersion);
 
+        UniTask ISaveBackendEntityRestoreCapability.RestoreEntitiesTrackedAsync(string fileName, string folderName, CancellationToken cancellationToken)
+            => RunTrackedAsync("RestoreEntities", cancellationToken,
+                linked => RestoreEntitiesCoreAsync(fileName, folderName, linked));
+
         #endregion 能力契约实现 [ISaveServiceBackend]
+
+        /// <summary>
+        /// 完整实体恢复管线：读块 → 主线程恢复 → 写回，全程在途登记与链接令牌。
+        /// </summary>
+        private async UniTask RestoreEntitiesCoreAsync(string fileName, string folderName, CancellationToken cancellationToken)
+        {
+            SavePaths paths = SavePathResolver.ResolveSavePaths(fileName, folderName);
+            Dictionary<string, byte[]> blocks = await ReadRawBlocksAsync(paths, cancellationToken);
+
+            if (!MainThreadDispatcher.IsMainThread)
+            {
+                await UniTask.SwitchToMainThread(cancellationToken);
+            }
+
+            await SaveEntityPersistence.RestoreFromBlocksAsync(blocks, fileName, folderName, cancellationToken);
+        }
 
         /// <summary>压缩提供方（<c>null</c> = 不压缩；无状态纯 .NET，工作线程调用安全）。</summary>
         internal SaveCompressionProvider CompressionProvider
@@ -309,6 +329,9 @@ namespace Moirai.Atropos.Save
             if (!drained)
             {
                 flushCts?.Cancel();
+                // 内层排空超时与容器外围超时同属一类遥测：统一上报，避免外层未超时时该事件被漏掉
+                GameServices.ReportTelemetry(new TelemetryEvent(
+                    ETelemetryEventKind.ServiceShutdownTimeout, GetType().FullName, 0, DateTime.UtcNow.Ticks));
                 LogUtility.Fatal("[SaveService] Async shutdown drain budget exceeded ({0}s); pending operations are" +
                                  " cancelled via the service token and sync cleanup proceeds. There is a chance of losing" +
                                  " the last write that has not yet hit the disk.",
@@ -321,6 +344,9 @@ namespace Moirai.Atropos.Save
         /// </summary>
         protected override void OnShutdown()
         {
+            // 同步关闭也须立即封口：取消服务令牌、拒绝迟到登记——不能只靠 OnShutdownAsync 才关协调器
+            _shutdownCoordinator.RequestShutdown();
+
             // 槽位失效只在真实容器拆除时发生（State 门）：handler 内部复用 OnShutdown 做引导重置时不清槽
             if (State >= EServiceState.ShuttingDown)
             {

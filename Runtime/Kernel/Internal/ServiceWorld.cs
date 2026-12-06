@@ -68,8 +68,12 @@ namespace Moirai.Atropos
         /// <summary>世界是否正在初始化中（重入守卫——初始化循环内触发的新注册由外层循环接管）。</summary>
         internal bool IsInitializing => _initializing;
 
-        /// <summary>世界是否处于关闭中（作用域/世界销毁在途）。懒装配闸据此拒绝把后端注册回正在销毁的世界。</summary>
-        /// <remarks>单向标志：关停一经开始不再复位；世界重建走新实例。 </remarks>
+        /// <summary>世界是否处于销毁中（<see cref="Dispose"/> / <see cref="DisposeAsync"/> 在途）。懒装配闸据此拒绝把后端注册回正在销毁的世界。</summary>
+        /// <remarks>
+        /// 单向标志：世界销毁一经开始不再复位；世界重建走新实例。 <br />
+        /// 单个作用域关停（<see cref="ShutdownScope"/> / <see cref="ShutdownScopeAsync"/>）不置位——场景卸载后 App 世界仍在， <br />
+        /// 未预热服务的首次装配与缓存失效重绑定必须照常可用。
+        /// </remarks>
         public bool IsShuttingDown => _shuttingDown;
 
         /// <summary>
@@ -896,7 +900,6 @@ namespace Moirai.Atropos
         public void ShutdownScope(EServiceScopeKind kind)
         {
             EnsureNotInitializing("shut down a scope");
-            _shuttingDown = true;
             if (TryGetScope(kind, out var scope))
             {
                 scope.Dispose();
@@ -921,7 +924,6 @@ namespace Moirai.Atropos
         public async UniTask ShutdownScopeAsync(EServiceScopeKind kind, ShutdownBudget budget)
         {
             EnsureNotInitializing("shut down a scope");
-            _shuttingDown = true;
             if (TryGetScope(kind, out var scope))
             {
                 await scope.DisposeAsync(budget);
