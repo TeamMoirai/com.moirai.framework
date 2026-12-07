@@ -392,7 +392,7 @@ Kind 命中但节点缺对应组件 → 该节点跳过；未知 Kind → 跳过
 
 - Binder 字段为**控件契约接口类型**：多实例回绑只需把各实例的组件经 `UGUIControlAdapterFactory.TryCreate` 接入各自 `BindingContext`。
 - Widget 根节点（`Widget` 或以 `Widget` 结尾的 Kind）外层视图不递归收集；子 Widget 自建 Binder 与 `BindingContext`。
-- **后端限制**：Widget 目前仅 UGUI 实现（`UGUIHost : IUIWidgetHost`）；UITK/FairyGUI 的 `Context.WidgetHost` 为空，开 Widget 窗口会失败，已列入后续。
+- **后端支持**：UGUI、UITK、FairyGUI 三后端均实现 `IUIWidgetHost`；槽位类型分别为 `Transform`、`VisualElement`、`GComponent`，缺失槽位抛 `InvalidRequest`。
 
 #### UGUI 适配细节
 
@@ -542,8 +542,7 @@ dispatcher.Reset(list, controller.Items);
 
 **功能遗留**
 
-- Widget 仅 UGUI 后端实现（`UGUIHost : IUIWidgetHost`）；UITK/FairyGUI 未实现，`Context.WidgetHost` 为空时开 Widget 窗口失败。
-- 焦点恢复专项：关窗/隐藏后恢复上一焦点，现仅 `ClearFocusFor` 覆盖关闭与模态销毁主路径。
+- 焦点恢复专项：关窗/隐藏后恢复上一焦点，现仅 `ClearFocusFor` 覆盖关闭与模态销毁主路径；三后端尚未实现 `IUIFocusTarget`。
 - 源码级层界守卫脚本（Contracts/Core 不出现 Unity 渲染类型、后端互不引用）待补。
 
 **明确可选 / 已知偏离**

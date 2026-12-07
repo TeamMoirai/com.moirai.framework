@@ -1,8 +1,10 @@
 using System;
+using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos.Asset;
 using Moirai.Atropos.UI.Contracts;
+using Moirai.Atropos.UI.Core;
 using UnityEngine;
 using UnityEngine.UIElements;
 using UObject = UnityEngine.Object;
@@ -13,7 +15,7 @@ namespace Moirai.Atropos.UI.UITK
     /// UITK 独立窗口宿主：自建根对象与共享面板配置，每个视图持有独立 UIDocument。
     /// </summary>
     // ReSharper disable once InconsistentNaming
-    public sealed class UITKHost : IUIHost
+    public sealed class UITKHost : IUIHost, IUIWidgetHost
     {
         /// <summary>后端描述符；宿主接入模式决定要不要挂到 UI 根下。</summary>
         private readonly UITKBackendDescriptor _descriptor;
@@ -32,6 +34,9 @@ namespace Moirai.Atropos.UI.UITK
 
         /// <summary>宿主与文档壳所在层。</summary>
         private int _uiLayer;
+
+        /// <summary>宿主当前持有的子视图；销毁时逐个移出。</summary>
+        private readonly List<UITKWidgetView> _widgets = new List<UITKWidgetView>(8);
 
         /// <summary>获取或设置宿主与文档壳所在层；须被 UI 相机 culling mask 包含。</summary>
         public int UILayer
@@ -238,6 +243,68 @@ namespace Moirai.Atropos.UI.UITK
             return tree != null ? tree.Instantiate() : null;
         }
 
+        /// <summary>创建子视图：装载模板内容并挂到请求指定槽位。</summary>
+        /// <param name="request">子视图装载请求。</param>
+        /// <param name="ct">取消令牌。</param>
+        /// <returns>创建完成的子视图。</returns>
+        public async UniTask<IUIWidgetView> CreateWidgetAsync(UIWidgetLoadRequest request, CancellationToken ct)
+        {
+            if (request == null)
+            {
+                throw new ArgumentNullException(nameof(request));
+            }
+
+            if (string.IsNullOrEmpty(request.AssetLocation))
+            {
+                throw new UIException(EUIErrorCode.InvalidRequest, "UIHOST: 子视图资产位置为空。");
+            }
+
+            if (!(request.MountRoot is VisualElement parent))
+            {
+                throw new UIException(EUIErrorCode.InvalidRequest,
+                    $"UIHOST: 子视图缺少挂载槽位 '{request.TemplateId}'。");
+            }
+
+            ct.ThrowIfCancellationRequested();
+            var content = await _viewLoader(
+                new UIViewLoadRequest(request.TemplateId, _descriptor.Id, request.AssetLocation,
+                    request.FromResources), ct);
+            ct.ThrowIfCancellationRequested();
+            if (content == null)
+            {
+                throw new UIException(EUIErrorCode.ViewAssetMissing,
+                    $"UIHOST: 子视图资产缺失 '{request.AssetLocation}'。");
+            }
+
+            content.name = request.TemplateId;
+            content.style.flexGrow = 1f;
+            parent.Add(content);
+
+            var widgetView = new UITKWidgetView(content, this);
+            _widgets.Add(widgetView);
+            return widgetView;
+        }
+
+        /// <inheritdoc />
+        public void DestroyWidget(IUIWidgetView view)
+        {
+            view?.Destroy();
+        }
+
+        /// <summary>获取宿主当前持有的全部子视图快照（诊断与测试用）。</summary>
+        /// <returns>子视图列表副本。</returns>
+        public List<UITKWidgetView> GetWidgets()
+        {
+            return new List<UITKWidgetView>(_widgets);
+        }
+
+        /// <summary>子视图销毁时从宿主表移除；由 <see cref="UITKWidgetView.Destroy"/> 回调。</summary>
+        /// <param name="view">已销毁的子视图。</param>
+        internal void OnWidgetDestroyed(UITKWidgetView view)
+        {
+            _widgets.Remove(view);
+        }
+
         /// <summary>应用宿主级安全区边距到全部已创建视图。</summary>
         /// <param name="left">左侧安全边距。</param>
         /// <param name="top">顶部安全边距。</param>
@@ -270,6 +337,7 @@ namespace Moirai.Atropos.UI.UITK
         /// <summary>关停宿主并销毁全部宿主对象。</summary>
         public void Shutdown()
         {
+            _widgets.Clear();
             if (_root != null)
             {
                 DestroyObject(_root);
