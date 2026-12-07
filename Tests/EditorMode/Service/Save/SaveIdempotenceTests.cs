@@ -7,7 +7,7 @@ namespace Service.Save
     /// 写幂等声明验收（方案 W9.2）：内建本地后端声明幂等；接口契约存在且默认口径「未声明按不幂等」由类型系统决定。
     /// </summary>
     /// <remarks>
-    /// 口径文档见 <c>Documentation~/IoResilience.md</c>；云镜像类后端按真实语义覆写为不幂等（R4 引入时补链）。
+    /// 口径文档见 <c>Documentation~/IoResilience.md</c>；云镜像类后端按真实语义覆写为不幂等。
     /// </remarks>
     public class SaveIdempotenceTests
     {

@@ -28,6 +28,10 @@ namespace Moirai.Atropos.UI.Runtime
         [FolderPath(ParentFolder = "Assets/Resources")]
         [SerializeField] private string m_ResourcesFolder = string.Empty;
 
+        [Tooltip("开/关转场超时秒数：超时即 Snap 到终态并记诊断，不让窗口卡在 Opening/Closing；不大于 0 表示不限。")]
+        [Min(0f)]
+        [SerializeField] private float m_TransitionTimeoutSeconds = 2f;
+
         /// <summary>获取启用中的后端清单（只读视图）。</summary>
         public IReadOnlyList<UIBackendHandler> EnabledHandlers => m_EnabledHandlers ?? Array.Empty<UIBackendHandler>();
 
@@ -36,6 +40,9 @@ namespace Moirai.Atropos.UI.Runtime
 
         /// <summary>获取所有 UI 对象统一使用的层。</summary>
         public int UILayer => m_UILayer;
+
+        /// <summary>获取开/关转场超时秒数；不大于 0 表示不限。</summary>
+        public float TransitionTimeoutSeconds => m_TransitionTimeoutSeconds;
 
         #region 测试 [Tests]
         

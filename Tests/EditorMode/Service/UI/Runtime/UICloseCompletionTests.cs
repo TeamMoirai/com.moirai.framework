@@ -26,7 +26,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         {
             var (service, window, transition) = await OpenWithTransitionAsync();
 
-            await service.CloseAsync(window.Handle);
+            var closing = service.CloseAsync(window.Handle);
+            transition.FinishClose();
+            await closing;
 
             Assert.AreEqual(EUIWindowState.Destroyed, window.Runtime.State);
             Assert.IsFalse(service.HasWindow("close"));

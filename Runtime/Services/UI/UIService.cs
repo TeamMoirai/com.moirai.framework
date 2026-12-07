@@ -11,6 +11,9 @@ using Moirai.Atropos.Localization;
 using Moirai.Atropos.UI.Binding;
 using Moirai.Atropos.UI.Contracts;
 using Moirai.Atropos.UI.Core;
+using Moirai.Atropos.UI.Dialogs;
+using Moirai.Atropos.UI.Loading;
+using Moirai.Atropos.UI.Toast;
 using Moirai.Atropos.UI.UGUI;
 
 namespace Moirai.Atropos.UI.Runtime
@@ -51,8 +54,35 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>关窗协调器。</summary>
         private readonly UICloseCoordinator _closeCoordinator;
 
+        /// <summary>转场超时调度（Tick 驱动）。</summary>
+        private readonly UITransitionTimeoutScheduler _transitionTimeout = new UITransitionTimeoutScheduler();
+
+        /// <summary>安全区适配（Tick 驱动，宿主按能力探测）。</summary>
+        private readonly UISafeAreaController _safeAreaController;
+
+        /// <summary>停放到期窗口缓冲（跨帧复用，稳态零分配）。</summary>
+        private readonly List<UIWindow> _expiredParkedBuffer = new List<UIWindow>(8);
+
+        /// <summary>应用暂停位（运行期由 GameApp 派发；Toast/Loading 计时冻结消费）。</summary>
+        private bool _isApplicationPaused;
+
+        /// <summary>应用暂停订阅（成对注销）。</summary>
+        private GameApp.Subscription _pauseSubscription;
+
+        /// <summary>转场超时秒数覆盖；NaN 表示读设置资产。</summary>
+        private readonly float _transitionTimeoutSecondsOverride;
+
         /// <summary>页面导航服务。</summary>
         private readonly UINavigationService _navigation;
+
+        /// <summary>对话框服务（展示器经构建器注入）。</summary>
+        private readonly UIDialogService _dialogs;
+
+        /// <summary>Toast 服务（展示器经构建器注入）。</summary>
+        private readonly UIToastService _toast;
+
+        /// <summary>Loading 服务（展示器经构建器注入）。</summary>
+        private readonly UILoadingService _loading;
 
         /// <summary>绑定作用域工厂。</summary>
         private readonly Func<IBindingScope> _bindingScopeFactory;
@@ -105,9 +135,13 @@ namespace Moirai.Atropos.UI.Runtime
         /// <param name="uiLayer">所有 UI 对象统一使用的层；默认 UI(5)。</param>
         public UIService(IEnumerable<IUIBackendFactory> backendFactories,
             Func<IBindingScope> bindingScopeFactory = null, string defaultBackendId = null,
-            ICollectionBindDispatcher collectionDispatcher = null, int uiLayer = 5)
+            ICollectionBindDispatcher collectionDispatcher = null, int uiLayer = 5,
+            float transitionTimeoutSeconds = float.NaN, IUIDialogPresenter dialogPresenter = null,
+            IUIToastPresenter toastPresenter = null, int toastMaxOnScreen = 4, float toastDefaultDuration = 3f,
+            IUILoadingPresenter loadingPresenter = null, float loadingMinDisplaySeconds = 0f)
         {
             _uiLayer = uiLayer < 0 ? 0 : uiLayer > 31 ? 31 : uiLayer;
+            _transitionTimeoutSecondsOverride = transitionTimeoutSeconds;
             _backendFactories = backendFactories != null
                 ? new List<IUIBackendFactory>(backendFactories)
                 : new List<IUIBackendFactory>();
@@ -127,9 +161,14 @@ namespace Moirai.Atropos.UI.Runtime
                 Localization = new MoiraiLocalizationProvider(this),
                 CollectionDispatcher = collectionDispatcher
             });
+            _safeAreaController = new UISafeAreaController(_backends);
+            _dialogs = new UIDialogService(dialogPresenter);
+            _toast = new UIToastService(toastPresenter, toastMaxOnScreen, toastDefaultDuration);
+            _loading = new UILoadingService(loadingPresenter, loadingMinDisplaySeconds);
             _openCoordinator = new UIOpenCoordinator(_ledger, _diagnostics, ResolveBackend,
-                _bindingScopeFactory, ResolveAssetLocation);
-            _closeCoordinator = new UICloseCoordinator(_ledger, _diagnostics, ClearFocusFor);
+                _bindingScopeFactory, ResolveAssetLocation, _transitionTimeout, this);
+            _closeCoordinator = new UICloseCoordinator(_ledger, _diagnostics, ClearFocusFor,
+                _transitionTimeout);
             _navigation = new UINavigationService(new ServiceNavigationOpener(this), null, _diagnostics);
             _inputCoordinator = new UIInputCoordinator(_focusCoordinator, () => _ledger.GetTopWindow());
         }
@@ -148,14 +187,62 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>获取页面导航服务。</summary>
         public UINavigationService Navigation => _navigation;
 
+        /// <inheritdoc />
+        public IUIDialogService Dialogs => _dialogs;
+
+        /// <inheritdoc />
+        public IUIToastService Toast => _toast;
+
+        /// <inheritdoc />
+        public IUILoadingService Loading => _loading;
+
         /// <summary>获取 UI 诊断快照（供调试窗口读取）。</summary>
         public UIDiagnostics Diagnostics => _diagnostics;
 
         /// <summary>获取窗口账本（供调试窗口只读快照）。</summary>
         public UIWindowLedger DebugLedger => _ledger;
 
+        /// <inheritdoc />
+        public UISnapshot CaptureSnapshot()
+        {
+            var windows = _ledger.GetAllWindows();
+            var rows = new UIWindowSnapshot[windows.Count];
+            for (var i = 0; i < windows.Count; i++)
+            {
+                var window = windows[i];
+                var isParked = _ledger.TryGetParkedCache(window.WindowId, out var ttl, out var age);
+                var remaining = 0f;
+                if (isParked)
+                {
+                    remaining = ttl < 0f ? -1f : Mathf.Max(0f, ttl - age);
+                }
+
+                rows[i] = new UIWindowSnapshot(window.WindowId, window.Handle.Id, window.Runtime.Generation,
+                    window.Runtime.State, window.Runtime.Visible, window.Runtime.Interactable, window.Runtime.Depth,
+                    window.WindowLayer, window.IsModal, window.IsPersistent, isParked, remaining,
+                    _navigation.Contains(window.Handle), window.BindingScope != null, window.AssetLocation,
+                    window.FromResources);
+            }
+
+            var page = _navigation.CurrentPage;
+            return new UISnapshot(rows, _navigation.Depth, page?.WindowId, _ledger.CurrentModal?.WindowId,
+                _ledger.GetTopWindow()?.WindowId, _focusCoordinator.CurrentFocus?.OwnerHandle.Id ?? 0,
+                _loading?.ActiveCount ?? 0, _loading?.IsShowing ?? false, _toast?.ActiveCount ?? 0,
+                new UIDiagnosticsSnapshot(_diagnostics.OpenWindowCount, _diagnostics.CloseWindowCount,
+                    _diagnostics.OpenFailureCount, _diagnostics.HookFailureCount,
+                    _diagnostics.TransitionTimeoutCount, _diagnostics.LastErrorCode,
+                    _diagnostics.LastErrorWindowId),
+                _diagnostics.CaptureRecentEvents());
+        }
+
         /// <summary>获取当前最上层模态窗口；无模态为 <c>null</c>。</summary>
         public UIWindow CurrentModal => _ledger.CurrentModal;
+
+        /// <summary>获取当前是否处于应用暂停（内部诊断与计时冻结消费）。</summary>
+        internal bool IsApplicationPaused => _isApplicationPaused;
+
+        /// <summary>获取安全区适配器（测试注入假屏幕快照）。</summary>
+        internal UISafeAreaController SafeAreaController => _safeAreaController;
 
         /// <summary>获取首个 UGUI 后端宿主的 UI 相机；无 UGUI 后端或宿主未初始化为 <c>null</c>。</summary>
         /// <remarks>供业务胶水层做射线/悬停判定使用（旧静态门面 <c>UIService.UICamera</c> 同职责）。</remarks>
@@ -165,9 +252,9 @@ namespace Moirai.Atropos.UI.Runtime
             {
                 for (var i = 0; i < _backends.Count; i++)
                 {
-                    if (_backends[i] is UGUIBackend ugui)
+                    if (_backends[i] is IUIViewCamera cameraBackend)
                     {
-                        return ugui.Host?.UICamera;
+                        return cameraBackend.Camera;
                     }
                 }
 
@@ -183,15 +270,27 @@ namespace Moirai.Atropos.UI.Runtime
         public async UniTask<UIOpenResult> OpenAsync<TWindow, TArgs>(string windowId, TArgs args,
             UIOpenOptions options = default, CancellationToken ct = default) where TWindow : UIWindow, new()
         {
+            UIOperationScheduler.AssertMainThread("UIService.OpenAsync");
             if (_isShutdown)
             {
                 return new UIOpenResult(EUIErrorCode.BackendUnavailable, null);
             }
 
             int generation = _lifecycleGeneration;
-            using var linked = CreateLinkedCancellation(ct);
-            var result = await _openCoordinator.OpenAsync<TWindow, TArgs>(windowId, args, options.BackendId,
-                linked.Token);
+            UIOpenResult result;
+            var linked = CreateLinkedCancellation(ct);
+            GameProfiler.BeginSample("UI.Open");
+            try
+            {
+                result = await _openCoordinator.OpenAsync<TWindow, TArgs>(windowId, args, options.BackendId,
+                    ResolveLinkedToken(linked, _shutdownCancellation.Token));
+            }
+            finally
+            {
+                GameProfiler.EndSample();
+                linked?.Dispose();
+            }
+
             if (generation != _lifecycleGeneration || _isShutdown)
             {
                 return new UIOpenResult(EUIErrorCode.Cancelled, null);
@@ -205,14 +304,26 @@ namespace Moirai.Atropos.UI.Runtime
         public async UniTask<UIOpenResult> OpenAsync<TArgs>(UIOpenRequest<TArgs> request,
             CancellationToken ct = default) where TArgs : IUIParameterSet
         {
+            UIOperationScheduler.AssertMainThread("UIService.OpenAsync");
             if (_isShutdown)
             {
                 return new UIOpenResult(EUIErrorCode.BackendUnavailable, null);
             }
 
             int generation = _lifecycleGeneration;
-            using var linked = CreateLinkedCancellation(ct);
-            var result = await _openCoordinator.OpenDynamicAsync(request, linked.Token);
+            UIOpenResult result;
+            var linked = CreateLinkedCancellation(ct);
+            GameProfiler.BeginSample("UI.Open");
+            try
+            {
+                result = await _openCoordinator.OpenDynamicAsync(request,
+                    ResolveLinkedToken(linked, _shutdownCancellation.Token));
+            }
+            finally
+            {
+                GameProfiler.EndSample();
+                linked?.Dispose();
+            }
             if (generation != _lifecycleGeneration || _isShutdown)
             {
                 return new UIOpenResult(EUIErrorCode.Cancelled, null);
@@ -223,78 +334,58 @@ namespace Moirai.Atropos.UI.Runtime
         }
 
         /// <inheritdoc />
-        public UIWindowHandle ShowUISync<TWindow, TArgs>(string windowId, in TArgs args,
-            UIOpenOptions options = default) where TWindow : UIWindow, new()
-        {
-            if (_isShutdown)
-            {
-                return default;
-            }
-
-            var task = _openCoordinator.OpenAsync<TWindow, TArgs>(windowId, args, options.BackendId,
-                _shutdownCancellation.Token);
-            if (task.Status == UniTaskStatus.Pending)
-            {
-                throw new UIException(EUIErrorCode.LoadFailed, $"UISERVICE: 同步开窗要求后端同步完成装载（{windowId}）。");
-            }
-
-            var result = task.GetAwaiter().GetResult();
-            SynchronizeFocus(result);
-            return result.WindowHandle;
-        }
-
-        /// <inheritdoc />
         public async UniTask CloseAsync(UIWindowHandle handle, UICloseOptions options = default,
             CancellationToken ct = default)
         {
+            UIOperationScheduler.AssertMainThread("UIService.CloseAsync");
             if (_isShutdown)
             {
                 return;
             }
 
-            await _closeCoordinator.CloseAsync(handle, options, ct);
-            ClearFocusFor(handle);
-        }
-
-        /// <inheritdoc />
-        public void CloseUISync(UIWindowHandle handle, UICloseOptions options = default)
-        {
-            if (_isShutdown)
+            GameProfiler.BeginSample("UI.Close");
+            try
             {
-                return;
+                await _closeCoordinator.CloseAsync(handle, options, ct);
+            }
+            finally
+            {
+                GameProfiler.EndSample();
             }
 
-            var task = _closeCoordinator.CloseAsync(handle, options, CancellationToken.None);
-            if (task.Status == UniTaskStatus.Pending)
-            {
-                throw new UIException(EUIErrorCode.Timeout, $"UISERVICE: 同步关窗要求关窗路径同步完成（{handle.Id}）。");
-            }
-
-            task.GetAwaiter().GetResult();
             ClearFocusFor(handle);
         }
 
         /// <inheritdoc />
         public UIWindow GetWindow(string windowId)
         {
+            UIOperationScheduler.AssertMainThread("UIService.GetWindow");
             return _ledger.TryGet(windowId, out var window) ? window : null;
         }
 
         /// <inheritdoc />
         public bool HasWindow(string windowId)
         {
+            UIOperationScheduler.AssertMainThread("UIService.HasWindow");
             return _ledger.TryGet(windowId, out _);
         }
 
         /// <inheritdoc />
         public UIWindow GetTopWindow()
         {
+            UIOperationScheduler.AssertMainThread("UIService.GetTopWindow");
             return _ledger.GetTopWindow();
         }
 
         /// <inheritdoc />
         public bool HandleSystemBack()
         {
+            UIOperationScheduler.AssertMainThread("UIService.HandleSystemBack");
+            if (_dialogs != null && _dialogs.ConsumeBack())
+            {
+                return true;
+            }
+
             var modal = _ledger.CurrentModal;
             if (modal != null && !_navigation.Contains(modal.Handle))
             {
@@ -343,6 +434,21 @@ namespace Moirai.Atropos.UI.Runtime
                 throw new UIException(error, "UISERVICE: 后端初始化失败。");
             }
 
+            _transitionTimeout.TimeoutSeconds = float.IsNaN(_transitionTimeoutSecondsOverride)
+                ? UIServiceSettings.Instance.TransitionTimeoutSeconds
+                : _transitionTimeoutSecondsOverride;
+
+            // 平台钩子：运行期订阅应用暂停（MonoBehaviour 派发，EditMode 不可用），场景切换与低内存直连事件；
+            // 先退订再订阅保证复活路径不重复挂接。
+            if (Application.isPlaying)
+            {
+                _pauseSubscription ??= GameApp.AddOnApplicationPauseListener(OnApplicationPause);
+            }
+
+            Support.UISceneEventBridge.AddMainSceneChanged(OnMainSceneChanged);
+            Application.lowMemory -= OnLowMemory;
+            Application.lowMemory += OnLowMemory;
+
             // 直连调试器模块：未注册时跳过（软消费，与旧静态门面空安全语义一致）。
             if (_debugger != null && !_debugWindowRegistered)
             {
@@ -381,20 +487,10 @@ namespace Moirai.Atropos.UI.Runtime
             }
 
             _isShutdown = true;
+            // 先取消在途开窗/等待——等待者离开即取消共享装载并在同步续体里回滚。
             _shutdownCancellation.Cancel();
-            var windows = _ledger.GetAllWindows();
-            for (var i = 0; i < windows.Count; i++)
-            {
-                var window = windows[i];
-                if (window.Runtime.State != EUIWindowState.Opened)
-                {
-                    continue;
-                }
-
-                _closeCoordinator.CloseAsync(window.Handle, default, CancellationToken.None)
-                    .GetAwaiter().GetResult();
-            }
-
+            // 对全部 Record（Loading/Ready/Opening/Opened/Closing/Parked）跳过过渡强制终止。
+            _closeCoordinator.ShutdownAll();
             _focusCoordinator.ClearFocus();
             _navigation.Reset();
             if (_input != null)
@@ -407,6 +503,17 @@ namespace Moirai.Atropos.UI.Runtime
                 _debugger.UnregisterDebuggerWindow(DebugWindowPath);
                 _debugWindowRegistered = false;
             }
+
+            // 对话框在途结果以 Shutdown 收尾；Toast 清空全部；Loading 收起视觉。
+            _dialogs?.Shutdown();
+            _toast?.ClearAll();
+            _loading?.Shutdown();
+
+            // 平台钩子成对注销。
+            Support.UISceneEventBridge.RemoveMainSceneChanged(OnMainSceneChanged);
+            Application.lowMemory -= OnLowMemory;
+            _pauseSubscription?.Dispose();
+            _pauseSubscription = null;
 
             // 按 ShutdownPriority 升序关停（数值小的先关），同档保持稳定注册顺序。
             if (_backends.Count > 1)
@@ -439,10 +546,125 @@ namespace Moirai.Atropos.UI.Runtime
         /// <inheritdoc />
         public void Tick(float elapseSeconds, float realElapseSeconds)
         {
-            // 停放到期销毁（CacheTimeToDestroy）随缓存计时接入。
+            UIOperationScheduler.AssertMainThread("UIService.Tick");
+            GameProfiler.BeginSample("UI.Tick");
+            try
+            {
+                // 时间基准唯一取 realElapseSeconds（GameTime.unscaledTime 增量）：转场超时、停放 TTL 与 Toast 时长。
+                _transitionTimeout.Tick(realElapseSeconds);
+                _toast?.Tick(_isApplicationPaused ? 0f : realElapseSeconds);
+                _loading?.Tick(_isApplicationPaused ? 0f : realElapseSeconds);
+                _safeAreaController.Tick();
+                _ledger.AccumulateParkedAges(realElapseSeconds, _expiredParkedBuffer);
+                for (var i = 0; i < _expiredParkedBuffer.Count; i++)
+                {
+                    _closeCoordinator.DestroyParked(_expiredParkedBuffer[i]);
+                }
+
+                _expiredParkedBuffer.Clear();
+            }
+            finally
+            {
+                GameProfiler.EndSample();
+            }
+        }
+
+        /// <summary>
+        /// 应用暂停/恢复（GameApp 派发，运行期成对注销）：记录暂停位，供 Toast/Loading 计时冻结消费。
+        /// </summary>
+        /// <param name="isPaused">是否暂停。</param>
+        internal void OnApplicationPause(bool isPaused)
+        {
+            _isApplicationPaused = isPaused;
+        }
+
+        /// <summary>主场景切换（SceneService 投影事件）：清空停放缓存。</summary>
+        /// <param name="sceneName">场景名（未使用）。</param>
+        private void OnMainSceneChanged(string sceneName)
+        {
+            TrimCache();
+            _toast?.ClearAll();
+        }
+
+        /// <summary>低内存（与 AssetService 同构直连 Application.lowMemory）：清空停放缓存。</summary>
+        internal void OnLowMemory()
+        {
+            TrimCache();
+        }
+
+        /// <summary>清空停放缓存：销毁全部停放窗口；常驻窗口（<see cref="UIWindow.IsPersistent"/>）豁免。低内存与诊断操作共用此路径。</summary>
+        public void TrimCache()
+        {
+            var parked = _ledger.GetParkedWindows();
+            for (var i = 0; i < parked.Count; i++)
+            {
+                if (parked[i].IsPersistent)
+                {
+                    continue;
+                }
+
+                _closeCoordinator.DestroyParked(parked[i]);
+            }
         }
 
         #endregion 生命周期 [LIFECYCLE]
+
+        /// <inheritdoc />
+        public bool IsUIObjectInteractable(GameObject uiObject, bool ignoreModal = false)
+        {
+            if (uiObject == null || !uiObject.activeInHierarchy)
+            {
+                return false;
+            }
+
+            if (!ignoreModal && IsBlockedByModal(uiObject))
+            {
+                return false;
+            }
+
+            return _input == null || !_input.PreventInteractionUI || IsCurrentModalObject(uiObject);
+        }
+
+        /// <inheritdoc />
+        public bool IsBlockedByModal(GameObject uiObject)
+        {
+            return uiObject != null && CurrentModal != null && !IsCurrentModalObject(uiObject);
+        }
+
+        /// <summary>判断对象是否属于当前模态窗的视图（视图根自身或其子物体）。</summary>
+        /// <param name="uiObject">目标对象。</param>
+        /// <returns>属于当前模态视图为真。</returns>
+        private bool IsCurrentModalObject(GameObject uiObject)
+        {
+            return CurrentModal?.View is IUIViewHitTesting hit && hit.ContainsViewObject(uiObject);
+        }
+
+        /// <inheritdoc />
+        public bool IsInteractionBlockedByModal =>
+            (_input != null && _input.PreventInteractionUI) || CurrentModal != null;
+
+        /// <inheritdoc />
+        public void Close(string windowId)
+        {
+            var window = GetWindow(windowId);
+            if (window != null)
+            {
+                CloseAsync(window.Handle).Forget();
+            }
+        }
+
+        /// <inheritdoc />
+        public void CloseAll()
+        {
+            var windows = _ledger.GetAllWindows();
+            for (var i = 0; i < windows.Count; i++)
+            {
+                if (windows[i] != null)
+                {
+                    CloseAsync(windows[i].Handle).Forget();
+                }
+            }
+        }
 
         /// <summary>惰性初始化全部后端实例。</summary>
         private EUIErrorCode EnsureBackendsInitialized()
@@ -518,9 +740,18 @@ namespace Moirai.Atropos.UI.Runtime
             OnShutdown();
         }
 
+        /// <summary>创建链接取消源；调用方令牌不可取消时返回关停源本身（稳态零分配）。</summary>
+        /// <remarks>调用方须以 <c>linked == null</c> 区分是否 Dispose。</remarks>
         private CancellationTokenSource CreateLinkedCancellation(CancellationToken ct)
         {
-            return CancellationTokenSource.CreateLinkedTokenSource(ct, _shutdownCancellation.Token);
+            return ct.CanBeCanceled
+                ? CancellationTokenSource.CreateLinkedTokenSource(ct, _shutdownCancellation.Token)
+                : null;
+        }
+
+        private static CancellationToken ResolveLinkedToken(CancellationTokenSource linked, CancellationToken fallback)
+        {
+            return linked != null ? linked.Token : fallback;
         }
 
         private void SynchronizeFocus(UIOpenResult result)

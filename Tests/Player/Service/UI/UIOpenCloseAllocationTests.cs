@@ -40,11 +40,47 @@ namespace Moirai.Atropos.UI.Tests.Player
             RequirePlayerDomain();
             var events = AllocationCapture.MeasureManaged("ui-open-close", 32, () =>
             {
-                var handle = _service.ShowUISync<SteadyProbeWindow, EmptyArgs>("probe", default);
-                _service.CloseUISync(handle);
+                _service.OpenAsync<SteadyProbeWindow, EmptyArgs>("probe", default)
+                    .GetAwaiter().GetResult();
+                _service.CloseAsync(_service.GetWindow("probe").Handle)
+                    .GetAwaiter().GetResult();
             }, null);
 
             Assert.AreEqual(0, events);
+        }
+
+        [Test]
+        public void ParkedReopenRound_SteadyStateAllocatesZero()
+        {
+            RequirePlayerDomain();
+            // 预热：首次开窗装载后停放，后续走零装载复用。
+            _service.OpenAsync<SteadyProbeWindow, EmptyArgs>("probe", default).GetAwaiter().GetResult();
+            _service.CloseAsync(_service.GetWindow("probe").Handle).GetAwaiter().GetResult();
+
+            var events = AllocationCapture.MeasureManaged("ui-parked-reopen", 32, () =>
+            {
+                _service.OpenAsync<SteadyProbeWindow, EmptyArgs>("probe", default)
+                    .GetAwaiter().GetResult();
+                _service.CloseAsync(_service.GetWindow("probe").Handle)
+                    .GetAwaiter().GetResult();
+            }, null);
+
+            Assert.AreEqual(0, events, "停放重开必须零装载零分配事件。");
+        }
+
+        [Test]
+        public void NavigationPushBackRound_WithinEventBudget()
+        {
+            RequirePlayerDomain();
+            const int iterations = 16;
+
+            AllocationCapture.MeasureManaged("ui-navigation", iterations, () =>
+            {
+                _service.Navigation.PushAsync<SteadyProbeWindow, EmptyArgs>(default)
+                    .GetAwaiter().GetResult();
+                _service.Navigation.BackAsync().GetAwaiter().GetResult();
+            }, allocs => Assert.LessOrEqual(allocs, iterations * 4,
+                "导航往返每轮分配事件不得超过 4 次（历史项与结果装箱的有界预算）。"));
         }
 
         /// <summary>

@@ -83,7 +83,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             backend.HoldNextLoad = true;
             var loading = service.OpenAsync<ShutdownWindow, ShutdownArgs>("loading", new ShutdownArgs(2));
             await UniTask.Yield();
-            Assert.AreEqual(1, backend.LoadCount);
+            Assert.AreEqual(2, backend.LoadCount, "停放档开窗与挂起开窗各计一次装载。");
 
             service.ShutdownForTests();
             var loadingResult = await loading;
@@ -160,34 +160,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         private sealed class ShutdownWindow : UIWindow, IUIWindow<ShutdownArgs>
         {
             public void SetArgs(ShutdownArgs args)
-            {
-            }
-
-            public void OnViewReady(IUIView view)
-            {
-            }
-
-            public void BindView(IUIView view, IBindingScope scope)
-            {
-            }
-
-            public void OnOpened()
-            {
-            }
-
-            public void OnClosing()
-            {
-            }
-
-            public void OnParked()
-            {
-            }
-
-            public void OnDestroyed()
-            {
-            }
-
-            public void OnOpenFailed()
             {
             }
         }

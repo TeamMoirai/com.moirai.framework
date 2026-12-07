@@ -152,41 +152,31 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             }
 
             /// <inheritdoc />
-            public void OnViewReady(IUIView view)
-            {
-            }
-
-            /// <inheritdoc />
-            public void BindView(IUIView view, IBindingScope scope)
-            {
-            }
-
-            /// <inheritdoc />
-            public void OnOpened()
+            protected override void OnOpened()
             {
                 OpenedCount++;
             }
 
             /// <inheritdoc />
-            public void OnClosing()
+            protected override void OnClosing()
             {
                 ClosingCount++;
             }
 
             /// <inheritdoc />
-            public void OnParked()
+            protected override void OnParked()
             {
                 ParkedCount++;
             }
 
             /// <inheritdoc />
-            public void OnDestroyed()
+            protected override void OnDestroyed()
             {
                 DestroyedCount++;
             }
 
             /// <inheritdoc />
-            public void OnOpenFailed()
+            protected override void OnOpenFailed()
             {
                 OpenFailedCount++;
             }

@@ -19,7 +19,7 @@ namespace Moirai.Atropos.UI.UGUI
     /// UI 根经 <see cref="UIRootBinding"/> 三档解析（绑定 → 同名场景根 → 兜底新建），宿主不持有任何按名连线。
     /// 视图根挂在安全区节点下；深度由各视图自持 Canvas 的 sortingOrder 承载。
     /// </remarks>
-    public sealed class UGUIHost : IUIHost
+    public sealed class UGUIHost : IUIHost, IUIWidgetHost
     {
         /// <summary>后端描述符。</summary>
         private readonly UGUIBackendDescriptor _descriptor;
@@ -84,6 +84,9 @@ namespace Moirai.Atropos.UI.UGUI
 
         /// <summary>本宿主创建的全部视图（供诊断快照与关停清理）。</summary>
         private readonly List<UGUIView> _views = new List<UGUIView>(16);
+
+        /// <summary>本宿主创建的全部子视图（供诊断快照与关停清理）。</summary>
+        private readonly List<UGUIWidgetView> _widgets = new List<UGUIWidgetView>(8);
 
         /// <summary>
         /// 构造 UGUI 宿主。
@@ -424,6 +427,96 @@ namespace Moirai.Atropos.UI.UGUI
         }
 
         /// <summary>
+        /// 创建一个子视图：按请求装载模板实例并挂到挂载槽位；槽位为空时回退到安全区节点。
+        /// </summary>
+        /// <param name="request">子视图装载请求。</param>
+        /// <param name="ct">取消令牌。</param>
+        /// <returns>创建完成的子视图。</returns>
+        public async UniTask<IUIWidgetView> CreateWidgetAsync(UIWidgetLoadRequest request, CancellationToken ct)
+        {
+            if (request == null)
+            {
+                throw new ArgumentNullException(nameof(request));
+            }
+
+            if (string.IsNullOrEmpty(request.AssetLocation))
+            {
+                throw new UIException(EUIErrorCode.InvalidRequest, "UIHOST: 子视图资产位置为空。");
+            }
+
+            ct.ThrowIfCancellationRequested();
+            EnsureCanvasReady();
+
+            var parent = request.MountRoot as Transform;
+            if (parent == null)
+            {
+                parent = _safeAreaRoot;
+            }
+
+            if (parent == null)
+            {
+                throw new UIException(EUIErrorCode.InvalidRequest,
+                    $"UIHOST: 子视图缺少挂载槽位 '{request.TemplateId}'。");
+            }
+
+            var instance = await _viewLoader(
+                new UIViewLoadRequest(request.TemplateId, _descriptor.Id, request.AssetLocation,
+                    request.FromResources), ct);
+            if (instance == null)
+            {
+                throw new UIException(EUIErrorCode.ViewAssetMissing,
+                    $"UIHOST: 子视图资产缺失 '{request.AssetLocation}'。");
+            }
+
+            if (!(instance.transform is RectTransform rect))
+            {
+                DestroyObject(instance);
+                throw new UIException(EUIErrorCode.LoadFailed,
+                    $"UIHOST: 子视图资产根节点不是 RectTransform '{request.AssetLocation}'。");
+            }
+
+            if (ct.IsCancellationRequested)
+            {
+                DestroyObject(instance);
+                throw new OperationCanceledException(ct);
+            }
+
+            instance.name = request.TemplateId;
+            ApplyLayerRecursively(instance.transform, _uiLayer);
+            rect.SetParent(parent, false);
+
+            var widgetView = new UGUIWidgetView(instance, this);
+            _widgets.Add(widgetView);
+            return widgetView;
+        }
+
+        /// <inheritdoc />
+        public void DestroyWidget(IUIWidgetView view)
+        {
+            if (view is UGUIWidgetView ugui)
+            {
+                ugui.Destroy();
+                return;
+            }
+
+            view?.Destroy();
+        }
+
+        /// <summary>取宿主当前持有的全部子视图快照（诊断与测试用）。</summary>
+        /// <returns>子视图列表副本。</returns>
+        public List<UGUIWidgetView> GetWidgets()
+        {
+            return new List<UGUIWidgetView>(_widgets);
+        }
+
+        /// <summary>子视图销毁时从宿主表移除；由 <see cref="UGUIWidgetView.Destroy"/> 回调。</summary>
+        /// <param name="view">已销毁的子视图。</param>
+        internal void OnWidgetDestroyed(UGUIWidgetView view)
+        {
+            _widgets.Remove(view);
+        }
+
+        /// <summary>
         /// 生产视图装载器：内置资源走 Resources，其余走 AssetService。
         /// </summary>
         private static UniTask<GameObject> LoadViewAssetAsync(UIViewLoadRequest request, CancellationToken ct)
@@ -461,6 +554,13 @@ namespace Moirai.Atropos.UI.UGUI
         /// <summary>关停宿主并销毁全部宿主对象。</summary>
         public void Shutdown()
         {
+            for (var i = _widgets.Count - 1; i >= 0; i--)
+            {
+                DestroyObject(_widgets[i].Root);
+            }
+
+            _widgets.Clear();
+
             if (_canvasRoot != null)
             {
                 // 认领的 UICanvas 归 UI 根所有，只销毁本宿主自建的安全区节点。

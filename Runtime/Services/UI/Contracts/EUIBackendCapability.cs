@@ -37,6 +37,8 @@ namespace Moirai.Atropos.UI.Contracts
         /// <summary>池化能力。</summary>
         Pooling = 1 << 12,
         /// <summary>诊断能力。</summary>
-        Diagnostics = 1 << 13
+        Diagnostics = 1 << 13,
+        /// <summary>子视图（Widget）能力：可按模板创建窗口内子视图。</summary>
+        Widget = 1 << 14
     }
 }

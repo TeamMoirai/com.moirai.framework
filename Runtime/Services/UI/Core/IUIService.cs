@@ -32,26 +32,11 @@ namespace Moirai.Atropos.UI.Core
         UniTask<UIOpenResult> OpenAsync<TArgs>(UIOpenRequest<TArgs> request, CancellationToken ct = default)
             where TArgs : IUIParameterSet;
 
-        /// <summary>同步开窗：要求后端同步完成装载，返回有效句柄。</summary>
-        /// <typeparam name="TWindow">窗口类型。</typeparam>
-        /// <typeparam name="TArgs">参数类型。</typeparam>
-        /// <param name="windowId">窗口标识。</param>
-        /// <param name="args">开窗参数。</param>
-        /// <param name="options">开窗选项。</param>
-        /// <returns>窗口句柄；失败为无效句柄。</returns>
-        UIWindowHandle ShowUISync<TWindow, TArgs>(string windowId, in TArgs args, UIOpenOptions options = default)
-            where TWindow : UIWindow, new();
-
         /// <summary>异步关窗。</summary>
         /// <param name="handle">窗口句柄。</param>
         /// <param name="options">关窗选项。</param>
         /// <param name="ct">取消令牌。</param>
         UniTask CloseAsync(UIWindowHandle handle, UICloseOptions options = default, CancellationToken ct = default);
-
-        /// <summary>同步关窗：要求关窗路径同步完成。</summary>
-        /// <param name="handle">窗口句柄。</param>
-        /// <param name="options">关窗选项。</param>
-        void CloseUISync(UIWindowHandle handle, UICloseOptions options = default);
 
         /// <summary>按窗口标识取栈内窗口。</summary>
         /// <param name="windowId">窗口标识。</param>
@@ -74,7 +59,44 @@ namespace Moirai.Atropos.UI.Core
         /// <returns>已处理为真，无可处理为假。</returns>
         bool HandleSystemBack();
 
+        /// <summary>指定 UI 对象当前是否可交互：全局压制优先，模态窗自身豁免（旧 UIAccess 口径）。</summary>
+        /// <param name="uiObject">目标 UI 对象。</param>
+        /// <param name="ignoreModal">忽略模态遮挡判定。</param>
+        /// <returns>可交互为真。</returns>
+        bool IsUIObjectInteractable(UnityEngine.GameObject uiObject, bool ignoreModal = false);
+
+        /// <summary>指定对象是否被模态遮挡；模态窗自身视图不受自己压制。</summary>
+        /// <param name="uiObject">目标 UI 对象。</param>
+        /// <returns>被遮挡为真。</returns>
+        bool IsBlockedByModal(UnityEngine.GameObject uiObject);
+
+        /// <summary>按窗口标识异步关闭；未命中为空操作（旧 UIAccess.Close 口径）。</summary>
+        /// <param name="windowId">窗口标识。</param>
+        void Close(string windowId);
+
+        /// <summary>是否存在模态窗遮挡交互（全局压制位或模态在栈；旧 UIAccess 口径）。</summary>
+        bool IsInteractionBlockedByModal { get; }
+
+        /// <summary>关闭全部窗口（含停放；逐窗异步，不等待终止）。</summary>
+        void CloseAll();
+
         /// <summary>获取 UI 诊断快照。</summary>
         UIDiagnostics Diagnostics { get; }
+
+        /// <summary>捕获 UI 诊断快照（只读；调试与自动化使用）。</summary>
+        /// <returns>窗口/导航/Loading/Toast 与计数的快照。</returns>
+        UISnapshot CaptureSnapshot();
+
+        /// <summary>清空停放缓存（常驻窗口豁免；与低内存/主场景切换同一路径）。</summary>
+        void TrimCache();
+
+        /// <summary>获取对话框服务；展示器未注入时 ShowAsync 返回 Unsupported。</summary>
+        IUIDialogService Dialogs { get; }
+
+        /// <summary>获取 Toast 服务；展示器未注入时为空操作。</summary>
+        IUIToastService Toast { get; }
+
+        /// <summary>获取 Loading 服务；展示器未注入时为空操作。</summary>
+        IUILoadingService Loading { get; }
     }
 }

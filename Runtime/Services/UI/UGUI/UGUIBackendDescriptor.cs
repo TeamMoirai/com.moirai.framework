@@ -33,7 +33,7 @@ namespace Moirai.Atropos.UI.UGUI
                 | EUIBackendCapability.DragDrop | EUIBackendCapability.Tooltip
                 | EUIBackendCapability.KeyboardNavigation | EUIBackendCapability.GamepadNavigation
                 | EUIBackendCapability.SafeArea | EUIBackendCapability.Transition | EUIBackendCapability.Pooling
-                | EUIBackendCapability.Diagnostics,
+                | EUIBackendCapability.Diagnostics | EUIBackendCapability.Widget,
                 0, 0, hostMode)
         {
         }

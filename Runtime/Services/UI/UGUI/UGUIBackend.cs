@@ -10,7 +10,7 @@ namespace Moirai.Atropos.UI.UGUI
     /// <summary>
     /// UGUI 后端：初始化独立宿主、装载视图并负责关停。
     /// </summary>
-    public sealed class UGUIBackend : IUIBackend, IUILayerAware
+    public sealed class UGUIBackend : IUIBackend, IUILayerAware, IUIViewCamera, IUIHostProvider
     {
         /// <summary>后端描述符。</summary>
         private readonly UGUIBackendDescriptor _descriptor;
@@ -77,6 +77,12 @@ namespace Moirai.Atropos.UI.UGUI
 
         /// <summary>获取当前宿主；未初始化为 <c>null</c>。</summary>
         public UGUIHost Host => _host;
+
+        /// <inheritdoc />
+        Camera IUIViewCamera.Camera => _host != null ? _host.UICamera : null;
+
+        /// <inheritdoc />
+        IUIHost IUIHostProvider.Host => _host;
 
         /// <summary>获取后端描述符。</summary>
         public IUIBackendDescriptor Descriptor => _descriptor;

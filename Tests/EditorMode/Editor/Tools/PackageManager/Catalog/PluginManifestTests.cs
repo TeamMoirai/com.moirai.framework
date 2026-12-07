@@ -426,7 +426,7 @@ namespace Tools.PackageManager
             Assert.That(string.Join(" | ", errors), Does.Contain("providers[0].requiresUpm"));
         }
 
-        // R8：requiresUpm 的「空」有两种形态——键缺席（JsonUtility 留 null）与显式写空串——两者同义，
+        // requiresUpm 的「空」有两种形态——键缺席（JsonUtility 留 null）与显式写空串——两者同义，
         // 都表示「该实现只随本插件本体、不依赖第三方 UPM 包」，一律放行。判非会让整条清单被
         // PluginCatalog 丢弃（TryParse 返 false 即 continue），插件从目录里少掉。
 

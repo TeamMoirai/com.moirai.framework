@@ -103,7 +103,7 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.Binding
         }
     }
 
-    public sealed class BindingProbeWindow : UIWindow, IUIWindow<UIEmptyArgs>
+    public sealed class BindingProbeWindow : UIWindow, IUIWindow<UIEmptyArgs>, IUIWindowBinding
     {
         public BindingProbeViewModel ViewModel { get; } = new BindingProbeViewModel();
         public BindingProbeBinder Binder { get; private set; }
@@ -112,7 +112,7 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.Binding
         {
         }
 
-        public void OnViewReady(IUIView view)
+        protected override void OnViewReady(IUIView view)
         {
             Binder = (view as UGUIView)?.Root?.GetComponent<BindingProbeBinder>();
             if (Binder == null)

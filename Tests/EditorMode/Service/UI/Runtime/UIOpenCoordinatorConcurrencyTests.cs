@@ -122,10 +122,10 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
                 Assert.IsNotNull(loading);
                 Assert.AreEqual(EUIWindowState.Loading, loading.Runtime.State);
 
-                await service.CloseAsync(loading.Handle);
-
+                var closing = service.CloseAsync(loading.Handle);
                 backend.Release();
                 var result = await opening;
+                await closing;
                 Assert.IsFalse(result.IsSuccess, "装载中被关闭的窗口不得以成功收尾。");
                 Assert.IsFalse(service.HasWindow("close-loading"));
                 var window = (UIConcurrencyTestSupport.RecordingWindow)loading;
