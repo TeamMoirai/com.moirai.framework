@@ -135,7 +135,7 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 
 ### 1. 组装 UI 服务
 
-框架默认按 `UIServiceSettings` 懒装配：首次访问 `UIAccess.Service` / `UIServiceHost.Service` 时，
+框架默认按 `UIServiceSettings` 懒装配：首次访问 `UIServiceHost.Service` 时，
 `UIServiceHost` 读取框架配置构建 `UIService` 并注册为 `App` 作用域的 `IUIService` 契约，项目侧无需再写组合根。
 
 ```csharp
@@ -143,7 +143,7 @@ using Moirai.Atropos.UI;
 using Moirai.Atropos.UI.Core;
 
 // 正常用法：首次读取即按配置懒装配
-var service = UIAccess.Service;
+var service = UIServiceHost.Service;
 
 // 测试 / Mod 注入：提前换入实例后，懒链直接复用，不再读配置构建
 UIServiceHost.Service = customService;   // customService : IUIService（ServiceBase 派生）
@@ -190,9 +190,9 @@ var ct = this.GetCancellationTokenOnDestroy();   // 或任一 CancellationToken
 UIOpenResult result = await service.OpenAsync<SettingsWindow, UIEmptyArgs>(
     "settings", default, default, ct);
 
-if (result.IsSuccess)
+if (result.IsSuccess
+    && result.TryGetWindow<SettingsWindow>(out var window))
 {
-    UIWindow window = result.Window;
     UIWindowHandle handle = result.WindowHandle;   // (Id, Generation) 双字段
 }
 else
@@ -204,17 +204,13 @@ else
 
 窗口标识（`windowId`）用于栈内查重与资产地址换算：`fromResources` 档按 `UIServiceSettings.ResourcesFolder` 拼接，其余经 `ConfigTableService.GetUIWindowLocation` 解析（解析为空时回退窗口类型名）。栈内已有同名窗口时只覆盖载荷不重走装载。
 
-同步路径（要求后端同步完成装载：假后端/已缓存窗口均满足，否则抛 `UIException(LoadFailed)`）：
-
-```csharp
-UIWindowHandle handle = service.ShowUISync<SettingsWindow, UIEmptyArgs>("settings", default);
-```
+开窗只走异步路径：同步方法已下线；已缓存/永久停放窗口经 `OpenAsync` 同步完成（UniTask 同步完成路径不分配状态机）。
 
 ### 4. 关窗与查询
 
 ```csharp
 await service.CloseAsync(handle, default, ct);     // 永久停放档保留实例，重开零装载
-service.CloseUISync(handle);                       // 同步关窗（路径未同步完成抛 UIException(Timeout)）
+await this.CloseSelfAsync();                       // 窗口内自助关闭（UIWindowExtensions）
 
 bool exists = service.HasWindow("settings");
 UIWindow found = service.GetWindow("settings");
@@ -257,17 +253,18 @@ await service.OpenAsync(new UIOpenRequest<InventoryArgs>("inventory", null, args
 
 参数类型必须实现 `IUIParameterSet`，路由参数类型与显式后端不匹配会被拒绝。
 
-### 8. 跨模块查询（`UIAccess`）
+### 8. 跨模块查询（`IUIService` 实例）
 
-非 UI 组件访问 UI 世界的入口，未装配完成时全部返回安全默认值不抛异常：
+非 UI 组件统一从 `UIServiceHost.Service`（或注入的 `IUIService`）取入口，未装配完成时返回安全默认值、不抛异常：
 
 ```csharp
-bool blocked = UIAccess.IsInteractionBlockedByModal;   // 全局压制位或模态遮挡
-UIAccess.IsUIObjectInteractable(gameObject);           // 逐对象交互资格（模态窗自身豁免）
-UIAccess.CloseAll();                                   // 关闭全部窗口（含停放）
-UIAccess.CloseAllExceptLayer(EUILayer.Popup);          // 关指定层级以外全部窗口
-UIAccess.Close("settings");                            // 按标识关窗
-Camera uiCam = UIAccess.UICamera;                      // UGUI 宿主相机，回退主相机
+var ui = UIServiceHost.Service;
+
+bool blocked = ui.IsInteractionBlockedByModal;   // 全局压制位或模态遮挡
+ui.IsUIObjectInteractable(gameObject);           // 逐对象交互资格（模态窗自身豁免）
+ui.CloseAll();                                   // 关闭全部窗口（含停放）
+ui.Close("settings");                            // 按标识异步关窗
+Camera uiCam = (ui as UIService)?.UICamera;      // UI 专用相机；后端不提供时为空
 ```
 
 ## 进阶用法
@@ -395,6 +392,7 @@ Kind 命中但节点缺对应组件 → 该节点跳过；未知 Kind → 跳过
 
 - Binder 字段为**控件契约接口类型**：多实例回绑只需把各实例的组件经 `UGUIControlAdapterFactory.TryCreate` 接入各自 `BindingContext`。
 - Widget 根节点（`Widget` 或以 `Widget` 结尾的 Kind）外层视图不递归收集；子 Widget 自建 Binder 与 `BindingContext`。
+- **后端限制**：Widget 目前仅 UGUI 实现（`UGUIHost : IUIWidgetHost`）；UITK/FairyGUI 的 `Context.WidgetHost` 为空，开 Widget 窗口会失败，已列入后续。
 
 #### UGUI 适配细节
 
@@ -533,10 +531,31 @@ dispatcher.Reset(list, controller.Items);
 - 构建期校验：`UISettingsBuildValidator` 在出包前核对后端启用清单（空清单/空槽位/重复标识/描述符或工厂抬错）；发布构建默认开严，`MOIRAI_UI_SETTINGS_STRICT` 可显式覆写（1 开 / 0 关）。
 - IL2CPP/AOT：`Runtime/link.xml` 对 `Moirai.Atropos` 整体 `preserve="all"`，覆盖后端 Handler、泛型 Args 与源生成工厂的裁剪保留。
 
+## 后续与门禁
+
+**发布门禁（阻塞发版，不阻塞开发主线）**
+
+- L3 `Run all in Player` 未跑（需 IL2CPP 出包）：0-GC 量具 `ui-open-close`/`ui-parked-reopen`/`ui-navigation` 以 Player 为准。
+- 真机/设备级性能基线（开/关窗耗时、`Tick` 耗时、万条列表滚动）未测。
+- FairyGUI 独立包加载/释放基线未跑。
+- 绑定更新 Player 基准证据与 P95 校正待收口（见「性能门禁」）。
+
+**功能遗留**
+
+- Widget 仅 UGUI 后端实现（`UGUIHost : IUIWidgetHost`）；UITK/FairyGUI 未实现，`Context.WidgetHost` 为空时开 Widget 窗口失败。
+- 焦点恢复专项：关窗/隐藏后恢复上一焦点，现仅 `ClearFocusFor` 覆盖关闭与模态销毁主路径。
+- 源码级层界守卫脚本（Contracts/Core 不出现 Unity 渲染类型、后端互不引用）待补。
+
+**明确可选 / 已知偏离**
+
+- `IUIView.AutomationId` 与隔离预览窗口、Prefab 导入自动刷新与 Binder 过期检测、UI 反馈音。
+- 描述符 `isPersistent` 以 `UIWindow.IsPersistent` 承载；源生成器重建需 .NET SDK，届时迁回描述符。
+- Inventory 真实试点待业务侧接入。
+
 ## 注意事项
 
 - `[Window]` 窗口类必标，未标注的窗口类不可开；面板地址不进 `[Window]`——由开窗标识换算（`ConfigTableService.GetUIWindowLocation`，`fromResources` 档按 `UIServiceSettings.ResourcesFolder` 拼接）。
-- 同步开/关窗要求路径同步完成，否则抛 `UIException`（开窗 `LoadFailed`、关窗 `Timeout`）；异步路径预期失败一律结构化错误码不抛异常。
+- 开/关窗只走异步路径（同步方法已下线）：预期失败返回结构化错误码，不抛异常。
 - 停放档延时销毁计时由 `UIService.Tick(realElapseSeconds)` 驱动（`CacheTimeToDestroy > 0` 到期销毁，< 0 永久停放，= 0 关闭即销毁）。
 - 绑定处理器只在集合增量通知同步窗口内读取批量快照（池化 List 复用）。
 - 绑定与适配器泛型入口带引用类型约束；动态访问器只接受显式登记，不做运行期反射。
