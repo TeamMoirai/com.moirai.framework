@@ -279,6 +279,7 @@ namespace Moirai.Atropos.UI.Runtime
             int generation = _lifecycleGeneration;
             UIOpenResult result;
             var linked = CreateLinkedCancellation(ct);
+            GameProfiler.BeginSample("UI.Open");
             try
             {
                 result = await _openCoordinator.OpenAsync<TWindow, TArgs>(windowId, args, options.BackendId,
@@ -286,6 +287,7 @@ namespace Moirai.Atropos.UI.Runtime
             }
             finally
             {
+                GameProfiler.EndSample();
                 linked?.Dispose();
             }
 
@@ -311,6 +313,7 @@ namespace Moirai.Atropos.UI.Runtime
             int generation = _lifecycleGeneration;
             UIOpenResult result;
             var linked = CreateLinkedCancellation(ct);
+            GameProfiler.BeginSample("UI.Open");
             try
             {
                 result = await _openCoordinator.OpenDynamicAsync(request,
@@ -318,6 +321,7 @@ namespace Moirai.Atropos.UI.Runtime
             }
             finally
             {
+                GameProfiler.EndSample();
                 linked?.Dispose();
             }
             if (generation != _lifecycleGeneration || _isShutdown)
@@ -339,7 +343,16 @@ namespace Moirai.Atropos.UI.Runtime
                 return;
             }
 
-            await _closeCoordinator.CloseAsync(handle, options, ct);
+            GameProfiler.BeginSample("UI.Close");
+            try
+            {
+                await _closeCoordinator.CloseAsync(handle, options, ct);
+            }
+            finally
+            {
+                GameProfiler.EndSample();
+            }
+
             ClearFocusFor(handle);
         }
 

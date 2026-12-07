@@ -520,12 +520,16 @@ dispatcher.Reset(list, controller.Items);
 - 热路径纪律：窗口栈插入/查找手写循环（禁 FindIndex lambda 闭包）；句柄查询零装箱；UniTask 同步完成路径零状态机装箱。
 - 绑定更新稳态 0 个 `GC.Alloc` 事件，Player 基准相对直接 setter P95 ≤ 1.25 倍；当前 Player 证据与基准校正仍待收口，Editor 读数只作辅助。
 - 量具口径：`GC.Alloc` Recorder 采样事件数（官方唯一分配观测通道）；先已知分配校准再测量，采样失效一律 `Assert.Ignore`（**失明不算通过**）。输出形如 `MANAGED_ALLOC,<name>,<iterations>,<events>,<ms>` / `BENCH,<name>,<n>,p95=<ms>`。
+- Player 量具：`ui-open-close` 与 `ui-parked-reopen` 断言 0 事件；`ui-navigation` 锁每轮 ≤ 4 事件预算（历史项与结果装箱的有界开销）。权威出口为 L3 `Run all in Player`。
+- 采样：`GameProfiler` 在 `UI.Open`/`UI.Close`/`UI.Tick`/`UI.Navigate` 四个固定名字上取样，供 Profiler 与预算对账。
+- 构建期校验：`UISettingsBuildValidator` 在出包前核对后端启用清单（空清单/空槽位/重复标识/描述符或工厂抬错）；发布构建默认开严，`MOIRAI_UI_SETTINGS_STRICT` 可显式覆写（1 开 / 0 关）。
+- IL2CPP/AOT：`Runtime/link.xml` 对 `Moirai.Atropos` 整体 `preserve="all"`，覆盖后端 Handler、泛型 Args 与源生成工厂的裁剪保留。
 
 ## 注意事项
 
 - `[Window]` 窗口类必标，未标注的窗口类不可开；面板地址不进 `[Window]`——由开窗标识换算（`ConfigTableService.GetUIWindowLocation`，`fromResources` 档按 `UIServiceSettings.ResourcesFolder` 拼接）。
 - 同步开/关窗要求路径同步完成，否则抛 `UIException`（开窗 `LoadFailed`、关窗 `Timeout`）；异步路径预期失败一律结构化错误码不抛异常。
-- 停放档延时销毁计时（`CacheTimeToDestroy > 0`）尚未接线（`UIService.Tick` 当前为占位）；永久停放档（< 0）与不缓存档（= 0）行为齐备。
+- 停放档延时销毁计时由 `UIService.Tick(realElapseSeconds)` 驱动（`CacheTimeToDestroy > 0` 到期销毁，< 0 永久停放，= 0 关闭即销毁）。
 - 绑定处理器只在集合增量通知同步窗口内读取批量快照（池化 List 复用）。
 - 绑定与适配器泛型入口带引用类型约束；动态访问器只接受显式登记，不做运行期反射。
 - 层界为评审口径：Contracts/Core 不出现 Unity 渲染类型；后端互不引用；目录约定 → 脚本守卫的源码级层界守卫属后续待办。

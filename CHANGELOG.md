@@ -10,6 +10,8 @@
 
 #### UI
 
+- 发布硬化：新增 `UISettingsBuildValidator`（出包前核对后端启用清单的空清单/空槽位/重复标识/描述符与工厂抬错，`MOIRAI_UI_SETTINGS_STRICT` 可显式开严或关严）；`GameProfiler` 采样补齐 `UI.Open`/`UI.Close`/`UI.Navigate`（`UI.Tick` 既有）；Player 量具新增停放重开零事件与导航往返预算，并补快速开关、系统返回逐层关闭、低内存、关停四个运行期场景。
+
 - 列表拖拽排序与下拉刷新：`UGUIListDragReorder`（长按进入、插入指示、边缘自动滚动、`IUIListReorderHandler` 裁决与提交/回滚）与 `UGUIListPullRefresh`（顶部下拉阈值触发、阻尼距离回调）两个可挂载组件；`UGUIListView` 增补 `IndexAtContentPoint`/`GetRowTop`/拖拽偏移与插入指示定位。
 
 - 诊断快照与调试面板：`IUIService.CaptureSnapshot()` 返回只读 `UISnapshot`（窗口身份/状态/层级/深度/停放剩余/导航归属/绑定、导航当前页、模态/栈顶/焦点、Loading/Toast、累计计数与最近开窗失败）；`UIDiagnostics` 增有界事件环（32 条，编辑器/开发构建）与最近错误；游戏内调试器与菜单 `Moirai/UI/UI 诊断` 共用只读渲染，Close/Close All/Trim Cache/System Back 走正式 API（`TrimCache` 提为公开操作）。

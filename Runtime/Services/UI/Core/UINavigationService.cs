@@ -102,6 +102,7 @@ namespace Moirai.Atropos.UI.Core
             var version = Begin();
             var windowId = typeof(TWindow).Name;
             UIOpenResult openResult;
+            GameProfiler.BeginSample("UI.Navigate");
             try
             {
                 openResult = await _opener.OpenAsync<TWindow, TArgs>(windowId, args, ct);
@@ -109,6 +110,10 @@ namespace Moirai.Atropos.UI.Core
             catch (OperationCanceledException)
             {
                 return new UINavigationResult(EUINavigationStatus.Cancelled, null);
+            }
+            finally
+            {
+                GameProfiler.EndSample();
             }
 
             if (version != _version)
@@ -157,6 +162,7 @@ namespace Moirai.Atropos.UI.Core
 
             var version = Begin();
             UIOpenResult openResult;
+            GameProfiler.BeginSample("UI.Navigate");
             try
             {
                 openResult = typed
@@ -166,6 +172,10 @@ namespace Moirai.Atropos.UI.Core
             catch (OperationCanceledException)
             {
                 return new UINavigationResult(EUINavigationStatus.Cancelled, null);
+            }
+            finally
+            {
+                GameProfiler.EndSample();
             }
 
             if (version != _version)
@@ -197,6 +207,7 @@ namespace Moirai.Atropos.UI.Core
 
             // 目标页成功并提交后再关旧页：目标失败保留原页与历史。
             UIOpenResult openResult;
+            GameProfiler.BeginSample("UI.Navigate");
             try
             {
                 openResult = await _opener.OpenAsync<TWindow, TArgs>(windowId, args, ct);
@@ -204,6 +215,10 @@ namespace Moirai.Atropos.UI.Core
             catch (OperationCanceledException)
             {
                 return new UINavigationResult(EUINavigationStatus.Cancelled, null);
+            }
+            finally
+            {
+                GameProfiler.EndSample();
             }
 
             if (version != _version)
@@ -259,6 +274,7 @@ namespace Moirai.Atropos.UI.Core
 
             var version = Begin();
             var top = _history[_history.Count - 1];
+            GameProfiler.BeginSample("UI.Navigate");
             try
             {
                 await _opener.CloseAsync(top.Window.Handle, ct);
@@ -266,6 +282,10 @@ namespace Moirai.Atropos.UI.Core
             catch (OperationCanceledException)
             {
                 return new UINavigationResult(EUINavigationStatus.Cancelled, null);
+            }
+            finally
+            {
+                GameProfiler.EndSample();
             }
 
             if (version != _version)

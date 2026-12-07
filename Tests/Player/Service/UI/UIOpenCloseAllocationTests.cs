@@ -49,6 +49,40 @@ namespace Moirai.Atropos.UI.Tests.Player
             Assert.AreEqual(0, events);
         }
 
+        [Test]
+        public void ParkedReopenRound_SteadyStateAllocatesZero()
+        {
+            RequirePlayerDomain();
+            // 预热：首次开窗装载后停放，后续走零装载复用。
+            _service.OpenAsync<SteadyProbeWindow, EmptyArgs>("probe", default).GetAwaiter().GetResult();
+            _service.CloseAsync(_service.GetWindow("probe").Handle).GetAwaiter().GetResult();
+
+            var events = AllocationCapture.MeasureManaged("ui-parked-reopen", 32, () =>
+            {
+                _service.OpenAsync<SteadyProbeWindow, EmptyArgs>("probe", default)
+                    .GetAwaiter().GetResult();
+                _service.CloseAsync(_service.GetWindow("probe").Handle)
+                    .GetAwaiter().GetResult();
+            }, null);
+
+            Assert.AreEqual(0, events, "停放重开必须零装载零分配事件。");
+        }
+
+        [Test]
+        public void NavigationPushBackRound_WithinEventBudget()
+        {
+            RequirePlayerDomain();
+            const int iterations = 16;
+
+            AllocationCapture.MeasureManaged("ui-navigation", iterations, () =>
+            {
+                _service.Navigation.PushAsync<SteadyProbeWindow, EmptyArgs>(default)
+                    .GetAwaiter().GetResult();
+                _service.Navigation.BackAsync().GetAwaiter().GetResult();
+            }, allocs => Assert.LessOrEqual(allocs, iterations * 4,
+                "导航往返每轮分配事件不得超过 4 次（历史项与结果装箱的有界预算）。"));
+        }
+
         /// <summary>
         /// 「稳态 0 事件」是 IL2CPP Player 口径：编辑器 Mono 域的解释器/JIT 开销必然产出分配事件，
         /// 断言在该域恒红。权威出口是 L3 Run all in Player，编辑器域跑数时显式跳过（有意分流，非掩盖失败）。
