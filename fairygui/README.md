@@ -15,6 +15,7 @@
 - 配置表可填 Unity 资产路径（`Assets/.../Resources/UI/Basics_fui.bytes`）：宿主会归一成 Resources 相对路径；组件名先精确匹配，再按不区分大小写回退，兼容全小写窗口标识。
 - 窗口行为：显隐、交互压制、逻辑深度（按深度重排 `GRoot` 子项并写 `sortingOrder`）、停放与销毁。
 - 控件适配：文本、按钮、文本输入、图片、列表，对应 `Controls/` 下的 `FairyGUI*View`。
+- 列表：`FairyGUIListView` 接 `GList` 原生虚拟列表（`SetVirtual` + `itemProvider`/`itemRenderer`）：`RegisterTemplate(id, "ui://Package/Component")` 多模板、`Columns` 网格（`FlowHorizontal + columnCount`）、`SetStateView/SetState` 状态视图与 `ItemBinder(index, gObject)`；未注册模板回退 `GList.defaultItem`，两者皆空抛 `InvalidRequest`。列表须可滚动（GList 虚拟列表前置条件）；可变行高不提供框架提供器（条目尺寸取模板资源），拖拽排序/下拉刷新不在首版。
 - 关停只释放窗口视图并从场景根摘除 Stage；`Stage`/`GRoot` 本身归 FairyGUI 全局单例所有，不销毁。
 
 安全区暂不额外偏移（由 GRoot/`UIContentScaler` 统一缩放）；视图装载为同步包解析，异步接口仅承接契约。

@@ -29,7 +29,7 @@ namespace Moirai.Plugin.FairyGUI.Tests.PlayMode
         [UnityTest]
         public IEnumerator 后端_初始化_Stage挂到场景UI根() => UniTask.ToCoroutine(async () =>
         {
-            var sceneRoot = Moirai.Atropos.UI.UIAccess.UIRoot;
+            var sceneRoot = UIRootBinding.TryResolve();
             GameObject created = null;
             if (sceneRoot == null)
             {
