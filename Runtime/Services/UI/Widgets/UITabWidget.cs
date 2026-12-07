@@ -163,8 +163,9 @@ namespace Moirai.Atropos.UI.Widgets
                 throw new UIException(EUIErrorCode.InvalidRequest, $"UITAB: 未登记的页签 '{tabId}'。");
             }
 
+            ct.ThrowIfCancellationRequested();
             var version = ++_selectionVersion;
-            var content = await EnsureLoadedAsync(slot, ct);
+            var content = await EnsureLoadedAsync(slot);
 
             // 父级已销毁：内容页已由所属树回收，调用方按取消处理。
             if (IsDisposed)
@@ -203,11 +204,10 @@ namespace Moirai.Atropos.UI.Widgets
             _byId.Clear();
         }
 
-        /// <summary>确保页签内容已加载；并发调用共享同一在途装载。</summary>
+        /// <summary>确保页签内容已加载；并发调用共享同一在途装载，装载只随容器寿命令牌取消。</summary>
         /// <param name="slot">页签槽位。</param>
-        /// <param name="ct">调用方取消令牌。</param>
         /// <returns>内容页。</returns>
-        private async UniTask<UIWidget> EnsureLoadedAsync(TabSlot slot, CancellationToken ct)
+        private async UniTask<UIWidget> EnsureLoadedAsync(TabSlot slot)
         {
             if (slot.Content != null)
             {
@@ -219,7 +219,8 @@ namespace Moirai.Atropos.UI.Widgets
             {
                 pending = new UniTaskCompletionSource<UIWidget>();
                 slot.Pending = pending;
-                LoadSlotAsync(slot, pending, ct).Forget();
+                // 装载只随容器寿命令牌取消：任一等待者取消不得中断其余等待者共享的装载。
+                LoadSlotAsync(slot, pending, Context?.LifetimeToken ?? default).Forget();
             }
 
             // 宿主同步完成时 slot.Pending 已被清空，必须先看结果再挂等待。
@@ -228,6 +229,7 @@ namespace Moirai.Atropos.UI.Widgets
                 return slot.Content;
             }
 
+            // 装载不绑定任一等待者的取消令牌，等待者共享同一完成源。
             return await pending.Task;
         }
 

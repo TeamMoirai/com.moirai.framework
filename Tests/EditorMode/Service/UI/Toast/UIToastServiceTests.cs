@@ -126,35 +126,38 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Toast
         });
 
         [UnityTest]
-        public IEnumerator Shutdown与主场景切换_清空全部未完成项() => UniTask.ToCoroutine(async () =>
+        public IEnumerator 主场景切换后_新Toast仍可展示_关停后拒绝() => UniTask.ToCoroutine(async () =>
         {
             _service.Toast.Show(new UIToastRequest("A", duration: 100f));
             _service.Tick(0f, 1f);
             _service.Toast.Show(new UIToastRequest("B", duration: 100f));
 
-            // 主场景切换：经 UISceneEventBridge 投影事件清空。
+            // 主场景切换：经 UISceneEventBridge 投影事件清空，但服务仍可用。
             SceneService.InvokeMainSceneChangedEvent("Main");
             Assert.AreEqual(0, _service.Toast.ActiveCount, "切场景必须清空 Toast。");
             Assert.IsNull(_presenter.FindText("A"));
             Assert.IsNull(_presenter.FindText("B"));
 
             _service.Toast.Show(new UIToastRequest("C", duration: 100f));
+            Assert.AreEqual(1, _service.Toast.ActiveCount, "切场景后必须仍能展示新 Toast。");
+            Assert.IsNotNull(_presenter.FindText("C"));
+
             _service.ShutdownForTests();
-            Assert.IsNull(_presenter.FindText("C"), "关停必须清空 Toast。");
+            Assert.IsNull(_presenter.FindText("C"), "关停必须清空在屏 Toast。");
+            _service.Toast.Show(new UIToastRequest("D", duration: 100f));
+            Assert.AreEqual(0, _service.Toast.ActiveCount, "关停后不得再展示新 Toast。");
         });
 
         [UnityTest]
         public IEnumerator 应用暂停_计时冻结不漂移() => UniTask.ToCoroutine(async () =>
         {
-            var pauseMethod = _service.GetType().GetMethod("OnApplicationPause",
-                System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-            pauseMethod.Invoke(_service, new object[] { true });
+            _service.OnApplicationPause(true);
 
             _service.Toast.Show(new UIToastRequest("A", duration: 2f));
             _service.Tick(0f, 10f);
             Assert.AreEqual(1, _service.Toast.ActiveCount, "暂停期间计时冻结。");
 
-            pauseMethod.Invoke(_service, new object[] { false });
+            _service.OnApplicationPause(false);
             _service.Tick(0f, 2f);
             Assert.AreEqual(0, _service.Toast.ActiveCount, "恢复后按剩余时长结算。");
         });

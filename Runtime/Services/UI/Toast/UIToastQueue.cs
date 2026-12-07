@@ -153,7 +153,7 @@ namespace Moirai.Atropos.UI.Toast
             _waiting.Clear();
         }
 
-        /// <summary>清空全部（关停/切场景）；清空后不再接受新展示。</summary>
+        /// <summary>清空当前全部在屏与等位 Toast；服务仍可接受新展示（主场景切换/低内存走此路径）。</summary>
         public void ClearAll()
         {
             for (var i = _active.Count - 1; i >= 0; i--)
@@ -163,6 +163,12 @@ namespace Moirai.Atropos.UI.Toast
 
             _active.Clear();
             _waiting.Clear();
+        }
+
+        /// <summary>关停：清空全部并永久拒绝新展示。</summary>
+        public void Shutdown()
+        {
+            ClearAll();
             _isCleared = true;
         }
 

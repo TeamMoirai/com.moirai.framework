@@ -51,10 +51,16 @@ namespace Moirai.Atropos.UI.Toast
             _queue.Tick(realElapseSeconds);
         }
 
-        /// <summary>清空全部（关停/主场景切换）；清空后不再接受新展示。</summary>
+        /// <summary>清空当前全部（主场景切换/低内存）；服务仍可接受新展示。</summary>
         internal void ClearAll()
         {
             _queue.ClearAll();
+        }
+
+        /// <summary>关停兜底：清空全部并永久拒绝新展示。</summary>
+        internal void Shutdown()
+        {
+            _queue.Shutdown();
         }
 
         /// <summary>空通知汇（未注入展示器）。</summary>

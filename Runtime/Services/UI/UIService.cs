@@ -504,9 +504,9 @@ namespace Moirai.Atropos.UI.Runtime
                 _debugWindowRegistered = false;
             }
 
-            // 对话框在途结果以 Shutdown 收尾；Toast 清空全部；Loading 收起视觉。
+            // 对话框在途结果以 Shutdown 收尾；Toast 永久拒绝新展示；Loading 收起视觉。
             _dialogs?.Shutdown();
-            _toast?.ClearAll();
+            _toast?.Shutdown();
             _loading?.Shutdown();
 
             // 平台钩子成对注销。

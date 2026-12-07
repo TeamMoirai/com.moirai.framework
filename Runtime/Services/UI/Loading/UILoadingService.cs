@@ -246,10 +246,15 @@ namespace Moirai.Atropos.UI.Loading
                 TimeoutRemaining = timeout;
             }
 
-            /// <summary>标记已释放（服务侧释放路径回写）。</summary>
+            /// <summary>标记已释放（服务侧释放路径回写）：释放取消注册，避免租约被令牌长期持有。</summary>
             public void MarkDisposed()
             {
-                _disposed = 1;
+                if (Interlocked.Exchange(ref _disposed, 1) != 0)
+                {
+                    return;
+                }
+
+                _cancelRegistration.Dispose();
             }
 
             /// <inheritdoc />

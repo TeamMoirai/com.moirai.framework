@@ -168,6 +168,7 @@ namespace Moirai.Atropos.UI.Dialogs
         /// <param name="pending">在途对话框。</param>
         private async UniTaskVoid DriveAsync(PendingDialog pending)
         {
+            pending.MarkPresentationStarted();
             UIDialogOutcome outcome;
             try
             {
@@ -176,15 +177,18 @@ namespace Moirai.Atropos.UI.Dialogs
             catch (OperationCanceledException)
             {
                 // 服务侧取消（Back/Replace/Shutdown）：结果已落，续体直接退出。
+                pending.OnPresentationExited();
                 return;
             }
             catch (Exception)
             {
                 Complete(pending, new UIDialogResult(EUIErrorCode.LoadFailed, null, null,
                     EUIDialogCancelSource.None));
+                pending.OnPresentationExited();
                 return;
             }
 
+            pending.OnPresentationExited();
             if (outcome.Source != EUIDialogCancelSource.None)
             {
                 Complete(pending, UIDialogResult.Cancelled(outcome.Source));
@@ -229,6 +233,9 @@ namespace Moirai.Atropos.UI.Dialogs
             private readonly CancellationTokenSource _linkedSource = new CancellationTokenSource();
             private CancellationTokenRegistration _callerRegistration;
             private int _completed;
+            private bool _presentationStarted;
+            private bool _presentationExited;
+            private bool _cancelIssued;
 
             /// <summary>
             /// 构造在途对话框。
@@ -265,10 +272,42 @@ namespace Moirai.Atropos.UI.Dialogs
                 return true;
             }
 
+            /// <summary>标记展示驱动已启动（DriveAsync 同步入口调用）。</summary>
+            public void MarkPresentationStarted()
+            {
+                _presentationStarted = true;
+            }
+
             /// <summary>触发服务侧取消令牌（Back/Replace/Shutdown 收起展示器）。</summary>
             public void CancelPresentation()
             {
                 _linkedSource.Cancel();
+                _cancelIssued = true;
+                // 排队中未启动展示的条目不会被续体标记退出，此处一并收口。
+                if (!_presentationStarted)
+                {
+                    _presentationExited = true;
+                }
+
+                TryDisposeSource();
+            }
+
+            /// <summary>展示器续体已退出（正常/取消/异常三路）：与服务侧取消共同决定释放时机。</summary>
+            public void OnPresentationExited()
+            {
+                _presentationExited = true;
+                TryDisposeSource();
+            }
+
+            /// <summary>取消已发出且续体已退出时释放取消源；主线程契约下无需互锁。</summary>
+            private void TryDisposeSource()
+            {
+                if (!_cancelIssued || !_presentationExited)
+                {
+                    return;
+                }
+
+                _linkedSource.Dispose();
             }
         }
     }
