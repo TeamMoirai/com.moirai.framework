@@ -6,6 +6,17 @@
 
 ## [Unreleased]
 
+### Added
+
+#### UI
+
+- Loading 服务 `IUILoadingService`（R4-MCR 卡3，MCR 完成）：`Acquire` 同步返回幂等 `IUILoadingLease`，引用计数归零且最短展示满足才收起视觉；超时自动释放、调用方取消、`ReleaseOwner` 页面级联与关停兜底四路收口；展示经 `IUILoadingPresenter` 能力缝。
+
+- Toast 服务 `IUIToastService`（R4-MCR 卡2）：同 Key 合并刷新、同屏上限、优先级挤占与排队；DismissAll 按作用域（Screen/Layer/Owner）；到期计时随 UI 服务 `Tick`（暂停冻结、假时间可注入），主场景切换/关停清空全部；展示经 `IUIToastPresenter` 能力缝。
+
+- 对话框服务 `IUIDialogService`（R4-MCR 首项）：Alert/Confirm/Prompt 经 `ShowAsync(UIDialogRequest)` 表达，Stack/Queue/Replace 三策略与系统返回消费（`AllowBackCancel`）；按钮/Back/Shutdown 三路结果恰好完成一次；展示经 `IUIDialogPresenter` 能力缝（Core 无视觉资源，视觉由应用/Samples 提供）；`EUIErrorCode` 追加 `Shutdown/Unsupported`。
+
+
 ### Changed
 
 #### UI

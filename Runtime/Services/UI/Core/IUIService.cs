@@ -82,5 +82,14 @@ namespace Moirai.Atropos.UI.Core
 
         /// <summary>获取 UI 诊断快照。</summary>
         UIDiagnostics Diagnostics { get; }
+
+        /// <summary>获取对话框服务（§6.2 槽位）；展示器未注入时 ShowAsync 返回 Unsupported。</summary>
+        IUIDialogService Dialogs { get; }
+
+        /// <summary>获取 Toast 服务（§6.2 槽位）；展示器未注入时为空操作。</summary>
+        IUIToastService Toast { get; }
+
+        /// <summary>获取 Loading 服务（§6.2 槽位）；展示器未注入时为空操作。</summary>
+        IUILoadingService Loading { get; }
     }
 }

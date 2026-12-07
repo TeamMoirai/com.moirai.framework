@@ -34,6 +34,12 @@ namespace Moirai.Atropos.UI.Contracts
         Cancelled = 8,
 
         /// <summary>动态绑定不可用。</summary>
-        DynamicBindingUnavailable = 9
+        DynamicBindingUnavailable = 9,
+
+        /// <summary>服务关停兜底：在途结果以此码收尾。</summary>
+        Shutdown = 10,
+
+        /// <summary>无展示能力：展示器未注入时返回。</summary>
+        Unsupported = 11
     }
 }

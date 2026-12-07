@@ -11,6 +11,9 @@ using Moirai.Atropos.Localization;
 using Moirai.Atropos.UI.Binding;
 using Moirai.Atropos.UI.Contracts;
 using Moirai.Atropos.UI.Core;
+using Moirai.Atropos.UI.Dialogs;
+using Moirai.Atropos.UI.Loading;
+using Moirai.Atropos.UI.Toast;
 using Moirai.Atropos.UI.UGUI;
 
 namespace Moirai.Atropos.UI.Runtime
@@ -72,6 +75,15 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>页面导航服务。</summary>
         private readonly UINavigationService _navigation;
 
+        /// <summary>对话框服务（R4 MCR；展示器经构建器注入）。</summary>
+        private readonly UIDialogService _dialogs;
+
+        /// <summary>Toast 服务（R4 MCR；展示器经构建器注入）。</summary>
+        private readonly UIToastService _toast;
+
+        /// <summary>Loading 服务（R4 MCR；展示器经构建器注入）。</summary>
+        private readonly UILoadingService _loading;
+
         /// <summary>绑定作用域工厂。</summary>
         private readonly Func<IBindingScope> _bindingScopeFactory;
 
@@ -124,7 +136,9 @@ namespace Moirai.Atropos.UI.Runtime
         public UIService(IEnumerable<IUIBackendFactory> backendFactories,
             Func<IBindingScope> bindingScopeFactory = null, string defaultBackendId = null,
             ICollectionBindDispatcher collectionDispatcher = null, int uiLayer = 5,
-            float transitionTimeoutSeconds = float.NaN)
+            float transitionTimeoutSeconds = float.NaN, IUIDialogPresenter dialogPresenter = null,
+            IUIToastPresenter toastPresenter = null, int toastMaxOnScreen = 4, float toastDefaultDuration = 3f,
+            IUILoadingPresenter loadingPresenter = null, float loadingMinDisplaySeconds = 0f)
         {
             _uiLayer = uiLayer < 0 ? 0 : uiLayer > 31 ? 31 : uiLayer;
             _transitionTimeoutSecondsOverride = transitionTimeoutSeconds;
@@ -148,6 +162,9 @@ namespace Moirai.Atropos.UI.Runtime
                 CollectionDispatcher = collectionDispatcher
             });
             _safeAreaController = new UISafeAreaController(_backends);
+            _dialogs = new UIDialogService(dialogPresenter);
+            _toast = new UIToastService(toastPresenter, toastMaxOnScreen, toastDefaultDuration);
+            _loading = new UILoadingService(loadingPresenter, loadingMinDisplaySeconds);
             _openCoordinator = new UIOpenCoordinator(_ledger, _diagnostics, ResolveBackend,
                 _bindingScopeFactory, ResolveAssetLocation, _transitionTimeout, this);
             _closeCoordinator = new UICloseCoordinator(_ledger, _diagnostics, ClearFocusFor,
@@ -169,6 +186,15 @@ namespace Moirai.Atropos.UI.Runtime
 
         /// <summary>获取页面导航服务。</summary>
         public UINavigationService Navigation => _navigation;
+
+        /// <inheritdoc />
+        public IUIDialogService Dialogs => _dialogs;
+
+        /// <inheritdoc />
+        public IUIToastService Toast => _toast;
+
+        /// <inheritdoc />
+        public IUILoadingService Loading => _loading;
 
         /// <summary>获取 UI 诊断快照（供调试窗口读取）。</summary>
         public UIDiagnostics Diagnostics => _diagnostics;
@@ -309,6 +335,11 @@ namespace Moirai.Atropos.UI.Runtime
         public bool HandleSystemBack()
         {
             UIOperationScheduler.AssertMainThread("UIService.HandleSystemBack");
+            if (_dialogs != null && _dialogs.ConsumeBack())
+            {
+                return true;
+            }
+
             var modal = _ledger.CurrentModal;
             if (modal != null && !_navigation.Contains(modal.Handle))
             {
@@ -427,6 +458,11 @@ namespace Moirai.Atropos.UI.Runtime
                 _debugWindowRegistered = false;
             }
 
+            // §7.5-4：对话框在途结果以 Shutdown 收尾；Toast 清空全部；Loading 收起视觉。
+            _dialogs?.Shutdown();
+            _toast?.ClearAll();
+            _loading?.Shutdown();
+
             // 平台钩子成对注销。
             Support.UISceneEventBridge.RemoveMainSceneChanged(OnMainSceneChanged);
             Application.lowMemory -= OnLowMemory;
@@ -468,8 +504,10 @@ namespace Moirai.Atropos.UI.Runtime
             GameProfiler.BeginSample("UI.Tick");
             try
             {
-                // 时间基准唯一取 realElapseSeconds（GameTime.unscaledTime 增量）：转场超时与停放 TTL。
+                // 时间基准唯一取 realElapseSeconds（GameTime.unscaledTime 增量）：转场超时、停放 TTL 与 Toast 时长。
                 _transitionTimeout.Tick(realElapseSeconds);
+                _toast?.Tick(_isApplicationPaused ? 0f : realElapseSeconds);
+                _loading?.Tick(_isApplicationPaused ? 0f : realElapseSeconds);
                 _safeAreaController.Tick();
                 _ledger.AccumulateParkedAges(realElapseSeconds, _expiredParkedBuffer);
                 for (var i = 0; i < _expiredParkedBuffer.Count; i++)
@@ -499,6 +537,7 @@ namespace Moirai.Atropos.UI.Runtime
         private void OnMainSceneChanged(string sceneName)
         {
             TrimCache();
+            _toast?.ClearAll();
         }
 
         /// <summary>低内存（与 AssetService 同构直连 Application.lowMemory）：清空停放缓存。</summary>

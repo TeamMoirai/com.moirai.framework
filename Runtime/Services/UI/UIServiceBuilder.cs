@@ -33,6 +33,24 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>转场超时秒数覆盖；NaN 表示读设置资产。</summary>
         private float _transitionTimeoutSeconds = float.NaN;
 
+        /// <summary>对话框展示器；空表示无视觉呈现能力。</summary>
+        private IUIDialogPresenter _dialogPresenter;
+
+        /// <summary>Toast 展示器；空表示无视觉呈现能力。</summary>
+        private IUIToastPresenter _toastPresenter;
+
+        /// <summary>Loading 展示器；空表示无视觉呈现能力。</summary>
+        private IUILoadingPresenter _loadingPresenter;
+
+        /// <summary>Loading 最短展示时长（unscaled 秒）。</summary>
+        private float _loadingMinDisplaySeconds;
+
+        /// <summary>Toast 同屏上限。</summary>
+        private int _toastMaxOnScreen = 4;
+
+        /// <summary>Toast 默认时长（unscaled 秒）。</summary>
+        private float _toastDefaultDuration = 3f;
+
         /// <summary>登记一个后端工厂。</summary>
         /// <param name="factory">后端工厂。</param>
         /// <returns>构建器本身。</returns>
@@ -74,6 +92,41 @@ namespace Moirai.Atropos.UI.Runtime
             var factory = new UIFakeBackendFactory(new UIFakeBackend(descriptor));
             RegisterCatalogOnce(descriptor.Id, descriptor, factory);
             return WithBackend(factory);
+        }
+
+        /// <summary>注入对话框展示器（应用/Samples 提供视觉呈现；Core 无视觉资源）。</summary>
+        /// <param name="presenter">对话框展示器。</param>
+        /// <returns>构建器本身。</returns>
+        public UIServiceBuilder WithDialogPresenter(IUIDialogPresenter presenter)
+        {
+            _dialogPresenter = presenter ?? throw new ArgumentNullException(nameof(presenter));
+            return this;
+        }
+
+        /// <summary>注入 Toast 展示器与同屏配置（应用/Samples 提供视觉呈现）。</summary>
+        /// <param name="presenter">Toast 展示器。</param>
+        /// <param name="maxOnScreen">同屏上限。</param>
+        /// <param name="defaultDuration">默认时长（unscaled 秒）。</param>
+        /// <returns>构建器本身。</returns>
+        public UIServiceBuilder WithToastPresenter(IUIToastPresenter presenter, int maxOnScreen = 4,
+            float defaultDuration = 3f)
+        {
+            _toastPresenter = presenter ?? throw new ArgumentNullException(nameof(presenter));
+            _toastMaxOnScreen = maxOnScreen < 1 ? 1 : maxOnScreen;
+            _toastDefaultDuration = defaultDuration;
+            return this;
+        }
+
+        /// <summary>注入 Loading 展示器与最短展示配置（应用/Samples 提供视觉呈现）。</summary>
+        /// <param name="presenter">Loading 展示器。</param>
+        /// <param name="minDisplaySeconds">最短展示时长（unscaled 秒）。</param>
+        /// <returns>构建器本身。</returns>
+        public UIServiceBuilder WithLoadingPresenter(IUILoadingPresenter presenter,
+            float minDisplaySeconds = 0f)
+        {
+            _loadingPresenter = presenter ?? throw new ArgumentNullException(nameof(presenter));
+            _loadingMinDisplaySeconds = minDisplaySeconds > 0f ? minDisplaySeconds : 0f;
+            return this;
         }
 
         /// <summary>
@@ -247,7 +300,9 @@ namespace Moirai.Atropos.UI.Runtime
         public UIService Build()
         {
             return new UIService(_factories, _bindingScopeFactory, _defaultBackendId, _collectionDispatcher,
-                _uiLayer, _transitionTimeoutSeconds);
+                _uiLayer, _transitionTimeoutSeconds, _dialogPresenter, _toastPresenter,
+                _toastMaxOnScreen, _toastDefaultDuration, _loadingPresenter,
+                _loadingMinDisplaySeconds);
         }
     }
 }
