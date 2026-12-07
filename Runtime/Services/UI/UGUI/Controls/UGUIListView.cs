@@ -12,7 +12,7 @@ using UnityEngine.UI;
 namespace Moirai.Atropos.UI.UGUI.Controls
 {
     /// <summary>
-    /// UGUI 列表控件：兼容旧“数量水位 + 占位项”语义，并提供多模板、网格、回收与虚拟化模式（§11.5 首版）。
+    /// UGUI 列表控件：兼容旧“数量水位 + 占位项”语义，并提供多模板、网格、回收与虚拟化模式。
     /// </summary>
     /// <remarks>
     /// <see cref="Virtualize"/> 为假时保持旧行为：按 <see cref="ItemFactory"/> 顺序补建并激活前 N 项。 <br />

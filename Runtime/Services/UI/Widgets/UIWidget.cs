@@ -8,7 +8,7 @@ namespace Moirai.Atropos.UI.Widgets
     /// </summary>
     /// <remarks>
     /// 生命周期：创建（<see cref="OnCreated"/>）→ 激活/停用（<see cref="OnActivated"/>/<see cref="OnDeactivated"/>）→ 销毁（<see cref="OnDisposed"/>）。 <br />
-    /// 不进窗口栈、不自持 Canvas、不参与深度合成与导航；父级销毁即级联取消并释放全部子 Widget（§11.4）。 <br />
+    /// 不进窗口栈、不自持 Canvas、不参与深度合成与导航；父级销毁即级联取消并释放全部子 Widget。 <br />
     /// 实例进池/复用属后续列表数据层范围，本层只保证销毁幂等与异步操作的寿命令牌。
     /// </remarks>
     public abstract class UIWidget : IDisposable

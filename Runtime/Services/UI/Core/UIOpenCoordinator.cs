@@ -12,7 +12,7 @@ namespace Moirai.Atropos.UI.Core
     /// <remarks>
     /// 后端装载失败以 <see cref="UIException"/> 或空视图表达，协调器统一映射为结构化错误码。<br />
     /// 类型化路径优先经 <see cref="UIWindowRegistry"/> 零反射工厂构造；未登记窗口回退泛型 <c>new TWindow()</c>（编译期构造，IL2CPP 同构）。<br />
-    /// 同 Key 并发：装载中的窗口不被当作已开启，后来者等待同一在途开窗并共享最终结果（§7.3）。
+    /// 同 Key 并发：装载中的窗口不被当作已开启，后来者等待同一在途开窗并共享最终结果。
     /// </remarks>
     public sealed class UIOpenCoordinator
     {
@@ -522,7 +522,7 @@ namespace Moirai.Atropos.UI.Core
                     window.Runtime.Interactable = false;
                     view.SetInteractable(false);
 
-                    // 开窗过渡：超时/异常退 Snap 终态，不让窗口卡在 Opening（§7.6）。
+                    // 开窗过渡：超时/异常退 Snap 终态，不让窗口卡在 Opening。
                     var snapRequired = false;
                     try
                     {

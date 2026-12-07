@@ -1,7 +1,7 @@
 namespace Moirai.Atropos.UI.Contracts
 {
     /// <summary>
-    /// 响应式绑定窗口契约：仅使用框架绑定的窗口实现（§6.3）。
+    /// 响应式绑定窗口契约：仅使用框架绑定的窗口实现。
     /// </summary>
     /// <remarks>
     /// 只有实现本契约的窗口才会创建 BindingContext 并收到 <see cref="BindView"/>； <br />

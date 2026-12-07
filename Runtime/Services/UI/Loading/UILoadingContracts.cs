@@ -50,7 +50,7 @@ namespace Moirai.Atropos.UI.Contracts
     }
 
     /// <summary>
-    /// Loading 服务契约：引用计数归零才收起视觉；ReleaseOwner 页面销毁级联（§11.3）。
+    /// Loading 服务契约：引用计数归零才收起视觉；ReleaseOwner 页面销毁级联。
     /// </summary>
     public interface IUILoadingService
     {

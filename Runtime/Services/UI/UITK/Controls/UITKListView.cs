@@ -9,7 +9,7 @@ using UnityEngine.UIElements;
 namespace Moirai.Atropos.UI.UITK.Controls
 {
     /// <summary>
-    /// UITK 列表控件：封装 <see cref="ListView"/> 的原生虚拟化，并提供多模板、网格行分组与状态视图（§11.5）。
+    /// UITK 列表控件：封装 <see cref="ListView"/> 的原生虚拟化，并提供多模板、网格行分组与状态视图。
     /// </summary>
     /// <remarks>
     /// <see cref="Virtualize"/> 为假时保持旧“数量水位”语义（由业务自持 itemsSource 与 makeItem）。 <br />

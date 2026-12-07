@@ -25,7 +25,7 @@ namespace Moirai.Atropos.UI.Core
     }
 
     /// <summary>
-    /// Loading 展示器能力缝：视觉呈现由应用/Samples 提供，Core 无视觉资源（§11.3）。
+    /// Loading 展示器能力缝：视觉呈现由应用/Samples 提供，Core 无视觉资源。
     /// </summary>
     /// <remarks>
     /// 计数归零（或满足最短展示后）才 <see cref="HideLoading"/>；ShowLoading 可重复收到（计数回升）。

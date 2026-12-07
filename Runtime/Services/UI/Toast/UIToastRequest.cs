@@ -2,7 +2,7 @@ using System;
 
 namespace Moirai.Atropos.UI.Contracts
 {
-    /// <summary>DismissAll 作用域（§11.2）。</summary>
+    /// <summary>DismissAll 作用域。</summary>
     public enum EUIToastDismissScope : byte
     {
         /// <summary>清空全部在屏与排队 Toast。</summary>

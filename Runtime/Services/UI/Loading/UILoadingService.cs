@@ -7,10 +7,10 @@ using Moirai.Atropos.UI.Core;
 namespace Moirai.Atropos.UI.Loading
 {
     /// <summary>
-    /// Loading 服务：引用计数、最短展示、超时与页面级联（§11.3）。
+    /// Loading 服务：引用计数、最短展示、超时与页面级联。
     /// </summary>
     /// <remarks>
-    /// 时间基准唯一取 UI 服务 <c>Tick</c> 注入的 realElapseSeconds（§8.3，暂停冻结由调用方传 0）； <br />
+    /// 时间基准唯一取 UI 服务 <c>Tick</c> 注入的 realElapseSeconds（暂停冻结由调用方传 0）； <br />
     /// 收起门：计数归零 <b>且</b> 展示时长满足最短展示（先到者等后者）。 <br />
     /// 展示器未注入时全部为空操作。
     /// </remarks>
@@ -140,7 +140,7 @@ namespace Moirai.Atropos.UI.Loading
             TryCollapse();
         }
 
-        /// <summary>关停兜底：全部租约作废并立即收起视觉（§7.5-4）。</summary>
+        /// <summary>关停兜底：全部租约作废并立即收起视觉。</summary>
         internal void Shutdown()
         {
             if (_isShutdown)

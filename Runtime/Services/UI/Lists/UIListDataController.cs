@@ -9,7 +9,7 @@ using Moirai.Atropos.UI.Core;
 namespace Moirai.Atropos.UI.Lists
 {
     /// <summary>
-    /// 列表数据控制器：分页装载、刷新、版本化、稳定键去重与条目令牌（§11.5 首版）。
+    /// 列表数据控制器：分页装载、刷新、版本化、稳定键去重与条目令牌。
     /// </summary>
     /// <typeparam name="TItem">条目类型。</typeparam>
     /// <remarks>

@@ -17,7 +17,7 @@ using UnityEngine.UI;
 namespace Moirai.Atropos.UI.Tests.PlayMode.UGUI
 {
     /// <summary>
-    /// UGUI 列表运行期行为：万条快速滚动的实例有界性，以及与分页控制器/集合落地器的联动（§11.5 验收）。
+    /// UGUI 列表运行期行为：万条快速滚动的实例有界性，以及与分页控制器/集合落地器的联动。
     /// </summary>
     /// <remarks>含 await 的用例统一经 <see cref="UniTask.ToCoroutine"/> 包装（迭代器内禁止 await）。</remarks>
     public sealed class UGUIListViewRuntimeTests

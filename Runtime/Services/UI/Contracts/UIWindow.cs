@@ -9,7 +9,7 @@ namespace Moirai.Atropos.UI.Contracts
     /// </summary>
     /// <remarks>
     /// Core 仍只经 <see cref="IUIWindowLifecycle"/>/<c>IUIWindowActivation</c> 接口派发， <br />
-    /// 本类显式实现并转到 <c>protected virtual</c> 空钩子（§6.3 定版）：业务窗口只覆写需要的钩子， <br />
+    /// 本类显式实现并转到 <c>protected virtual</c> 空钩子：业务窗口只覆写需要的钩子， <br />
     /// 每窗 3–5 个空方法消失；调用顺序唯一，不存在接口/虚方法两套。
     /// </remarks>
     public abstract class UIWindow : IUIWindowLifecycle, IUIWindowActivation
@@ -148,7 +148,7 @@ namespace Moirai.Atropos.UI.Contracts
             Context = context ?? throw new ArgumentNullException(nameof(context));
         }
 
-        // ── IUIWindowLifecycle 显式实现 → protected virtual（§6.3，Core 经接口派发，顺序唯一） ──
+        // ── IUIWindowLifecycle 显式实现 → protected virtual（Core 经接口派发，顺序唯一） ──
 
         /// <inheritdoc />
         void IUIWindowLifecycle.OnViewReady(IUIView view) => OnViewReady(view);

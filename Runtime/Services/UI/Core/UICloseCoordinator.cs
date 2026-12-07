@@ -10,8 +10,8 @@ namespace Moirai.Atropos.UI.Core
     /// </summary>
     /// <remarks>
     /// 窗口覆写 <see cref="UIWindow.Transition"/> 时走关窗过渡：过渡期间锁交互，播完再停放/销毁； <br />
-    /// 关窗任务共享同一条目完成源：重复关闭/等待关闭都拿到同一终止时点，生命周期钩子不重入（§7.4）； <br />
-    /// 装载中关窗只登记请求，由开窗续体在装载安全点回滚并完成本任务（§7.2）。
+    /// 关窗任务共享同一条目完成源：重复关闭/等待关闭都拿到同一终止时点，生命周期钩子不重入； <br />
+    /// 装载中关窗只登记请求，由开窗续体在装载安全点回滚并完成本任务。
     /// </remarks>
     public sealed class UICloseCoordinator
     {
@@ -48,7 +48,7 @@ namespace Moirai.Atropos.UI.Core
         /// </summary>
         /// <param name="handle">窗口句柄。</param>
         /// <param name="options">关窗选项。</param>
-        /// <param name="ct">取消令牌：仅取消提交前的等待；关闭提交后外部取消不撤销清理（§7.4）。</param>
+        /// <param name="ct">取消令牌：仅取消提交前的等待；关闭提交后外部取消不撤销清理。</param>
         public UniTask CloseAsync(UIWindowHandle handle, UICloseOptions options, CancellationToken ct)
         {
             if (!_ledger.TryGetEntryByHandle(handle, out var entry))
@@ -58,13 +58,13 @@ namespace Moirai.Atropos.UI.Core
 
             var window = entry.Window;
 
-            // 装载中：不非法跳 Closing，只登记关闭请求；开窗续体在装载安全点回滚并完成本任务（§7.2）。
+            // 装载中：不非法跳 Closing，只登记关闭请求；开窗续体在装载安全点回滚并完成本任务。
             if (window.Runtime.State == EUIWindowState.Loading)
             {
                 return entry.RequestClose().Task;
             }
 
-            // 已提交关闭：重复关闭共享同一完成任务，生命周期钩子不重入（§7.4）。
+            // 已提交关闭：重复关闭共享同一完成任务，生命周期钩子不重入。
             if (entry.IsClosing)
             {
                 return entry.CloseCompletion.Task;
@@ -90,7 +90,7 @@ namespace Moirai.Atropos.UI.Core
             var transition = (window as IUITransitionProvider)?.Transition;
             if (transition != null)
             {
-                // 过渡档：锁交互后由续体播完再终止；主任务随条目完成源结算（§7.4）。
+                // 过渡档：锁交互后由续体播完再终止；主任务随条目完成源结算。
                 LockInteraction(window);
                 var epoch = window.EpochGuard.BeginTransition();
                 CloseWithTransitionAsync(window, transition, epoch, entry).Forget();
@@ -109,7 +109,7 @@ namespace Moirai.Atropos.UI.Core
         private async UniTaskVoid CloseWithTransitionAsync(UIWindow window, IUITransition transition,
             UITransitionEpoch epoch, UIWindowEntry entry)
         {
-            // 关窗过渡：超时/异常退 Snap 终态，不悬挂等待者（§7.6）。
+            // 关窗过渡：超时/异常退 Snap 终态，不悬挂等待者。
             var snapRequired = false;
             try
             {
@@ -161,7 +161,7 @@ namespace Moirai.Atropos.UI.Core
         }
 
         /// <summary>
-        /// 关停路径：对账本中全部 Record（含停放）强制终止——跳过关窗过渡，不等待异步续体（§7.5）。
+        /// 关停路径：对账本中全部 Record（含停放）强制终止——跳过关窗过渡，不等待异步续体。
         /// </summary>
         public void ShutdownAll()
         {
@@ -323,7 +323,7 @@ namespace Moirai.Atropos.UI.Core
                 _diagnostics.OnWindowHookFailed(window.WindowId);
             }
 
-            // §8.4：Destroy 先 Deactivate（若仍激活）再 Dispose，均由窗口转发 VM。
+            // Destroy 先 Deactivate（若仍激活）再 Dispose，均由窗口转发 VM。
             (window as IUIWindowActivation)?.OnDeactivated();
             (window as IUIWindowActivation)?.OnWindowDisposed();
             _onFinalized?.Invoke(window.Handle);

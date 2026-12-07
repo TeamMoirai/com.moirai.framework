@@ -40,7 +40,7 @@ namespace Moirai.Atropos.UI.Core
     }
 
     /// <summary>
-    /// Toast 展示器能力缝：视觉呈现由应用/Samples 提供，Core 无视觉资源（§11.2）。
+    /// Toast 展示器能力缝：视觉呈现由应用/Samples 提供，Core 无视觉资源。
     /// </summary>
     /// <remarks>
     /// 同 Id 二次 <see cref="ShowToast"/> 为刷新（合并/文本更新）；未注入时服务为空操作。

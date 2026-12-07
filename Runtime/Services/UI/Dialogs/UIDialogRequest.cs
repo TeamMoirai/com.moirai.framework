@@ -3,7 +3,7 @@ using System.Collections.Generic;
 
 namespace Moirai.Atropos.UI.Contracts
 {
-    /// <summary>对话框展示策略（§11.1）。</summary>
+    /// <summary>对话框展示策略。</summary>
     public enum EUIDialogPolicy : byte
     {
         /// <summary>栈式：后到者在顶，Back 只关栈顶，其余保持排队。</summary>

@@ -9,7 +9,7 @@ namespace Moirai.Atropos.UI.Core
     /// </summary>
     /// <remarks>
     /// 由后端实现（UGUI 为 <c>UGUIHost</c>）；Core 只经本契约建视图，不引用任何后端类型。 <br />
-    /// 实现须在主线程执行，并在 <paramref name="ct"/> 取消后放弃创建或立即销毁已建实例（§11.4）。
+    /// 实现须在主线程执行，并在 <paramref name="ct"/> 取消后放弃创建或立即销毁已建实例。
     /// </remarks>
     public interface IUIWidgetHost
     {

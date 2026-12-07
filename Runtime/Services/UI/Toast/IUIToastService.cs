@@ -1,7 +1,7 @@
 namespace Moirai.Atropos.UI.Contracts
 {
     /// <summary>
-    /// Toast 服务契约：不抢焦点、不进页面历史、计时随 UI 服务 Tick（§11.2）。
+    /// Toast 服务契约：不抢焦点、不进页面历史、计时随 UI 服务 Tick。
     /// </summary>
     /// <remarks>
     /// 展示器未注入时 <see cref="Show"/> 为空操作；DismissAll 按作用域清理。

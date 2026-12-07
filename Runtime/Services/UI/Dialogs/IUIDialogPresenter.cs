@@ -49,7 +49,7 @@ namespace Moirai.Atropos.UI.Core
     }
 
     /// <summary>
-    /// 对话框展示器能力缝：视觉呈现由应用/Samples 提供，Core 无视觉资源（§11.1）。
+    /// 对话框展示器能力缝：视觉呈现由应用/Samples 提供，Core 无视觉资源。
     /// </summary>
     /// <remarks>
     /// 实现须在 <paramref name="ct"/> 取消时收起视觉并以取消产物收尾；展示顺序与排队由对话框服务裁决。

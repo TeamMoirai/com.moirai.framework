@@ -78,7 +78,7 @@ namespace Service.Serialization
         }
 
         /// <summary>
-        /// 发布出口的 manifest 兼容检查随 L1 执行（方案 §8.2 第 6 项补守卫）：入库基线 × 当前工程全量对账，判据同玩家构建预处理器（Audit），不必出包。
+        /// 发布出口的 manifest 兼容检查随 L1 执行：入库基线 × 当前工程全量对账，判据同玩家构建预处理器（Audit），不必出包。
         /// </summary>
         [Test]
         public void Audit_CommittedBaseline_MatchesCurrentDeclaration()

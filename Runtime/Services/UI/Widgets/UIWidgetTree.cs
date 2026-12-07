@@ -12,7 +12,7 @@ namespace Moirai.Atropos.UI.Widgets
     /// </summary>
     /// <remarks>
     /// 窗口经 <see cref="UIWidgetContext.LifetimeToken"/> 建立根树，Widget 经 <see cref="UIWidget.Children"/> 建立子树，形成一棵随父销毁的树。 <br />
-    /// 创建中的异步续体在树销毁后一律丢弃已得视图并销毁，不得回填已销毁的视图树（§11.4）。 <br />
+    /// 创建中的异步续体在树销毁后一律丢弃已得视图并销毁，不得回填已销毁的视图树。 <br />
     /// 本类主线程契约；销毁幂等；令牌取消后不重复销毁。
     /// </remarks>
     public sealed class UIWidgetTree : IDisposable
@@ -134,7 +134,7 @@ namespace Moirai.Atropos.UI.Widgets
                     $"UIWIDGET: 模板装载返回空视图 '{request.AssetLocation}'。");
             }
 
-            // 树已销毁（父窗口关闭/父 Widget 释放）：丢弃迟到视图，不回填列表（§11.4）。
+            // 树已销毁（父窗口关闭/父 Widget 释放）：丢弃迟到视图，不回填列表。
             if (_isDisposed)
             {
                 _host.DestroyWidget(view);

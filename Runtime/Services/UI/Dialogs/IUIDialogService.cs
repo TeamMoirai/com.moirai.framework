@@ -5,7 +5,7 @@ using Moirai.Atropos.UI.Contracts;
 namespace Moirai.Atropos.UI.Core
 {
     /// <summary>
-    /// 对话框服务契约：Alert/Confirm/Prompt 经统一 ShowAsync 表达，结果恰好完成一次（§11.1）。
+    /// 对话框服务契约：Alert/Confirm/Prompt 经统一 ShowAsync 表达，结果恰好完成一次。
     /// </summary>
     /// <remarks>
     /// Dialog 不进页面历史；展示策略 Stack/Queue/Replace 由请求携带。 <br />

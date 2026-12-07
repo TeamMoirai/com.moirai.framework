@@ -4,7 +4,7 @@ using Moirai.Atropos.UI.Core;
 namespace Moirai.Atropos.UI.Toast
 {
     /// <summary>
-    /// Toast 服务：合并、同屏上限、优先级挤占与 Tick 时基到期（§11.2）。
+    /// Toast 服务：合并、同屏上限、优先级挤占与 Tick 时基到期。
     /// </summary>
     /// <remarks>
     /// 不抢焦点、不进页面历史；暂停冻结由 UI 服务传入 0 增量实现；展示器未注入时全部为空操作。

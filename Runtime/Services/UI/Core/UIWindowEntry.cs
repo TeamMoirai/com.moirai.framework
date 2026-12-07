@@ -11,7 +11,7 @@ namespace Moirai.Atropos.UI.Core
     /// </summary>
     /// <remarks>
     /// 在途开窗：每个请求（含首个）都是独立等待者，各自持有完成源；最后一个等待者离开时取消共享装载令牌， <br />
-    /// 单个等待者取消只放弃自己的等待并返回 Cancelled，不影响其他等待者（§7.3）。 <br />
+    /// 单个等待者取消只放弃自己的等待并返回 Cancelled，不影响其他等待者。 <br />
     /// 装载中被请求关闭只登记 <see cref="CloseRequested"/>，由装载驱动在安全点清理后完成 <see cref="CloseCompletion"/>。
     /// </remarks>
     public sealed class UIWindowEntry

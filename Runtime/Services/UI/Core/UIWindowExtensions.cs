@@ -6,7 +6,7 @@ using Moirai.Atropos.UI.Contracts;
 namespace Moirai.Atropos.UI.Core
 {
     /// <summary>
-    /// 窗口自助操作扩展：UniTask 签名住 Core（Contracts 不依赖 UniTask，§6.2 一行式 API）。
+    /// 窗口自助操作扩展：UniTask 签名住 Core（Contracts 不依赖 UniTask）。
     /// </summary>
     public static class UIWindowExtensions
     {

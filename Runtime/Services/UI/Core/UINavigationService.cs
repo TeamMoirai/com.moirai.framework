@@ -195,7 +195,7 @@ namespace Moirai.Atropos.UI.Core
             var version = Begin();
             var windowId = typeof(TWindow).Name;
 
-            // 目标页成功并提交后再关旧页（§8.2）：目标失败保留原页与历史。
+            // 目标页成功并提交后再关旧页：目标失败保留原页与历史。
             UIOpenResult openResult;
             try
             {
@@ -276,7 +276,7 @@ namespace Moirai.Atropos.UI.Core
             _history.RemoveAt(_history.Count - 1);
             var previous = _history.Count > 0 ? _history[_history.Count - 1] : null;
 
-            // Back 先确定目标再恢复/重建（§8.2）：目标停放/销毁时按历史参数重开。
+            // Back 先确定目标再恢复/重建：目标停放/销毁时按历史参数重开。
             if (previous != null && previous.NeedsReopen)
             {
                 UIOpenResult reopened;
@@ -435,7 +435,7 @@ namespace Moirai.Atropos.UI.Core
         }
 
         /// <summary>
-        /// 页面历史项：窗口实例与重开回调；目标停放/销毁后按回调恢复重建（§8.2）。
+        /// 页面历史项：窗口实例与重开回调；目标停放/销毁后按回调恢复重建。
         /// </summary>
         private sealed class UIPageHistoryItem
         {

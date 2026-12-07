@@ -90,13 +90,13 @@ namespace Moirai.Atropos.UI.Core
         /// <summary>清空停放缓存（常驻窗口豁免；与低内存/主场景切换同一路径）。</summary>
         void TrimCache();
 
-        /// <summary>获取对话框服务（§6.2 槽位）；展示器未注入时 ShowAsync 返回 Unsupported。</summary>
+        /// <summary>获取对话框服务；展示器未注入时 ShowAsync 返回 Unsupported。</summary>
         IUIDialogService Dialogs { get; }
 
-        /// <summary>获取 Toast 服务（§6.2 槽位）；展示器未注入时为空操作。</summary>
+        /// <summary>获取 Toast 服务；展示器未注入时为空操作。</summary>
         IUIToastService Toast { get; }
 
-        /// <summary>获取 Loading 服务（§6.2 槽位）；展示器未注入时为空操作。</summary>
+        /// <summary>获取 Loading 服务；展示器未注入时为空操作。</summary>
         IUILoadingService Loading { get; }
     }
 }

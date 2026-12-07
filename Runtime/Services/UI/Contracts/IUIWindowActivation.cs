@@ -1,7 +1,7 @@
 namespace Moirai.Atropos.UI.Contracts
 {
     /// <summary>
-    /// 窗口激活钩子：由 Core 在开启、停放、销毁时调用；窗口转发给自身 ViewModel（§8.4 链路）。
+    /// 窗口激活钩子：由 Core 在开启、停放、销毁时调用；窗口转发给自身 ViewModel。
     /// </summary>
     /// <remarks>
     /// Core 只认本接口，不持有任何 ViewModel；窗口以覆写转发，激活幂等由 ViewModel 自身保证。 <br />

@@ -3,7 +3,7 @@ using Moirai.Atropos.Debugger;
 namespace Moirai.Atropos.UI.Runtime
 {
     /// <summary>
-    /// UI 服务调试窗口：只读展示窗口/导航/Loading/Toast 快照与最近事件，操作走正式 API（§12.3）。
+    /// UI 服务调试窗口：只读展示窗口/导航/Loading/Toast 快照与最近事件，操作走正式 API。
     /// </summary>
     public sealed class UIDebuggerWindow : ServiceDebugView
     {

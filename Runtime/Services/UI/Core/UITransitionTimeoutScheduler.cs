@@ -4,7 +4,7 @@ using Cysharp.Threading.Tasks;
 namespace Moirai.Atropos.UI.Core
 {
     /// <summary>
-    /// 转场超时调度（内部）：以服务 <c>Tick</c> 注入的 realElapseSeconds 为唯一时间基准（§8.3，不新增 IUIClock）。
+    /// 转场超时调度（内部）：以服务 <c>Tick</c> 注入的 realElapseSeconds 为唯一时间基准（不新增 IUIClock）。
     /// </summary>
     /// <remarks>
     /// 协调器在播开/关转场时 <see cref="Begin"/> 一轮；Tick 线性扫描活跃轮并结算到期完成源， <br />

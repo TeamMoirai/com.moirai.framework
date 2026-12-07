@@ -442,7 +442,7 @@ dispatcher.Reset(list, controller.Items);
 - 迟到结果：条目令牌 = 代次 + 索引 + 稳定键；任何集合变更或刷新推进代次，`IsTokenCurrent` 随之为假，回收槽位不会被旧图片/旧请求覆盖。
 - 销毁：`Dispose()` 取消刷新与全部在途分页并清空集合；旧页回包按版本丢弃。
 
-**三后端能力矩阵（§11.5 首版）**
+**三后端能力矩阵**
 
 | 能力 | UGUI `UGUIListView` | UITK `UITKListView` | FairyGUI `FairyGUIListView` |
 |---|---|---|---|
@@ -450,7 +450,7 @@ dispatcher.Reset(list, controller.Items);
 | 网格 | `Columns` 任意列 | `Columns` 按行分组（一个 ListView 项 = 一行） | `Columns` 映射 `FlowHorizontal + columnCount` |
 | 可变行高 | 支持（单列 `ItemHeightProvider`） | 不支持（固定 `ItemHeight`） | 不提供框架行高提供器（条目尺寸取模板资源） |
 | 分页/加载更多/状态视图 | 完整（含底部预取） | 支持按钮刷新与状态视图；加载更多由业务在滚动回调/命令中调用 | 同左 |
-| 拖拽排序/下拉刷新 | R4.1 | 无（R4.1 按能力声明） | 无（R4.1 按能力声明） |
+| 拖拽排序/下拉刷新 | 暂未提供 | 暂未提供 | 暂未提供 |
 
 - **UITK**：`new UITKListView(listView) { Virtualize = true, ItemHeight = 40f, Columns = 1 }`，配 `RegisterTemplate(id, factoryOrUxml)`、`TemplateSelector`、`ItemBinder(index, cell)` 与 `SetStateView(state, element)`；`Virtualize = false` 保持旧水位语义（不接管 `makeItem`）。
 - **FairyGUI**：`new FairyGUIListView(gList)`（默认虚拟列表），配 `RegisterTemplate(id, "ui://Package/Component")`、`TemplateSelector`、`ItemBinder(index, gObject)` 与 `SetStateView(state, gObject)`；未注册模板时回退 `GList.defaultItem`，两者皆空抛 `InvalidRequest`。列表必须可滚动（GList 虚拟列表的前置条件）。

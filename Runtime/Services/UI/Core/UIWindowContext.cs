@@ -5,7 +5,7 @@ using Moirai.Atropos.UI.Contracts;
 namespace Moirai.Atropos.UI.Core
 {
     /// <summary>
-    /// 窗口上下文：Core 在开窗时注入，窗口经其触达 UI 服务、自身句柄、子视图宿主与寿命令牌（§6.3）。
+    /// 窗口上下文：Core 在开窗时注入，窗口经其触达 UI 服务、自身句柄、子视图宿主与寿命令牌。
     /// </summary>
     /// <remarks>
     /// 只读不可变。<see cref="LifetimeToken"/> 只在最终销毁时取消，停放与重开不取消； <br />

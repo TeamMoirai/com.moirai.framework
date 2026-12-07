@@ -48,7 +48,7 @@ namespace Service.Save
             _handler.StorageBackend = _backend;
             // 合并窗不能用 0：登记先于镜像落盘（意图先于数据），0 窗口会让泵在线程池上抢在
             // Mirror.WriteAtomic 之前回放 → FileNotFound 丢弃意图（生产 1s 窗口下镜像必然已写完，语义见
-            // 设计稿 §7 风险表）。测试取 50ms 真实窗口：重放前镜像必然已提交，又不拖慢用例。
+            // 风险表）。测试取 50ms 真实窗口：重放前镜像必然已提交，又不拖慢用例。
             _handler.CloudSyncMergeWindow = TimeSpan.FromMilliseconds(50);
             _handler.CloudSyncRetryBackoffInitial = TimeSpan.FromMilliseconds(20);
 

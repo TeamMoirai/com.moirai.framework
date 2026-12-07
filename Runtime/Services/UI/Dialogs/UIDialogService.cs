@@ -8,7 +8,7 @@ using Moirai.Atropos.UI.Core;
 namespace Moirai.Atropos.UI.Dialogs
 {
     /// <summary>
-    /// 对话框服务：策略排队（Stack/Queue/Replace）、展示驱动与结果恰好一次（§11.1）。
+    /// 对话框服务：策略排队（Stack/Queue/Replace）、展示驱动与结果恰好一次。
     /// </summary>
     /// <remarks>
     /// Stack：全部立即上屏（展示器自行分层），Back 后进先出只关栈顶；Queue：串行展示，前一个完成后下一个才上屏； <br />
@@ -116,7 +116,7 @@ namespace Moirai.Atropos.UI.Dialogs
             return false;
         }
 
-        /// <summary>关停兜底：全部在途结果以 Shutdown 收尾并清空排队（§7.5-4）。</summary>
+        /// <summary>关停兜底：全部在途结果以 Shutdown 收尾并清空排队。</summary>
         internal void Shutdown()
         {
             if (_isShutdown)

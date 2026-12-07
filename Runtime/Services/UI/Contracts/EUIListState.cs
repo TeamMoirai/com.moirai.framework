@@ -1,7 +1,7 @@
 namespace Moirai.Atropos.UI.Contracts
 {
     /// <summary>
-    /// 列表数据状态：驱动空态、首载、加载更多与错误视图（§11.5）。
+    /// 列表数据状态：驱动空态、首载、加载更多与错误视图。
     /// </summary>
     public enum EUIListState
     {

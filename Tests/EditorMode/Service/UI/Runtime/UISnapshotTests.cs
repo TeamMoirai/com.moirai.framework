@@ -10,7 +10,7 @@ using UnityEngine.TestTools;
 namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
 {
     /// <summary>
-    /// 诊断快照契约：窗口/停放/导航/Loading 字段、最近错误、有界事件环与清缓存操作（§12.3）。
+    /// 诊断快照契约：窗口/停放/导航/Loading 字段、最近错误、有界事件环与清缓存操作。
     /// </summary>
     public sealed class UISnapshotTests
     {

@@ -10,19 +10,19 @@
 
 #### UI
 
-- 诊断快照与调试面板（R4 卡7）：`IUIService.CaptureSnapshot()` 返回只读 `UISnapshot`（窗口身份/状态/层级/深度/停放剩余/导航归属/绑定、导航当前页、模态/栈顶/焦点、Loading/Toast、累计计数与最近开窗失败）；`UIDiagnostics` 增有界事件环（32 条，编辑器/开发构建）与最近错误；游戏内调试器与菜单 `Moirai/UI/UI 诊断` 共用只读渲染，Close/Close All/Trim Cache/System Back 走正式 API（`TrimCache` 提为公开操作）。
+- 诊断快照与调试面板：`IUIService.CaptureSnapshot()` 返回只读 `UISnapshot`（窗口身份/状态/层级/深度/停放剩余/导航归属/绑定、导航当前页、模态/栈顶/焦点、Loading/Toast、累计计数与最近开窗失败）；`UIDiagnostics` 增有界事件环（32 条，编辑器/开发构建）与最近错误；游戏内调试器与菜单 `Moirai/UI/UI 诊断` 共用只读渲染，Close/Close All/Trim Cache/System Back 走正式 API（`TrimCache` 提为公开操作）。
 
-- 列表三后端（R4 卡6）：`UITKListView` 接原生 `ListView` 虚拟化（多模板、`Columns` 网格行分组、状态视图、增量落地，固定行高），FairyGUI `FairyGUIListView` 接 `GList` 虚拟列表（模板标识→资源 URL、`Columns` 网格、状态视图、增量落地，条目尺寸取模板资源）；集合落地器下沉为后端无关的 `UIListViewBindDispatcher`（`UGUICollectionBindDispatcher` 继承保留），UITK/FairyGUI 后端配置项按它下发结构化增量。
+- 列表三后端：`UITKListView` 接原生 `ListView` 虚拟化（多模板、`Columns` 网格行分组、状态视图、增量落地，固定行高），FairyGUI `FairyGUIListView` 接 `GList` 虚拟列表（模板标识→资源 URL、`Columns` 网格、状态视图、增量落地，条目尺寸取模板资源）；集合落地器下沉为后端无关的 `UIListViewBindDispatcher`（`UGUICollectionBindDispatcher` 继承保留），UITK/FairyGUI 后端配置项按它下发结构化增量。
 
-- 业务列表（R4 卡5）：`UIListDataController<TItem>` + `IUIPageSource<TItem>` 承担分页时序（首屏/游标、并发去重、跨页稳定键去重、刷新推进版本并丢弃旧页、`Dispose` 取消全部在途请求）；`IUIListItem`/`UIListItemToken`/`UIPageResult<TItem>`/`EUIListState` 提供稳定键、迟到结果校验与状态视图；UGUI `UGUIListView` 新增虚拟化模式（多模板、网格列数、可变行高、可见区间回收、模板分桶回收与 `IObjectPoolService` 优先、状态视图、`onLoadMoreRequested` 底部预取）与 `IUIListViewVirtualization` 能力契约，缺省仍为旧水位语义。
+- 业务列表：`UIListDataController<TItem>` + `IUIPageSource<TItem>` 承担分页时序（首屏/游标、并发去重、跨页稳定键去重、刷新推进版本并丢弃旧页、`Dispose` 取消全部在途请求）；`IUIListItem`/`UIListItemToken`/`UIPageResult<TItem>`/`EUIListState` 提供稳定键、迟到结果校验与状态视图；UGUI `UGUIListView` 新增虚拟化模式（多模板、网格列数、可变行高、可见区间回收、模板分桶回收与 `IObjectPoolService` 优先、状态视图、`onLoadMoreRequested` 底部预取）与 `IUIListViewVirtualization` 能力契约，缺省仍为旧水位语义。
 
-- Loading 服务 `IUILoadingService`（R4-MCR 卡3，MCR 完成）：`Acquire` 同步返回幂等 `IUILoadingLease`，引用计数归零且最短展示满足才收起视觉；超时自动释放、调用方取消、`ReleaseOwner` 页面级联与关停兜底四路收口；展示经 `IUILoadingPresenter` 能力缝。
+- Loading 服务 `IUILoadingService`：`Acquire` 同步返回幂等 `IUILoadingLease`，引用计数归零且最短展示满足才收起视觉；超时自动释放、调用方取消、`ReleaseOwner` 页面级联与关停兜底四路收口；展示经 `IUILoadingPresenter` 能力缝。
 
-- 子视图/页签内核（R4 卡4）：`UIWidget`、`UIWidgetTree`、`UITabWidget` 统一窗口内子视图的创建、激活/停用与级联销毁；`IUIWidgetHost` 由后端实现（UGUI `UGUIHost.CreateWidgetAsync`），模板与挂载槽位经 `UIWidgetLoadRequest` 表达；Tab 支持懒加载、KeepAlive 与 `MaxCachedTabs` 最久未用淘汰，装载中父销毁的迟到视图一律丢弃；`UIWindowContext` 追加 `WidgetHost` 与 `LifetimeToken`（仅最终销毁取消，停放不取消），`EUIBackendCapability` 追加 `Widget`。
+- 子视图/页签内核：`UIWidget`、`UIWidgetTree`、`UITabWidget` 统一窗口内子视图的创建、激活/停用与级联销毁；`IUIWidgetHost` 由后端实现（UGUI `UGUIHost.CreateWidgetAsync`），模板与挂载槽位经 `UIWidgetLoadRequest` 表达；Tab 支持懒加载、KeepAlive 与 `MaxCachedTabs` 最久未用淘汰，装载中父销毁的迟到视图一律丢弃；`UIWindowContext` 追加 `WidgetHost` 与 `LifetimeToken`（仅最终销毁取消，停放不取消），`EUIBackendCapability` 追加 `Widget`。
 
-- Toast 服务 `IUIToastService`（R4-MCR 卡2）：同 Key 合并刷新、同屏上限、优先级挤占与排队；DismissAll 按作用域（Screen/Layer/Owner）；到期计时随 UI 服务 `Tick`（暂停冻结、假时间可注入），主场景切换/关停清空全部；展示经 `IUIToastPresenter` 能力缝。
+- Toast 服务 `IUIToastService`：同 Key 合并刷新、同屏上限、优先级挤占与排队；DismissAll 按作用域（Screen/Layer/Owner）；到期计时随 UI 服务 `Tick`（暂停冻结、假时间可注入），主场景切换/关停清空全部；展示经 `IUIToastPresenter` 能力缝。
 
-- 对话框服务 `IUIDialogService`（R4-MCR 首项）：Alert/Confirm/Prompt 经 `ShowAsync(UIDialogRequest)` 表达，Stack/Queue/Replace 三策略与系统返回消费（`AllowBackCancel`）；按钮/Back/Shutdown 三路结果恰好完成一次；展示经 `IUIDialogPresenter` 能力缝（Core 无视觉资源，视觉由应用/Samples 提供）；`EUIErrorCode` 追加 `Shutdown/Unsupported`。
+- 对话框服务 `IUIDialogService`：Alert/Confirm/Prompt 经 `ShowAsync(UIDialogRequest)` 表达，Stack/Queue/Replace 三策略与系统返回消费（`AllowBackCancel`）；按钮/Back/Shutdown 三路结果恰好完成一次；展示经 `IUIDialogPresenter` 能力缝（Core 无视觉资源，视觉由应用/Samples 提供）；`EUIErrorCode` 追加 `Shutdown/Unsupported`。
 
 
 ### Changed
@@ -32,7 +32,7 @@
 - ⚠ 生命周期钩子改为 `UIWindow` 基类 `protected virtual` 空实现（Core 仍经 `IUIWindowLifecycle`/`IUIWindowActivation` 接口派发，顺序唯一）；`BindView` 迁入新契约 `IUIWindowBinding`，仅绑定窗口创建 BindingContext，轻量中介/MVP/MVC 开窗零绑定分配；`UIWindow` 公开面收敛（`Initialize/SetView/SetBindingScope/SetModal/ReleaseBindingScope` 转 internal）。
 - ⚠ 删除 `UIAccess` 与 `ShowUISync/CloseUISync`：对象交互查询并入 `IUIService` 实例（`IsUIObjectInteractable/IsBlockedByModal/IsInteractionBlockedByModal/Close(windowId)/CloseAll`），服务入口统一 `UIServiceHost.Service`，窗口自助关窗 `this.CloseSelfAsync()`；`UIOpenResult.Window` 转 internal，外部用 `TryGetWindow<TWindow>`；新增 `UIWindowContext`（Core 开窗注入 `Context.UI/Handle`）。
 
-架构评审落地：发布保障与故障可观测性一批；服务层重构 M1：异步关闭带预算、存档兼容门与迁移稳定 ID；M2：静态门面收口与依赖反转；M3：契约测试、遥测与韧性口径。
+架构评审落地：发布保障与故障可观测性一批；服务层重构：异步关闭带预算、存档兼容门与迁移稳定 ID；静态门面收口与依赖反转；契约测试、遥测与韧性口径。
 
 ### Changed
 

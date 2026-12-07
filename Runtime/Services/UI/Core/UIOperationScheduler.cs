@@ -4,7 +4,7 @@ using Moirai.Atropos;
 namespace Moirai.Atropos.UI.Core
 {
     /// <summary>
-    /// UI 操作调度约束（内部）：主线程亲和断言；转场超时调度随 R2 缓存/计时接入。
+    /// UI 操作调度约束（内部）：主线程亲和断言。
     /// </summary>
     /// <remarks>
     /// 开发期直接断言，发布版整体裁剪；跨线程兜底由调用处显式判断 <see cref="MainThreadDispatcher.IsMainThread"/> 后派发或丢弃。

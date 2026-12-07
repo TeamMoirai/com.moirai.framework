@@ -63,7 +63,7 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>停放到期窗口缓冲（跨帧复用，稳态零分配）。</summary>
         private readonly List<UIWindow> _expiredParkedBuffer = new List<UIWindow>(8);
 
-        /// <summary>应用暂停位（运行期由 GameApp 派发；R4 Toast/Loading 计时冻结消费）。</summary>
+        /// <summary>应用暂停位（运行期由 GameApp 派发；Toast/Loading 计时冻结消费）。</summary>
         private bool _isApplicationPaused;
 
         /// <summary>应用暂停订阅（成对注销）。</summary>
@@ -75,13 +75,13 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>页面导航服务。</summary>
         private readonly UINavigationService _navigation;
 
-        /// <summary>对话框服务（R4 MCR；展示器经构建器注入）。</summary>
+        /// <summary>对话框服务（展示器经构建器注入）。</summary>
         private readonly UIDialogService _dialogs;
 
-        /// <summary>Toast 服务（R4 MCR；展示器经构建器注入）。</summary>
+        /// <summary>Toast 服务（展示器经构建器注入）。</summary>
         private readonly UIToastService _toast;
 
-        /// <summary>Loading 服务（R4 MCR；展示器经构建器注入）。</summary>
+        /// <summary>Loading 服务（展示器经构建器注入）。</summary>
         private readonly UILoadingService _loading;
 
         /// <summary>绑定作用域工厂。</summary>
@@ -238,7 +238,7 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>获取当前最上层模态窗口；无模态为 <c>null</c>。</summary>
         public UIWindow CurrentModal => _ledger.CurrentModal;
 
-        /// <summary>获取当前是否处于应用暂停（内部诊断与 R4 计时冻结消费）。</summary>
+        /// <summary>获取当前是否处于应用暂停（内部诊断与计时冻结消费）。</summary>
         internal bool IsApplicationPaused => _isApplicationPaused;
 
         /// <summary>获取安全区适配器（测试注入假屏幕快照）。</summary>
@@ -425,7 +425,7 @@ namespace Moirai.Atropos.UI.Runtime
                 ? UIServiceSettings.Instance.TransitionTimeoutSeconds
                 : _transitionTimeoutSecondsOverride;
 
-            // 平台钩子（§9.5）：运行期订阅应用暂停（MonoBehaviour 派发，EditMode 不可用），场景切换与低内存直连事件；
+            // 平台钩子：运行期订阅应用暂停（MonoBehaviour 派发，EditMode 不可用），场景切换与低内存直连事件；
             // 先退订再订阅保证复活路径不重复挂接。
             if (Application.isPlaying)
             {
@@ -474,7 +474,7 @@ namespace Moirai.Atropos.UI.Runtime
             }
 
             _isShutdown = true;
-            // §7.5：先取消在途开窗/等待——等待者离开即取消共享装载并在同步续体里回滚。
+            // 先取消在途开窗/等待——等待者离开即取消共享装载并在同步续体里回滚。
             _shutdownCancellation.Cancel();
             // 对全部 Record（Loading/Ready/Opening/Opened/Closing/Parked）跳过过渡强制终止。
             _closeCoordinator.ShutdownAll();
@@ -491,7 +491,7 @@ namespace Moirai.Atropos.UI.Runtime
                 _debugWindowRegistered = false;
             }
 
-            // §7.5-4：对话框在途结果以 Shutdown 收尾；Toast 清空全部；Loading 收起视觉。
+            // 对话框在途结果以 Shutdown 收尾；Toast 清空全部；Loading 收起视觉。
             _dialogs?.Shutdown();
             _toast?.ClearAll();
             _loading?.Shutdown();
@@ -557,7 +557,7 @@ namespace Moirai.Atropos.UI.Runtime
         }
 
         /// <summary>
-        /// 应用暂停/恢复（GameApp 派发，运行期成对注销）：记录暂停位，供 R4 Toast/Loading 计时冻结消费。
+        /// 应用暂停/恢复（GameApp 派发，运行期成对注销）：记录暂停位，供 Toast/Loading 计时冻结消费。
         /// </summary>
         /// <param name="isPaused">是否暂停。</param>
         internal void OnApplicationPause(bool isPaused)
@@ -727,7 +727,7 @@ namespace Moirai.Atropos.UI.Runtime
             OnShutdown();
         }
 
-        /// <summary>创建链接取消源；调用方令牌不可取消时返回关停源本身（稳态零分配，R3 收口）。</summary>
+        /// <summary>创建链接取消源；调用方令牌不可取消时返回关停源本身（稳态零分配）。</summary>
         /// <remarks>调用方须以 <c>linked == null</c> 区分是否 Dispose。</remarks>
         private CancellationTokenSource CreateLinkedCancellation(CancellationToken ct)
         {

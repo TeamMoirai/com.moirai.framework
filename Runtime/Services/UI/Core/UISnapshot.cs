@@ -149,7 +149,7 @@ namespace Moirai.Atropos.UI.Core
     }
 
     /// <summary>
-    /// UI 服务诊断快照：窗口（栈序 + 停放）、导航、模态/栈顶/焦点、Loading、Toast、计数与最近事件（§12.3）。
+    /// UI 服务诊断快照：窗口（栈序 + 停放）、导航、模态/栈顶/焦点、Loading、Toast、计数与最近事件。
     /// </summary>
     public sealed class UISnapshot
     {

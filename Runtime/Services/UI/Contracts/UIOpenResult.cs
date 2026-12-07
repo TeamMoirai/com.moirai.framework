@@ -5,7 +5,7 @@ namespace Moirai.Atropos.UI.Contracts
     /// </summary>
     /// <remarks>
     /// 失败结果的 <c>Window</c> 恒为 <c>null</c>，预期失败不通过异常表达。 <br />
-    /// R3 收口：窗口引用不再向外公开（业务长期持有窗口引用易绕过 Core 生命周期）， <br />
+    /// 窗口引用不再向外公开（业务长期持有窗口引用易绕过 Core 生命周期）， <br />
     /// 外部经 <see cref="TryGetWindow{TWindow}"/> 强类型读取或持 <see cref="WindowHandle"/>。
     /// </remarks>
     public readonly struct UIOpenResult

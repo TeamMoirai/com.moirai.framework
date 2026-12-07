@@ -13,7 +13,7 @@ using UObject = UnityEngine.Object;
 namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
 {
     /// <summary>
-    /// UITK 列表桥：原生 ListView 虚拟化、多模板、网格行分组、状态视图与增量落地（§11.5 矩阵）。
+    /// UITK 列表桥：原生 ListView 虚拟化、多模板、网格行分组、状态视图与增量落地。
     /// </summary>
     /// <remarks>ListView 的物化依赖面板布局，用例统一住 PlayMode；断言紧跟一次布局帧。</remarks>
     public sealed class UITKListViewTests

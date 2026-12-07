@@ -9,7 +9,7 @@ namespace Moirai.Atropos.UI.Toast
     /// Toast 调度核心（内部纯逻辑）：合并、同屏上限、优先级挤占、到期结算与 DismissAll。
     /// </summary>
     /// <remarks>
-    /// 时间基准为调用方注入的 realElapseSeconds 增量（§8.3，暂停冻结 = 传入 0）； <br />
+    /// 时间基准为调用方注入的 realElapseSeconds 增量（暂停冻结 = 传入 0）； <br />
     /// 结构变化经 <see cref="IUIToastSink"/> 通知（上屏/收起/刷新），不依赖真实时钟与展示器实现。
     /// </remarks>
     internal sealed class UIToastQueue

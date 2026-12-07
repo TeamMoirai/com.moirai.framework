@@ -8,7 +8,7 @@ using UnityEngine;
 namespace Moirai.Atropos.UI.Core
 {
     /// <summary>
-    /// 后端/视图能力查询契约（可选 SPI）：Core 与 UIAccess 经能力接口触达，不引用具体后端类型（§5.1）。
+    /// 后端/视图能力查询契约（可选 SPI）：Core 与 UIAccess 经能力接口触达，不引用具体后端类型。
     /// </summary>
     /// <remarks>
     /// 每个接口至少有一个真实后端与一个测试假后端消费；无对应能力的实现不挂接口，调用方按 null/缺失降级。
