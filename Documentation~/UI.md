@@ -450,7 +450,10 @@ dispatcher.Reset(list, controller.Items);
 | 网格 | `Columns` 任意列 | `Columns` 按行分组（一个 ListView 项 = 一行） | `Columns` 映射 `FlowHorizontal + columnCount` |
 | 可变行高 | 支持（单列 `ItemHeightProvider`） | 不支持（固定 `ItemHeight`） | 不提供框架行高提供器（条目尺寸取模板资源） |
 | 分页/加载更多/状态视图 | 完整（含底部预取） | 支持按钮刷新与状态视图；加载更多由业务在滚动回调/命令中调用 | 同左 |
-| 拖拽排序/下拉刷新 | 暂未提供 | 暂未提供 | 暂未提供 |
+| 拖拽排序/下拉刷新 | 支持（拖拽组件 + 下拉组件） | 暂未提供 | 暂未提供 |
+
+- **UGUI 拖拽排序**：`UGUIListDragReorder` 挂在 `ScrollRect` 节点（与 ScrollRect 并列，普通滚动仍归 ScrollRect）。长按 `LongPressSeconds` 进入拖拽：被拖条目随指针、`DropIndicator` 标出插入行、靠近视口上下边 `AutoScrollEdge` 时按 `AutoScrollSpeed` 自动滚动；松手经 `IUIListReorderHandler.CanReorder` 裁决，允许才发 `onReorderCommitted`（业务在该回调里 `ObservableList.Move`，只产生一次数据变更），拒绝/异常/取消/组件停用/窗口失活均回滚并清理。
+- **UGUI 下拉刷新**：`UGUIListPullRefresh` 挂在同一节点。仅当列表在顶部且首次拖动向下时接管：按 `Resistance` 阻尼下拉、距离经 `onPullChanged` 交业务做视觉，松手超过 `PullThreshold` 发 `onRefreshRequested` 并归位；向其他方向拖动、停用与销毁均归位并交还滚动。
 
 - **UITK**：`new UITKListView(listView) { Virtualize = true, ItemHeight = 40f, Columns = 1 }`，配 `RegisterTemplate(id, factoryOrUxml)`、`TemplateSelector`、`ItemBinder(index, cell)` 与 `SetStateView(state, element)`；`Virtualize = false` 保持旧水位语义（不接管 `makeItem`）。
 - **FairyGUI**：`new FairyGUIListView(gList)`（默认虚拟列表），配 `RegisterTemplate(id, "ui://Package/Component")`、`TemplateSelector`、`ItemBinder(index, gObject)` 与 `SetStateView(state, gObject)`；未注册模板时回退 `GList.defaultItem`，两者皆空抛 `InvalidRequest`。列表必须可滚动（GList 虚拟列表的前置条件）。
@@ -499,7 +502,7 @@ dispatcher.Reset(list, controller.Items);
 
 #### 诊断快照与调试面板
 
-`IUIService.CaptureSnapshot()` 返回只读 `UISnapshot`（§12.3）：
+`IUIService.CaptureSnapshot()` 返回只读 `UISnapshot`：
 
 | 分组 | 字段 |
 |---|---|

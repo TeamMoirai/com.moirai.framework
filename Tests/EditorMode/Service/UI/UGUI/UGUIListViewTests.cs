@@ -237,6 +237,56 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
             Assert.AreEqual(0, farFires, "阈值 5 行时顶部不得触发。");
         }
 
+        [Test]
+        public void 几何_按内容坐标取条目索引_网格与越界()
+        {
+            var list = CreateList(viewportHeight: 200f);
+            list.Columns = 2;
+            list.ItemSize = new Vector2(100f, 50f);
+            list.Spacing = Vector2.zero;
+            list.RegisterTemplate(UIListDefaults.DEFAULT_TEMPLATE_ID, Factory("Cell"));
+            list.SetItemCount(10);
+
+            Assert.AreEqual(0, list.IndexAtContentPoint(new Vector2(10f, -10f)));
+            Assert.AreEqual(1, list.IndexAtContentPoint(new Vector2(110f, -10f)));
+            Assert.AreEqual(2, list.IndexAtContentPoint(new Vector2(10f, -60f)));
+            Assert.AreEqual(5, list.IndexAtContentPoint(new Vector2(110f, -110f)));
+            Assert.AreEqual(7, list.IndexAtContentPoint(new Vector2(110f, -160f)));
+            Assert.AreEqual(-1, list.IndexAtContentPoint(new Vector2(10f, 10f)), "内容上方不算条目。");
+            Assert.AreEqual(-1, list.IndexAtContentPoint(new Vector2(10f, -9999f)), "内容下方不算条目。");
+
+            list.SetItemCount(0);
+            Assert.AreEqual(-1, list.IndexAtContentPoint(new Vector2(10f, -10f)));
+        }
+
+        [Test]
+        public void 拖拽_条目偏移与插入指示器()
+        {
+            var list = CreateList(viewportHeight: 200f);
+            list.RegisterTemplate(UIListDefaults.DEFAULT_TEMPLATE_ID, Factory("Item"));
+            var indicator = new GameObject("DropIndicator", typeof(RectTransform));
+            var indicatorRect = (RectTransform)indicator.transform;
+            indicatorRect.SetParent(list.transform, false);
+            list.DropIndicator = indicatorRect;
+            list.SetItemCount(10);
+
+            list.SetItemDragOffset(1, new Vector2(0f, -25f));
+            Assert.AreEqual(-75f, ((RectTransform)list.GetItemRoot(1)).anchoredPosition.y, 0.01f,
+                "拖拽条目必须叠加偏移。");
+
+            list.ClearItemDragOffset();
+            Assert.AreEqual(-50f, ((RectTransform)list.GetItemRoot(1)).anchoredPosition.y, 0.01f,
+                "清除后回布局位置。");
+
+            list.ShowDropIndicator(3);
+            Assert.IsTrue(indicator.activeSelf);
+            Assert.AreEqual(-150f, indicatorRect.anchoredPosition.y, 0.01f);
+
+            list.HideDropIndicator();
+            Assert.IsFalse(indicator.activeSelf);
+            UnityEngine.Object.DestroyImmediate(indicator);
+        }
+
         /// <summary>创建带 RectTransform 的列表节点。</summary>
         /// <param name="viewportHeight">可见高度覆盖。</param>
         /// <returns>列表组件。</returns>

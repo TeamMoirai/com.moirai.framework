@@ -10,6 +10,8 @@
 
 #### UI
 
+- 列表拖拽排序与下拉刷新：`UGUIListDragReorder`（长按进入、插入指示、边缘自动滚动、`IUIListReorderHandler` 裁决与提交/回滚）与 `UGUIListPullRefresh`（顶部下拉阈值触发、阻尼距离回调）两个可挂载组件；`UGUIListView` 增补 `IndexAtContentPoint`/`GetRowTop`/拖拽偏移与插入指示定位。
+
 - 诊断快照与调试面板：`IUIService.CaptureSnapshot()` 返回只读 `UISnapshot`（窗口身份/状态/层级/深度/停放剩余/导航归属/绑定、导航当前页、模态/栈顶/焦点、Loading/Toast、累计计数与最近开窗失败）；`UIDiagnostics` 增有界事件环（32 条，编辑器/开发构建）与最近错误；游戏内调试器与菜单 `Moirai/UI/UI 诊断` 共用只读渲染，Close/Close All/Trim Cache/System Back 走正式 API（`TrimCache` 提为公开操作）。
 
 - 列表三后端：`UITKListView` 接原生 `ListView` 虚拟化（多模板、`Columns` 网格行分组、状态视图、增量落地，固定行高），FairyGUI `FairyGUIListView` 接 `GList` 虚拟列表（模板标识→资源 URL、`Columns` 网格、状态视图、增量落地，条目尺寸取模板资源）；集合落地器下沉为后端无关的 `UIListViewBindDispatcher`（`UGUICollectionBindDispatcher` 继承保留），UITK/FairyGUI 后端配置项按它下发结构化增量。

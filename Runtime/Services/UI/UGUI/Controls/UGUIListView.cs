@@ -80,6 +80,12 @@ namespace Moirai.Atropos.UI.UGUI.Controls
         /// <summary>是否已就“接近末尾”触发过加载更多（数据追加后重新武装）。</summary>
         private bool _loadMoreNotified;
 
+        /// <summary>拖拽中的条目索引；-1 表示无。</summary>
+        private int _dragIndex = -1;
+
+        /// <summary>拖拽条目相对布局位置的偏移。</summary>
+        private Vector2 _dragOffset;
+
         /// <summary>缓存的自持 RectTransform。</summary>
         private RectTransform _rect;
 
@@ -117,6 +123,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
 
         /// <summary>获取或设置条目绑定回调：索引与实例（已激活、已定位、已选模板）。</summary>
         public Action<int, RectTransform> ItemBinder { get; set; }
+
+        /// <summary>获取或设置拖拽插入指示器（可选；由业务提供，列表只负责定位与显隐）。</summary>
+        public RectTransform DropIndicator { get; set; }
 
         /// <summary>
         /// 获取或设置底部预取行数阈值：可见末行进入末尾该行数范围内时触发一次 <see cref="onLoadMoreRequested"/>。
@@ -600,7 +609,113 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             item.anchorMax = new Vector2(0f, 1f);
             item.pivot = new Vector2(0f, 1f);
             item.sizeDelta = new Vector2(ItemSize.x, rowHeight);
-            item.anchoredPosition = new Vector2(column * (ItemSize.x + Spacing.x), -rowTop);
+            var offset = index == _dragIndex ? _dragOffset : Vector2.zero;
+            item.anchoredPosition = new Vector2(column * (ItemSize.x + Spacing.x), -rowTop) + offset;
+        }
+
+        /// <summary>
+        /// 按内容本地坐标取条目索引（拖拽命中）：越界、空白区或未启用虚拟化时为 -1。
+        /// </summary>
+        /// <param name="localPoint">相对内容节点（左上锚点）的本地坐标。</param>
+        /// <returns>条目索引。</returns>
+        public int IndexAtContentPoint(Vector2 localPoint)
+        {
+            if (!Virtualize || _count == 0)
+            {
+                return -1;
+            }
+
+            EnsureLayout();
+            var columns = Columns < 1 ? 1 : Columns;
+            var fromTop = -localPoint.y;
+            if (fromTop < 0f || _rowOffsets.Length < 2)
+            {
+                return -1;
+            }
+
+            var total = _rowOffsets[_rowOffsets.Length - 1];
+            if (fromTop > total)
+            {
+                return -1;
+            }
+
+            var row = FindRowAtOrBefore(fromTop);
+            var column = 0;
+            if (columns > 1)
+            {
+                var stride = ItemSize.x + Spacing.x;
+                column = stride > 0f ? Mathf.FloorToInt(Mathf.Max(0f, localPoint.x) / stride) : 0;
+                column = Mathf.Clamp(column, 0, columns - 1);
+            }
+
+            var index = row * columns + column;
+            return index >= 0 && index < _count ? index : -1;
+        }
+
+        /// <summary>取条目所在行的顶部偏移（内容本地，向下为正）。</summary>
+        /// <param name="index">条目索引。</param>
+        /// <returns>行顶偏移；越界为 0。</returns>
+        public float GetRowTop(int index)
+        {
+            if (!Virtualize || index < 0)
+            {
+                return 0f;
+            }
+
+            EnsureLayout();
+            var columns = Columns < 1 ? 1 : Columns;
+            var row = index / columns;
+            return row >= 0 && row < _rowOffsets.Length - 1 ? _rowOffsets[row] : 0f;
+        }
+
+        /// <summary>设置拖拽条目偏移：该索引的实例随指针移动，其余条目保持布局位置。</summary>
+        /// <param name="index">条目索引。</param>
+        /// <param name="offset">相对布局位置的偏移。</param>
+        public void SetItemDragOffset(int index, Vector2 offset)
+        {
+            _dragIndex = index;
+            _dragOffset = offset;
+            if (_active.TryGetValue(index, out var item))
+            {
+                Position(index, item);
+            }
+        }
+
+        /// <summary>清除拖拽偏移并把被拖条目放回布局位置。</summary>
+        public void ClearItemDragOffset()
+        {
+            var index = _dragIndex;
+            _dragIndex = -1;
+            _dragOffset = Vector2.zero;
+            if (index >= 0 && _active.TryGetValue(index, out var item))
+            {
+                Position(index, item);
+            }
+        }
+
+        /// <summary>显示插入指示器到指定条目所在行顶。</summary>
+        /// <param name="index">目标条目索引。</param>
+        public void ShowDropIndicator(int index)
+        {
+            if (DropIndicator == null)
+            {
+                return;
+            }
+
+            DropIndicator.anchoredPosition = new Vector2(0f, -GetRowTop(index));
+            if (!DropIndicator.gameObject.activeSelf)
+            {
+                DropIndicator.gameObject.SetActive(true);
+            }
+        }
+
+        /// <summary>隐藏插入指示器。</summary>
+        public void HideDropIndicator()
+        {
+            if (DropIndicator != null && DropIndicator.gameObject.activeSelf)
+            {
+                DropIndicator.gameObject.SetActive(false);
+            }
         }
 
         /// <summary>更新内容高度（虚拟化模式）。</summary>
