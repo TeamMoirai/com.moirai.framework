@@ -1,4 +1,5 @@
 using System;
+using Moirai.Atropos.UI.Binding;
 using Moirai.Atropos.UI.Contracts;
 using Moirai.Atropos.UI.Core;
 using Moirai.Atropos.UI.Runtime;
@@ -26,5 +27,9 @@ namespace Moirai.Atropos.UI.UITK
         /// <inheritdoc />
         public override IUIBackendFactory CreateFactory() =>
             new UITKBackendFactory(null, m_PanelSettings);
+
+        /// <inheritdoc />
+        public override ICollectionBindDispatcher CreateCollectionDispatcher()
+            => new UIListViewBindDispatcher();
     }
 }

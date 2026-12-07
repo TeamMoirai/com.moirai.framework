@@ -14,8 +14,9 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 | `Moirai.Atropos.UI.UGUI` | 内置 UGUI Host（自建 Canvas/Camera/Raycaster）、视图状态落地、控件适配与一键生成 |
 | `Moirai.Atropos.UI.UITK` | 内置 UIToolkit 后端：独立 Host、视图状态落地、控件桥与 UXML 收集 |
 | `Moirai.Atropos.UI.Binding` | MVVM 绑定：ViewModel、可观察属性/集合、命令、`BindingContext` |
-| `Moirai.Atropos.UI.Controls` | 控件契约接口（`ITextView`/`IImageView`/`IButtonView`/`IInputView`/`IListView`） |
-| `Moirai.Atropos.UI` | 跨模块便利查询 `UIAccess` 与 `UIRootBinding` |
+| `Moirai.Atropos.UI.Controls` | 控件契约接口（`ITextView`/`IImageView`/`IButtonView`/`IInputView`/`IListView`）与列表虚拟化能力 `IUIListViewVirtualization` |
+| `Moirai.Atropos.UI.Lists` | 业务列表数据层：分页、稳定键去重、数据版本与条目令牌（`UIListDataController<TItem>`） |
+| `Moirai.Atropos.UI` | 跨模块便利查询 `UIRootBinding` |
 
 ## 核心特性
 
@@ -42,6 +43,7 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 | `UIOpenOptions` / `UICloseOptions` | 开/关窗选项；`UIOpenOptions` 可携带显式 `BackendId` |
 | `EUIErrorCode` | 结构化错误码：`None`/`InvalidRequest`/`BackendUnavailable`/`BackendCapabilityMissing`/`ViewAssetMissing`/`WindowNotFound`/`LoadFailed`/`Timeout`/`Cancelled`/`DynamicBindingUnavailable` |
 | `EUIWindowState` / `UIWindowRuntimeState` | 窗口状态机枚举与引用类型运行态（经 `UIWindow.Runtime` 原位迁移） |
+| `IUIListItem` / `UIPageResult<TItem>` / `UIListItemToken` / `EUIListState` | 列表条目契约（稳定键与模板）、分页返回、条目令牌（代次 + 索引 + 稳定键）与列表状态（空/首载/加载更多/错误/无更多） |
 | `EUILayer` / `EUIModal` | 窗口层级（`Bottom`/`UI`/`Popup`/`Tips`/`System`）与模态三态（`Inherit`/`Modal`/`NonModal`） |
 | `WindowAttribute` | 窗口特性（窗口类必标）：层级、取法档、全屏、模态、停放档与隐转关延迟；不声明面板地址 |
 | `RouteAttribute` | 路由特性：`[Route(routeId, windowType, viewModelType, argsType)]`；ViewModel 类型可暂缺 |
@@ -65,6 +67,7 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 | `UIInteractionLease` | 模态压制租约 |
 | `UIOpenCoordinator` / `UICloseCoordinator` | 开/关窗主干：能力校验前置、失败回滚、诊断计数、停放复用 |
 | `UINavigationService` | 页面导航（Push/Replace/Back/Reset + 代次取消）；`Depth`/`Contains(handle)` 查询 |
+| `IUIPageSource<TItem>` | 分页数据源契约：`LoadPageAsync(cursor, pageSize, ct)` 返回 `UIPageResult<TItem>`；首屏游标为 `null`，`HasMore` 为假后不再请求 |
 | `UIBackendCatalog` / `UIBackendResolver` | 公开后端目录（自注册）与能力解析器 |
 | `UIFocusCoordinator` / `UIInputCoordinator` | 焦点协调：焦点目标必须声明所属窗口，输入只投递给顶层可交互窗口的焦点 |
 | `UIDiagnostics` | 诊断快照：开窗/关窗/失败/钩子失败计数与活跃窗口数（发布构建保留计数） |
@@ -81,6 +84,13 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 | `UIServiceSettings` | 框架配置资产（`FrameworkSettings<UIServiceSettings>`，统一由 `Assets/Settings/Framework/Resources/UIServiceSettings.asset` 加载）：启用清单、内置资源窗父目录、统一 UI 层（`UILayer`，默认 UI(5)）；不另设默认后端字段 |
 | `UIFakeBackend` / `UIFakeBackendFactory` / `UIFakeView` | 假后端测试替身：可注入能力矩阵与装载失败 |
 
+#### 列表（`Moirai.Atropos.UI.Lists`）
+
+| 类型 | 说明 |
+|---------|------|
+| `UIListDataController<TItem>` | 列表数据控制器：`RefreshAsync` 推进数据版本并取消旧请求，`LoadMoreAsync` 按游标串行并跨页去重（稳定键），`RetryAsync` 按当前状态重试；状态经 `onStateChanged` 发布，`Dispose` 取消全部分页请求 |
+| `UIListDefaults` | 列表共享缺省值（`DEFAULT_TEMPLATE_ID`），数据层与各后端视图同源 |
+
 ### UGUI（`Moirai.Atropos.UI.UGUI`）
 
 | 类型 | 说明 |
@@ -90,7 +100,7 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 | `UGUIView` | 视图状态落地：可见性 → 根节点 + Canvas 启用态，深度 → `sortingOrder`，可交互 → Raycaster + CanvasGroup |
 | `UIBindComponent` | 绑定组件基座：生成 Binder 派生它；Widget 根节点以此识别 |
 | `UGUIControlAdapterFactory` | 控件适配器工厂：`TryCreate(component, out adapter)` 把 `Text/Image/Button/InputField/UGUIListView` 适配为控件契约 |
-| `UGUIListView` | 列表控件：数量水位 + 项容器占位（虚拟化与数据由 DataDisplay 承担） |
+| `UGUIListView` | 列表控件：缺省保持数量水位 + 项容器占位语义；`Virtualize = true` 时提供多模板、网格列数、可变行高、可见区间回收、状态视图与底部预取加载（`onLoadMoreRequested`） |
 | `UGUICollectionBindDispatcher` | 集合绑定增量落地器 |
 | `UIRootBinding` | UI 根绑定（`Moirai.Atropos.UI`）：挂上即声明「后端往这里编组」，胜出者跨场景存活；`TryResolve` 只查不建、`ResolveOrCreate` 带兜底新建、`FindInRoot<T>` 取根下画布/EventSystem |
 
@@ -101,7 +111,8 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 | `UITKBackend` / `UITKBackendDescriptor` / `UITKBackendFactory` / `UITKBackendHandler` | 内置 UIToolkit 后端（标识 `uitk`；窗口/文本/图片/按钮/输入/列表/安全区）；共享 `PanelSettings` 由 handler 配置，层由服务级 `UILayer` 统一下发 |
 | `UITKHost` | 独立宿主：自建 `UIDocument` + `PanelSettings`；UXML 经 `Resources` 或 `AssetService` 装载 |
 | `UITKView` | 视图状态落地：显隐、深度（`sortingOrder`）、交互拾取、停放与销毁 |
-| `UITKTextView` / `UITKImageView` / `UITKButtonView` / `UITKInputView` / `UITKListView` | UITK 元素到控件契约的桥接 |
+| `UITKTextView` / `UITKImageView` / `UITKButtonView` / `UITKInputView` | UITK 元素到控件契约的桥接 |
+| `UITKListView` | 列表桥：封装原生 `ListView` 虚拟化，支持多模板、网格行分组（`Columns`）、状态视图与增量落地；`Virtualize = false` 保持旧水位语义 |
 | `UXMLCollector`（`Moirai.Atropos.UI.UITK.Editor`） | 按元素名与类型收集可绑定元素，与 UGUI 生成工作流共用 `UIBindData` 形状 |
 
 ### Binding（`Moirai.Atropos.UI.Binding`）
@@ -381,6 +392,67 @@ Kind 命中但节点缺对应组件 → 该节点跳过；未知 Kind → 跳过
 - `UGUITextView.SetText` 等值跳过写入；`UGUIInputView.Value` 视图侧写入不触发值变更回调。
 - `UGUIListView`：数量水位 + 项容器占位（虚拟化与数据由 DataDisplay 承担）。
 - 集合绑定增量经 `UGUICollectionBindDispatcher` 落地；未注入落地器时集合绑定走水位回退。
+
+### 业务列表（数据层 + 三后端虚拟化）
+
+列表分两层：**数据层**（`Moirai.Atropos.UI.Lists`，后端无关）与**视图层**（各后端列表控件）。业务实现 `IUIPageSource<TItem>`，控制器负责分页时序、稳定键去重与版本丢弃，视图只按索引取模板并绑定。
+
+```csharp
+using Moirai.Atropos.UI.Binding;
+using Moirai.Atropos.UI.Contracts;
+using Moirai.Atropos.UI.Lists;
+using Moirai.Atropos.UI.UGUI.Controls;
+
+// 1) 数据：稳定键必填；模板标识为空时走默认模板。
+public sealed class ItemData : IUIListItem
+{
+    public string ItemId { get; }
+    public string TemplateId => "wide";
+}
+
+// 2) 数据源：首屏 cursor 为 null，HasMore 为假后不再请求。
+//    public UniTask<UIPageResult<ItemData>> LoadPageAsync(string cursor, int pageSize, CancellationToken ct)
+
+// 3) 接线：控制器驱动数据，落地器把增量写进列表。
+var dispatcher = new UIListViewBindDispatcher();
+var controller = new UIListDataController<ItemData>(pageSource, pageSize: 20);
+var list = ItemsList;                                       // Binder 槽位或 GetComponent<UGUIListView>()
+
+list.Virtualize = true;                                     // 缺省为假，保持旧水位语义
+list.TemplateSelector = controller.GetTemplateId;           // 多模板
+list.ItemBinder = (index, item) =>
+{
+    var token = controller.GetToken(index);                 // 绑定瞬间签发，异步回包后校验
+    _ = token;                                              // controller.IsTokenCurrent(token) 为假即丢弃
+};
+list.onLoadMoreRequested += () => controller.LoadMoreAsync().Forget();
+controller.onStateChanged += list.SetState;                 // 状态视图
+controller.Items.CollectionChanged += change => dispatcher.Apply(list, controller.Items, change);
+
+await controller.RefreshAsync(ct);
+dispatcher.Reset(list, controller.Items);
+```
+
+- 虚拟化几何：内容节点锚点左上（`anchorMin/Max = (0,1)`、`pivot = (0,1)`）且不挂 `LayoutGroup`/`ContentSizeFitter`；`ItemSize`/`Spacing` 定格单元格，`Columns` 切网格，单列时 `ItemHeightProvider` 支持可变行高（多列忽略）。
+- 回收与池化：`RegisterTemplate(templateId, factory)` 按模板分桶回收；另注册 `ObjectPoolSource` 且设置 `ObjectPool` 时优先走 `IObjectPoolService`（Spawn/Despawn）。
+- 增量：`UIListViewBindDispatcher`（UGUI 侧类型 `UGUICollectionBindDispatcher` 继承它）对 `IUIListViewVirtualization` 下发结构化变更（Add/Remove/Replace/Move/Clear），局部刷新不重置滚动位置；未实现时回退 `IListView.SetItemCount`。
+- 加载更多：可见末行进入末尾 `PrefetchRowThreshold` 行（默认 2）时触发一次 `onLoadMoreRequested`，数据追加离开范围后重新武装；无法解析可见高度时不触发。是否在页面失活时暂停加载由业务决定。
+- 状态视图：`SetStateView(EUIListState, GameObject)` 登记，`SetState` 互斥切换；状态含 `Empty`/`InitialLoading`/`Loaded`/`LoadingMore`/`LoadMoreError`/`Error`/`NoMoreData`。
+- 迟到结果：条目令牌 = 代次 + 索引 + 稳定键；任何集合变更或刷新推进代次，`IsTokenCurrent` 随之为假，回收槽位不会被旧图片/旧请求覆盖。
+- 销毁：`Dispose()` 取消刷新与全部在途分页并清空集合；旧页回包按版本丢弃。
+
+**三后端能力矩阵（§11.5 首版）**
+
+| 能力 | UGUI `UGUIListView` | UITK `UITKListView` | FairyGUI `FairyGUIListView` |
+|---|---|---|---|
+| 稳定键/多模板/增量/回收 | 完整支持（模板分桶 + 对象池优先） | 支持（`RegisterTemplate` + 原生 ListView 回收） | 支持（模板标识 → 资源 URL，GList 虚拟列表回收） |
+| 网格 | `Columns` 任意列 | `Columns` 按行分组（一个 ListView 项 = 一行） | `Columns` 映射 `FlowHorizontal + columnCount` |
+| 可变行高 | 支持（单列 `ItemHeightProvider`） | 不支持（固定 `ItemHeight`） | 不提供框架行高提供器（条目尺寸取模板资源） |
+| 分页/加载更多/状态视图 | 完整（含底部预取） | 支持按钮刷新与状态视图；加载更多由业务在滚动回调/命令中调用 | 同左 |
+| 拖拽排序/下拉刷新 | R4.1 | 无（R4.1 按能力声明） | 无（R4.1 按能力声明） |
+
+- **UITK**：`new UITKListView(listView) { Virtualize = true, ItemHeight = 40f, Columns = 1 }`，配 `RegisterTemplate(id, factoryOrUxml)`、`TemplateSelector`、`ItemBinder(index, cell)` 与 `SetStateView(state, element)`；`Virtualize = false` 保持旧水位语义（不接管 `makeItem`）。
+- **FairyGUI**：`new FairyGUIListView(gList)`（默认虚拟列表），配 `RegisterTemplate(id, "ui://Package/Component")`、`TemplateSelector`、`ItemBinder(index, gObject)` 与 `SetStateView(state, gObject)`；未注册模板时回退 `GList.defaultItem`，两者皆空抛 `InvalidRequest`。列表必须可滚动（GList 虚拟列表的前置条件）。
 
 ### 诊断与错误码
 

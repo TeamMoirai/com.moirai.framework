@@ -10,6 +10,10 @@
 
 #### UI
 
+- 列表三后端（R4 卡6）：`UITKListView` 接原生 `ListView` 虚拟化（多模板、`Columns` 网格行分组、状态视图、增量落地，固定行高），FairyGUI `FairyGUIListView` 接 `GList` 虚拟列表（模板标识→资源 URL、`Columns` 网格、状态视图、增量落地，条目尺寸取模板资源）；集合落地器下沉为后端无关的 `UIListViewBindDispatcher`（`UGUICollectionBindDispatcher` 继承保留），UITK/FairyGUI 后端配置项按它下发结构化增量。
+
+- 业务列表（R4 卡5）：`UIListDataController<TItem>` + `IUIPageSource<TItem>` 承担分页时序（首屏/游标、并发去重、跨页稳定键去重、刷新推进版本并丢弃旧页、`Dispose` 取消全部在途请求）；`IUIListItem`/`UIListItemToken`/`UIPageResult<TItem>`/`EUIListState` 提供稳定键、迟到结果校验与状态视图；UGUI `UGUIListView` 新增虚拟化模式（多模板、网格列数、可变行高、可见区间回收、模板分桶回收与 `IObjectPoolService` 优先、状态视图、`onLoadMoreRequested` 底部预取）与 `IUIListViewVirtualization` 能力契约，缺省仍为旧水位语义。
+
 - Loading 服务 `IUILoadingService`（R4-MCR 卡3，MCR 完成）：`Acquire` 同步返回幂等 `IUILoadingLease`，引用计数归零且最短展示满足才收起视觉；超时自动释放、调用方取消、`ReleaseOwner` 页面级联与关停兜底四路收口；展示经 `IUILoadingPresenter` 能力缝。
 
 - 子视图/页签内核（R4 卡4）：`UIWidget`、`UIWidgetTree`、`UITabWidget` 统一窗口内子视图的创建、激活/停用与级联销毁；`IUIWidgetHost` 由后端实现（UGUI `UGUIHost.CreateWidgetAsync`），模板与挂载槽位经 `UIWidgetLoadRequest` 表达；Tab 支持懒加载、KeepAlive 与 `MaxCachedTabs` 最久未用淘汰，装载中父销毁的迟到视图一律丢弃；`UIWindowContext` 追加 `WidgetHost` 与 `LifetimeToken`（仅最终销毁取消，停放不取消），`EUIBackendCapability` 追加 `Widget`。
@@ -40,6 +44,8 @@
 ### Fixed
 
 #### UI
+
+- UGUI 后端描述符补齐 `Widget` 能力位：此前宿主已实现 `IUIWidgetHost` 但未声明，声明该能力的窗口会被误判 `BackendCapabilityMissing`；顺带删除 `UGUIListView` 里未使用的销毁助手（消除 CS0108）。
 
 - 同 Key 并发开窗共享同一次装载：等待者独立取消、最后一个离开才取消装载，装载中的窗口不再被当作已开启返回；参数类型不匹配显式返回 InvalidRequest，不再静默吞参。
 - 关窗任务在窗口终止（停放/销毁）时结算：重复关闭共享同一完成源且生命周期钩子不重入，调用方取消不再撤销已提交的关闭。
