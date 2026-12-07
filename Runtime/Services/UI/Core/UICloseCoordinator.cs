@@ -81,7 +81,7 @@ namespace Moirai.Atropos.UI.Core
             }
             catch (Exception)
             {
-                _diagnostics.OnWindowHookFailed();
+                _diagnostics.OnWindowHookFailed(window.WindowId);
             }
 
             window.Runtime.TransitionTo(EUIWindowState.Closing);
@@ -129,7 +129,7 @@ namespace Moirai.Atropos.UI.Core
 
                     if (winner == 1)
                     {
-                        _diagnostics.OnTransitionTimeout();
+                        _diagnostics.OnTransitionTimeout(window.WindowId);
                         snapRequired = true;
                     }
                 }
@@ -140,7 +140,7 @@ namespace Moirai.Atropos.UI.Core
             }
             catch (Exception)
             {
-                _diagnostics.OnWindowHookFailed();
+                _diagnostics.OnWindowHookFailed(window.WindowId);
                 snapRequired = true;
             }
 
@@ -152,7 +152,7 @@ namespace Moirai.Atropos.UI.Core
                 }
                 catch (Exception)
                 {
-                    _diagnostics.OnWindowHookFailed();
+                    _diagnostics.OnWindowHookFailed(window.WindowId);
                 }
             }
 
@@ -214,7 +214,7 @@ namespace Moirai.Atropos.UI.Core
             }
             catch (Exception)
             {
-                _diagnostics.OnWindowHookFailed();
+                _diagnostics.OnWindowHookFailed(window.WindowId);
             }
 
             window.Runtime.TransitionTo(EUIWindowState.Closing);
@@ -239,12 +239,12 @@ namespace Moirai.Atropos.UI.Core
             }
             catch (Exception)
             {
-                _diagnostics.OnWindowHookFailed();
+                _diagnostics.OnWindowHookFailed(window.WindowId);
             }
 
             (window as IUIWindowActivation)?.OnWindowDisposed();
             _onFinalized?.Invoke(window.Handle);
-            _diagnostics.OnWindowClosed();
+            _diagnostics.OnWindowClosed(window.WindowId);
         }
 
         /// <summary>装载中窗口的强制销毁：出栈、销毁视图并直接落 Destroyed。</summary>
@@ -264,12 +264,12 @@ namespace Moirai.Atropos.UI.Core
             }
             catch (Exception)
             {
-                _diagnostics.OnWindowHookFailed();
+                _diagnostics.OnWindowHookFailed(window.WindowId);
             }
 
             (window as IUIWindowActivation)?.OnWindowDisposed();
             _onFinalized?.Invoke(window.Handle);
-            _diagnostics.OnWindowClosed();
+            _diagnostics.OnWindowClosed(window.WindowId);
             entry.CompleteClose();
         }
 
@@ -298,12 +298,12 @@ namespace Moirai.Atropos.UI.Core
                 }
                 catch (Exception)
                 {
-                    _diagnostics.OnWindowHookFailed();
+                    _diagnostics.OnWindowHookFailed(window.WindowId);
                 }
 
                 (window as IUIWindowActivation)?.OnDeactivated();
                 _onFinalized?.Invoke(window.Handle);
-                _diagnostics.OnWindowClosed();
+                _diagnostics.OnWindowClosed(window.WindowId);
                 entry.CompleteClose();
                 return;
             }
@@ -320,14 +320,14 @@ namespace Moirai.Atropos.UI.Core
             }
             catch (Exception)
             {
-                _diagnostics.OnWindowHookFailed();
+                _diagnostics.OnWindowHookFailed(window.WindowId);
             }
 
             // §8.4：Destroy 先 Deactivate（若仍激活）再 Dispose，均由窗口转发 VM。
             (window as IUIWindowActivation)?.OnDeactivated();
             (window as IUIWindowActivation)?.OnWindowDisposed();
             _onFinalized?.Invoke(window.Handle);
-            _diagnostics.OnWindowClosed();
+            _diagnostics.OnWindowClosed(window.WindowId);
             entry.CompleteClose();
         }
 

@@ -371,7 +371,7 @@ namespace Moirai.Atropos.UI.Core
                 parked.Runtime.Visible = true;
                 (parked as IUIWindowLifecycle)?.OnOpened();
                 (parked as IUIWindowActivation)?.OnActivated();
-                _diagnostics.OnWindowOpened();
+                _diagnostics.OnWindowOpened(parked.WindowId);
                 return UniTask.FromResult(new UIOpenResult(EUIErrorCode.None, parked));
             }
             catch (Exception)
@@ -542,7 +542,7 @@ namespace Moirai.Atropos.UI.Core
 
                             if (winner == 1)
                             {
-                                _diagnostics.OnTransitionTimeout();
+                                _diagnostics.OnTransitionTimeout(window.WindowId);
                                 snapRequired = true;
                             }
                         }
@@ -557,7 +557,7 @@ namespace Moirai.Atropos.UI.Core
                     }
                     catch (Exception)
                     {
-                        _diagnostics.OnWindowHookFailed();
+                        _diagnostics.OnWindowHookFailed(window.WindowId);
                         snapRequired = true;
                     }
 
@@ -569,7 +569,7 @@ namespace Moirai.Atropos.UI.Core
                         }
                         catch (Exception)
                         {
-                            _diagnostics.OnWindowHookFailed();
+                            _diagnostics.OnWindowHookFailed(window.WindowId);
                         }
                     }
 
@@ -586,7 +586,7 @@ namespace Moirai.Atropos.UI.Core
                 window.Runtime.Visible = true;
                 lifecycle?.OnOpened();
                 (window as IUIWindowActivation)?.OnActivated();
-                _diagnostics.OnWindowOpened();
+                _diagnostics.OnWindowOpened(window.WindowId);
                 return new UIOpenResult(EUIErrorCode.None, window);
             }
             catch (OperationCanceledException)
@@ -687,10 +687,10 @@ namespace Moirai.Atropos.UI.Core
             }
             catch (Exception)
             {
-                _diagnostics.OnWindowHookFailed();
+                _diagnostics.OnWindowHookFailed(window.WindowId);
             }
 
-            _diagnostics.OnWindowOpenFailed();
+            _diagnostics.OnWindowOpenFailed(window.WindowId, errorCode);
         }
 
         /// <summary>解析后端子视图宿主；后端未实现该能力时为空。</summary>

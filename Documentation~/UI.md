@@ -70,7 +70,8 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 | `IUIPageSource<TItem>` | 分页数据源契约：`LoadPageAsync(cursor, pageSize, ct)` 返回 `UIPageResult<TItem>`；首屏游标为 `null`，`HasMore` 为假后不再请求 |
 | `UIBackendCatalog` / `UIBackendResolver` | 公开后端目录（自注册）与能力解析器 |
 | `UIFocusCoordinator` / `UIInputCoordinator` | 焦点协调：焦点目标必须声明所属窗口，输入只投递给顶层可交互窗口的焦点 |
-| `UIDiagnostics` | 诊断快照：开窗/关窗/失败/钩子失败计数与活跃窗口数（发布构建保留计数） |
+| `UIDiagnostics` | 诊断计数与最近错误；开发构建另持有有界事件环（`EVENT_CAPACITY = 32`，新事件在前） |
+| `UISnapshot` / `UIWindowSnapshot` / `UIDiagnosticsSnapshot` / `UIDiagnosticEvent` | 只读诊断快照：窗口（身份/状态/层级/深度/停放剩余/导航归属/绑定）、导航/Loading/Toast/栈顶/模态/焦点、计数与事件 |
 | `IUINavigationOpener` | 导航开窗缝：导航经服务本体开/关窗 |
 
 ### Runtime（`Moirai.Atropos.UI.Runtime`）
@@ -495,6 +496,20 @@ dispatcher.Reset(list, controller.Items);
 | `UIOPEN`/`UICLOSE`/`UISERVICE` | 开关窗结构化失败 | 详见 `UIOpenResult.ErrorCode` |
 
 `UIBindingDiagnostics` 提供属性/命令/集合绑定、集合增量与解绑计数；调试构建读取，发布构建保留计数。
+
+#### 诊断快照与调试面板
+
+`IUIService.CaptureSnapshot()` 返回只读 `UISnapshot`（§12.3）：
+
+| 分组 | 字段 |
+|---|---|
+| 窗口 | 每个窗口的 `WindowId`/`HandleId`/`Generation`/`State`/`Visible`/`Interactable`/`Depth`/`Layer`/`IsModal`/`IsPersistent`/`IsParked`/`CacheRemainingSeconds`/`InNavigation`/`HasBindingScope`/`AssetLocation` |
+| 全局 | 导航深度与当前页、模态、栈顶、焦点窗口、Loading 计数与在屏、Toast 在屏数、累计计数与最近一次开窗失败（`LastErrorCode`/`LastErrorWindowId`） |
+| 事件 | 最近 `UIDiagnostics.EVENT_CAPACITY`（32）条开/关/失败/钩子失败/转场超时事件，新事件在前（仅编辑器与开发构建） |
+
+- 游戏内调试器（`DebuggerService` 的 `UI` 页）与编辑器窗口（菜单 `Moirai/UI/UI 诊断`，播放期可用）共用 `UIDiagnosticsDrawer`：逐窗口显示状态与停放剩余，行内 `Close`，以及 `Close All`（`CloseAll`）、`Trim Cache`（`TrimCache`，常驻窗口豁免）、`System Back`（`HandleSystemBack`）——全部走正式 API，不改账本。
+- 发布构建保留计数与最近错误，不保留事件环（不做逐窗口字符串拼接与持续分配）。
+- 快照不含运行期未持有的字段（后端标识、逐窗口操作版本/租约计数），不伪造。
 
 ### 性能门禁
 

@@ -47,6 +47,23 @@ namespace Moirai.Atropos.UI.Core
         /// <summary>获取当前页面历史深度。</summary>
         public int Depth => _history.Count;
 
+        /// <summary>获取当前页窗口（历史末项）；无历史或页面已销毁时为 <c>null</c>。</summary>
+        public UIWindow CurrentPage
+        {
+            get
+            {
+                if (_history.Count == 0)
+                {
+                    return null;
+                }
+
+                var page = _history[_history.Count - 1];
+                return page.Window != null && page.Window.Runtime.State != EUIWindowState.Destroyed
+                    ? page.Window
+                    : null;
+            }
+        }
+
         /// <summary>获取累计回滚关窗失败数（诊断暴露，不改变对外返回值语义）。</summary>
         public int RollbackFailureCount { get; private set; }
 
@@ -218,7 +235,7 @@ namespace Moirai.Atropos.UI.Core
                 if (!closed)
                 {
                     RollbackFailureCount++;
-                    _diagnostics?.OnWindowHookFailed();
+                    _diagnostics?.OnWindowHookFailed(previous.Window.WindowId);
                 }
 
                 if (version != _version)
@@ -379,7 +396,7 @@ namespace Moirai.Atropos.UI.Core
             if (!closed)
             {
                 RollbackFailureCount++;
-                _diagnostics?.OnWindowHookFailed();
+                _diagnostics?.OnWindowHookFailed(openResult.Window?.WindowId);
             }
         }
 

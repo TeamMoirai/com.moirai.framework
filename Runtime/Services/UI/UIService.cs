@@ -202,6 +202,39 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>获取窗口账本（供调试窗口只读快照）。</summary>
         public UIWindowLedger DebugLedger => _ledger;
 
+        /// <inheritdoc />
+        public UISnapshot CaptureSnapshot()
+        {
+            var windows = _ledger.GetAllWindows();
+            var rows = new UIWindowSnapshot[windows.Count];
+            for (var i = 0; i < windows.Count; i++)
+            {
+                var window = windows[i];
+                var isParked = _ledger.TryGetParkedCache(window.WindowId, out var ttl, out var age);
+                var remaining = 0f;
+                if (isParked)
+                {
+                    remaining = ttl < 0f ? -1f : Mathf.Max(0f, ttl - age);
+                }
+
+                rows[i] = new UIWindowSnapshot(window.WindowId, window.Handle.Id, window.Runtime.Generation,
+                    window.Runtime.State, window.Runtime.Visible, window.Runtime.Interactable, window.Runtime.Depth,
+                    window.WindowLayer, window.IsModal, window.IsPersistent, isParked, remaining,
+                    _navigation.Contains(window.Handle), window.BindingScope != null, window.AssetLocation,
+                    window.FromResources);
+            }
+
+            var page = _navigation.CurrentPage;
+            return new UISnapshot(rows, _navigation.Depth, page?.WindowId, _ledger.CurrentModal?.WindowId,
+                _ledger.GetTopWindow()?.WindowId, _focusCoordinator.CurrentFocus?.OwnerHandle.Id ?? 0,
+                _loading?.ActiveCount ?? 0, _loading?.IsShowing ?? false, _toast?.ActiveCount ?? 0,
+                new UIDiagnosticsSnapshot(_diagnostics.OpenWindowCount, _diagnostics.CloseWindowCount,
+                    _diagnostics.OpenFailureCount, _diagnostics.HookFailureCount,
+                    _diagnostics.TransitionTimeoutCount, _diagnostics.LastErrorCode,
+                    _diagnostics.LastErrorWindowId),
+                _diagnostics.CaptureRecentEvents());
+        }
+
         /// <summary>获取当前最上层模态窗口；无模态为 <c>null</c>。</summary>
         public UIWindow CurrentModal => _ledger.CurrentModal;
 
@@ -546,8 +579,8 @@ namespace Moirai.Atropos.UI.Runtime
             TrimCache();
         }
 
-        /// <summary>清空停放缓存：销毁全部停放窗口；常驻窗口（<see cref="UIWindow.IsPersistent"/>）豁免。</summary>
-        private void TrimCache()
+        /// <summary>清空停放缓存：销毁全部停放窗口；常驻窗口（<see cref="UIWindow.IsPersistent"/>）豁免。低内存与诊断操作共用此路径。</summary>
+        public void TrimCache()
         {
             var parked = _ledger.GetParkedWindows();
             for (var i = 0; i < parked.Count; i++)

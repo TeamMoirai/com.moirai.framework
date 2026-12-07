@@ -282,6 +282,27 @@ namespace Moirai.Atropos.UI.Core
         }
 
         /// <summary>
+        /// 取停放窗口的缓存档与已停放秒数（仅诊断使用）。
+        /// </summary>
+        /// <param name="windowId">窗口标识。</param>
+        /// <param name="ttl">停放档（秒）；负值表示永久停放。</param>
+        /// <param name="age">已停放秒数。</param>
+        /// <returns>该窗口正在停放为真。</returns>
+        internal bool TryGetParkedCache(string windowId, out float ttl, out float age)
+        {
+            if (!string.IsNullOrEmpty(windowId) && _parked.ContainsKey(windowId))
+            {
+                ttl = _parkedTtls.TryGetValue(windowId, out var cachedTtl) ? cachedTtl : 0f;
+                age = _parkedAges.TryGetValue(windowId, out var cachedAge) ? cachedAge : 0f;
+                return true;
+            }
+
+            ttl = 0f;
+            age = 0f;
+            return false;
+        }
+
+        /// <summary>
         /// 推进停放计时并收集到期窗口（CacheTimeToDestroy 大于 0 的档；负值为永久停放不计时）。
         /// </summary>
         /// <param name="realElapseSeconds">本帧真实秒增量。</param>

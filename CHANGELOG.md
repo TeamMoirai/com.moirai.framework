@@ -10,6 +10,8 @@
 
 #### UI
 
+- 诊断快照与调试面板（R4 卡7）：`IUIService.CaptureSnapshot()` 返回只读 `UISnapshot`（窗口身份/状态/层级/深度/停放剩余/导航归属/绑定、导航当前页、模态/栈顶/焦点、Loading/Toast、累计计数与最近开窗失败）；`UIDiagnostics` 增有界事件环（32 条，编辑器/开发构建）与最近错误；游戏内调试器与菜单 `Moirai/UI/UI 诊断` 共用只读渲染，Close/Close All/Trim Cache/System Back 走正式 API（`TrimCache` 提为公开操作）。
+
 - 列表三后端（R4 卡6）：`UITKListView` 接原生 `ListView` 虚拟化（多模板、`Columns` 网格行分组、状态视图、增量落地，固定行高），FairyGUI `FairyGUIListView` 接 `GList` 虚拟列表（模板标识→资源 URL、`Columns` 网格、状态视图、增量落地，条目尺寸取模板资源）；集合落地器下沉为后端无关的 `UIListViewBindDispatcher`（`UGUICollectionBindDispatcher` 继承保留），UITK/FairyGUI 后端配置项按它下发结构化增量。
 
 - 业务列表（R4 卡5）：`UIListDataController<TItem>` + `IUIPageSource<TItem>` 承担分页时序（首屏/游标、并发去重、跨页稳定键去重、刷新推进版本并丢弃旧页、`Dispose` 取消全部在途请求）；`IUIListItem`/`UIListItemToken`/`UIPageResult<TItem>`/`EUIListState` 提供稳定键、迟到结果校验与状态视图；UGUI `UGUIListView` 新增虚拟化模式（多模板、网格列数、可变行高、可见区间回收、模板分桶回收与 `IObjectPoolService` 优先、状态视图、`onLoadMoreRequested` 底部预取）与 `IUIListViewVirtualization` 能力契约，缺省仍为旧水位语义。

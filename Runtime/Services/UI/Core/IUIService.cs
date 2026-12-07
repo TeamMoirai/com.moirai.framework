@@ -83,6 +83,13 @@ namespace Moirai.Atropos.UI.Core
         /// <summary>获取 UI 诊断快照。</summary>
         UIDiagnostics Diagnostics { get; }
 
+        /// <summary>捕获 UI 诊断快照（只读；调试与自动化使用）。</summary>
+        /// <returns>窗口/导航/Loading/Toast 与计数的快照。</returns>
+        UISnapshot CaptureSnapshot();
+
+        /// <summary>清空停放缓存（常驻窗口豁免；与低内存/主场景切换同一路径）。</summary>
+        void TrimCache();
+
         /// <summary>获取对话框服务（§6.2 槽位）；展示器未注入时 ShowAsync 返回 Unsupported。</summary>
         IUIDialogService Dialogs { get; }
 
