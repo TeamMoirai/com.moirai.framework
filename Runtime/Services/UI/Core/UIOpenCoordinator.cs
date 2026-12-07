@@ -351,7 +351,8 @@ namespace Moirai.Atropos.UI.Core
 
             if (contextUI != null)
             {
-                parked.AttachContext(new UIWindowContext(contextUI, parked.Handle));
+                parked.AttachContext(new UIWindowContext(contextUI, parked.Handle,
+                    ResolveWidgetHost(backend), parked.LifetimeToken));
             }
 
             _ledger.Push(parked);
@@ -454,7 +455,8 @@ namespace Moirai.Atropos.UI.Core
         {
             if (_contextUI != null)
             {
-                window.AttachContext(new UIWindowContext(_contextUI, window.Handle));
+                window.AttachContext(new UIWindowContext(_contextUI, window.Handle,
+                    ResolveWidgetHost(backend), window.LifetimeToken));
             }
 
             var epoch = window.EpochGuard.BeginTransition();
@@ -667,6 +669,7 @@ namespace Moirai.Atropos.UI.Core
             window.ReleaseBindingScope();
             window.View?.Destroy();
             window.SetView(null);
+            window.CancelLifetime();
             if (window.Runtime.State is EUIWindowState.Destroyed or EUIWindowState.Failed
                 or EUIWindowState.Cancelled)
             {
@@ -688,6 +691,14 @@ namespace Moirai.Atropos.UI.Core
             }
 
             _diagnostics.OnWindowOpenFailed();
+        }
+
+        /// <summary>解析后端子视图宿主；后端未实现该能力时为空。</summary>
+        /// <param name="backend">目标后端。</param>
+        /// <returns>子视图宿主。</returns>
+        private static IUIWidgetHost ResolveWidgetHost(IUIBackend backend)
+        {
+            return backend is IUIHostProvider provider ? provider.Host as IUIWidgetHost : null;
         }
 
         /// <summary>栈内同 Key 窗口的处理结论。</summary>

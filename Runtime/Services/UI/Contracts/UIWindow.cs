@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using Moirai.Atropos.UI.Core;
 
 namespace Moirai.Atropos.UI.Contracts
@@ -68,6 +69,25 @@ namespace Moirai.Atropos.UI.Contracts
 
         /// <summary>获取窗口上下文（Core 开窗时注入）；未开窗为 <c>null</c>。</summary>
         public UIWindowContext Context { get; internal set; }
+
+        /// <summary>窗口寿命令牌源；首次取用时创建，最终销毁时取消（停放不取消）。</summary>
+        private CancellationTokenSource _lifetimeCancellation;
+
+        /// <summary>获取窗口寿命令牌：只在最终销毁时取消，停放与重开不取消。</summary>
+        internal CancellationToken LifetimeToken
+        {
+            get
+            {
+                _lifetimeCancellation ??= new CancellationTokenSource();
+                return _lifetimeCancellation.Token;
+            }
+        }
+
+        /// <summary>取消窗口寿命令牌；由 Core 在最终销毁路径调用，幂等。</summary>
+        internal void CancelLifetime()
+        {
+            _lifetimeCancellation?.Cancel();
+        }
 
         /// <summary>设置或清除窗口的后端视图句柄；由 Core 生命周期管理。</summary>
         /// <param name="view">后端视图；传空清除。</param>

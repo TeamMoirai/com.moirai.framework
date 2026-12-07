@@ -230,6 +230,7 @@ namespace Moirai.Atropos.UI.Core
             window.View?.SetVisible(false);
             window.View?.Destroy();
             window.SetView(null);
+            window.CancelLifetime();
             _ledger.TakeParked(window.WindowId);
             window.Runtime.TransitionTo(EUIWindowState.Destroyed);
             try
@@ -254,6 +255,7 @@ namespace Moirai.Atropos.UI.Core
             window.ReleaseBindingScope();
             window.View?.Destroy();
             window.SetView(null);
+            window.CancelLifetime();
             _ledger.Pop(window.Handle);
             window.Runtime.TransitionTo(EUIWindowState.Destroyed);
             try
@@ -309,6 +311,7 @@ namespace Moirai.Atropos.UI.Core
             window.View?.SetVisible(false);
             window.View?.Destroy();
             window.SetView(null);
+            window.CancelLifetime();
             _ledger.Pop(window.Handle);
             window.Runtime.TransitionTo(EUIWindowState.Destroyed);
             try
