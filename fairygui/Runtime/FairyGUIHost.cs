@@ -5,6 +5,7 @@ using Cysharp.Threading.Tasks;
 using FairyGUI;
 using Moirai.Atropos.UI;
 using Moirai.Atropos.UI.Contracts;
+using Moirai.Atropos.UI.Core;
 using UnityEngine;
 
 namespace Moirai.Plugin.FairyGUI
@@ -17,7 +18,7 @@ namespace Moirai.Plugin.FairyGUI
     /// 宿主接入模式为 <c>OwnRoot</c> 时不挂根，保持全局 Stage。<br />
     /// FairyGUI 的 Stage 为 DontDestroyOnLoad 全局单例，关停只释放视图并从 UI 根摘除 Stage。
     /// </remarks>
-    public sealed class FairyGUIHost : IUIHost
+    public sealed class FairyGUIHost : IUIHost, IUIWidgetHost
     {
         /// <summary>后端描述符。</summary>
         private readonly FairyGUIBackendDescriptor _descriptor;
@@ -27,6 +28,9 @@ namespace Moirai.Plugin.FairyGUI
 
         /// <summary>当前窗口视图。</summary>
         private readonly List<FairyGUIView> _views = new List<FairyGUIView>(8);
+
+        /// <summary>宿主当前持有的子视图；销毁时逐个移出。</summary>
+        private readonly List<FairyGUIWidgetView> _widgets = new List<FairyGUIWidgetView>(8);
 
         /// <summary>全局根。</summary>
         private GRoot _root;
@@ -108,6 +112,77 @@ namespace Moirai.Plugin.FairyGUI
             return view;
         }
 
+        /// <summary>创建子视图：装载模板内容并挂到请求指定槽位。</summary>
+        /// <param name="request">子视图装载请求。</param>
+        /// <param name="ct">取消令牌。</param>
+        /// <returns>创建完成的子视图。</returns>
+        public async UniTask<IUIWidgetView> CreateWidgetAsync(UIWidgetLoadRequest request, CancellationToken ct)
+        {
+            if (request == null)
+            {
+                throw new ArgumentNullException(nameof(request));
+            }
+
+            if (string.IsNullOrEmpty(request.AssetLocation))
+            {
+                throw new UIException(EUIErrorCode.InvalidRequest, "UIHOST: 子视图资产位置为空。");
+            }
+
+            ct.ThrowIfCancellationRequested();
+            if (_root == null)
+            {
+                var result = Initialize();
+                if (!result.IsSuccess)
+                {
+                    throw new UIException(result.ErrorCode, "UIHOST: FairyGUI 宿主初始化失败。");
+                }
+            }
+
+            var parent = request.MountRoot as GComponent ?? _root;
+            if (parent == null)
+            {
+                throw new UIException(EUIErrorCode.InvalidRequest,
+                    $"UIHOST: 子视图缺少挂载槽位 '{request.TemplateId}'。");
+            }
+
+            var content = await _viewLoader(
+                new UIViewLoadRequest(request.TemplateId, _descriptor.Id, request.AssetLocation,
+                    request.FromResources), ct);
+            ct.ThrowIfCancellationRequested();
+            if (content == null)
+            {
+                throw new UIException(EUIErrorCode.ViewAssetMissing,
+                    $"UIHOST: 子视图资产缺失 '{request.AssetLocation}'。");
+            }
+
+            parent.AddChild(content);
+            content.SetXY(0f, 0f);
+
+            var widgetView = new FairyGUIWidgetView(content, this);
+            _widgets.Add(widgetView);
+            return widgetView;
+        }
+
+        /// <inheritdoc />
+        public void DestroyWidget(IUIWidgetView view)
+        {
+            view?.Destroy();
+        }
+
+        /// <summary>获取宿主当前持有的全部子视图快照（诊断与测试用）。</summary>
+        /// <returns>子视图列表副本。</returns>
+        public List<FairyGUIWidgetView> GetWidgets()
+        {
+            return new List<FairyGUIWidgetView>(_widgets);
+        }
+
+        /// <summary>子视图销毁时从宿主表移除；由 <see cref="FairyGUIWidgetView.Destroy"/> 回调。</summary>
+        /// <param name="view">已销毁的子视图。</param>
+        internal void OnWidgetDestroyed(FairyGUIWidgetView view)
+        {
+            _widgets.Remove(view);
+        }
+
         /// <summary>从视图表移除；由视图销毁回调。</summary>
         /// <param name="view">已销毁视图。</param>
         internal void RemoveView(FairyGUIView view)
@@ -146,6 +221,11 @@ namespace Moirai.Plugin.FairyGUI
         /// <summary>关停宿主：释放全部视图并从场景根摘除 Stage。</summary>
         public void Shutdown()
         {
+            for (var i = _widgets.Count - 1; i >= 0; i--)
+            {
+                _widgets[i].Destroy();
+            }
+            _widgets.Clear();
             for (var i = _views.Count - 1; i >= 0; i--)
             {
                 _views[i].DestroyInternal();
