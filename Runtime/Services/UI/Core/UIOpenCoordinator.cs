@@ -34,6 +34,9 @@ namespace Moirai.Atropos.UI.Core
         /// <summary>转场超时调度；空表示不限时。</summary>
         private readonly UITransitionTimeoutScheduler _transitionTimeout;
 
+        /// <summary>窗口上下文的 UI 服务来源。</summary>
+        private readonly IUIService _contextUI;
+
         /// <summary>等待者取消回调：静态委托配引用 state，避免每次登记分配闭包。</summary>
         private static readonly Action<object> s_LeaveOpenWaiter = state => ((UIWindowOpenWaiter)state).Leave();
 
@@ -49,10 +52,11 @@ namespace Moirai.Atropos.UI.Core
         /// <param name="bindingScopeFactory">绑定作用域工厂。</param>
         /// <param name="resolveLocation">可选地址解析回调；空值沿用窗口自身地址。</param>
         /// <param name="transitionTimeout">转场超时调度；空表示不限时。</param>
+        /// <param name="contextUI">窗口上下文的 UI 服务来源。</param>
         public UIOpenCoordinator(UIWindowLedger ledger, UIDiagnostics diagnostics,
             Func<string, IUIBackend> backendResolver, Func<IBindingScope> bindingScopeFactory,
             Func<string, bool, string> resolveLocation = null,
-            UITransitionTimeoutScheduler transitionTimeout = null)
+            UITransitionTimeoutScheduler transitionTimeout = null, IUIService contextUI = null)
         {
             _ledger = ledger ?? throw new ArgumentNullException(nameof(ledger));
             _diagnostics = diagnostics ?? throw new ArgumentNullException(nameof(diagnostics));
@@ -60,6 +64,7 @@ namespace Moirai.Atropos.UI.Core
             _bindingScopeFactory = bindingScopeFactory ?? throw new ArgumentNullException(nameof(bindingScopeFactory));
             _resolveLocation = resolveLocation;
             _transitionTimeout = transitionTimeout;
+            _contextUI = contextUI;
         }
 
         /// <summary>
@@ -111,7 +116,7 @@ namespace Moirai.Atropos.UI.Core
 
                 var parked = _ledger.TakeParked(windowId);
                 (parked as IUIWindow<TArgs>)?.SetArgs(args);
-                return await ReuseAsync(parked, backend);
+                return await ReuseAsync(parked, backend, _contextUI);
             }
 
             var window = CreateWindow<TWindow>(windowId);
@@ -184,7 +189,7 @@ namespace Moirai.Atropos.UI.Core
 
                 var parkedWindow = _ledger.TakeParked(request.WindowId);
                 (parkedWindow as IUIWindow<TArgs>)?.SetArgs(request.Parameters);
-                return await ReuseAsync(parkedWindow, backend);
+                return await ReuseAsync(parkedWindow, backend, _contextUI);
             }
 
             if (!UIWindowRegistry.TryGetDescriptor(route.WindowType, out var descriptor)
@@ -337,20 +342,29 @@ namespace Moirai.Atropos.UI.Core
         /// <param name="parked">取出的停放窗口。</param>
         /// <param name="backend">目标后端。</param>
         /// <returns>开窗结果。</returns>
-        private UniTask<UIOpenResult> ReuseAsync(UIWindow parked, IUIBackend backend)
+        private UniTask<UIOpenResult> ReuseAsync(UIWindow parked, IUIBackend backend, IUIService contextUI)
         {
             if (!UIBackendCatalog.HasCapabilities(backend.Descriptor.Capabilities, parked.RequiredCapabilities))
             {
                 return UniTask.FromResult(new UIOpenResult(EUIErrorCode.BackendCapabilityMissing, null));
             }
 
+            if (contextUI != null)
+            {
+                parked.AttachContext(new UIWindowContext(contextUI, parked.Handle));
+            }
+
             _ledger.Push(parked);
             try
             {
                 parked.Runtime.TransitionTo(EUIWindowState.Opening);
-                var scope = CreateBindingScope();
-                parked.SetBindingScope(scope);
-                (parked as IUIWindowLifecycle)?.BindView(parked.View, scope);
+                if (parked is IUIWindowBinding binding)
+                {
+                    var scope = CreateBindingScope();
+                    parked.SetBindingScope(scope);
+                    binding.BindView(parked.View, scope);
+                }
+
                 parked.Runtime.TransitionTo(EUIWindowState.Opened);
                 parked.View?.SetVisible(true);
                 parked.Runtime.Visible = true;
@@ -438,6 +452,11 @@ namespace Moirai.Atropos.UI.Core
         private async UniTask<UIOpenResult> LoadAndOpenAsync(UIWindow window, string windowId, IUIBackend backend,
             UIWindowEntry entry, CancellationToken ct)
         {
+            if (_contextUI != null)
+            {
+                window.AttachContext(new UIWindowContext(_contextUI, window.Handle));
+            }
+
             var epoch = window.EpochGuard.BeginTransition();
             try
             {
@@ -484,9 +503,13 @@ namespace Moirai.Atropos.UI.Core
                 window.Runtime.TransitionTo(EUIWindowState.Opening);
                 var lifecycle = window as IUIWindowLifecycle;
                 lifecycle?.OnViewReady(view);
-                var scope = CreateBindingScope();
-                window.SetBindingScope(scope);
-                lifecycle?.BindView(view, scope);
+                if (window is IUIWindowBinding binding)
+                {
+                    var scope = CreateBindingScope();
+                    window.SetBindingScope(scope);
+                    binding.BindView(view, scope);
+                }
+
                 ct.ThrowIfCancellationRequested();
 
                 // 开窗过渡：锁交互播完再落 Opened（调用方 OpenAsync 返回时窗口完全就绪）；

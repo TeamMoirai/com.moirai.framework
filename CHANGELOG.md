@@ -6,6 +6,13 @@
 
 ## [Unreleased]
 
+### Changed
+
+#### UI
+
+- ⚠ 生命周期钩子改为 `UIWindow` 基类 `protected virtual` 空实现（Core 仍经 `IUIWindowLifecycle`/`IUIWindowActivation` 接口派发，顺序唯一）；`BindView` 迁入新契约 `IUIWindowBinding`，仅绑定窗口创建 BindingContext，轻量中介/MVP/MVC 开窗零绑定分配；`UIWindow` 公开面收敛（`Initialize/SetView/SetBindingScope/SetModal/ReleaseBindingScope` 转 internal）。
+- ⚠ 删除 `UIAccess` 与 `ShowUISync/CloseUISync`：对象交互查询并入 `IUIService` 实例（`IsUIObjectInteractable/IsBlockedByModal/IsInteractionBlockedByModal/Close(windowId)/CloseAll`），服务入口统一 `UIServiceHost.Service`，窗口自助关窗 `this.CloseSelfAsync()`；`UIOpenResult.Window` 转 internal，外部用 `TryGetWindow<TWindow>`；新增 `UIWindowContext`（Core 开窗注入 `Context.UI/Handle`）。
+
 架构评审落地：发布保障与故障可观测性一批；服务层重构 M1：异步关闭带预算、存档兼容门与迁移稳定 ID；M2：静态门面收口与依赖反转；M3：契约测试、遥测与韧性口径。
 
 ### Changed

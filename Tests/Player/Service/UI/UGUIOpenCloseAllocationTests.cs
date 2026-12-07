@@ -44,8 +44,10 @@ namespace Moirai.Atropos.UI.Tests.Player
             AllocationCapture.CalibrateKnownAllocation();
             var events = AllocationCapture.MeasureManaged("ugui-open-close", 32, () =>
             {
-                var handle = _service.ShowUISync<SteadyUGUIWindow, EmptyArgs>("ugui-probe", default);
-                _service.CloseUISync(handle);
+                _service.OpenAsync<SteadyUGUIWindow, EmptyArgs>("ugui-probe", default)
+                    .GetAwaiter().GetResult();
+                _service.CloseAsync(_service.GetWindow("ugui-probe").Handle)
+                    .GetAwaiter().GetResult();
             }, null);
 
             Assert.AreEqual(0, events, "UGUI 真实装载路径关窗重开的稳态应为 0 个 GC.Alloc 事件。");

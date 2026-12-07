@@ -40,8 +40,10 @@ namespace Moirai.Atropos.UI.Tests.Player
             RequirePlayerDomain();
             var events = AllocationCapture.MeasureManaged("ui-open-close", 32, () =>
             {
-                var handle = _service.ShowUISync<SteadyProbeWindow, EmptyArgs>("probe", default);
-                _service.CloseUISync(handle);
+                _service.OpenAsync<SteadyProbeWindow, EmptyArgs>("probe", default)
+                    .GetAwaiter().GetResult();
+                _service.CloseAsync(_service.GetWindow("probe").Handle)
+                    .GetAwaiter().GetResult();
             }, null);
 
             Assert.AreEqual(0, events);

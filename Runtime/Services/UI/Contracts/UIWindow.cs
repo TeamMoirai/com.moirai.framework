@@ -1,11 +1,17 @@
 using System;
+using Moirai.Atropos.UI.Core;
 
 namespace Moirai.Atropos.UI.Contracts
 {
     /// <summary>
-    /// 提供窗口的身份、注册元数据与后端视图槽位。
+    /// 窗口基类：提供身份、注册元数据、后端视图槽位、上下文与全量生命周期虚钩子。
     /// </summary>
-    public abstract class UIWindow
+    /// <remarks>
+    /// Core 仍只经 <see cref="IUIWindowLifecycle"/>/<c>IUIWindowActivation</c> 接口派发， <br />
+    /// 本类显式实现并转到 <c>protected virtual</c> 空钩子（§6.3 定版）：业务窗口只覆写需要的钩子， <br />
+    /// 每窗 3–5 个空方法消失；调用顺序唯一，不存在接口/虚方法两套。
+    /// </remarks>
+    public abstract class UIWindow : IUIWindowLifecycle, IUIWindowActivation
     {
         /// <summary>获取窗口句柄。</summary>
         public UIWindowHandle Handle { get; private set; }
@@ -28,11 +34,9 @@ namespace Moirai.Atropos.UI.Contracts
         /// <summary>获取窗口是否为模态窗口。</summary>
         public bool IsModal { get; private set; }
 
-        /// <summary>
-        /// 设置窗口模态档；由注册/开窗协调器按描述符与层级解析后写入。
-        /// </summary>
+        /// <summary>设置窗口模态档；由注册/开窗协调器按描述符与层级解析后写入。</summary>
         /// <param name="isModal">是否模态。</param>
-        public void SetModal(bool isModal)
+        internal void SetModal(bool isModal)
         {
             IsModal = isModal;
         }
@@ -62,17 +66,19 @@ namespace Moirai.Atropos.UI.Contracts
         /// </remarks>
         public virtual bool IsPersistent => false;
 
-        /// <summary>
-        /// 设置或清除窗口的后端视图句柄；由 Core 生命周期管理。
-        /// </summary>
+        /// <summary>获取窗口上下文（Core 开窗时注入）；未开窗为 <c>null</c>。</summary>
+        public UIWindowContext Context { get; internal set; }
+
+        /// <summary>设置或清除窗口的后端视图句柄；由 Core 生命周期管理。</summary>
         /// <param name="view">后端视图；传空清除。</param>
-        public void SetView(IUIView view)
+        internal void SetView(IUIView view)
         {
             View = view;
         }
 
         /// <summary>绑定窗口作用域；已有作用域时拒绝覆盖。</summary>
-        public void SetBindingScope(IBindingScope scope)
+        /// <param name="scope">绑定作用域。</param>
+        internal void SetBindingScope(IBindingScope scope)
         {
             if (BindingScope != null)
             {
@@ -83,7 +89,7 @@ namespace Moirai.Atropos.UI.Contracts
         }
 
         /// <summary>释放并清空窗口绑定作用域；幂等。</summary>
-        public void ReleaseBindingScope()
+        internal void ReleaseBindingScope()
         {
             var scope = BindingScope;
             BindingScope = null;
@@ -91,7 +97,7 @@ namespace Moirai.Atropos.UI.Contracts
         }
 
         /// <summary>
-        /// 初始化窗口身份与注册元数据。
+        /// 初始化窗口身份与注册元数据；由 Core 调用，业务不自行赋值。
         /// </summary>
         /// <param name="handle">窗口句柄。</param>
         /// <param name="windowId">窗口标识。</param>
@@ -99,7 +105,7 @@ namespace Moirai.Atropos.UI.Contracts
         /// <param name="assetLocation">窗口视图资产位置。</param>
         /// <param name="fromResources">是否从内置资源装载。</param>
         /// <param name="fullScreen">是否为全屏窗口。</param>
-        public void Initialize(UIWindowHandle handle, string windowId, int windowLayer,
+        internal void Initialize(UIWindowHandle handle, string windowId, int windowLayer,
             string assetLocation, bool fromResources, bool fullScreen)
         {
             Handle = handle;
@@ -108,6 +114,94 @@ namespace Moirai.Atropos.UI.Contracts
             AssetLocation = assetLocation;
             FromResources = fromResources;
             FullScreen = fullScreen;
+        }
+
+        /// <summary>附着窗口上下文；Core 开窗时调用，窗口实例一生仅一次。</summary>
+        /// <param name="context">窗口上下文。</param>
+        internal void AttachContext(UIWindowContext context)
+        {
+            if (Context != null)
+            {
+                return;
+            }
+
+            Context = context ?? throw new ArgumentNullException(nameof(context));
+        }
+
+        // ── IUIWindowLifecycle 显式实现 → protected virtual（§6.3，Core 经接口派发，顺序唯一） ──
+
+        /// <inheritdoc />
+        void IUIWindowLifecycle.OnViewReady(IUIView view) => OnViewReady(view);
+
+        /// <summary>后端视图装载完成、绑定作用域创建前调用。</summary>
+        protected virtual void OnViewReady(IUIView view)
+        {
+        }
+
+        /// <inheritdoc />
+        void IUIWindowLifecycle.OnOpened() => OnOpened();
+
+        /// <summary>窗口完成开启或停放复用后调用。</summary>
+        protected virtual void OnOpened()
+        {
+        }
+
+        /// <inheritdoc />
+        void IUIWindowLifecycle.OnClosing() => OnClosing();
+
+        /// <summary>窗口进入关闭流程时调用。</summary>
+        protected virtual void OnClosing()
+        {
+        }
+
+        /// <inheritdoc />
+        void IUIWindowLifecycle.OnParked() => OnParked();
+
+        /// <summary>窗口停放、绑定解绑后调用。</summary>
+        protected virtual void OnParked()
+        {
+        }
+
+        /// <inheritdoc />
+        void IUIWindowLifecycle.OnDestroyed() => OnDestroyed();
+
+        /// <summary>窗口视图与绑定释放后调用。</summary>
+        protected virtual void OnDestroyed()
+        {
+        }
+
+        /// <inheritdoc />
+        void IUIWindowLifecycle.OnOpenFailed() => OnOpenFailed();
+
+        /// <summary>开窗装载或绑定失败、资源回滚后调用。</summary>
+        protected virtual void OnOpenFailed()
+        {
+        }
+
+        // ── IUIWindowActivation 显式实现 → protected virtual（激活并入核心，V4.0-01） ──
+
+        /// <inheritdoc />
+        void IUIWindowActivation.OnActivated() => OnActivated();
+
+        /// <summary>窗口完成开启或停放复用后调用；窗口转发给自身 ViewModel 的 Activate。</summary>
+        protected virtual void OnActivated()
+        {
+        }
+
+        /// <inheritdoc />
+        void IUIWindowActivation.OnDeactivated() => OnDeactivated();
+
+        /// <summary>窗口停放（VM 保留）时调用；转发给 ViewModel 的 Deactivate。</summary>
+        protected virtual void OnDeactivated()
+        {
+        }
+
+        /// <inheritdoc />
+        void IUIWindowActivation.OnWindowDisposed() => OnWindowDisposed();
+
+        /// <summary>窗口销毁（VM 释放）时调用；转发给 ViewModel 的 Dispose。</summary>
+        protected virtual void OnWindowDisposed()
+        {
         }
     }
 }

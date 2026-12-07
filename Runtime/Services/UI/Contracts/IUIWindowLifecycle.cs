@@ -8,9 +8,6 @@ namespace Moirai.Atropos.UI.Contracts
         /// <summary>后端视图装载完成、绑定作用域创建前调用。</summary>
         void OnViewReady(IUIView view);
 
-        /// <summary>绑定作用域创建后调用；窗口在此建立 ViewModel 与视图绑定。</summary>
-        void BindView(IUIView view, IBindingScope scope);
-
         /// <summary>窗口完成开启或停放复用后调用。</summary>
         void OnOpened();
 

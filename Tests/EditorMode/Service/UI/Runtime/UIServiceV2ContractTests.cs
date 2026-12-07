@@ -90,17 +90,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.IsTrue(((UIFakeView)view).Destroyed);
         });
 
-        [Test]
-        public void ShowUISync_同步开窗_句柄有效()
-        {
-            var service = NewDefaultService();
-
-            var handle = service.ShowUISync<ProbeServiceWindow, EmptyArgs>("probe", default, default);
-
-            Assert.IsTrue(handle.IsValid);
-            Assert.IsTrue(service.HasWindow("probe"));
-        }
-
         [UnityTest]
         public IEnumerator GetTopWindow_返回栈顶() => UniTask.ToCoroutine(async () =>
         {

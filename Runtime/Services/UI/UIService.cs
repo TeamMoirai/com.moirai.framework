@@ -149,7 +149,7 @@ namespace Moirai.Atropos.UI.Runtime
             });
             _safeAreaController = new UISafeAreaController(_backends);
             _openCoordinator = new UIOpenCoordinator(_ledger, _diagnostics, ResolveBackend,
-                _bindingScopeFactory, ResolveAssetLocation, _transitionTimeout);
+                _bindingScopeFactory, ResolveAssetLocation, _transitionTimeout, this);
             _closeCoordinator = new UICloseCoordinator(_ledger, _diagnostics, ClearFocusFor,
                 _transitionTimeout);
             _navigation = new UINavigationService(new ServiceNavigationOpener(this), null, _diagnostics);
@@ -218,9 +218,18 @@ namespace Moirai.Atropos.UI.Runtime
             }
 
             int generation = _lifecycleGeneration;
-            using var linked = CreateLinkedCancellation(ct);
-            var result = await _openCoordinator.OpenAsync<TWindow, TArgs>(windowId, args, options.BackendId,
-                linked.Token);
+            UIOpenResult result;
+            var linked = CreateLinkedCancellation(ct);
+            try
+            {
+                result = await _openCoordinator.OpenAsync<TWindow, TArgs>(windowId, args, options.BackendId,
+                    ResolveLinkedToken(linked, _shutdownCancellation.Token));
+            }
+            finally
+            {
+                linked?.Dispose();
+            }
+
             if (generation != _lifecycleGeneration || _isShutdown)
             {
                 return new UIOpenResult(EUIErrorCode.Cancelled, null);
@@ -241,8 +250,17 @@ namespace Moirai.Atropos.UI.Runtime
             }
 
             int generation = _lifecycleGeneration;
-            using var linked = CreateLinkedCancellation(ct);
-            var result = await _openCoordinator.OpenDynamicAsync(request, linked.Token);
+            UIOpenResult result;
+            var linked = CreateLinkedCancellation(ct);
+            try
+            {
+                result = await _openCoordinator.OpenDynamicAsync(request,
+                    ResolveLinkedToken(linked, _shutdownCancellation.Token));
+            }
+            finally
+            {
+                linked?.Dispose();
+            }
             if (generation != _lifecycleGeneration || _isShutdown)
             {
                 return new UIOpenResult(EUIErrorCode.Cancelled, null);
@@ -250,28 +268,6 @@ namespace Moirai.Atropos.UI.Runtime
 
             SynchronizeFocus(result);
             return result;
-        }
-
-        /// <inheritdoc />
-        public UIWindowHandle ShowUISync<TWindow, TArgs>(string windowId, in TArgs args,
-            UIOpenOptions options = default) where TWindow : UIWindow, new()
-        {
-            UIOperationScheduler.AssertMainThread("UIService.ShowUISync");
-            if (_isShutdown)
-            {
-                return default;
-            }
-
-            var task = _openCoordinator.OpenAsync<TWindow, TArgs>(windowId, args, options.BackendId,
-                _shutdownCancellation.Token);
-            if (task.Status == UniTaskStatus.Pending)
-            {
-                throw new UIException(EUIErrorCode.LoadFailed, $"UISERVICE: 同步开窗要求后端同步完成装载（{windowId}）。");
-            }
-
-            var result = task.GetAwaiter().GetResult();
-            SynchronizeFocus(result);
-            return result.WindowHandle;
         }
 
         /// <inheritdoc />
@@ -285,25 +281,6 @@ namespace Moirai.Atropos.UI.Runtime
             }
 
             await _closeCoordinator.CloseAsync(handle, options, ct);
-            ClearFocusFor(handle);
-        }
-
-        /// <inheritdoc />
-        public void CloseUISync(UIWindowHandle handle, UICloseOptions options = default)
-        {
-            UIOperationScheduler.AssertMainThread("UIService.CloseUISync");
-            if (_isShutdown)
-            {
-                return;
-            }
-
-            var task = _closeCoordinator.CloseAsync(handle, options, CancellationToken.None);
-            if (task.Status == UniTaskStatus.Pending)
-            {
-                throw new UIException(EUIErrorCode.Timeout, $"UISERVICE: 同步关窗要求关窗路径同步完成（{handle.Id}）。");
-            }
-
-            task.GetAwaiter().GetResult();
             ClearFocusFor(handle);
         }
 
@@ -547,6 +524,63 @@ namespace Moirai.Atropos.UI.Runtime
 
         #endregion 生命周期 [LIFECYCLE]
 
+        /// <inheritdoc />
+        public bool IsUIObjectInteractable(GameObject uiObject, bool ignoreModal = false)
+        {
+            if (uiObject == null || !uiObject.activeInHierarchy)
+            {
+                return false;
+            }
+
+            if (!ignoreModal && IsBlockedByModal(uiObject))
+            {
+                return false;
+            }
+
+            return _input == null || !_input.PreventInteractionUI || IsCurrentModalObject(uiObject);
+        }
+
+        /// <inheritdoc />
+        public bool IsBlockedByModal(GameObject uiObject)
+        {
+            return uiObject != null && CurrentModal != null && !IsCurrentModalObject(uiObject);
+        }
+
+        /// <summary>判断对象是否属于当前模态窗的视图（视图根自身或其子物体）。</summary>
+        /// <param name="uiObject">目标对象。</param>
+        /// <returns>属于当前模态视图为真。</returns>
+        private bool IsCurrentModalObject(GameObject uiObject)
+        {
+            return CurrentModal?.View is IUIViewHitTesting hit && hit.ContainsViewObject(uiObject);
+        }
+
+        /// <inheritdoc />
+        public bool IsInteractionBlockedByModal =>
+            (_input != null && _input.PreventInteractionUI) || CurrentModal != null;
+
+        /// <inheritdoc />
+        public void Close(string windowId)
+        {
+            var window = GetWindow(windowId);
+            if (window != null)
+            {
+                CloseAsync(window.Handle).Forget();
+            }
+        }
+
+        /// <inheritdoc />
+        public void CloseAll()
+        {
+            var windows = _ledger.GetAllWindows();
+            for (var i = 0; i < windows.Count; i++)
+            {
+                if (windows[i] != null)
+                {
+                    CloseAsync(windows[i].Handle).Forget();
+                }
+            }
+        }
+
         /// <summary>惰性初始化全部后端实例。</summary>
         private EUIErrorCode EnsureBackendsInitialized()
         {
@@ -621,9 +655,18 @@ namespace Moirai.Atropos.UI.Runtime
             OnShutdown();
         }
 
+        /// <summary>创建链接取消源；调用方令牌不可取消时返回关停源本身（稳态零分配，R3 收口）。</summary>
+        /// <remarks>调用方须以 <c>linked == null</c> 区分是否 Dispose。</remarks>
         private CancellationTokenSource CreateLinkedCancellation(CancellationToken ct)
         {
-            return CancellationTokenSource.CreateLinkedTokenSource(ct, _shutdownCancellation.Token);
+            return ct.CanBeCanceled
+                ? CancellationTokenSource.CreateLinkedTokenSource(ct, _shutdownCancellation.Token)
+                : null;
+        }
+
+        private static CancellationToken ResolveLinkedToken(CancellationTokenSource linked, CancellationToken fallback)
+        {
+            return linked != null ? linked.Token : fallback;
         }
 
         private void SynchronizeFocus(UIOpenResult result)

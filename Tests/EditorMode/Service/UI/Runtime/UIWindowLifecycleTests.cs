@@ -296,18 +296,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreEqual(2, window.Received.Value);
         });
 
-        [Test]
-        public void ShowUISync_同步开窗_参数透传()
-        {
-            var service = NewService();
-
-            var handle = service.ShowUISync<LifecycleWindow, TestArgs>("lifecycle", new TestArgs(9));
-
-            Assert.IsTrue(handle.IsValid);
-            var window = (LifecycleWindow)service.GetWindow("lifecycle");
-            Assert.AreEqual(9, window.Received.Value);
-        }
-
         private static UIService NewService()
         {
             return new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
@@ -393,7 +381,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             }
         }
 
-        private sealed class LifecycleWindow : UIWindow, IUIWindow<TestArgs>
+        private sealed class LifecycleWindow : UIWindow, IUIWindow<TestArgs>, IUIWindowBinding
         {
             public readonly List<string> Events = new List<string>();
 
@@ -418,7 +406,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
                 Events.Add("args");
             }
 
-            public void OnViewReady(IUIView view)
+            protected override void OnViewReady(IUIView view)
             {
                 Assert.IsNotNull(view);
                 Events.Add("view");
@@ -437,12 +425,12 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
                 }
             }
 
-            public void OnOpened()
+            protected override void OnOpened()
             {
                 Events.Add("opened");
             }
 
-            public void OnClosing()
+            protected override void OnClosing()
             {
                 if (ThrowOnClosing)
                 {
@@ -452,7 +440,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
                 Events.Add("closing");
             }
 
-            public void OnParked()
+            protected override void OnParked()
             {
                 ScopeDisposedOnParked = LastScope != null && LastScope.IsDisposed;
                 if (ThrowOnParked)
@@ -463,7 +451,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
                 Events.Add("parked");
             }
 
-            public void OnDestroyed()
+            protected override void OnDestroyed()
             {
                 ScopeDisposedOnDestroyed = LastScope != null && LastScope.IsDisposed;
                 if (ThrowOnDestroyed)
@@ -474,7 +462,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
                 Events.Add("destroyed");
             }
 
-            public void OnOpenFailed()
+            protected override void OnOpenFailed()
             {
                 ScopeDisposedOnFailed = LastScope != null && LastScope.IsDisposed;
                 if (ThrowOnFailed)

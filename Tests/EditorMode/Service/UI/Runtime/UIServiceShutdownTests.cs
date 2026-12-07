@@ -162,34 +162,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             public void SetArgs(ShutdownArgs args)
             {
             }
-
-            public void OnViewReady(IUIView view)
-            {
-            }
-
-            public void BindView(IUIView view, IBindingScope scope)
-            {
-            }
-
-            public void OnOpened()
-            {
-            }
-
-            public void OnClosing()
-            {
-            }
-
-            public void OnParked()
-            {
-            }
-
-            public void OnDestroyed()
-            {
-            }
-
-            public void OnOpenFailed()
-            {
-            }
         }
 
         private readonly struct ShutdownArgs : IUIParameterSet

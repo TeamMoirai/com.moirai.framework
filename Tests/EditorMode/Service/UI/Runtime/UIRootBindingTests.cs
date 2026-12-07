@@ -194,13 +194,13 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         }
 
         [Test]
-        public void UIAccess查询_无登记_返回空且不新建物体()
+        public void TryResolve_无登记_返回空且不新建物体()
         {
             var before = UnityUtility.FindObjectsByType<GameObject>().Length;
 
-            Assert.IsNull(UIAccess.UIRoot);
+            Assert.IsNull(UIRootBinding.TryResolve());
             Assert.AreEqual(before, UnityUtility.FindObjectsByType<GameObject>().Length,
-                "UIAccess.UIRoot 是只查不建的公开查询，不得产生兜底新建。");
+                "UIRootBinding.TryResolve 是只查不建的公开查询，不得产生兜底新建。");
         }
 
         private GameObject Spawn(string name)
