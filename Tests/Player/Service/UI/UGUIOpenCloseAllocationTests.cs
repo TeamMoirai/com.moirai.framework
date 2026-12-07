@@ -19,7 +19,7 @@ namespace Moirai.Atropos.UI.Tests.Player
     /// </remarks>
     public sealed class UGUIOpenCloseAllocationTests
     {
-        private UIService _service;
+        private DefaultUIHandler _service;
 
         [OneTimeSetUp]
         public void OneTimeSetUp()
@@ -65,7 +65,9 @@ namespace Moirai.Atropos.UI.Tests.Player
             }
         }
 
-        /// <summary>稳态探针窗口（永久停放档）。</summary>
+        /// <summary>
+        /// 稳态探针窗口（永久停放档）。
+        /// </summary>
         private sealed class SteadyUGUIWindow : UIWindow
         {
         }

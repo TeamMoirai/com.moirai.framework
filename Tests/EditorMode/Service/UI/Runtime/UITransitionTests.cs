@@ -84,8 +84,10 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreEqual(1, service.Diagnostics.TransitionTimeoutCount);
         });
 
-        /// <summary>构造带超时设置与挂接转场的服务。</summary>
-        private static UIService NewService(float timeoutSeconds, IUITransition openTransition)
+        /// <summary>
+        /// 构造带超时设置与挂接转场的服务。
+        /// </summary>
+        private static DefaultUIHandler NewService(float timeoutSeconds, IUITransition openTransition)
         {
             UIWindowRegistry.Register(typeof(TransitionWindow),
                 new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0, 0f),
@@ -96,7 +98,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             return service;
         }
 
-        /// <summary>开窗转场挂起的窗口。</summary>
+        /// <summary>
+        /// 开窗转场挂起的窗口。
+        /// </summary>
         private sealed class TransitionWindow : UIWindow, IUITransitionProvider
         {
             /// <summary>开窗方向转场；空为瞬时。</summary>
@@ -110,7 +114,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
                 : OpenTransition;
         }
 
-        /// <summary>开窗方向挂起的转场。</summary>
+        /// <summary>
+        /// 开窗方向挂起的转场。
+        /// </summary>
         private sealed class GatedOpenTransition : IUITransition
         {
             private UniTaskCompletionSource<bool> _gate = new UniTaskCompletionSource<bool>();
@@ -131,14 +137,18 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
                 }
             }
 
-            /// <summary>放行挂起的开窗过渡。</summary>
+            /// <summary>
+            /// 放行挂起的开窗过渡。
+            /// </summary>
             public void FinishOpen()
             {
                 _gate.TrySetResult(true);
             }
         }
 
-        /// <summary>关窗方向挂起的转场。</summary>
+        /// <summary>
+        /// 关窗方向挂起的转场。
+        /// </summary>
         private sealed class GatedCloseTransition : IUITransition
         {
             private UniTaskCompletionSource<bool> _gate = new UniTaskCompletionSource<bool>();
@@ -152,7 +162,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             {
             }
 
-            /// <summary>放行挂起的关窗过渡。</summary>
+            /// <summary>
+            /// 放行挂起的关窗过渡。
+            /// </summary>
             public void FinishClose()
             {
                 _gate.TrySetResult(true);

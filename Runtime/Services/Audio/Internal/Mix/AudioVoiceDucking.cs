@@ -46,15 +46,15 @@ namespace Moirai.Atropos.Audio
             {
                 // 已经停在 Dialogue 上（含上一轮因无 Default 快照而回落失败）：认领这层占用。
                 // 不认领的话 Request 会因"目标即当前状态"返回 false，duck 从此不再记账、也再也不会回落。
-                if (AudioMixService.Current == EMixSnapshot.Dialogue)
+                if (AudioMixController.Current == EMixSnapshot.Dialogue)
                 {
                     _ducked = true;
                     return;
                 }
 
-                _beforeDuck = AudioMixService.Current;
+                _beforeDuck = AudioMixController.Current;
                 // Request 在优先级不足或无法施加时返回 false：此时不记为已 duck，回落也不做
-                _ducked = AudioMixService.Request(EMixSnapshot.Dialogue, DuckBlendSeconds);
+                _ducked = AudioMixController.Request(EMixSnapshot.Dialogue, DuckBlendSeconds);
                 return;
             }
 
@@ -78,11 +78,11 @@ namespace Moirai.Atropos.Audio
             _ducked = false;
 
             // 只有还占着 Dialogue 才回收；已被其它状态接走说明归属已转移
-            if (AudioMixService.Current != EMixSnapshot.Dialogue) return;
+            if (AudioMixController.Current != EMixSnapshot.Dialogue) return;
 
             // 回落必然是降优先级（Default 为 0），force 是这里的语义：归还自己借走的那一层
             var target = _beforeDuck == EMixSnapshot.Dialogue ? EMixSnapshot.Default : _beforeDuck;
-            if (AudioMixService.Request(target, DuckBlendSeconds, force: true)) return;
+            if (AudioMixController.Request(target, DuckBlendSeconds, force: true)) return;
 
             // 回不去（多为缺 Default 快照）：状态机保持 Dialogue，下次有声部活跃时会重新认领
             AudioWarnOnce.Warning("ducking:restore-refused",

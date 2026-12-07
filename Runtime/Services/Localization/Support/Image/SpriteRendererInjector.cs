@@ -6,7 +6,8 @@ namespace Moirai.Atropos.Localization
     /// <summary>
     /// <see cref="SpriteRenderer"/> 本地化注入器：把本地化图片资源应用到 2D 精灵渲染器。
     /// </summary>
-    /// <remarks>预期 <see cref="Sprite"/>（<see cref="Texture2D"/> 先转换）；索引模式为 <see cref="SpriteReference"/> 数组，取像走门面 <c>SetSprite</c>。</remarks>
+    /// <remarks>预期 <see cref="Sprite"/>（<see cref="Texture2D"/> 先转换）；索引模式为 <see cref="SpriteReference"/> 数组， <br />
+    /// 取像走门面 <c>SetSprite</c>。</remarks>
     public class SpriteRendererInjector : ImageInjectorBase
     {
         private readonly SpriteRenderer _spriteRenderer;

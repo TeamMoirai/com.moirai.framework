@@ -104,7 +104,7 @@ namespace Service.Save
         }
 
         /// <summary>
-        /// 显式声明稳定 ID 的探针（W6.4 历史格式断言用；不改数据）。
+        /// 显式声明稳定 ID 的探针（历史格式断言用；不改数据）。
         /// </summary>
         internal sealed class NamedIdMigrator : ProbeMigratorBase
         {
@@ -505,7 +505,7 @@ namespace Service.Save
             Assert.IsNotEmpty(metadata.MigrationHistory, "迁移历史应已写入");
             string record = metadata.MigrationHistory[0];
             Assert.IsTrue(record.StartsWith("1->2|profile_explicit_1_2|", StringComparison.Ordinal),
-                "显式声明稳定 ID 的迁移器应按新格式落史（W6.4：不写类型全名）");
+                "显式声明稳定 ID 的迁移器应按新格式落史");
             Assert.IsTrue(record.EndsWith("|ok", StringComparison.Ordinal), "结果段应为 ok");
             Assert.IsTrue(SaveMigrationHistory.TryParseEntry(record, out SaveMigrationHistoryEntry entry), "落史条目应可经统一解析器读回");
             Assert.AreEqual("profile_explicit_1_2", entry.MigratorId);
@@ -524,7 +524,7 @@ namespace Service.Save
             Assert.IsNotEmpty(metadata.MigrationHistory, "迁移历史应已写入");
             string record = metadata.MigrationHistory[0];
             Assert.IsTrue(record.StartsWith("1->2|1>2#0|", StringComparison.Ordinal),
-                "未声明 MigratorId 的迁移器兜底 ID 应为「起始>目标#优先级」（W6.4：不写类型全名）");
+                "未声明 MigratorId 的迁移器兜底 ID 应为「起始>目标#优先级」");
             Assert.IsTrue(SaveMigrationHistory.TryParseEntry(record, out _), "兜底条目同样可经统一解析器读回");
         }
 

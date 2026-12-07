@@ -193,7 +193,8 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 将数据块列表流式序列化到目标流（容器头 + 逐块描述符 + 载荷直灌，零整档容器缓冲）。
         /// </summary>
-        /// <remarks>输出字节与 <see cref="Write(Span{byte}, List{SaveBlockEntry})"/> 完全一致；键 UTF8 编码经栈缓冲直写（键长校验层已限 64 字符，超限防御分支走堆缓冲）。 <br />
+        /// <remarks>输出字节与 <see cref="Write(Span{byte}, List{SaveBlockEntry})"/> 完全一致； <br />
+        /// 键 UTF8 编码经栈缓冲直写（键长校验层已限 64 字符，超限防御分支走堆缓冲）。 <br />
         /// </remarks>
         /// <param name="target">目标流（调用方管理生命周期）。</param>
         /// <param name="blocks">数据块条目列表。</param>

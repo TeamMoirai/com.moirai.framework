@@ -49,7 +49,9 @@ namespace Moirai.Atropos.Localization
             EditorGUILayout.EndHorizontal();
         }
 
-        /// <summary>取该元素行下标上的语言码；无清单或越界返回 <c>null</c>（保持无前缀）。</summary>
+        /// <summary>
+        /// 取该元素行下标上的语言码；无清单或越界返回 <c>null</c>（保持无前缀）。
+        /// </summary>
         private static string ResolveLanguageCode(int index)
         {
             if (index < 0) return null;

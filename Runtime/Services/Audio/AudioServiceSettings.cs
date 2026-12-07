@@ -109,11 +109,11 @@ namespace Moirai.Atropos.Audio
 #if UNITY_EDITOR
             UnityEditor.EditorUtility.SetDirty(this);
 #endif
-            // 运行期改动要当场进状态机；服务未初始化时 AudioMixService 自行跳过
+            // 运行期改动要当场进状态机；服务未初始化时 AudioMixController 自行跳过
             for (int i = 0; i < list.Count; i++)
             {
                 var entry = list[i];
-                if (entry.Snapshot != null) AudioMixService.RegisterSnapshot(entry.State, entry.Snapshot, entry.Priority);
+                if (entry.Snapshot != null) AudioMixController.RegisterSnapshot(entry.State, entry.Snapshot, entry.Priority);
             }
 
             if (filled == 0)

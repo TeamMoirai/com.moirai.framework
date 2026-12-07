@@ -128,7 +128,9 @@ namespace Moirai.Atropos.SourceGenerators
             return sb.ToString();
         }
 
-        /// <summary>服务后端宿主预热登记（接口契约宿主的 WarmHandler 发射）；default 即无效项。</summary>
+        /// <summary>
+        /// 服务后端宿主预热登记（接口契约宿主的 WarmHandler 发射）；default 即无效项。
+        /// </summary>
         private readonly struct ProviderHostWarmInfo
         {
             public readonly string FullyQualifiedName;

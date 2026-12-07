@@ -8,7 +8,8 @@ namespace Moirai.Atropos.Debugger
     /// </summary>
     /// <remarks>
     /// 提供窗口注册 / 检索 / 选中、激活开关、日志检索与自定义面板注册。 <br />
-    /// 容器是唯一事实源：settings 选出的后端 handler（<see cref="DefaultDebuggerHandler"/>）作为 <see cref="IDebuggerService"/> 契约服务注册进 <see cref="GameServices"/>， <br />
+    /// 容器是唯一事实源：settings 选出的后端 handler（<see cref="DefaultDebuggerHandler"/>）作为 <see cref="IDebuggerService"/> <br />
+    /// 契约服务注册进 <see cref="GameServices"/>， <br />
     /// 读面经 <c>AppServiceCache</c> 读该实例的 App 级绑定；服务互调经容器上下文按契约解析。 <br />
     /// 懒装配优先经 <c>GetHandlerFromSettings</c> 解析； <br />
     /// settings 未配置则回退 <see cref="CreateDefaultHandler"/>。 <br />

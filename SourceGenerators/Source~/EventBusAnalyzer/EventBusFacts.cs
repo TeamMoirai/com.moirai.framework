@@ -24,7 +24,9 @@ internal static class EventBusFacts
         @"^On(?<body>[A-Za-z_][A-Za-z0-9_]*)Event$",
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
-    /// <summary>是否为 EventBus.Subscribe / EventBus.Unsubscribe 方法符号。</summary>
+    /// <summary>
+    /// 是否为 EventBus.Subscribe / EventBus.Unsubscribe 方法符号。
+    /// </summary>
     public static bool IsSubscribeOrUnsubscribe(IMethodSymbol? method)
     {
         if (method is null) return false;
@@ -37,7 +39,9 @@ internal static class EventBusFacts
             && string.Equals(containingType.ToDisplayString(), EventBusMetadataName, StringComparison.Ordinal);
     }
 
-    /// <summary>方法名是否符合 OnXxxEvent 命名约定；命中时返回事件类型名（FooEvent）。</summary>
+    /// <summary>
+    /// 方法名是否符合 OnXxxEvent 命名约定；命中时返回事件类型名（FooEvent）。
+    /// </summary>
     public static bool IsOnEventCallbackName(string methodName, out string eventName)
     {
         var match = OnEventCallbackPattern.Match(methodName);
@@ -51,7 +55,9 @@ internal static class EventBusFacts
         return true;
     }
 
-    /// <summary>类型是否为 struct 且实现 IGameEvent（总线事件契约）。</summary>
+    /// <summary>
+    /// 类型是否为 struct 且实现 IGameEvent（总线事件契约）。
+    /// </summary>
     public static bool IsBusEventStruct(ITypeSymbol? type)
     {
         if (type is not INamedTypeSymbol named || named.TypeKind != TypeKind.Struct) return false;

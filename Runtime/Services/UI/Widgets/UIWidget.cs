@@ -7,7 +7,8 @@ namespace Moirai.Atropos.UI.Widgets
     /// 子视图基类：框架唯一的“窗口内子视图”概念——进窗口栈的是窗口，其余一律是 Widget。
     /// </summary>
     /// <remarks>
-    /// 生命周期：创建（<see cref="OnCreated"/>）→ 激活/停用（<see cref="OnActivated"/>/<see cref="OnDeactivated"/>）→ 销毁（<see cref="OnDisposed"/>）。 <br />
+    /// 生命周期：创建（<see cref="OnCreated"/>）→ 激活/停用（<see cref="OnActivated"/>/<see cref="OnDeactivated"/>）→ 销毁（ <br />
+    /// <see cref="OnDisposed"/>）。 <br />
     /// 不进窗口栈、不自持 Canvas、不参与深度合成与导航；父级销毁即级联取消并释放全部子 Widget。 <br />
     /// 实例进池/复用属后续列表数据层范围，本层只保证销毁幂等与异步操作的寿命令牌。
     /// </remarks>
@@ -31,9 +32,7 @@ namespace Moirai.Atropos.UI.Widgets
         /// <summary>获取是否已销毁。</summary>
         public bool IsDisposed { get; private set; }
 
-        /// <summary>
-        /// 获取子 Widget 树：挂在视图根下，寿命令牌随本 Widget 上下文；销毁本 Widget 时级联释放。
-        /// </summary>
+        /// <summary>获取子 Widget 树：挂在视图根下，寿命令牌随本 Widget 上下文；销毁本 Widget 时级联释放。</summary>
         /// <exception cref="InvalidOperationException">未挂接后端视图即访问。</exception>
         public UIWidgetTree Children
         {
@@ -74,7 +73,9 @@ namespace Moirai.Atropos.UI.Widgets
             OnCreated();
         }
 
-        /// <summary>激活子视图：显示并回调 <see cref="OnActivated"/>；已销毁时为空操作。</summary>
+        /// <summary>
+        /// 激活子视图：显示并回调 <see cref="OnActivated"/>；已销毁时为空操作。
+        /// </summary>
         public void Activate()
         {
             if (IsDisposed)
@@ -92,7 +93,9 @@ namespace Moirai.Atropos.UI.Widgets
             OnActivated();
         }
 
-        /// <summary>停用子视图：隐藏并回调 <see cref="OnDeactivated"/>；已销毁时为空操作。</summary>
+        /// <summary>
+        /// 停用子视图：隐藏并回调 <see cref="OnDeactivated"/>；已销毁时为空操作。
+        /// </summary>
         public void Deactivate()
         {
             if (IsDisposed)
@@ -110,7 +113,9 @@ namespace Moirai.Atropos.UI.Widgets
             OnDeactivated();
         }
 
-        /// <summary>销毁子视图：先级联释放子 Widget，再销毁视图并回调 <see cref="OnDisposed"/>；幂等。</summary>
+        /// <summary>
+        /// 销毁子视图：先级联释放子 Widget，再销毁视图并回调 <see cref="OnDisposed"/>；幂等。
+        /// </summary>
         public void Dispose()
         {
             if (IsDisposed)
@@ -127,22 +132,30 @@ namespace Moirai.Atropos.UI.Widgets
             OnDisposed();
         }
 
-        /// <summary>视图创建完成、尚未激活时调用。</summary>
+        /// <summary>
+        /// 视图创建完成、尚未激活时调用。
+        /// </summary>
         protected virtual void OnCreated()
         {
         }
 
-        /// <summary>子视图由停用转激活时调用。</summary>
+        /// <summary>
+        /// 子视图由停用转激活时调用。
+        /// </summary>
         protected virtual void OnActivated()
         {
         }
 
-        /// <summary>子视图由激活转停用时调用。</summary>
+        /// <summary>
+        /// 子视图由激活转停用时调用。
+        /// </summary>
         protected virtual void OnDeactivated()
         {
         }
 
-        /// <summary>视图销毁前（子 Widget 已释放）调用；用于解绑与清理业务订阅。</summary>
+        /// <summary>
+        /// 视图销毁前（子 Widget 已释放）调用；用于解绑与清理业务订阅。
+        /// </summary>
         protected virtual void OnDisposed()
         {
         }

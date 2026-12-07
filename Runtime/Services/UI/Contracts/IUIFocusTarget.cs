@@ -11,18 +11,26 @@ namespace Moirai.Atropos.UI.Contracts
         /// <summary>获取当前是否可获得焦点。</summary>
         bool IsFocusable { get; }
 
-        /// <summary>获得焦点回调。</summary>
+        /// <summary>
+        /// 获得焦点回调。
+        /// </summary>
         void OnFocus();
 
-        /// <summary>失焦回调。</summary>
+        /// <summary>
+        /// 失焦回调。
+        /// </summary>
         void OnBlur();
 
-        /// <summary>按方向询问下一个焦点目标。</summary>
+        /// <summary>
+        /// 按方向询问下一个焦点目标。
+        /// </summary>
         /// <param name="direction">导航方向。</param>
         /// <returns>方向上的邻位目标；无邻位时为 <c>null</c>。</returns>
         IUIFocusTarget GetNext(UIInputDirection direction);
 
-        /// <summary>处理一次输入事件。</summary>
+        /// <summary>
+        /// 处理一次输入事件。
+        /// </summary>
         /// <param name="input">输入事件。</param>
         void HandleInput(UIInputEvent input);
     }

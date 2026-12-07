@@ -73,10 +73,14 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UITK
         }
     }
 
-    /// <summary>UniTask 版异步断言助手。</summary>
+    /// <summary>
+    /// UniTask 版异步断言助手。
+    /// </summary>
     internal static class AsyncAssert
     {
-        /// <summary>断言异步委托抛出指定异常并返回该异常。</summary>
+        /// <summary>
+        /// 断言异步委托抛出指定异常并返回该异常。
+        /// </summary>
         /// <typeparam name="TException">期望异常类型。</typeparam>
         /// <param name="action">待执行委托。</param>
         /// <returns>捕获到的异常。</returns>

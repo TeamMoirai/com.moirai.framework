@@ -11,11 +11,15 @@ namespace Moirai.Atropos.UI.Controls
         /// <summary>获取列表当前项数量。</summary>
         int ItemCount { get; }
 
-        /// <summary>设置列表项数量水位；后端负责按需取回项容器。</summary>
+        /// <summary>
+        /// 设置列表项数量水位；后端负责按需取回项容器。
+        /// </summary>
         /// <param name="count">目标项数量。</param>
         void SetItemCount(int count);
 
-        /// <summary>取指定索引的项容器（UGUI 为 Transform，UITK 为 VisualElement）。</summary>
+        /// <summary>
+        /// 取指定索引的项容器（UGUI 为 Transform，UITK 为 VisualElement）。
+        /// </summary>
         /// <param name="index">项索引。</param>
         /// <returns>项容器对象；越界为 <c>null</c>。</returns>
         object GetItemRoot(int index);

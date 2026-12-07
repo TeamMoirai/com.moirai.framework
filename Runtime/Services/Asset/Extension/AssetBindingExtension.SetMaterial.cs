@@ -37,7 +37,7 @@ namespace Moirai.Atropos.Asset
                 throw new GameException("SetMaterial failed. Because image is null.");
             }
 
-            if (!TryGetAssetService(out _, out IAssetBindingService bindingService))
+            if (!TryGetAssetService(out _, out IAssetBindingRegistry bindingService))
             {
                 return;
             }
@@ -82,7 +82,7 @@ namespace Moirai.Atropos.Asset
                 throw new GameException("SetMaterial failed. Because spriteRenderer is null.");
             }
 
-            if (!TryGetAssetService(out _, out IAssetBindingService bindingService))
+            if (!TryGetAssetService(out _, out IAssetBindingRegistry bindingService))
             {
                 return;
             }
@@ -130,7 +130,7 @@ namespace Moirai.Atropos.Asset
                 throw new GameException("SetMaterial failed. Because meshRenderer is null.");
             }
 
-            if (!TryGetAssetService(out _, out IAssetBindingService bindingService))
+            if (!TryGetAssetService(out _, out IAssetBindingRegistry bindingService))
             {
                 return;
             }
@@ -193,7 +193,7 @@ namespace Moirai.Atropos.Asset
                 throw new GameException("SetSharedMaterial failed. Because meshRenderer is null.");
             }
 
-            if (!TryGetAssetService(out _, out IAssetBindingService bindingService))
+            if (!TryGetAssetService(out _, out IAssetBindingRegistry bindingService))
             {
                 return;
             }

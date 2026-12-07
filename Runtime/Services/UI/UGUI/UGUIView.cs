@@ -74,7 +74,9 @@ namespace Moirai.Atropos.UI.UGUI
         /// <summary>获取视图自持 CanvasGroup。</summary>
         public CanvasGroup ViewCanvasGroup => _viewCanvasGroup;
 
-        /// <summary>设置可见性：落地为视图 Canvas 的启用态。</summary>
+        /// <summary>
+        /// 设置可见性：落地为视图 Canvas 的启用态。
+        /// </summary>
         /// <param name="visible">是否可见。</param>
         public void SetVisible(bool visible)
         {
@@ -89,7 +91,9 @@ namespace Moirai.Atropos.UI.UGUI
             }
         }
 
-        /// <summary>设置逻辑深度：落地为视图 Canvas 的 sortingOrder。</summary>
+        /// <summary>
+        /// 设置逻辑深度：落地为视图 Canvas 的 sortingOrder。
+        /// </summary>
         /// <param name="depth">逻辑深度。</param>
         public void SetDepth(int depth)
         {
@@ -100,7 +104,9 @@ namespace Moirai.Atropos.UI.UGUI
             }
         }
 
-        /// <summary>设置可交互：落地为视图 Raycaster 与 CanvasGroup 的启用/交互态。</summary>
+        /// <summary>
+        /// 设置可交互：落地为视图 Raycaster 与 CanvasGroup 的启用/交互态。
+        /// </summary>
         /// <param name="interactable">是否可交互。</param>
         public void SetInteractable(bool interactable)
         {
@@ -116,7 +122,9 @@ namespace Moirai.Atropos.UI.UGUI
             }
         }
 
-        /// <summary>应用视图级安全区边距：以偏移内缩视图根。</summary>
+        /// <summary>
+        /// 应用视图级安全区边距：以偏移内缩视图根。
+        /// </summary>
         /// <param name="left">左侧安全边距。</param>
         /// <param name="top">顶部安全边距。</param>
         /// <param name="right">右侧安全边距。</param>
@@ -130,7 +138,9 @@ namespace Moirai.Atropos.UI.UGUI
             }
         }
 
-        /// <summary>停放视图：禁用根节点保留实例（池化归还随关窗协调器接入）。</summary>
+        /// <summary>
+        /// 停放视图：禁用根节点保留实例（池化归还随关窗协调器接入）。
+        /// </summary>
         public void Park()
         {
             if (_root != null)
@@ -139,14 +149,18 @@ namespace Moirai.Atropos.UI.UGUI
             }
         }
 
-        /// <summary>销毁视图根节点；幂等。</summary>
+        /// <summary>
+        /// 销毁视图根节点；幂等。
+        /// </summary>
         public void Destroy()
         {
             _owner?.OnViewDestroyed(this);
             DestroyObject(_root);
         }
 
-        /// <summary>按 Editor/Player 上下文销毁视图根节点。</summary>
+        /// <summary>
+        /// 按 Editor/Player 上下文销毁视图根节点。
+        /// </summary>
         private static void DestroyObject(Object target)
         {
             if (target == null)
@@ -164,7 +178,9 @@ namespace Moirai.Atropos.UI.UGUI
             }
         }
 
-        /// <summary>跳过转场动画直接落到目标状态：确保根节点激活、Canvas 启用、alpha 归 1。</summary>
+        /// <summary>
+        /// 跳过转场动画直接落到目标状态：确保根节点激活、Canvas 启用、alpha 归 1。
+        /// </summary>
         public void SnapTransition()
         {
             if (_root != null && !_root.activeSelf)

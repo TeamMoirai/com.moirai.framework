@@ -18,7 +18,7 @@ namespace Moirai.Atropos
     ///
     /// // 多依赖（单特性）
     /// [ServiceDependency(typeof(AssetService), typeof(TimerService))]
-    /// public sealed class UIService : ServiceBase, IServiceTickable { ... }
+    /// public sealed class BattleService : ServiceBase, IServiceTickable { ... }
     /// </code>
     /// </example>
     [AttributeUsage(AttributeTargets.Class, AllowMultiple = true, Inherited = false)]

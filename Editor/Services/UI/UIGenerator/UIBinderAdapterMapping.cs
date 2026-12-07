@@ -15,7 +15,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
         /// <summary>适配器类型全名（如 <c>Game.UI.Adapters.UILabelView</c>）。</summary>
         public string AdapterTypeFullName;
 
-        /// <summary>构造映射。</summary>
+        /// <summary>
+        /// 构造映射。
+        /// </summary>
         /// <param name="componentTypeName">组件类型名。</param>
         /// <param name="adapterTypeFullName">适配器类型全名。</param>
         public UIBinderAdapterMapping(string componentTypeName, string adapterTypeFullName)

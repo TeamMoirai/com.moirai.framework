@@ -60,7 +60,9 @@ public sealed class AddInParameterCodeFixProvider : CodeFixProvider
         return document.WithSyntaxRoot(newRoot);
     }
 
-    /// <summary>构造带 in 修饰的参数：ref/out 原位替换为 in；无修饰符时插入 in（保留原参数一切 trivia）。</summary>
+    /// <summary>
+    /// 构造带 in 修饰的参数：ref/out 原位替换为 in；无修饰符时插入 in（保留原参数一切 trivia）。
+    /// </summary>
     private static ParameterSyntax BuildParameter(ParameterSyntax parameter)
     {
         var inToken = SyntaxFactory.Token(SyntaxKind.InKeyword);

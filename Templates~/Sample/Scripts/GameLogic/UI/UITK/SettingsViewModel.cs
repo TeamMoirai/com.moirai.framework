@@ -42,14 +42,18 @@ namespace Moirai.GameLogic.UI
             Nickname.Subscribe(_ => OnNicknameChanged());
         }
 
-        /// <summary>昵称联动：刷新信息文本并重估保存门卫。</summary>
+        /// <summary>
+        /// 昵称联动：刷新信息文本并重估保存门卫。
+        /// </summary>
         private void OnNicknameChanged()
         {
             Info.Value = $"当前昵称：{Nickname.Value}";
             Apply.RaiseCanExecuteChanged();
         }
 
-        /// <summary>保存门卫：昵称非空且与默认值不同。</summary>
+        /// <summary>
+        /// 保存门卫：昵称非空且与默认值不同。
+        /// </summary>
         /// <returns>是否可执行。</returns>
         private bool CanApply()
         {
@@ -57,7 +61,9 @@ namespace Moirai.GameLogic.UI
                 && !string.Equals(Nickname.Value, DEFAULT_NICKNAME, StringComparison.Ordinal);
         }
 
-        /// <summary>保存执行：写状态反馈。</summary>
+        /// <summary>
+        /// 保存执行：写状态反馈。
+        /// </summary>
         private void DoApply()
         {
             Info.Value = $"已保存：{Nickname.Value}";

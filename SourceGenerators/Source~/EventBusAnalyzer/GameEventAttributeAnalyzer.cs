@@ -66,7 +66,9 @@ public sealed class GameEventAttributeAnalyzer : DiagnosticAnalyzer
     }
 }
 
-/// <summary>[GameEvent] 契约诊断族：MA7004–MA7006（MA7000–MA7003 由订阅规范占用，ID 不得复用）。</summary>
+/// <summary>
+/// [GameEvent] 契约诊断族：MA7004–MA7006（MA7000–MA7003 由订阅规范占用，ID 不得复用）。
+/// </summary>
 internal static class GameEventDiagnostics
 {
     /// <summary>[GameEvent] 标记类型必须为 struct。</summary>

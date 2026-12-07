@@ -31,14 +31,10 @@ namespace Moirai.GameProto.Config
 
         #region 处理多语言 [LOCALIZATION]
 
-        /// <summary>
-        /// 多语言表按语言分份导出后，各语言子目录下的那份词条数据文件名（相对配置根目录、不含扩展名）。
-        /// </summary>
+        /// <summary>多语言表按语言分份导出后，各语言子目录下的那份词条数据文件名（相对配置根目录、不含扩展名）。</summary>
         private const string LOCALIZED_STRINGS_TABLE = "l10n_tblocalizedstrings";
 
-        /// <summary>
-        /// 词条按语言各存一份，走框架的按语言列模式：常驻与取值都只有语言头 + 当前语言列。
-        /// </summary>
+        /// <summary>词条按语言各存一份，走框架的按语言列模式：常驻与取值都只有语言头 + 当前语言列。</summary>
 		public bool SupportsPerLanguageLocalizationLoad => true;
 
         /// <summary>

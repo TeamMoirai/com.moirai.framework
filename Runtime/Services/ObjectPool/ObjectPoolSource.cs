@@ -116,13 +116,17 @@ namespace Moirai.Atropos.ObjectPool
             return string.IsNullOrEmpty(_location) ? hash : (hash * 397) ^ _location.GetHashCode();
         }
 
-        /// <summary>相等运算符。</summary>
+        /// <summary>
+        /// 相等运算符。
+        /// </summary>
         /// <param name="left">左值。</param>
         /// <param name="right">右值。</param>
         /// <returns>是否相等。</returns>
         public static bool operator ==(ObjectPoolSource left, ObjectPoolSource right) => left.Equals(right);
 
-        /// <summary>不等运算符。</summary>
+        /// <summary>
+        /// 不等运算符。
+        /// </summary>
         /// <param name="left">左值。</param>
         /// <param name="right">右值。</param>
         /// <returns>是否不等。</returns>

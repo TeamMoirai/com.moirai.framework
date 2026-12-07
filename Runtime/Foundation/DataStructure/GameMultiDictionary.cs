@@ -30,7 +30,9 @@ namespace Moirai.Atropos
         /// <summary>获取多值字典中实际包含的主键数量。</summary>
         public int Count => _dictionary.Count;
 
-        /// <summary>获取多值字典中指定主键的范围。</summary>
+        /// <summary>
+        /// 获取多值字典中指定主键的范围。
+        /// </summary>
         /// <param name="key">指定的主键。</param>
         /// <returns>指定主键的范围。</returns>
         public GameLinkedListRange<TValue> this[TKey key]

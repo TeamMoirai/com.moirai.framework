@@ -10,7 +10,7 @@ namespace Service.Save
     /// </summary>
     /// <remarks>
     /// 样本不挂真实 <see cref="SaveDataAttribute"/>（真实标注的类型会进快照导出器的 TypeCache 扫描面），声明以类型 + 后端直接给出； <br />
-    /// 标注探针另以 <see cref="SerializableAttribute"/> 实测。
+    /// 标注探针另以 <see cref="SerializableAttribute"/> 标注验证。
     /// </remarks>
     public class SaveDataBackendBuildValidatorTests
     {

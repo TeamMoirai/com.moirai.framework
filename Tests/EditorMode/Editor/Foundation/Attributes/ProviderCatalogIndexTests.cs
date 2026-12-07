@@ -11,7 +11,9 @@ namespace Foundation.Attributes
     /// </summary>
     internal sealed class ProviderCatalogIndexTests
     {
-        /// <summary>归行判据的基类夹具：不作 sealed——下面 <see cref="LiveProvider"/> 要继承它，两类都 sealed 会撞 CS0509。</summary>
+        /// <summary>
+        /// 归行判据的基类夹具：不作 sealed——下面 <see cref="LiveProvider"/> 要继承它，两类都 sealed 会撞 CS0509。
+        /// </summary>
         private class FakeBase { }
 
         private sealed class LiveProvider : FakeBase { }

@@ -1,5 +1,6 @@
 using System;
-using UnityEngine;
+using UnityEngine;
+using Moirai.Atropos;
 
 namespace Moirai.Atropos
 {
@@ -24,9 +25,7 @@ namespace Moirai.Atropos
         LowMemory
     }
 
-    /// <summary>
-    /// 内存池服务。
-    /// </summary>
+    /// <summary>内存池服务。</summary>
     [FrameworkSetting("[框架]内存池配置", "空闲修剪、容量设置", -401)]
     public sealed class MemoryPoolSetting : FrameworkSettings<MemoryPoolSetting>
     {

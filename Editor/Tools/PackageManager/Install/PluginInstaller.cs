@@ -685,7 +685,8 @@ namespace Moirai.Atropos.PackageManager
         /// <summary>
         /// 安装目标目录先过一遍：已存在又不在账本上的同名目录逐个交出去批，批下来的进先删后装的名单。
         /// </summary>
-        /// <remarks>检出住在 Library，目标住在 Packages；后者可能有用户手放的同名包，工具不擅自顶掉，也不擅自拒绝——交 <see cref="ConfirmOverwriteForeignFolders"/> 决策。<br />
+        /// <remarks>检出住在 Library，目标住在 Packages；后者可能有用户手放的同名包，工具不擅自顶掉，也不擅自拒绝——交 <br />
+        /// <see cref="ConfirmOverwriteForeignFolders"/> 决策。<br />
         /// 勾了「先清目录」的插件（<paramref name="removeFirstIds"/> 点名的）视同已批：目录本来就要整份删掉，再问一遍覆盖是重复决策。<br />
         /// 批不下来的整批中止，此刻还没碰过盘；批下来的连同 <paramref name="overwriteIds"/> 一起交给调用段去删。<br />
         /// 目标位上是个文件时不给过：清目录只删目录，删完照样建不出包。</remarks>

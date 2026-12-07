@@ -1,6 +1,8 @@
 namespace Moirai.Atropos
 {
-    /// <summary>必须上报事件类别（方案 W9.1：三类起步，扩展需评审并更新文档）。</summary>
+    /// <summary>
+    /// 必须上报事件类别（三类起步，扩展需同步更新文档）。
+    /// </summary>
     public enum ETelemetryEventKind : byte
     {
         /// <summary>服务初始化失败（OnInit 抛出；<see cref="TelemetryEvent.ContractFullName"/> = 实现类型全名）。</summary>
@@ -13,7 +15,9 @@ namespace Moirai.Atropos
         SaveMigrationResult = 2,
     }
 
-    /// <summary>结构化遥测事件（W9.1：冷路径低频；只携带标识与数值，不带调用栈、不带自由文本）。</summary>
+    /// <summary>
+    /// 结构化遥测事件（冷路径低频；只携带标识与数值，不带调用栈、不带自由文本）。
+    /// </summary>
     public readonly struct TelemetryEvent
     {
         /// <summary>事件类别。</summary>
@@ -28,7 +32,9 @@ namespace Moirai.Atropos
         /// <summary>事件 UTC 时间 ticks。</summary>
         public long UtcTicks { get; }
 
-        /// <summary>构造结构化事件。</summary>
+        /// <summary>
+        /// 构造结构化事件。
+        /// </summary>
         public TelemetryEvent(ETelemetryEventKind kind, string contractFullName, int detailCode, long utcTicks)
         {
             Kind = kind;
@@ -39,7 +45,7 @@ namespace Moirai.Atropos
     }
 
     /// <summary>
-    /// 可选上报通道契约（方案 W9.1）：宿主注入（<see cref="GameServices.SetTelemetrySink"/>），框架只产生结构化事件，不绑定任何分析 SDK。
+    /// 可选上报通道契约：宿主注入（<see cref="GameServices.SetTelemetrySink"/>），框架只产生结构化事件，不绑定任何分析 SDK。
     /// </summary>
     /// <remarks>
     /// 未注册时上报调用为空操作，不影响 Release 性能； <br />
@@ -47,7 +53,9 @@ namespace Moirai.Atropos
     /// </remarks>
     public interface ITelemetrySink
     {
-        /// <summary>上报一条结构化事件。</summary>
+        /// <summary>
+        /// 上报一条结构化事件。
+        /// </summary>
         void Report(in TelemetryEvent telemetryEvent);
     }
 }

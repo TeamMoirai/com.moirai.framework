@@ -56,14 +56,18 @@ namespace Moirai.Atropos.UI.Binding
         /// <summary>快照池。</summary>
         private static readonly Stack<List<T>> s_Pool = new Stack<List<T>>(8);
 
-        /// <summary>取一份快照列表。</summary>
+        /// <summary>
+        /// 取一份快照列表。
+        /// </summary>
         /// <returns>空快照列表。</returns>
         public static List<T> Rent()
         {
             return s_Pool.Count > 0 ? s_Pool.Pop() : new List<T>(8);
         }
 
-        /// <summary>归还快照列表。</summary>
+        /// <summary>
+        /// 归还快照列表。
+        /// </summary>
         /// <param name="snapshot">待归还快照。</param>
         public static void Return(List<T> snapshot)
         {

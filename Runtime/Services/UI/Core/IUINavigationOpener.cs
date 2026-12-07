@@ -10,7 +10,9 @@ namespace Moirai.Atropos.UI.Core
     /// </summary>
     public interface IUINavigationOpener
     {
-        /// <summary>打开一个页面窗口。</summary>
+        /// <summary>
+        /// 打开一个页面窗口。
+        /// </summary>
         /// <typeparam name="TWindow">页面窗口类型。</typeparam>
         /// <typeparam name="TArgs">页面参数类型。</typeparam>
         /// <param name="windowId">窗口标识。</param>
@@ -20,13 +22,17 @@ namespace Moirai.Atropos.UI.Core
         UniTask<UIOpenResult> OpenAsync<TWindow, TArgs>(string windowId, TArgs args, CancellationToken ct)
             where TWindow : UIWindow, new();
 
-        /// <summary>按路由标识打开页面窗口（动态路由，运行期查 UIRouteRegistry）。</summary>
+        /// <summary>
+        /// 按路由标识打开页面窗口（动态路由，运行期查 UIRouteRegistry）。
+        /// </summary>
         /// <param name="routeId">路由标识。</param>
         /// <param name="ct">取消令牌。</param>
         /// <returns>开窗结果。</returns>
         UniTask<UIOpenResult> OpenRouteAsync(string routeId, CancellationToken ct);
 
-        /// <summary>按路由标识打开页面窗口并传入强类型参数（运行期仍校验 ArgsType 与 TArgs 一致）。</summary>
+        /// <summary>
+        /// 按路由标识打开页面窗口并传入强类型参数（运行期仍校验 ArgsType 与 TArgs 一致）。
+        /// </summary>
         /// <typeparam name="TArgs">参数类型。</typeparam>
         /// <param name="routeId">路由标识。</param>
         /// <param name="args">页面参数。</param>
@@ -40,7 +46,9 @@ namespace Moirai.Atropos.UI.Core
             where TArgs : IUIParameterSet
             => OpenRouteAsync(routeId, ct);
 
-        /// <summary>关闭一个页面窗口。</summary>
+        /// <summary>
+        /// 关闭一个页面窗口。
+        /// </summary>
         /// <param name="handle">窗口句柄。</param>
         /// <param name="ct">取消令牌。</param>
         /// <returns>关闭成功时为真。</returns>

@@ -13,11 +13,15 @@ namespace Moirai.Atropos.UI.Controls
         /// <summary>获取输入是否可交互。</summary>
         bool IsInteractable { get; set; }
 
-        /// <summary>注册值变更回调（用户输入驱动）。</summary>
+        /// <summary>
+        /// 注册值变更回调（用户输入驱动）。
+        /// </summary>
         /// <param name="onChanged">值变更回调。</param>
         void AddValueChangedListener(Action<string> onChanged);
 
-        /// <summary>移除值变更回调。</summary>
+        /// <summary>
+        /// 移除值变更回调。
+        /// </summary>
         /// <param name="onChanged">值变更回调。</param>
         void RemoveValueChangedListener(Action<string> onChanged);
     }

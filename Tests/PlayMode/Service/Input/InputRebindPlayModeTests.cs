@@ -211,7 +211,9 @@ namespace Service.Input
             _lastResult = task.GetAwaiter().GetResult();
         }
 
-        /// <summary>内存设置替身：只记键值不落盘，供 PlayMode 装配验证持久化写入路径。</summary>
+        /// <summary>
+        /// 内存设置替身：只记键值不落盘，供 PlayMode 装配验证持久化写入路径。
+        /// </summary>
         private sealed class InMemorySettingHandler : GameSettingHandler
         {
             private readonly Dictionary<string, string> _values = new Dictionary<string, string>();

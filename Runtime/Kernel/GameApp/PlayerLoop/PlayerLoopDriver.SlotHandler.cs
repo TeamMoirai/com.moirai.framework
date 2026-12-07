@@ -13,7 +13,7 @@ namespace Moirai.Atropos
     {
     /// <summary>
     /// 泛型处理器槽：优先级排序的 T 处理器挂接表（接口与 Action 共用）。
-    /// 拆分自 Slots 文件（钩子表独立——方案 Top3 目标）。
+    /// 拆分自 Slots 文件（钩子表独立）。
     /// </summary>
         /// <summary>
         /// 单阶段的接口 Handler 注册表：紧凑数组 + 独立的延迟缓冲与失败计数。

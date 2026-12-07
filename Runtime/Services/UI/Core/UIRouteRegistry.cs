@@ -60,7 +60,9 @@ namespace Moirai.Atropos.UI.Core
             return false;
         }
 
-        /// <summary>清空登记表，仅供测试隔离使用。</summary>
+        /// <summary>
+        /// 清空登记表，仅供测试隔离使用。
+        /// </summary>
         public static void ResetForTests()
         {
             s_Entries.Clear();

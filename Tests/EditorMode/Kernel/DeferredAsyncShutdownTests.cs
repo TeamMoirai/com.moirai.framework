@@ -10,7 +10,9 @@ namespace Kernel
     /// </summary>
     public class DeferredAsyncShutdownTests
     {
-        /// <summary>在 Tick 内触发世界关闭的服务，记录异步/同步阶段是否走到。</summary>
+        /// <summary>
+        /// 在 Tick 内触发世界关闭的服务，记录异步/同步阶段是否走到。
+        /// </summary>
         private sealed class TickTriggeredShutdownService : ServiceBase, IServiceTickable, IAsyncShutdownService
         {
             private readonly ServiceWorld _world;
@@ -44,7 +46,9 @@ namespace Kernel
             }
         }
 
-        /// <summary>异步关闭被闸门挂起的服务，用于观察并发关闭是否重复排空。</summary>
+        /// <summary>
+        /// 异步关闭被闸门挂起的服务，用于观察并发关闭是否重复排空。
+        /// </summary>
         private sealed class GatedShutdownService : ServiceBase, IAsyncShutdownService
         {
             private readonly UniTaskCompletionSource _gate = new UniTaskCompletionSource();

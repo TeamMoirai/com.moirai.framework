@@ -7,7 +7,8 @@ namespace Moirai.Atropos.Localization
 	/// <summary>
 	/// <see cref="Image"/> 本地化注入器：把本地化图片资源应用到 UI 图片组件。
 	/// </summary>
-	/// <remarks>预期 <see cref="Sprite"/>（<see cref="Texture2D"/> 先转换）；索引模式为 <see cref="SpriteReference"/> 数组，取像走门面 <c>SetSprite</c>。</remarks>
+	/// <remarks>预期 <see cref="Sprite"/>（<see cref="Texture2D"/> 先转换）；索引模式为 <see cref="SpriteReference"/> 数组，取像走门面 <br />
+	/// <c>SetSprite</c>。</remarks>
 	public class ImageInjector : ImageInjectorBase
 	{
 		private readonly Image _image;

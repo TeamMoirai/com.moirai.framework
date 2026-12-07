@@ -1,3 +1,5 @@
+using Moirai.Atropos;
+using Moirai.Atropos.UI;
 using Moirai.Atropos.UI.Core;
 using Moirai.Atropos.UI.Runtime;
 using Moirai.Atropos.UI.UGUI;
@@ -7,9 +9,10 @@ using UnityEngine;
 namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
 {
     /// <summary>
-    /// UI 服务懒加载宿主：配置装配与预注入优先的回归。
+    /// UI 服务门面：装配优先级与按配置构建的回归。
     /// </summary>
-    public sealed class UIServiceHostTests
+    /// <remarks>门面工厂为 internal 测试接缝：只验装配决策，不拉起后端。</remarks>
+    public sealed class UIServiceFacadeTests
     {
         [TearDown]
         public void TearDown()
@@ -19,12 +22,12 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         }
 
         [Test]
-        public void CreateFromSettings_UGUI配置_按配置装配后端()
+        public void Build_UGUI配置_按配置装配后端()
         {
             UIBackendCatalog.ResetForTests();
             var settings = CreateSettings(new UIBackendHandler[] { new UGUIBackendHandler() });
 
-            var service = UIServiceHost.CreateFromSettings(settings);
+            var service = new UIServiceBuilder().WithSettings(settings).Build();
 
             Assert.IsNotNull(service);
             Assert.AreEqual(1, UIBackendCatalog.RegisteredCount);
@@ -33,14 +36,14 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         }
 
         [Test]
-        public void GetHandlerFromSettings_已注册具体服务_复用实例()
+        public void GetHandlerFromSettings_已注册契约服务_复用实例()
         {
             GameServices.Shutdown();
             UIBackendCatalog.ResetForTests();
             var injected = new UIServiceBuilder().WithBackend(new UGUIBackendFactory()).Build();
-            GameServices.RegisterService(EServiceScopeKind.App, injected);
+            GameServices.RegisterService(EServiceScopeKind.App, typeof(IUIService), injected);
 
-            var resolved = UIServiceHost.GetHandlerFromSettings();
+            var resolved = UIHandlerAssembly.Resolve();
 
             Assert.AreSame(injected, resolved);
             Assert.AreEqual(0, UIBackendCatalog.RegisteredCount);
@@ -52,19 +55,19 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         {
             GameServices.Shutdown();
             UIBackendCatalog.ResetForTests();
-            var saved = UIServiceHost.Internal_PeekHandler();
+            var saved = GameServices.GetService<IUIService>();
             var injected = new UIServiceBuilder().WithBackend(new UGUIBackendFactory()).Build();
 
             try
             {
-                UIServiceHost.Service = injected;
+                GameServices.SetAppServiceForTests(typeof(Moirai.Atropos.UI.Core.IUIService), injected);
 
-                Assert.AreSame(injected, UIServiceHost.GetHandlerFromSettings());
+                Assert.AreSame(injected, UIHandlerAssembly.Resolve());
                 Assert.AreEqual(0, UIBackendCatalog.RegisteredCount);
             }
             finally
             {
-                UIServiceHost.Internal_UseHandler(saved);
+                GameServices.SetAppServiceForTests(typeof(Moirai.Atropos.UI.Core.IUIService), saved);
                 injected.ShutdownForTests();
             }
         }

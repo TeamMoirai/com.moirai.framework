@@ -196,7 +196,9 @@ namespace Moirai.Atropos.Save
             return RunTrackedAsync("TryDeleteSave", cancellationToken, linked => TryDeleteSaveCoreAsync(fileName, folderName, linked));
         }
 
-        /// <summary>持分层门执行异步删除（在途登记与令牌链接由入口收口）。</summary>
+        /// <summary>
+        /// 持分层门执行异步删除（在途登记与令牌链接由入口收口）。
+        /// </summary>
         private async UniTask<bool> TryDeleteSaveCoreAsync(string fileName, string folderName, CancellationToken linkedToken)
         {
             SavePaths paths = ResolveSavePaths(fileName, folderName);
@@ -262,7 +264,9 @@ namespace Moirai.Atropos.Save
             return RunTrackedAsync("TryDeleteSaveFolder", cancellationToken, linked => TryDeleteSaveFolderCoreAsync(folderName, linked));
         }
 
-        /// <summary>持分层门执行异步目录删除（参数校验留在异步段，拒绝形态不变）。</summary>
+        /// <summary>
+        /// 持分层门执行异步目录删除（参数校验留在异步段，拒绝形态不变）。
+        /// </summary>
         private async UniTask<bool> TryDeleteSaveFolderCoreAsync(string folderName, CancellationToken linkedToken)
         {
             ValidateFolderName(folderName);
@@ -325,7 +329,9 @@ namespace Moirai.Atropos.Save
             return RunTrackedAsync("TryDeleteAllSaveFiles", cancellationToken, linked => TryDeleteAllSaveFilesCoreAsync(linked));
         }
 
-        /// <summary>持根级门执行异步清档（在途登记与令牌链接由入口收口）。</summary>
+        /// <summary>
+        /// 持根级门执行异步清档（在途登记与令牌链接由入口收口）。
+        /// </summary>
         private async UniTask<bool> TryDeleteAllSaveFilesCoreAsync(CancellationToken linkedToken)
         {
             string rootDirectory = BuildDataRootDirectory();

@@ -227,14 +227,18 @@ namespace Tools.PackageManager
                 registry, typeof(PluginInstaller));
         }
 
-        /// <summary>搭一个空的 Packages 落点：Unity 认包要有目录，工程 manifest 得在场。</summary>
+        /// <summary>
+        /// 搭一个空的 Packages 落点：Unity 认包要有目录，工程 manifest 得在场。
+        /// </summary>
         private static void PreparePackages(string installRoot)
         {
             Directory.CreateDirectory(installRoot);
             File.WriteAllText(Path.Combine(installRoot, "manifest.json"), "{\"dependencies\":{}}");
         }
 
-        /// <summary>放一个不是本工具装的同名目录：里面只有一个账本外的文件。</summary>
+        /// <summary>
+        /// 放一个不是本工具装的同名目录：里面只有一个账本外的文件。
+        /// </summary>
         private static void WriteForeignFolder(string folder)
         {
             Directory.CreateDirectory(folder);

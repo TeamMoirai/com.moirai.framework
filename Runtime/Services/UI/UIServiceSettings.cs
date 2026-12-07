@@ -6,9 +6,7 @@ using UnityEngine;
 
 namespace Moirai.Atropos.UI.Runtime
 {
-    /// <summary>
-    /// UI 服务配置资产：启用后端清单与内置资源父目录。
-    /// </summary>
+    /// <summary>UI 服务配置资产：启用后端清单与内置资源父目录。</summary>
     /// <remarks>
     /// 由框架配置系统统一加载（<see cref="FrameworkSettings{T}.Instance"/>）：<br />
     /// 编辑器下缺失时自动创建 <c>Assets/Settings/Framework/Resources/UIServiceSettings.asset</c>，Player 下回退代码默认值。
@@ -46,13 +44,17 @@ namespace Moirai.Atropos.UI.Runtime
 
         #region 测试 [Tests]
         
-        /// <summary>仅供测试：覆盖启用清单，避免依赖磁盘资产。</summary>
+        /// <summary>
+        /// 仅供测试：覆盖启用清单，避免依赖磁盘资产。
+        /// </summary>
         internal void OverrideEnabledHandlersForTests(UIBackendHandler[] handlers)
         {
             m_EnabledHandlers = handlers;
         }
 
-        /// <summary>仅供测试：覆盖统一 UI 层。</summary>
+        /// <summary>
+        /// 仅供测试：覆盖统一 UI 层。
+        /// </summary>
         /// <param name="layer">层索引 0-31。</param>
         internal void OverrideUILayerForTests(int layer)
         {

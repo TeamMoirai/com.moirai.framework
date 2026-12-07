@@ -84,7 +84,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
             Assert.AreEqual(0, _target.Received.Count);
         }
 
-        /// <summary>探针焦点目标：记录收到的输入事件。</summary>
+        /// <summary>
+        /// 探针焦点目标：记录收到的输入事件。
+        /// </summary>
         internal sealed class ProbeFocusTarget : IUIFocusTarget
         {
             public UIWindowHandle OwnerHandle { get; set; }

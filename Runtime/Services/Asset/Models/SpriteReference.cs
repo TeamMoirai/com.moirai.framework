@@ -328,7 +328,7 @@ namespace Moirai.Atropos.Asset
         /// </summary>
         private async UniTask BindSubSpriteAsync(Image target, bool allowNull, CancellationToken cancellationToken)
         {
-            IAssetBindingService bindingService = AssetService.BindingService;
+            IAssetBindingRegistry bindingService = AssetService.Bindings;
             if (bindingService == null)
             {
 #if UNITY_EDITOR
@@ -369,7 +369,7 @@ namespace Moirai.Atropos.Asset
         /// </summary>
         private async UniTask BindSubSpriteAsync(SpriteRenderer target, bool allowNull, CancellationToken cancellationToken)
         {
-            IAssetBindingService bindingService = AssetService.BindingService;
+            IAssetBindingRegistry bindingService = AssetService.Bindings;
             if (bindingService == null)
             {
 #if UNITY_EDITOR

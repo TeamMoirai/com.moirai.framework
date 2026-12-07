@@ -4,6 +4,7 @@ using System.Runtime.CompilerServices;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Assertions;
+using Moirai.Atropos;
 
 namespace Moirai.Atropos
 {
@@ -145,7 +146,7 @@ namespace Moirai.Atropos
         /// 异步关闭全部作用域，逆序 Gameplay → Scene → App。
         /// </summary>
         /// <remarks>
-        /// 对实现 <see cref="IAsyncShutdownService"/> 的服务先异步关闭，等待受 <see cref="GameAppSettings"/> 配置的关闭预算约束（方案 W4.6）。 <br />
+        /// 对实现 <see cref="IAsyncShutdownService"/> 的服务先异步关闭，等待受 <see cref="GameAppSettings"/> 配置的关闭预算约束。 <br />
         /// 游戏驱动的优雅退出应在 OnApplicationQuit 之前调用本方法——Unity 的退出回调无法等待异步操作，OnApplicationQuit 内只做同步兜底关闭。
         /// </remarks>
         public static UniTask ShutdownAsync()
@@ -261,7 +262,7 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 测试接缝（方案 W7.6）：替换默认世界 App 作用域上的单个契约绑定，返回替换前的绑定实例。
+        /// 测试接缝：替换默认世界 App 作用域上的单个契约绑定，返回替换前的绑定实例。
         /// </summary>
         /// <remarks>
         /// 只由生成的 <c>Internal_UseHandler</c> 委托调用；生产代码不得调用（守卫扫描 Runtime/ 引用）。 <br />
@@ -309,12 +310,8 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 判定服务门面此刻能否自行装配后端——组合根预热之外的懒加载入口闸。
+        /// 懒装配入口闸：世界存在、未在关闭中，且已初始化或初始化在途才放行；否则按 <see cref="EnsureFacadeAssemblyAllowed"/> 的判据抛错。
         /// </summary>
-        /// <remarks>
-        /// 世界由组合根「先入图 → 再拓扑驱动」两段式建立，放开懒装配的窗口只有已初始化与初始化在途两种。 <br />
-        /// 世界未建＝启动序被越过；已建未初始化且不在初始化中＝预热未发生；已关闭＝退出途中的迟到读；关闭中＝关停体内的迟到取用，放行会把后端注册回正在销毁的世界。四者一律判红，不静默返回未初始化实例。
-        /// </remarks>
         /// <param name="hostName">门面类名（异常正文用）。</param>
         /// <exception cref="GameException">世界不可用或尚未初始化就绪。</exception>
         public static void EnsureFacadeAssemblyAllowed(string hostName)
@@ -384,7 +381,7 @@ namespace Moirai.Atropos
         /// 获取 App 作用域服务（未找到返回 null；不看 Gameplay/Scene 覆盖）。
         /// </summary>
         /// <remarks>
-        /// App-only 解析（方案 W7.1）：静态门面的缓存绑定语义。世界未建/未初始化时抛 <see cref="GameException"/>； <br />
+        /// App-only 解析：静态门面的缓存绑定语义。世界未建/未初始化时抛 <see cref="GameException"/>； <br />
         /// 跨作用域解析仍走 <see cref="GetService{T}"/>。静态门面自身改读 <c>AppServiceCache</c>（不设刺闸）。
         /// </remarks>
         public static T GetAppService<T>() where T : class
@@ -483,7 +480,9 @@ namespace Moirai.Atropos
 
         #region 状态辅助 [STATE HELPERS]
 
-        /// <summary>服务是否处于就绪态（判据在 <see cref="LifecycleMachine.IsReady"/>，本方法只负责取状态）。</summary>
+        /// <summary>
+        /// 服务是否处于就绪态（判据在 <see cref="LifecycleMachine.IsReady"/>，本方法只负责取状态）。
+        /// </summary>
         /// <remarks>门面读数与家族基座的关停门控一律转调本方法，不另抄比较。</remarks>
         /// <param name="service">待判定的服务实例。</param>
         /// <returns>处于就绪态为真。</returns>

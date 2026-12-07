@@ -125,7 +125,9 @@ namespace Moirai.Atropos.UI.UITK.Controls
             _listView.RefreshItems();
         }
 
-        /// <summary>取指定索引的项容器（虚拟化模式下仅返回当前物化的单元格根）。</summary>
+        /// <summary>
+        /// 取指定索引的项容器（虚拟化模式下仅返回当前物化的单元格根）。
+        /// </summary>
         /// <param name="index">项索引。</param>
         /// <returns>单元格根；未物化或越界为 <c>null</c>。</returns>
         public object GetItemRoot(int index)
@@ -138,7 +140,9 @@ namespace Moirai.Atropos.UI.UITK.Controls
             return _active.TryGetValue(index, out var cell) ? cell : null;
         }
 
-        /// <summary>强制重绑当前可见项；UITK 自行处理滚动，非强制调用为空操作。</summary>
+        /// <summary>
+        /// 强制重绑当前可见项；UITK 自行处理滚动，非强制调用为空操作。
+        /// </summary>
         /// <param name="force">是否强制重绑。</param>
         public void RefreshVisible(bool force = false)
         {
@@ -153,7 +157,9 @@ namespace Moirai.Atropos.UI.UITK.Controls
             }
         }
 
-        /// <summary>按当前行高与列数重建布局并重绑。</summary>
+        /// <summary>
+        /// 按当前行高与列数重建布局并重绑。
+        /// </summary>
         public void Relayout()
         {
             if (!Virtualize)
@@ -170,7 +176,9 @@ namespace Moirai.Atropos.UI.UITK.Controls
             _listView.Rebuild();
         }
 
-        /// <summary>切换列表状态视图。</summary>
+        /// <summary>
+        /// 切换列表状态视图。
+        /// </summary>
         /// <param name="state">目标状态。</param>
         public void SetState(EUIListState state)
         {
@@ -184,7 +192,9 @@ namespace Moirai.Atropos.UI.UITK.Controls
             }
         }
 
-        /// <summary>登记状态视图：切换到对应状态时显示，其余状态隐藏。</summary>
+        /// <summary>
+        /// 登记状态视图：切换到对应状态时显示，其余状态隐藏。
+        /// </summary>
         /// <param name="state">状态。</param>
         /// <param name="view">状态视图根元素。</param>
         public void SetStateView(EUIListState state, VisualElement view)
@@ -199,7 +209,9 @@ namespace Moirai.Atropos.UI.UITK.Controls
             view.style.display = DisplayStyle.None;
         }
 
-        /// <summary>增量落地一次集合变更。</summary>
+        /// <summary>
+        /// 增量落地一次集合变更。
+        /// </summary>
         /// <param name="changeType">变更类型。</param>
         /// <param name="index">变更索引（当前实现只用于替换/移动后的重绑提示）。</param>
         /// <param name="newCount">变更后项数量。</param>
@@ -218,7 +230,9 @@ namespace Moirai.Atropos.UI.UITK.Controls
             }
         }
 
-        /// <summary>注册模板工厂。</summary>
+        /// <summary>
+        /// 注册模板工厂。
+        /// </summary>
         /// <param name="templateId">模板标识。</param>
         /// <param name="factory">实例工厂。</param>
         public void RegisterTemplate(string templateId, Func<VisualElement> factory)
@@ -231,7 +245,9 @@ namespace Moirai.Atropos.UI.UITK.Controls
             _templates[templateId] = factory ?? throw new ArgumentNullException(nameof(factory));
         }
 
-        /// <summary>注册 UXML 模板（按资产实例化）。</summary>
+        /// <summary>
+        /// 注册 UXML 模板（按资产实例化）。
+        /// </summary>
         /// <param name="templateId">模板标识。</param>
         /// <param name="asset">UXML 资产。</param>
         public void RegisterTemplate(string templateId, VisualTreeAsset asset)
@@ -244,13 +260,17 @@ namespace Moirai.Atropos.UI.UITK.Controls
             RegisterTemplate(templateId, asset.Instantiate);
         }
 
-        /// <summary>清空模板注册（不销毁已物化实例）。</summary>
+        /// <summary>
+        /// 清空模板注册（不销毁已物化实例）。
+        /// </summary>
         public void ClearTemplates()
         {
             _templates.Clear();
         }
 
-        /// <summary>接管 ListView 的项工厂（幂等）。</summary>
+        /// <summary>
+        /// 接管 ListView 的项工厂（幂等）。
+        /// </summary>
         private void EnsureInstalled()
         {
             if (_installed)
@@ -266,7 +286,9 @@ namespace Moirai.Atropos.UI.UITK.Controls
             _installed = true;
         }
 
-        /// <summary>按条目数与列数重建行占位源。</summary>
+        /// <summary>
+        /// 按条目数与列数重建行占位源。
+        /// </summary>
         private void RebuildRows()
         {
             var columns = Columns < 1 ? 1 : Columns;
@@ -283,7 +305,9 @@ namespace Moirai.Atropos.UI.UITK.Controls
             }
         }
 
-        /// <summary>丢弃超出当前条目数的物化登记。</summary>
+        /// <summary>
+        /// 丢弃超出当前条目数的物化登记。
+        /// </summary>
         private void TrimActive()
         {
             if (_active.Count == 0)
@@ -312,7 +336,9 @@ namespace Moirai.Atropos.UI.UITK.Controls
             }
         }
 
-        /// <summary>创建行容器。</summary>
+        /// <summary>
+        /// 创建行容器。
+        /// </summary>
         /// <returns>行容器。</returns>
         private static VisualElement CreateRow()
         {
@@ -322,7 +348,9 @@ namespace Moirai.Atropos.UI.UITK.Controls
             return row;
         }
 
-        /// <summary>绑定一行：按列数逐个单元格取模板并回调。</summary>
+        /// <summary>
+        /// 绑定一行：按列数逐个单元格取模板并回调。
+        /// </summary>
         /// <param name="row">行容器。</param>
         /// <param name="rowIndex">行索引。</param>
         private void BindRow(VisualElement row, int rowIndex)
@@ -375,7 +403,9 @@ namespace Moirai.Atropos.UI.UITK.Controls
             _rowBindings[row] = bound;
         }
 
-        /// <summary>行容器被回收时清掉它上一次的条目登记。</summary>
+        /// <summary>
+        /// 行容器被回收时清掉它上一次的条目登记。
+        /// </summary>
         /// <param name="row">行容器。</param>
         /// <param name="rowIndex">行索引。</param>
         private void UnbindRow(VisualElement row, int rowIndex)
@@ -396,7 +426,9 @@ namespace Moirai.Atropos.UI.UITK.Controls
             _rowBindings.Remove(row);
         }
 
-        /// <summary>按列数对齐行内单元格数量。</summary>
+        /// <summary>
+        /// 按列数对齐行内单元格数量。
+        /// </summary>
         /// <param name="row">行容器。</param>
         /// <param name="columns">列数。</param>
         private void EnsureCells(VisualElement row, int columns)
@@ -417,7 +449,9 @@ namespace Moirai.Atropos.UI.UITK.Controls
             }
         }
 
-        /// <summary>按模板标识创建实例。</summary>
+        /// <summary>
+        /// 按模板标识创建实例。
+        /// </summary>
         /// <param name="templateId">模板标识。</param>
         /// <returns>实例。</returns>
         private VisualElement CreateTemplate(string templateId)
@@ -438,7 +472,9 @@ namespace Moirai.Atropos.UI.UITK.Controls
             return instance;
         }
 
-        /// <summary>按索引解析模板标识。</summary>
+        /// <summary>
+        /// 按索引解析模板标识。
+        /// </summary>
         /// <param name="index">条目索引。</param>
         /// <returns>模板标识。</returns>
         private string ResolveTemplateId(int index)

@@ -61,7 +61,7 @@ namespace Moirai.Atropos.Asset
         #region 派生后端接缝 [DERIVED BACKEND SEAMS]
 
         // 这组 protected internal 成员是记录内核开给「住在装配外的派生后端」的唯一取用面：
-        // 内核类型（AssetRecordStore / AssetKeyCodec / AssetBindingService）与它的三条私有轴
+        // 内核类型（AssetRecordStore / AssetKeyCodec / AssetBindingRegistry）与它的三条私有轴
         // （句柄轴 EAssetHandleKind、租约轴 EAssetLeaseKind、失败分级 ELogLevel）一律不外露——
         // 轴位与分级折进方法名（AssetRecordKey / SubAssetsRecordKey、Direct / Binding 两条租约、
         // 两条 FailLoading 重载），后端原生句柄只以 object 进、以 object 出。
@@ -205,18 +205,18 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 建绑定服务实例，宿主为本处理器（租约能力经框架内部的窄接缝交出去，后端不必认识绑定服务类型）。
         /// </summary>
-        protected internal void CreateBindingService() => _bindingService = new AssetBindingService(this);
+        protected internal void CreateBindings() => _bindings = new AssetBindingRegistry(this);
 
         /// <summary>
         /// 关停绑定服务：此后注册与绑定一律以 <see cref="EAssetBindStatus.ServiceShutdown"/> 拒绝。
         /// </summary>
-        protected internal void ShutdownBindingService() => _bindingService?.Shutdown();
+        protected internal void ShutdownBindings() => _bindings?.Shutdown();
 
         /// <summary>
         /// 把预制体源登记给该所有者；登记失败时调用方须自己销毁实例并归还租约。
         /// </summary>
         protected internal EAssetBindStatus RegisterPrefabSource(AssetOwner owner, AssetLeaseHandle lease,
-            UObject prefabSource) => _bindingService.RegisterPrefabSource(owner, lease, prefabSource);
+            UObject prefabSource) => _bindings.RegisterPrefabSource(owner, lease, prefabSource);
 
         #endregion
 
@@ -320,7 +320,7 @@ namespace Moirai.Atropos.Asset
         /// </summary>
         protected void WarmupBindingRecords()
         {
-            _bindingService?.Warmup(_bindingOwnerCapacity, _bindingSlotCapacity);
+            _bindings?.Warmup(_bindingOwnerCapacity, _bindingSlotCapacity);
             AssetOwner.WarmupReleaseBuffer(_bindingOwnerCapacity);
         }
 
@@ -329,11 +329,11 @@ namespace Moirai.Atropos.Asset
         #region 绑定服务 [BINDING SERVICE]
 
         /// <summary>绑定服务实例。</summary>
-        /// <remarks>保持内部：绑定服务是框架机制类，装配外的派生后端经 <see cref="CreateBindingService"/> 等接缝成员用它。</remarks>
-        internal AssetBindingService _bindingService;
+        /// <remarks>保持内部：绑定服务是框架机制类，装配外的派生后端经 <see cref="CreateBindings"/> 等接缝成员用它。</remarks>
+        internal AssetBindingRegistry _bindings;
 
         /// <inheritdoc />
-        public sealed override IAssetBindingService BindingService => _bindingService;
+        public sealed override IAssetBindingRegistry Bindings => _bindings;
 
         #endregion
 
@@ -367,7 +367,7 @@ namespace Moirai.Atropos.Asset
         {
             // 销毁态兜底回收先于预算判定，也先于内核的到期走查：没有到期记录可处理时，
             // 被销毁对象的槽位照样要收——这条顺序是这段代码存在的理由，别调换。
-            _bindingService?.ProcessDestroyedObjects(destroySweepBudget);
+            _bindings?.ProcessDestroyedObjects(destroySweepBudget);
             Store.ProcessAssetMaintenance(unscaledTime, expireBudget);
         }
 

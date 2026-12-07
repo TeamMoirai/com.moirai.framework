@@ -9,7 +9,8 @@ namespace Moirai.Atropos
     /// 统一服务世界（可实例化容器），管理 App/Scene/Gameplay 三个固定作用域的完整生命周期。
     /// </summary>
     /// <remarks>
-    /// 生命周期顺序：注册（两阶段，Register 仅入图）→ 初始化（<see cref="Initialize"/> 拓扑排序统一驱动 OnInit）→ 查找（跨作用域 3 槽内联，Gameplay &gt; Scene &gt; <br />
+    /// 生命周期顺序：注册（两阶段，Register 仅入图）→ 初始化（<see cref="Initialize"/> 拓扑排序统一驱动 OnInit）→ 查找（跨作用域 3 槽内联， <br />
+    /// Gameplay &gt; Scene &gt; <br />
     /// App）→ 轮询（固定序扁平直驱）→ 销毁（严格逆拓扑）。 <br />
     /// 可实例化：<c>new ServiceWorld()</c> 构造隔离世界（测试并行/沙盒）；进程默认世界经 <see cref="GameServices"/> 静态投影访问。 <br />
     /// 线程契约：默认世界的调用一律经 <see cref="GameServices"/> 投影并在编辑器/开发构建断言主线程；本类自身不做线程断言（可实例化世界的一个既定用途是并行测试）。
@@ -39,7 +40,7 @@ namespace Moirai.Atropos
         // 待初始化契约 → 服务（含多契约绑定；Initialize 时据此构建拓扑索引）
         private readonly Dictionary<Type, IService> _pendingContracts = new Dictionary<Type, IService>();
 
-        // 作用域订阅退订台账（EventBus.SubscribeScoped 登记）：kind → 退订动作列表（W7.7 实例级化）。
+        // 作用域订阅退订台账（EventBus.SubscribeScoped 登记）：kind → 退订动作列表（实例级化）。
         // 仅主线程读写：登记发生在订阅点、清空发生在容器关停（均主线程契约）；世界销毁只清理本世界登记。
         private readonly Dictionary<EServiceScopeKind, List<Action>> _scopedUnsubscribers =
             new Dictionary<EServiceScopeKind, List<Action>>(3);
@@ -76,11 +77,9 @@ namespace Moirai.Atropos
         /// </remarks>
         public bool IsShuttingDown => _shuttingDown;
 
-        /// <summary>
-        /// App 作用域绑定版本：App 绑定新增/移除时递增（仅装配与注销期，不影响 Tick）。
-        /// </summary>
+        /// <summary>App 作用域绑定版本：App 绑定新增/移除时递增（仅装配与注销期，不影响 Tick）。</summary>
         /// <remarks>
-        /// 门面缓存（<c>AppServiceCache&lt;T&gt;</c>）的失效依据：默认世界引用 + 本版本号共同决定缓存是否仍有效（方案 W7.2）。 <br />
+        /// 门面缓存（<c>AppServiceCache&lt;T&gt;</c>）的失效依据：默认世界引用 + 本版本号共同决定缓存是否仍有效。 <br />
         /// 多契约绑定一次注册可递增多次；同实例重复注册幂等，不递增。
         /// </remarks>
         public int AppBindingVersion { get; private set; }
@@ -720,7 +719,7 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// App-only 解析：只查 App 作用域，不看 Gameplay/Scene 覆盖（方案 W7.1）。
+        /// App-only 解析：只查 App 作用域，不看 Gameplay/Scene 覆盖。
         /// </summary>
         /// <remarks>
         /// 静态门面的缓存绑定语义：Gameplay/Scene 里的同名契约不得劫持 App 级门面。 <br />
@@ -864,7 +863,7 @@ namespace Moirai.Atropos
         #region 关闭 [SHUTDOWN]
 
         /// <summary>
-        /// 登记一枚作用域退订动作（<see cref="EventBus"/>.SubscribeScoped 的台账；世界销毁只清理本世界登记，W7.7 实例级化）。
+        /// 登记一枚作用域退订动作（<see cref="EventBus"/>.SubscribeScoped 的台账；世界销毁只清理本世界登记，实例级化）。
         /// </summary>
         internal void RegisterScopedUnsubscriber(EServiceScopeKind kind, Action unsubscribe)
         {
@@ -1037,7 +1036,9 @@ namespace Moirai.Atropos
 
             public bool IsEmpty => _app == null && _scene == null && _gameplay == null;
 
-            /// <summary>读取指定作用域槽位的当前绑定（无绑定返回 null；AppBindingVersion 变更判据用）。</summary>
+            /// <summary>
+            /// 读取指定作用域槽位的当前绑定（无绑定返回 null；AppBindingVersion 变更判据用）。
+            /// </summary>
             public IService Get(EServiceScopeKind kind)
             {
                 switch (kind)

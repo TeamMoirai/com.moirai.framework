@@ -42,7 +42,7 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 服务诊断快照（公开面，方案 W9.1.3）：冷路径只读投影，供调试面板与宿主上报。
+        /// 服务诊断快照（公开面）：冷路径只读投影，供调试面板与宿主上报。
         /// </summary>
         public struct ServiceDiagnostics
         {
@@ -104,11 +104,11 @@ namespace Moirai.Atropos
             return result;
         }
 
-        /// <summary>宿主上报通道（W9.1；启动期配置，未注册时上报为空操作）。</summary>
+        /// <summary>宿主上报通道（启动期配置，未注册时上报为空操作）。</summary>
         private static ITelemetrySink s_TelemetrySink;
 
         /// <summary>
-        /// 注册宿主上报通道（方案 W9.1；传 <c>null</c> 解除）。
+        /// 注册宿主上报通道（传 <c>null</c> 解除）。
         /// </summary>
         /// <remarks>冷路径配置项，启动期调用；实现须线程安全（迁移结果事件可能来自工作线程）且不抛出（容器就地隔离）。</remarks>
         public static void SetTelemetrySink(ITelemetrySink sink)
@@ -118,7 +118,7 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 上报结构化遥测事件（方案 W9.1：未注册通道时空操作；sink 异常就地隔离，不影响业务管线）。
+        /// 上报结构化遥测事件（未注册通道时空操作；sink 异常就地隔离，不影响业务管线）。
         /// </summary>
         /// <remarks>三类必须上报事件：服务初始化失败 / 服务关闭超预算 / 存档迁移结果。冷路径低频，无热路径成本。</remarks>
         internal static void ReportTelemetry(in TelemetryEvent telemetryEvent)
@@ -135,12 +135,12 @@ namespace Moirai.Atropos
             }
             catch
             {
-                // 上报通道故障不传播（W9.1：框架只产生事件，通道可用性由宿主自负）
+                // 上报通道故障不传播（框架只产生事件，通道可用性由宿主自负）
             }
         }
 
         /// <summary>
-        /// 服务诊断快照（方案 W9.1.3，公开冷路径）：供调试面板与宿主上报读取；每项含状态、连续失败计数、熔断标记与轮询耗时统计。
+        /// 服务诊断快照（公开冷路径）：供调试面板与宿主上报读取；每项含状态、连续失败计数、熔断标记与轮询耗时统计。
         /// </summary>
         /// <remarks>主线程调用。</remarks>
         public static IReadOnlyList<ServiceDiagnostics> GetDiagnosticsSnapshot()

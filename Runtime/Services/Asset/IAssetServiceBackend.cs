@@ -10,7 +10,9 @@ namespace Moirai.Atropos.Asset
     /// </remarks>
     internal interface IAssetServiceBackend
     {
-        /// <summary>同步初始化后端（创建默认包与绑定服务；由门面编排钩子经能力协商调用）。</summary>
+        /// <summary>
+        /// 同步初始化后端（创建默认包与绑定服务；由门面编排钩子经能力协商调用）。
+        /// </summary>
         void Initialize();
     }
 }

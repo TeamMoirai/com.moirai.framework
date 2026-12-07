@@ -116,7 +116,9 @@ namespace Moirai.Atropos.UI.Dialogs
             return false;
         }
 
-        /// <summary>关停兜底：全部在途结果以 Shutdown 收尾并清空排队。</summary>
+        /// <summary>
+        /// 关停兜底：全部在途结果以 Shutdown 收尾并清空排队。
+        /// </summary>
         internal void Shutdown()
         {
             if (_isShutdown)
@@ -139,7 +141,9 @@ namespace Moirai.Atropos.UI.Dialogs
             }
         }
 
-        /// <summary>Queue 空闲则展示队头。</summary>
+        /// <summary>
+        /// Queue 空闲则展示队头。
+        /// </summary>
         private void ShowNextIfIdle()
         {
             if (_current != null || _isShutdown || _presenter == null || _queue.Count == 0)
@@ -151,7 +155,9 @@ namespace Moirai.Atropos.UI.Dialogs
             DriveAsync(_current).Forget();
         }
 
-        /// <summary>替换式：旧当前结果以替换取消收尾，新请求直接上屏。</summary>
+        /// <summary>
+        /// 替换式：旧当前结果以替换取消收尾，新请求直接上屏。
+        /// </summary>
         /// <param name="pending">新对话框。</param>
         private void ReplaceCurrent(PendingDialog pending)
         {
@@ -164,7 +170,9 @@ namespace Moirai.Atropos.UI.Dialogs
             DriveAsync(pending).Forget();
         }
 
-        /// <summary>展示驱动：等待展示器产物并结算；服务侧先完成时续体幂等退出。</summary>
+        /// <summary>
+        /// 展示驱动：等待展示器产物并结算；服务侧先完成时续体幂等退出。
+        /// </summary>
         /// <param name="pending">在途对话框。</param>
         private async UniTaskVoid DriveAsync(PendingDialog pending)
         {
@@ -198,7 +206,9 @@ namespace Moirai.Atropos.UI.Dialogs
             Complete(pending, UIDialogResult.Button(outcome.ButtonId, outcome.InputText));
         }
 
-        /// <summary>结算一个在途对话框：恰好一次落结果、收起展示器并推进队列。</summary>
+        /// <summary>
+        /// 结算一个在途对话框：恰好一次落结果、收起展示器并推进队列。
+        /// </summary>
         /// <param name="pending">在途对话框。</param>
         /// <param name="result">最终结果。</param>
         private void Complete(PendingDialog pending, UIDialogResult result)
@@ -217,7 +227,9 @@ namespace Moirai.Atropos.UI.Dialogs
             }
         }
 
-        /// <summary>在途对话框：完成源、调用方取消登记与服务侧取消令牌成对。</summary>
+        /// <summary>
+        /// 在途对话框：完成源、调用方取消登记与服务侧取消令牌成对。
+        /// </summary>
         private sealed class PendingDialog
         {
             /// <summary>获取对话框请求。</summary>
@@ -257,7 +269,9 @@ namespace Moirai.Atropos.UI.Dialogs
                 }
             }
 
-            /// <summary>结算结果；恰好一次。</summary>
+            /// <summary>
+            /// 结算结果；恰好一次。
+            /// </summary>
             /// <param name="result">最终结果。</param>
             /// <returns>本次调用完成结算为真；已被先行路径结算为假。</returns>
             public bool TryComplete(UIDialogResult result)
@@ -272,13 +286,17 @@ namespace Moirai.Atropos.UI.Dialogs
                 return true;
             }
 
-            /// <summary>标记展示驱动已启动（DriveAsync 同步入口调用）。</summary>
+            /// <summary>
+            /// 标记展示驱动已启动（DriveAsync 同步入口调用）。
+            /// </summary>
             public void MarkPresentationStarted()
             {
                 _presentationStarted = true;
             }
 
-            /// <summary>触发服务侧取消令牌（Back/Replace/Shutdown 收起展示器）。</summary>
+            /// <summary>
+            /// 触发服务侧取消令牌（Back/Replace/Shutdown 收起展示器）。
+            /// </summary>
             public void CancelPresentation()
             {
                 _linkedSource.Cancel();
@@ -292,14 +310,18 @@ namespace Moirai.Atropos.UI.Dialogs
                 TryDisposeSource();
             }
 
-            /// <summary>展示器续体已退出（正常/取消/异常三路）：与服务侧取消共同决定释放时机。</summary>
+            /// <summary>
+            /// 展示器续体已退出（正常/取消/异常三路）：与服务侧取消共同决定释放时机。
+            /// </summary>
             public void OnPresentationExited()
             {
                 _presentationExited = true;
                 TryDisposeSource();
             }
 
-            /// <summary>取消已发出且续体已退出时释放取消源；主线程契约下无需互锁。</summary>
+            /// <summary>
+            /// 取消已发出且续体已退出时释放取消源；主线程契约下无需互锁。
+            /// </summary>
             private void TryDisposeSource()
             {
                 if (!_cancelIssued || !_presentationExited)

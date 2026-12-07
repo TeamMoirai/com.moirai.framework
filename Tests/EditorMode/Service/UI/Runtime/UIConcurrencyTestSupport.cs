@@ -11,15 +11,19 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
     /// </summary>
     internal static class UIConcurrencyTestSupport
     {
-        /// <summary>用单一后端构造隔离的 UI 服务。</summary>
+        /// <summary>
+        /// 用单一后端构造隔离的 UI 服务。
+        /// </summary>
         /// <param name="backend">后端实例。</param>
         /// <returns>未初始化的 UI 服务（首次开窗时惰性初始化后端）。</returns>
-        public static UIService Build(IUIBackend backend)
+        public static DefaultUIHandler Build(IUIBackend backend)
         {
             return new UIServiceBuilder().WithBackend(new FixedFactory(backend)).Build();
         }
 
-        /// <summary>固定返回同一实例的后端工厂。</summary>
+        /// <summary>
+        /// 固定返回同一实例的后端工厂。
+        /// </summary>
         private sealed class FixedFactory : IUIBackendFactory
         {
             private readonly IUIBackend _backend;
@@ -32,7 +36,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             public IUIBackend Create() => _backend;
         }
 
-        /// <summary>强类型开窗参数。</summary>
+        /// <summary>
+        /// 强类型开窗参数。
+        /// </summary>
         public readonly struct TestArgs
         {
             public TestArgs(int value)
@@ -43,7 +49,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             public int Value { get; }
         }
 
-        /// <summary>与 <see cref="TestArgs"/> 不兼容的另一组参数，用于类型不匹配用例。</summary>
+        /// <summary>
+        /// 与 <see cref="TestArgs"/> 不兼容的另一组参数，用于类型不匹配用例。
+        /// </summary>
         public readonly struct OtherArgs
         {
             public OtherArgs(int value)
@@ -76,7 +84,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             /// <inheritdoc />
             public bool IsInteractionBlocked { get; private set; }
 
-            /// <summary>放行当前挂起的装载。</summary>
+            /// <summary>
+            /// 放行当前挂起的装载。
+            /// </summary>
             public void Release()
             {
                 _gate.TrySetResult(true);
@@ -116,12 +126,16 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             }
         }
 
-        /// <summary>不实现任何参数契约的窗口，用于参数类型不匹配用例。</summary>
+        /// <summary>
+        /// 不实现任何参数契约的窗口，用于参数类型不匹配用例。
+        /// </summary>
         public sealed class PlainWindow : UIWindow
         {
         }
 
-        /// <summary>记录生命周期钩子次数与最近参数的窗口；可选挂接关窗转场。</summary>
+        /// <summary>
+        /// 记录生命周期钩子次数与最近参数的窗口；可选挂接关窗转场。
+        /// </summary>
         public sealed class RecordingWindow : UIWindow, IUIWindow<TestArgs>, IUITransitionProvider
         {
             /// <summary>获取最近一次写入的参数值。</summary>
@@ -182,7 +196,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             }
         }
 
-        /// <summary>可控转场：开窗即时完成，关窗挂起直到 <see cref="FinishClose"/>。</summary>
+        /// <summary>
+        /// 可控转场：开窗即时完成，关窗挂起直到 <see cref="FinishClose"/>。
+        /// </summary>
         public sealed class ProbeTransition : IUITransition
         {
             private UniTaskCompletionSource<bool> _closeGate = new UniTaskCompletionSource<bool>();
@@ -211,7 +227,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
                 SnapCount++;
             }
 
-            /// <summary>放行挂起的关窗过渡。</summary>
+            /// <summary>
+            /// 放行挂起的关窗过渡。
+            /// </summary>
             public void FinishClose()
             {
                 _closeGate.TrySetResult(true);

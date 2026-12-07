@@ -116,7 +116,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.AreSame(second.GetComponent<Button>(), entry.Sources[1]);
         }
 
-        /// <summary>构造带组件的子节点。</summary>
+        /// <summary>
+        /// 构造带组件的子节点。
+        /// </summary>
         /// <param name="parent">父节点。</param>
         /// <param name="name">节点名。</param>
         /// <returns>子节点。</returns>

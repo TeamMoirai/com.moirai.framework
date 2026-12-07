@@ -32,7 +32,9 @@ namespace Moirai.Atropos.UI.Runtime
             _descriptor = descriptor;
         }
 
-        /// <summary>创建假后端实例。</summary>
+        /// <summary>
+        /// 创建假后端实例。
+        /// </summary>
         /// <returns>假后端。</returns>
         public IUIBackend Create()
         {

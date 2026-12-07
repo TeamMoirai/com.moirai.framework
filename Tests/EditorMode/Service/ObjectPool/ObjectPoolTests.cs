@@ -17,7 +17,8 @@ namespace Service.ObjectPool
     /// GameObject 池回归测试：注入 fake <c>IPrefabLoader</c> 直测 <c>RuntimeObjectPool</c> 的 Spawn/Despawn 往返、句柄代系校验、容量约束、 <br />
     /// Flush 裁剪与策略规划器。
     /// </summary>
-    /// <remarks>故障注入路径的日志数量不可枚举，消噪窗口经 <c>UtfLogExpect.ScopedIgnore()</c> 打开；框架故障的身份日志经 <see cref="LogUtility.onMessageLogged"/> 捕获断内容。</remarks>
+    /// <remarks>故障注入路径的日志数量不可枚举，消噪窗口经 <c>UtfLogExpect.ScopedIgnore()</c> 打开；框架故障的身份日志经 <br />
+    /// <see cref="LogUtility.onMessageLogged"/> 捕获断内容。</remarks>
     public sealed class ObjectPoolTests
     {
         #region 测试桩 [TEST FAKE]
@@ -68,8 +69,7 @@ namespace Service.ObjectPool
             public bool ThrowOnPooledDestroy;
             public System.Action OnDespawned;
 
-            /// <summary>OnSpawn 重入注入点：由用例 try/finally 内设置并清零——
-            /// 实例组件的非序列化委托字段不随 Instantiate 复制，只能走类型级注入。</summary>
+            /// <summary>OnSpawn 重入注入点：由用例 try/finally 内设置并清零—— 实例组件的非序列化委托字段不随 Instantiate 复制，只能走类型级注入。</summary>
             public static System.Action<GameObject> OnSpawnedHook;
 
             public void OnSpawn(in ObjectPoolSpawnContext context)
@@ -183,7 +183,9 @@ namespace Service.ObjectPool
             Assert.AreEqual(EPoolReleaseResult.Released, pool.ReleaseByInstance(slotIndex, instance));
         }
 
-        /// <summary>断言捕获到正文含指定片段的某级别日志（内容断言通道，与处理器无关）。</summary>
+        /// <summary>
+        /// 断言捕获到正文含指定片段的某级别日志（内容断言通道，与处理器无关）。
+        /// </summary>
         private void AssertLogCaptured(ELogLevel level, string fragment)
         {
             for (int i = 0; i < _logs.Count; i++)

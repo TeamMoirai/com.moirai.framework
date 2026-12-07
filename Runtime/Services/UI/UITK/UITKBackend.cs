@@ -39,7 +39,9 @@ namespace Moirai.Atropos.UI.UITK
         {
         }
 
-        /// <summary>构造 UITK 后端，可注入视图内容装载器。</summary>
+        /// <summary>
+        /// 构造 UITK 后端，可注入视图内容装载器。
+        /// </summary>
         /// <param name="descriptor">后端描述符。</param>
         /// <param name="viewLoader">视图内容装载器；空值使用生产装载器。</param>
         public UITKBackend(UITKBackendDescriptor descriptor,
@@ -48,7 +50,9 @@ namespace Moirai.Atropos.UI.UITK
         {
         }
 
-        /// <summary>构造 UITK 后端，可注入视图装载器与共享面板配置。</summary>
+        /// <summary>
+        /// 构造 UITK 后端，可注入视图装载器与共享面板配置。
+        /// </summary>
         /// <param name="descriptor">后端描述符。</param>
         /// <param name="viewLoader">视图内容装载器；空值使用生产装载器。</param>
         /// <param name="panelSettings">共享面板配置；空值由宿主创建。</param>
@@ -80,7 +84,9 @@ namespace Moirai.Atropos.UI.UITK
         /// <inheritdoc />
         IUIHost IUIHostProvider.Host => _host;
 
-        /// <summary>初始化 UITK 后端：创建并初始化宿主。</summary>
+        /// <summary>
+        /// 初始化 UITK 后端：创建并初始化宿主。
+        /// </summary>
         /// <returns>初始化结果错误码。</returns>
         public EUIErrorCode Initialize()
         {
@@ -92,7 +98,9 @@ namespace Moirai.Atropos.UI.UITK
             return _host.Initialize().ErrorCode;
         }
 
-        /// <summary>创建或返回宿主。</summary>
+        /// <summary>
+        /// 创建或返回宿主。
+        /// </summary>
         /// <returns>宿主实例。</returns>
         public IUIHost CreateHost()
         {
@@ -104,7 +112,9 @@ namespace Moirai.Atropos.UI.UITK
             return _host;
         }
 
-        /// <summary>装载视图。</summary>
+        /// <summary>
+        /// 装载视图。
+        /// </summary>
         /// <param name="request">视图装载请求。</param>
         /// <param name="ct">取消令牌。</param>
         /// <returns>装载完成的视图。</returns>
@@ -132,7 +142,9 @@ namespace Moirai.Atropos.UI.UITK
             _interactionBlocked = isBlocked;
         }
 
-        /// <summary>关停后端并销毁宿主。</summary>
+        /// <summary>
+        /// 关停后端并销毁宿主。
+        /// </summary>
         public void Shutdown()
         {
             if (_host != null)

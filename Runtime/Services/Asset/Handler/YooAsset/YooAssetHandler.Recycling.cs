@@ -54,14 +54,14 @@ namespace Moirai.Atropos.Asset
             }
 
             Store.ShutdownLoadingOperations();
-            if (_bindingService == null)
+            if (_bindings == null)
             {
-                _bindingService = new AssetBindingService(this);
+                _bindings = new AssetBindingRegistry(this);
             }
             else
             {
                 // 这里是"清空后继续用同一实例"，走 Reset 而非终态 Shutdown。
-                _bindingService.Reset();
+                _bindings.Reset();
             }
 
             ForceReleaseAllAssetRecords();

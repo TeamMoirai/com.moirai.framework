@@ -5,10 +5,10 @@ using NUnit.Framework;
 namespace Service.Kernel
 {
     /// <summary>
-    /// 轮询优先级探针（方案 W8.5）：同优先级服务不保证顺序（禁止隐式顺序依赖）；差值服务顺序确定（Priority 大者先轮询）；业务带先于内置带。
+    /// 轮询优先级探针：同优先级服务不保证顺序（禁止隐式顺序依赖）；差值服务顺序确定（Priority 大者先轮询）；业务带先于内置带。
     /// </summary>
     /// <remarks>
-    /// 经隔离 <see cref="ServiceWorld"/> 驱动（业务测试桩沙盒，不依赖内置服务，W7 架构口径）； <br />
+    /// 经隔离 <see cref="ServiceWorld"/> 驱动（业务测试桩沙盒，不依赖内置服务）； <br />
     /// 同帧顺序记录进静态列表（桩自身无状态）；断言只钉「顺序确定」的场景，同优先级场景只钉「都被执行」—— <br />
     /// 钉住同优先级顺序反而会固化隐式契约（<c>List.Sort</c> 不稳定，顺序不保证）。
     /// </remarks>
@@ -45,28 +45,36 @@ namespace Service.Kernel
             }
         }
 
-        /// <summary>比 MID_TIER 高 100 的探针（显式差值下先轮询）。</summary>
+        /// <summary>
+        /// 比 MID_TIER 高 100 的探针（显式差值下先轮询）。
+        /// </summary>
         private sealed class ProbeHigh : ProbeBase, IProbeContractHigh
         {
             public override int Priority => ServicePriorityOrder.MID_TIER + 100;
             public override string ProbeName => "high";
         }
 
-        /// <summary>MID_TIER 探针 A（同优先级组）。</summary>
+        /// <summary>
+        /// MID_TIER 探针 A（同优先级组）。
+        /// </summary>
         private sealed class ProbeMidA : ProbeBase, IProbeContractMidA
         {
             public override int Priority => ServicePriorityOrder.MID_TIER;
             public override string ProbeName => "midA";
         }
 
-        /// <summary>MID_TIER 探针 B（同优先级组）。</summary>
+        /// <summary>
+        /// MID_TIER 探针 B（同优先级组）。
+        /// </summary>
         private sealed class ProbeMidB : ProbeBase, IProbeContractMidB
         {
             public override int Priority => ServicePriorityOrder.MID_TIER;
             public override string ProbeName => "midB";
         }
 
-        /// <summary>业务带探针（默认 0，先于内置带）。</summary>
+        /// <summary>
+        /// 业务带探针（默认 0，先于内置带）。
+        /// </summary>
         private sealed class ProbeBusiness : ProbeBase, IProbeContractBusiness
         {
             public override int Priority => 0;
@@ -91,7 +99,7 @@ namespace Service.Kernel
             }
 
             CollectionAssert.AreEqual(new[] { "high", "midA" }, s_TickOrder,
-                "差值 ≥100 的服务对顺序确定：Priority 大者先轮询（方案 W8.5 显式差值口径）");
+                "差值 ≥100 的服务对顺序确定：Priority 大者先轮询（显式差值口径）");
             Assert.AreEqual(1, high.TickCount);
             Assert.AreEqual(1, mid.TickCount);
         }
@@ -114,7 +122,7 @@ namespace Service.Kernel
             Assert.AreEqual(2, a.TickCount, "同优先级探针每帧都被轮询（不因优先级同值而丢失 Tick）");
             Assert.AreEqual(2, b.TickCount, "同优先级探针每帧都被轮询（不因优先级同值而丢失 Tick）");
             Assert.AreEqual(4, s_TickOrder.Count);
-            // 不断言 A/B 相对顺序：List.Sort 不稳定，同值顺序不构成契约（方案 W8.5 禁止隐式顺序依赖）
+            // 不断言 A/B 相对顺序：List.Sort 不稳定，同值顺序不构成契约（禁止隐式顺序依赖）
         }
 
         [Test]

@@ -169,7 +169,9 @@ namespace Moirai.Atropos.UI.Core
             return false;
         }
 
-        /// <summary>查询停放窗口但不移除缓存项。</summary>
+        /// <summary>
+        /// 查询停放窗口但不移除缓存项。
+        /// </summary>
         /// <param name="windowId">窗口标识。</param>
         /// <param name="window">停放中的窗口；未停放为 <c>null</c>。</param>
         /// <returns>命中为真。</returns>
@@ -196,7 +198,9 @@ namespace Moirai.Atropos.UI.Core
             return window;
         }
 
-        /// <summary>按窗口标识取栈内条目（含在途操作状态）；停放中的窗口不参与此查询。</summary>
+        /// <summary>
+        /// 按窗口标识取栈内条目（含在途操作状态）；停放中的窗口不参与此查询。
+        /// </summary>
         /// <param name="windowId">窗口标识。</param>
         /// <param name="entry">命中的条目；未命中为 <c>null</c>。</param>
         /// <returns>命中时为真。</returns>
@@ -215,7 +219,9 @@ namespace Moirai.Atropos.UI.Core
             return false;
         }
 
-        /// <summary>按句柄取栈内条目（含在途操作状态）。</summary>
+        /// <summary>
+        /// 按句柄取栈内条目（含在途操作状态）。
+        /// </summary>
         /// <param name="handle">窗口句柄。</param>
         /// <param name="entry">命中的条目；未命中为 <c>null</c>。</param>
         /// <returns>命中时为真。</returns>
@@ -251,7 +257,9 @@ namespace Moirai.Atropos.UI.Core
             return false;
         }
 
-        /// <summary>获取栈内与停放中的全部窗口快照，供关停清理使用。</summary>
+        /// <summary>
+        /// 获取栈内与停放中的全部窗口快照，供关停清理使用。
+        /// </summary>
         public List<UIWindow> GetAllWindows()
         {
             var result = new List<UIWindow>(_stack.Count + _parked.Count);
@@ -268,7 +276,9 @@ namespace Moirai.Atropos.UI.Core
             return result;
         }
 
-        /// <summary>获取停放中的窗口快照（TrimCache/诊断用）。</summary>
+        /// <summary>
+        /// 获取停放中的窗口快照（TrimCache/诊断用）。
+        /// </summary>
         /// <returns>停放窗口列表（新分配，仅低频路径调用）。</returns>
         internal List<UIWindow> GetParkedWindows()
         {
@@ -331,14 +341,18 @@ namespace Moirai.Atropos.UI.Core
             }
         }
 
-        /// <summary>获取栈顶窗口；空栈为 <c>null</c>。</summary>
+        /// <summary>
+        /// 获取栈顶窗口；空栈为 <c>null</c>。
+        /// </summary>
         /// <returns>栈顶窗口。</returns>
         public UIWindow GetTopWindow()
         {
             return _stack.Count > 0 ? _stack[_stack.Count - 1].Window : null;
         }
 
-        /// <summary>按句柄查栈内索引。</summary>
+        /// <summary>
+        /// 按句柄查栈内索引。
+        /// </summary>
         /// <param name="handle">窗口句柄。</param>
         /// <returns>命中索引；未命中为 -1。</returns>
         private int FindIndex(UIWindowHandle handle)
@@ -393,7 +407,9 @@ namespace Moirai.Atropos.UI.Core
             RefreshInteractionLease();
         }
 
-        /// <summary>把租约持有者同步到当前最上层模态窗口；无模态时清空。</summary>
+        /// <summary>
+        /// 把租约持有者同步到当前最上层模态窗口；无模态时清空。
+        /// </summary>
         private void RefreshInteractionLease()
         {
             var topModal = CurrentModal;

@@ -27,7 +27,9 @@ namespace Moirai.Atropos.Timer
     {
         #region 生命周期 [LIFECYCLE]
 
-        /// <summary>依赖契约实例（<see cref="OnInit"/> 经上下文解析，Phase 2 注入互调）。</summary>
+        /// <summary>
+        /// 依赖契约实例（<see cref="OnInit"/> 经上下文解析，Phase 2 注入互调）。
+        /// </summary>
         /// <summary>
         /// 从 <see cref="TimerServiceSettings"/> 解析计时器处理器。
         /// </summary>

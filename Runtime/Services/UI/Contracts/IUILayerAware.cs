@@ -9,7 +9,9 @@ namespace Moirai.Atropos.UI.Contracts
     /// </remarks>
     public interface IUILayerAware
     {
-        /// <summary>设置 UI 层（0-31）；须在 Initialize 前调用。</summary>
+        /// <summary>
+        /// 设置 UI 层（0-31）；须在 Initialize 前调用。
+        /// </summary>
         /// <param name="layer">层索引。</param>
         void SetUILayer(int layer);
     }

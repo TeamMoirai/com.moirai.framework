@@ -140,7 +140,9 @@ namespace Moirai.Atropos.UI.Core
 #endif
         }
 
-        /// <summary>复制最近事件（新事件在前）；发布构建为空数组。</summary>
+        /// <summary>
+        /// 复制最近事件（新事件在前）；发布构建为空数组。
+        /// </summary>
         /// <returns>事件数组。</returns>
         public UIDiagnosticEvent[] CaptureRecentEvents()
         {
@@ -162,7 +164,9 @@ namespace Moirai.Atropos.UI.Core
 #endif
         }
 
-        /// <summary>记录一次成功开窗。</summary>
+        /// <summary>
+        /// 记录一次成功开窗。
+        /// </summary>
         /// <param name="windowId">窗口标识。</param>
         internal void OnWindowOpened(string windowId)
         {
@@ -170,7 +174,9 @@ namespace Moirai.Atropos.UI.Core
             Record(EUIDiagnosticEventKind.Opened, windowId, EUIErrorCode.None);
         }
 
-        /// <summary>记录一次关窗。</summary>
+        /// <summary>
+        /// 记录一次关窗。
+        /// </summary>
         /// <param name="windowId">窗口标识。</param>
         internal void OnWindowClosed(string windowId)
         {
@@ -178,7 +184,9 @@ namespace Moirai.Atropos.UI.Core
             Record(EUIDiagnosticEventKind.Closed, windowId, EUIErrorCode.None);
         }
 
-        /// <summary>记录一次开窗失败，并更新最近错误。</summary>
+        /// <summary>
+        /// 记录一次开窗失败，并更新最近错误。
+        /// </summary>
         /// <param name="windowId">窗口标识。</param>
         /// <param name="errorCode">失败错误码。</param>
         internal void OnWindowOpenFailed(string windowId, EUIErrorCode errorCode)
@@ -189,7 +197,9 @@ namespace Moirai.Atropos.UI.Core
             Record(EUIDiagnosticEventKind.OpenFailed, windowId, errorCode);
         }
 
-        /// <summary>记录一次生命周期钩子失败。</summary>
+        /// <summary>
+        /// 记录一次生命周期钩子失败。
+        /// </summary>
         /// <param name="windowId">窗口标识。</param>
         internal void OnWindowHookFailed(string windowId)
         {
@@ -197,7 +207,9 @@ namespace Moirai.Atropos.UI.Core
             Record(EUIDiagnosticEventKind.HookFailed, windowId, EUIErrorCode.None);
         }
 
-        /// <summary>记录一次转场超时（超时 Snap）。</summary>
+        /// <summary>
+        /// 记录一次转场超时（超时 Snap）。
+        /// </summary>
         /// <param name="windowId">窗口标识。</param>
         internal void OnTransitionTimeout(string windowId)
         {
@@ -205,7 +217,9 @@ namespace Moirai.Atropos.UI.Core
             Record(EUIDiagnosticEventKind.TransitionTimeout, windowId, EUIErrorCode.None);
         }
 
-        /// <summary>写入事件环（仅开发构建）。</summary>
+        /// <summary>
+        /// 写入事件环（仅开发构建）。
+        /// </summary>
         /// <param name="kind">事件类型。</param>
         /// <param name="windowId">窗口标识。</param>
         /// <param name="errorCode">错误码。</param>

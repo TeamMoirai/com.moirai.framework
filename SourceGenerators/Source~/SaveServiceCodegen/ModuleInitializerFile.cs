@@ -8,8 +8,9 @@ namespace Moirai.Atropos.SourceGenerators
     /// </summary>
     /// <remarks>
     /// 同一装配内多个 <c>ModuleInitializer</c> 合法且执行顺序不保证——捕获器/迁移器/后端落的是三张互不依赖的注册表，故顺序无关。 <br />
-    /// <c>ModuleInitializerAttribute</c> 缺失时的同程序集副本不在这里发，归 <see cref="SaveModuleInitializerShimGenerator"/> 唯一所有：多处发同名 internal 类型即 CS0101。 <br />
-    /// 产物开头压 <c>CS0436</c>：友装配（<c>InternalsVisibleTo</c>）能看见引用集里框架自带的那份同名补丁，特性名于是落在两份上——按设计用本装配自己那份，冲突是噪声不是错绑（离线实测：无 IVT 的引用不报）。
+    /// <c>ModuleInitializerAttribute</c> 缺失时的同程序集副本不在这里发，归 <see cref="SaveModuleInitializerShimGenerator"/> <br />
+    /// 唯一所有：多处发同名 internal 类型即 CS0101。 <br />
+    /// 产物开头压 <c>CS0436</c>：友装配（<c>InternalsVisibleTo</c>）能看见引用集里框架自带的那份同名补丁，特性名于是落在两份上——按设计用本装配自己那份，冲突是噪声不是错绑（无 IVT 的引用不报）。
     /// </remarks>
     internal static class ModuleInitializerFile
     {

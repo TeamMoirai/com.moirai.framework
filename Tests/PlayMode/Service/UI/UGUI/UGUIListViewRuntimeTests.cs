@@ -146,7 +146,9 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UGUI
             controller.Dispose();
         });
 
-        /// <summary>在根下构建 ScrollRect + Viewport + Content 并挂列表。</summary>
+        /// <summary>
+        /// 在根下构建 ScrollRect + Viewport + Content 并挂列表。
+        /// </summary>
         /// <param name="viewportSize">视口尺寸。</param>
         /// <returns>列表组件。</returns>
         private UGUIListView CreateList(Vector2 viewportSize)
@@ -185,7 +187,9 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UGUI
             return _list;
         }
 
-        /// <summary>统计内容节点下处于激活状态的子物体数量（含未登记的不游离节点）。</summary>
+        /// <summary>
+        /// 统计内容节点下处于激活状态的子物体数量（含未登记的不游离节点）。
+        /// </summary>
         /// <returns>激活子物体数。</returns>
         private int CountActiveChildren()
         {
@@ -201,7 +205,9 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UGUI
             return active;
         }
 
-        /// <summary>创建一个模板实例（随根节点一并销毁）。</summary>
+        /// <summary>
+        /// 创建一个模板实例（随根节点一并销毁）。
+        /// </summary>
         /// <param name="name">实例名。</param>
         /// <returns>实例变换。</returns>
         private RectTransform NewItem(string name)
@@ -212,10 +218,14 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UGUI
         }
     }
 
-    /// <summary>分页测试条目。</summary>
+    /// <summary>
+    /// 分页测试条目。
+    /// </summary>
     internal sealed class PagedItem : IUIListItem
     {
-        /// <summary>构造条目。</summary>
+        /// <summary>
+        /// 构造条目。
+        /// </summary>
         /// <param name="itemId">稳定键。</param>
         public PagedItem(string itemId)
         {
@@ -229,7 +239,9 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UGUI
         public string TemplateId => null;
     }
 
-    /// <summary>按固定页大小与页数返回数据的内存分页源。</summary>
+    /// <summary>
+    /// 按固定页大小与页数返回数据的内存分页源。
+    /// </summary>
     internal sealed class PagedSource : IUIPageSource<PagedItem>
     {
         /// <summary>每页条数。</summary>
@@ -241,7 +253,9 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UGUI
         /// <summary>已服务的页数。</summary>
         private int _served;
 
-        /// <summary>构造分页源。</summary>
+        /// <summary>
+        /// 构造分页源。
+        /// </summary>
         /// <param name="pageSize">每页条数。</param>
         /// <param name="pages">总页数。</param>
         public PagedSource(int pageSize, int pages)

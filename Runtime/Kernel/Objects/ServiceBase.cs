@@ -25,7 +25,7 @@ namespace Moirai.Atropos
 
         #region 上下文注入 [CONTEXT INJECTION]
 
-        /// <summary>服务上下文（容器在注册入图时经 <see cref="IServiceContextAware"/> 注入；派生在 <see cref="HandlerBase.OnInit"/> 中按契约接口解析依赖）。</summary>
+        /// <summary>服务上下文（容器在注册入图时经 <see cref="IServiceContextAware"/> 注入；派生在 <see cref="HandlerBase.OnInit"/>中按契约接口解析依赖）。</summary>
         protected IServiceContext Context { get; private set; }
 
         void IServiceContextAware.SetContext(IServiceContext context) => Context = context;

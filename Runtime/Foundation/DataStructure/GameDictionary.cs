@@ -38,7 +38,9 @@ namespace Moirai.Atropos
             _dictionary[_keyList[index]] = item;
         }
 
-        /// <summary>字典索引器。</summary>
+        /// <summary>
+        /// 字典索引器。
+        /// </summary>
         /// <param name="key">TKey。</param>
         public TValue this[TKey key]
         {

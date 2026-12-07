@@ -14,7 +14,7 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.Runtime
     /// </summary>
     public sealed class UIServiceRuntimeScenariosTests
     {
-        private UIService _service;
+        private DefaultUIHandler _service;
 
         [SetUp]
         public void SetUp()
@@ -118,7 +118,9 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.Runtime
             Assert.AreEqual(EUIErrorCode.BackendUnavailable, afterShutdown.ErrorCode, "关停后拒绝再开窗。");
         });
 
-        /// <summary>按停放档注册窗口。</summary>
+        /// <summary>
+        /// 按停放档注册窗口。
+        /// </summary>
         /// <param name="type">窗口类型。</param>
         /// <param name="cacheTimeToDestroy">停放档。</param>
         private static void Register(System.Type type, float cacheTimeToDestroy)
@@ -129,27 +131,37 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.Runtime
                 () => (UIWindow)System.Activator.CreateInstance(type, true));
         }
 
-        /// <summary>快速开关探针。</summary>
+        /// <summary>
+        /// 快速开关探针。
+        /// </summary>
         private sealed class RapidWindow : UIWindow
         {
         }
 
-        /// <summary>导航首页。</summary>
+        /// <summary>
+        /// 导航首页。
+        /// </summary>
         private sealed class PageWindow : UIWindow
         {
         }
 
-        /// <summary>导航次页。</summary>
+        /// <summary>
+        /// 导航次页。
+        /// </summary>
         private sealed class SecondPageWindow : UIWindow
         {
         }
 
-        /// <summary>停放探针。</summary>
+        /// <summary>
+        /// 停放探针。
+        /// </summary>
         private sealed class ParkedWindow : UIWindow
         {
         }
 
-        /// <summary>常驻探针。</summary>
+        /// <summary>
+        /// 常驻探针。
+        /// </summary>
         private sealed class PersistentWindow : UIWindow
         {
             /// <inheritdoc />

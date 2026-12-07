@@ -69,21 +69,31 @@ namespace Moirai.GameLogic.UI
             _binder = null;
         }
 
-        /// <summary>打开 UGUI MVP 登录示例。</summary>
+        /// <summary>
+        /// 打开 UGUI MVP 登录示例。
+        /// </summary>
         private void OpenLoginSample() => OpenSampleAsync<LoginWindow>("login", default).Forget();
 
-        /// <summary>打开 UGUI MVC 商店示例。</summary>
+        /// <summary>
+        /// 打开 UGUI MVC 商店示例。
+        /// </summary>
         private void OpenShopSample() => OpenSampleAsync<ShopWindow>("shop", default).Forget();
 
-        /// <summary>打开 UGUI MVVM 角色状态示例。</summary>
+        /// <summary>
+        /// 打开 UGUI MVVM 角色状态示例。
+        /// </summary>
         private void OpenPlayerStatusSample() =>
             OpenSampleAsync<PlayerStatusWindow>("player_status", default).Forget();
 
-        /// <summary>打开 UITK MVVM 设置示例。</summary>
+        /// <summary>
+        /// 打开 UITK MVVM 设置示例。
+        /// </summary>
         private void OpenSettingsSample() =>
             OpenSampleAsync<SettingsWindow>("settings", new UIOpenOptions("uitk")).Forget();
 
-        /// <summary>按配置表 id 开窗；失败只记日志，不打断入口界面。</summary>
+        /// <summary>
+        /// 按配置表 id 开窗；失败只记日志，不打断入口界面。
+        /// </summary>
         /// <typeparam name="TWindow">示例窗口类型。</typeparam>
         /// <param name="windowId">配置表 id。</param>
         /// <param name="options">开窗选项。</param>
@@ -98,7 +108,9 @@ namespace Moirai.GameLogic.UI
             }
         }
 
-        /// <summary>解除入口按钮订阅。</summary>
+        /// <summary>
+        /// 解除入口按钮订阅。
+        /// </summary>
         private void UnwireButtons()
         {
             if (_binder == null)

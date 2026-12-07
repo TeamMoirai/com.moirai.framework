@@ -7,7 +7,9 @@ using Settings = Moirai.Atropos.GameSettings;
 
 namespace Kernel.GameSettings
 {
-    /// <summary>落盘 checkpoint 的量具自检：计数后端本身得先可信，后面几刀的「写键不等于落盘」才判得准。</summary>
+    /// <summary>
+    /// 落盘 checkpoint 的量具自检：计数后端本身得先可信，后面几刀的「写键不等于落盘」才判得准。
+    /// </summary>
     /// <remarks>
     /// 政策是服务侧只写键、设置界面在用户确认时统一 <c>GameSettings.Save()</c> 一次；
     /// 判据因此量的是「谁补了那一次 Save」，而写键路径必须一次都不算。
@@ -72,7 +74,9 @@ namespace Kernel.GameSettings
 namespace Kernel.GameSettings.Graphics
 {
 
-    /// <summary>图形侧的写入点只改配置项、一次都不落盘：一条行为格钉「批量移除后零 flush」，一条位置守卫防「写入入口里混进 flush」。</summary>
+    /// <summary>
+    /// 图形侧的写入点只改配置项、一次都不落盘：一条行为格钉「批量移除后零 flush」，一条位置守卫防「写入入口里混进 flush」。
+    /// </summary>
     /// <remarks>
     /// 落盘时机归设置界面：面板里预览过又放弃的改动不该已经写进档，所以四枚 <c>Set*Settings</c> 与 <c>RemoveSetting</c> 只写键。
     /// 四枚入口会经 <c>Screen</c> 与 <c>QualitySettings</c> 打真机状态，编辑器内不可靠，不为它们造行为格——

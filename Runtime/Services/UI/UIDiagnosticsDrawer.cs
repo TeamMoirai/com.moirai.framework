@@ -31,7 +31,9 @@ namespace Moirai.Atropos.UI.Runtime
             DrawEvents(snapshot);
         }
 
-        /// <summary>绘制计数、栈顶/模态/焦点、导航与 Loading/Toast 概览。</summary>
+        /// <summary>
+        /// 绘制计数、栈顶/模态/焦点、导航与 Loading/Toast 概览。
+        /// </summary>
         /// <param name="snapshot">快照。</param>
         private static void DrawOverview(UISnapshot snapshot)
         {
@@ -52,7 +54,9 @@ namespace Moirai.Atropos.UI.Runtime
             GUILayout.Label($"Toast: active={snapshot.ToastActiveCount}");
         }
 
-        /// <summary>绘制窗口列表（栈顶在前），每行提供关闭按钮。</summary>
+        /// <summary>
+        /// 绘制窗口列表（栈顶在前），每行提供关闭按钮。
+        /// </summary>
         /// <param name="snapshot">快照。</param>
         /// <param name="service">目标服务。</param>
         private static void DrawWindows(UISnapshot snapshot, IUIService service)
@@ -73,7 +77,9 @@ namespace Moirai.Atropos.UI.Runtime
             }
         }
 
-        /// <summary>绘制全局操作按钮（关闭全部、清停放缓存、系统返回）。</summary>
+        /// <summary>
+        /// 绘制全局操作按钮（关闭全部、清停放缓存、系统返回）。
+        /// </summary>
         /// <param name="service">目标服务。</param>
         private static void DrawActions(IUIService service)
         {
@@ -97,7 +103,9 @@ namespace Moirai.Atropos.UI.Runtime
             GUILayout.EndHorizontal();
         }
 
-        /// <summary>绘制最近事件（新事件在前）。</summary>
+        /// <summary>
+        /// 绘制最近事件（新事件在前）。
+        /// </summary>
         /// <param name="snapshot">快照。</param>
         private static void DrawEvents(UISnapshot snapshot)
         {
@@ -117,7 +125,9 @@ namespace Moirai.Atropos.UI.Runtime
             }
         }
 
-        /// <summary>拼一行窗口描述：层级/身份/状态/深度与停放、页面、模态、绑定标记。</summary>
+        /// <summary>
+        /// 拼一行窗口描述：层级/身份/状态/深度与停放、页面、模态、绑定标记。
+        /// </summary>
         /// <param name="window">窗口快照。</param>
         /// <returns>描述文本。</returns>
         private static string Describe(UIWindowSnapshot window)

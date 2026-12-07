@@ -161,7 +161,7 @@ namespace Moirai.Atropos
         /// </summary>
         /// <remarks>
         /// 按逆激活序（= 逆初始化序）执行；未激活服务归入兜底桶按逆注册序关闭（与 <see cref="DisposeInternal"/> 同语义）。 <br />
-        /// 等待受 <paramref name="budget"/> 约束（方案 W4.6）：单项超时或作用域预算耗尽即记 Fatal 并放行同步兜底； <br />
+        /// 等待受 <paramref name="budget"/> 约束：单项超时或作用域预算耗尽即记 Fatal 并放行同步兜底； <br />
         /// <c>OnShutdownAsync</c> 本身始终被调用（同步段负责取消服务令牌），放弃的只是等待。
         /// </remarks>
         internal UniTask DisposeAsync(ShutdownBudget budget)
@@ -260,7 +260,7 @@ namespace Moirai.Atropos
 
         private static void LogShutdownBudgetExceeded(IService service, object allowance)
         {
-            // W9.1 必须上报事件：服务异步关闭超预算（详细日志照旧，事件为结构化补充）
+            // 必须上报事件：服务异步关闭超预算（详细日志照旧，事件为结构化补充）
             GameServices.ReportTelemetry(new TelemetryEvent(
                 ETelemetryEventKind.ServiceShutdownTimeout, service.GetType().FullName, 0, DateTime.UtcNow.Ticks));
             LogUtility.Fatal(

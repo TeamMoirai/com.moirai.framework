@@ -31,7 +31,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
         /// <summary>数组分隔符（配置驱动，默认 *）。</summary>
         public readonly string ArraySplit;
 
-        /// <summary>创建生成上下文。</summary>
+        /// <summary>
+        /// 创建生成上下文。
+        /// </summary>
         public UIGenerationContext(string ns, string outputDirectory, string projectName, bool fromResources,
             string componentSplit, string componentEnd, string arraySplit)
         {
@@ -59,7 +61,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
     /// </remarks>
     public static class UIGeneratorSettingsAdapter
     {
-        /// <summary>按 Prefab 资源路径匹配配置项目并解析生成上下文。</summary>
+        /// <summary>
+        /// 按 Prefab 资源路径匹配配置项目并解析生成上下文。
+        /// </summary>
         /// <param name="assetPath">Prefab 资源路径（Assets 相对）。</param>
         /// <returns>生成上下文；未命中配置时输出目录为空、命名空间为空。</returns>
         public static UIGenerationContext Resolve(string assetPath)
@@ -118,7 +122,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
                 componentSplit, componentEnd, arraySplit);
         }
 
-        /// <summary>判断节点名是否命中配置的排除关键字（子字符串匹配，跳过整棵子树）。</summary>
+        /// <summary>
+        /// 判断节点名是否命中配置的排除关键字（子字符串匹配，跳过整棵子树）。
+        /// </summary>
         public static bool IsExcluded(string nodeName)
         {
             if (string.IsNullOrEmpty(nodeName))
@@ -151,7 +157,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return false;
         }
 
-        /// <summary>按组件类型查找事件触发名；未配置时返回空串。</summary>
+        /// <summary>
+        /// 按组件类型查找事件触发名；未配置时返回空串。
+        /// </summary>
         public static string ResolveTriggerName(Type componentType)
         {
             if (componentType == null)

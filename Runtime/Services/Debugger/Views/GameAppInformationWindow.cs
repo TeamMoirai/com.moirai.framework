@@ -1,6 +1,7 @@
 using System;
 using UnityEngine;
-using UnityEngine.UIElements;
+using UnityEngine.UIElements;
+using Moirai.Atropos;
 
 namespace Moirai.Atropos.Debugger
 {

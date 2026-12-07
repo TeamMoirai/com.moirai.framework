@@ -166,14 +166,18 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreEqual("persistent", snapshot.Windows[0].WindowId);
         });
 
-        /// <summary>构造默认假后端服务。</summary>
+        /// <summary>
+        /// 构造默认假后端服务。
+        /// </summary>
         /// <returns>未初始化服务。</returns>
-        private static UIService NewService()
+        private static DefaultUIHandler NewService()
         {
             return new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
         }
 
-        /// <summary>按标识取窗口快照。</summary>
+        /// <summary>
+        /// 按标识取窗口快照。
+        /// </summary>
         /// <param name="snapshot">快照。</param>
         /// <param name="windowId">窗口标识。</param>
         /// <returns>窗口快照。</returns>
@@ -191,7 +195,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             return default;
         }
 
-        /// <summary>按停放档注册测试窗口。</summary>
+        /// <summary>
+        /// 按停放档注册测试窗口。
+        /// </summary>
         /// <param name="type">窗口类型。</param>
         /// <param name="factory">窗口工厂。</param>
         /// <param name="cacheTimeToDestroy">停放档。</param>
@@ -203,24 +209,32 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
                 factory);
         }
 
-        /// <summary>常规探针窗口。</summary>
+        /// <summary>
+        /// 常规探针窗口。
+        /// </summary>
         private sealed class ProbeSnapshotWindow : UIWindow
         {
         }
 
-        /// <summary>永久停放探针窗口。</summary>
+        /// <summary>
+        /// 永久停放探针窗口。
+        /// </summary>
         private sealed class PermanentSnapshotWindow : UIWindow
         {
         }
 
-        /// <summary>常驻探针窗口（清缓存豁免）。</summary>
+        /// <summary>
+        /// 常驻探针窗口（清缓存豁免）。
+        /// </summary>
         private sealed class PersistentSnapshotWindow : UIWindow
         {
             /// <inheritdoc />
             public override bool IsPersistent => true;
         }
 
-        /// <summary>空参数占位。</summary>
+        /// <summary>
+        /// 空参数占位。
+        /// </summary>
         private readonly struct EmptyArgs
         {
         }

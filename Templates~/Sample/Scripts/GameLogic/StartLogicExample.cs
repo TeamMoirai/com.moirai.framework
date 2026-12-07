@@ -31,8 +31,7 @@ namespace Moirai.GameLogic
             await SceneService.LoadSceneAsync("Assets/AssetRaw/Default/Scene/start.unity");
 
             // 示例入口：场景加载完成后才开窗，StartScreen 作为 HUD 常驻；Esc 关闭上层示例。
-            var uiService = UIServiceHost.Service;
-            UIOpenResult openResult = await uiService.OpenAsync<StartScreen, string>("start",
+                        UIOpenResult openResult = await UIService.OpenAsync<StartScreen, string>("start",
                 "Select a sample UI (Esc closes the opened one)", default, CancellationToken.None);
             if (!openResult.IsSuccess)
             {

@@ -16,7 +16,9 @@ namespace Moirai.Atropos.UI.Binding
         /// <summary>可执行性变化事件：门卫或运行态翻转时触发。</summary>
         event Action CanExecuteChanged;
 
-        /// <summary>执行命令；门卫关闭时静默拒绝。</summary>
+        /// <summary>
+        /// 执行命令；门卫关闭时静默拒绝。
+        /// </summary>
         void Execute();
     }
 }

@@ -12,7 +12,7 @@ using UnityEditor.PackageManager;
 namespace Kernel
 {
     /// <summary>
-    /// 异步关闭纪律守卫（方案 W4.5）：持有 CTS/后台任务字段的服务必须实现 <see cref="IAsyncShutdownService"/>；运行时源码不得出现 <c>async void</c>。
+    /// 异步关闭纪律守卫：持有 CTS/后台任务字段的服务必须实现 <see cref="IAsyncShutdownService"/>；运行时源码不得出现 <c>async void</c>。
     /// </summary>
     /// <remarks>
     /// 反射面按字段类型白名单判定（<c>CancellationTokenSource</c> / <c>UniTask</c> / <c>Task</c> / <c>Timer</c> 及其泛型）； <br />
@@ -44,7 +44,7 @@ namespace Kernel
 
             Assert.IsTrue(scanned > 0, "没有命中任何持有异步资源的服务，守卫判据可能失效");
             Assert.IsEmpty(offenders,
-                "以下服务持有 CancellationTokenSource/Task/Timer 字段但未实现 IAsyncShutdownService（方案 W4.5）：" +
+                "以下服务持有 CancellationTokenSource/Task/Timer 字段但未实现 IAsyncShutdownService：" +
                 string.Join("; ", offenders));
         }
 
@@ -76,7 +76,7 @@ namespace Kernel
             }
 
             Assert.IsEmpty(offenders,
-                "Runtime 内不得出现 async void（方案 W4.5：异常无人观察、续体不可等待）。改用 UniTask.Void 或 async UniTask：" +
+                "Runtime 内不得出现 async void（异常无人观察、续体不可等待）。改用 UniTask.Void 或 async UniTask：" +
                 Environment.NewLine + string.Join(Environment.NewLine, offenders));
         }
 

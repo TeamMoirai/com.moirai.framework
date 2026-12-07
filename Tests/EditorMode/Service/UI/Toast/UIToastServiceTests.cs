@@ -18,7 +18,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Toast
     public sealed class UIToastServiceTests
     {
         private ProbePresenter _presenter;
-        private UIService _service;
+        private DefaultUIHandler _service;
 
         [SetUp]
         public void SetUp()
@@ -162,7 +162,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Toast
             Assert.AreEqual(0, _service.Toast.ActiveCount, "恢复后按剩余时长结算。");
         });
 
-        /// <summary>可控展示器：记录上屏/收起。</summary>
+        /// <summary>
+        /// 可控展示器：记录上屏/收起。
+        /// </summary>
         private sealed class ProbePresenter : IUIToastPresenter
         {
             /// <summary>获取上屏次数（含同 Id 刷新）。</summary>
@@ -196,7 +198,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Toast
                 OnScreen.Remove(toastId);
             }
 
-            /// <summary>按文案查在屏载荷。</summary>
+            /// <summary>
+            /// 按文案查在屏载荷。
+            /// </summary>
             /// <param name="text">文案。</param>
             /// <returns>在屏载荷；未在屏为 null。</returns>
             public UIToastVisual? FindText(string text)

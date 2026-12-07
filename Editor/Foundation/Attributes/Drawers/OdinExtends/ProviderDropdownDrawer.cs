@@ -257,10 +257,7 @@ namespace Moirai.Atropos
 
         private static void SetFoldout(string key, bool value) => s_Foldouts[key] = value;
 
-        /// <summary>
-        /// 当前 <c>EditorGUI.indentLevel</c> 对应的像素缩进量：经 <c>EditorGUI.IndentedRect</c> 取值，与
-        /// <c>EditorGUI.PrefixLabel</c> 缩进标签同源同宽，行首箭头补同样的偏移即可贴齐字段名起点。
-        /// </summary>
+        /// <summary>当前 <c>EditorGUI.indentLevel</c> 对应的像素缩进量：经 <c>EditorGUI.IndentedRect</c> 取值，与 <c>EditorGUI.PrefixLabel</c> 缩进标签同源同宽，行首箭头补同样的偏移即可贴齐字段名起点。</summary>
         private static float CurrentIndentPixels => EditorGUI.IndentedRect(new Rect(0f, 0f, 0f, 0f)).x;
 
         /// <summary>
@@ -428,9 +425,7 @@ namespace Moirai.Atropos
 
         #region Odin 绘制 [ODIN DRAWING]
 
-        /// <summary>
-        /// 元素盒样式：无背景无描边——平铺绘制对齐 Odin 原生列表元素，仅承担 PAD 内边距与上下 3px 元素间距。
-        /// </summary>
+        /// <summary>元素盒样式：无背景无描边——平铺绘制对齐 Odin 原生列表元素，仅承担 PAD 内边距与上下 3px 元素间距。</summary>
         private static GUIStyle s_ElementBoxStyle;
 
         private static GUIStyle ElementBoxStyle => s_ElementBoxStyle ??= new GUIStyle
@@ -439,10 +434,7 @@ namespace Moirai.Atropos
             margin = new RectOffset(0, 0, 3, 3)
         };
 
-        /// <summary>
-        /// 集合分组盒样式：无背景——1px 细描边由 <see cref="DrawCollectionBoxFrame"/> 对齐 Odin 原生列表盒绘制，
-        /// 仅承担 4px 内边距与上下 3px 分组间距。
-        /// </summary>
+        /// <summary>集合分组盒样式：无背景——1px 细描边由 <see cref="DrawCollectionBoxFrame"/> 对齐 Odin 原生列表盒绘制， 仅承担 4px 内边距与上下 3px 分组间距。</summary>
         private static GUIStyle s_CollectionBoxStyle;
 
         private static GUIStyle CollectionBoxStyle => s_CollectionBoxStyle ??= new GUIStyle

@@ -150,7 +150,9 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
             service.ShutdownForTests();
         });
 
-        /// <summary>捕获工厂：创建 UITK 后端的同时把实例交给测试断言。</summary>
+        /// <summary>
+        /// 捕获工厂：创建 UITK 后端的同时把实例交给测试断言。
+        /// </summary>
         private sealed class CapturingUITKFactory : IUIBackendFactory
         {
             /// <summary>视图内容装载器。</summary>
@@ -159,7 +161,9 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
             /// <summary>实例捕获回调。</summary>
             private readonly Action<UITKBackend> _onCreated;
 
-            /// <summary>构造捕获工厂。</summary>
+            /// <summary>
+            /// 构造捕获工厂。
+            /// </summary>
             /// <param name="viewLoader">视图内容装载器。</param>
             /// <param name="onCreated">实例捕获回调。</param>
             public CapturingUITKFactory(
@@ -179,27 +183,37 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
             }
         }
 
-        /// <summary>模态探针窗口（UGUI 后端）。</summary>
+        /// <summary>
+        /// 模态探针窗口（UGUI 后端）。
+        /// </summary>
         private sealed class ModalUGUIWindow : UIWindow
         {
         }
 
-        /// <summary>模态探针窗口（UITK 后端）。</summary>
+        /// <summary>
+        /// 模态探针窗口（UITK 后端）。
+        /// </summary>
         private sealed class ModalUITKWindow : UIWindow
         {
         }
 
-        /// <summary>模态探针窗口（Fake 后端）。</summary>
+        /// <summary>
+        /// 模态探针窗口（Fake 后端）。
+        /// </summary>
         private sealed class ModalFakeWindow : UIWindow
         {
         }
 
-        /// <summary>空参数占位。</summary>
+        /// <summary>
+        /// 空参数占位。
+        /// </summary>
         private readonly struct EmptyArgs
         {
         }
 
-        /// <summary>探针焦点目标：记录提交次数。</summary>
+        /// <summary>
+        /// 探针焦点目标：记录提交次数。
+        /// </summary>
         private sealed class ProbeFocusTarget : IUIFocusTarget
         {
             public UIWindowHandle OwnerHandle { get; set; }

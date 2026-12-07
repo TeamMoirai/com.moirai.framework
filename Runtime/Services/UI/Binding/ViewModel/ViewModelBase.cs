@@ -16,7 +16,9 @@ namespace Moirai.Atropos.UI.Binding
         /// <summary>获取是否已释放。</summary>
         public bool IsDisposed { get; private set; }
 
-        /// <summary>激活：幂等，重复调用不重复回调。</summary>
+        /// <summary>
+        /// 激活：幂等，重复调用不重复回调。
+        /// </summary>
         public void Activate()
         {
             if (IsDisposed || IsActivated)
@@ -28,7 +30,9 @@ namespace Moirai.Atropos.UI.Binding
             OnActivated();
         }
 
-        /// <summary>停用：幂等，未激活时为空操作。</summary>
+        /// <summary>
+        /// 停用：幂等，未激活时为空操作。
+        /// </summary>
         public void Deactivate()
         {
             if (!IsActivated)
@@ -40,7 +44,9 @@ namespace Moirai.Atropos.UI.Binding
             OnDeactivated();
         }
 
-        /// <summary>释放：先停用，幂等；释放后激活/停用为空操作。</summary>
+        /// <summary>
+        /// 释放：先停用，幂等；释放后激活/停用为空操作。
+        /// </summary>
         public void Dispose()
         {
             if (IsDisposed)
@@ -53,17 +59,23 @@ namespace Moirai.Atropos.UI.Binding
             OnDisposed();
         }
 
-        /// <summary>激活钩子。</summary>
+        /// <summary>
+        /// 激活钩子。
+        /// </summary>
         protected virtual void OnActivated()
         {
         }
 
-        /// <summary>停用钩子。</summary>
+        /// <summary>
+        /// 停用钩子。
+        /// </summary>
         protected virtual void OnDeactivated()
         {
         }
 
-        /// <summary>释放钩子。</summary>
+        /// <summary>
+        /// 释放钩子。
+        /// </summary>
         protected virtual void OnDisposed()
         {
         }

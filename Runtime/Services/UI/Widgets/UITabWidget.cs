@@ -50,7 +50,9 @@ namespace Moirai.Atropos.UI.Widgets
     /// </remarks>
     public sealed class UITabWidget : UIWidget
     {
-        /// <summary>页签槽位：定义、已建内容、在途装载与最近使用序。</summary>
+        /// <summary>
+        /// 页签槽位：定义、已建内容、在途装载与最近使用序。
+        /// </summary>
         private sealed class TabSlot
         {
             /// <summary>页签定义。</summary>
@@ -102,9 +104,7 @@ namespace Moirai.Atropos.UI.Widgets
             }
         }
 
-        /// <summary>
-        /// 获取或设置内容页挂载槽位；默认取本 Widget 视图根，首次选择前可改写为 Binder 声明的容器。
-        /// </summary>
+        /// <summary>获取或设置内容页挂载槽位；默认取本 Widget 视图根，首次选择前可改写为 Binder 声明的容器。</summary>
         public object ContentMountRoot { get; set; }
 
         /// <summary>
@@ -196,7 +196,9 @@ namespace Moirai.Atropos.UI.Widgets
                 && (content = slot.Content) != null;
         }
 
-        /// <summary>销毁本容器：清空槽位并交由基类级联释放内容页。</summary>
+        /// <summary>
+        /// 销毁本容器：清空槽位并交由基类级联释放内容页。
+        /// </summary>
         protected override void OnDisposed()
         {
             ActiveTabId = null;
@@ -204,7 +206,9 @@ namespace Moirai.Atropos.UI.Widgets
             _byId.Clear();
         }
 
-        /// <summary>确保页签内容已加载；并发调用共享同一在途装载，装载只随容器寿命令牌取消。</summary>
+        /// <summary>
+        /// 确保页签内容已加载；并发调用共享同一在途装载，装载只随容器寿命令牌取消。
+        /// </summary>
         /// <param name="slot">页签槽位。</param>
         /// <returns>内容页。</returns>
         private async UniTask<UIWidget> EnsureLoadedAsync(TabSlot slot)
@@ -233,7 +237,9 @@ namespace Moirai.Atropos.UI.Widgets
             return await pending.Task;
         }
 
-        /// <summary>装载页签内容；结果与异常都收敛到在途完成源，失败可重试。</summary>
+        /// <summary>
+        /// 装载页签内容；结果与异常都收敛到在途完成源，失败可重试。
+        /// </summary>
         /// <param name="slot">页签槽位。</param>
         /// <param name="pending">在途完成源。</param>
         /// <param name="ct">调用方取消令牌。</param>
@@ -272,7 +278,9 @@ namespace Moirai.Atropos.UI.Widgets
             }
         }
 
-        /// <summary>构造内容页装载请求：挂载槽位取容器声明，缺省回落到本 Widget 视图根。</summary>
+        /// <summary>
+        /// 构造内容页装载请求：挂载槽位取容器声明，缺省回落到本 Widget 视图根。
+        /// </summary>
         /// <param name="definition">页签定义。</param>
         /// <returns>装载请求。</returns>
         private UIWidgetLoadRequest BuildContentRequest(UITabDefinition definition)
@@ -287,7 +295,9 @@ namespace Moirai.Atropos.UI.Widgets
                 definition.Load.FromResources);
         }
 
-        /// <summary>激活目标页：停用上一页、更新使用序并淘汰超限缓存。</summary>
+        /// <summary>
+        /// 激活目标页：停用上一页、更新使用序并淘汰超限缓存。
+        /// </summary>
         /// <param name="slot">目标页签。</param>
         private void ActivateSlot(TabSlot slot)
         {

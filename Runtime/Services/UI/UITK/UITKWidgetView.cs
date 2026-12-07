@@ -14,7 +14,9 @@ namespace Moirai.Atropos.UI.UITK
         /// <summary>所属宿主；销毁时回告移出列表。</summary>
         private readonly UITKHost _owner;
 
-        /// <summary>构造 UITK 子视图。</summary>
+        /// <summary>
+        /// 构造 UITK 子视图。
+        /// </summary>
         /// <param name="root">视图根元素。</param>
         /// <param name="owner">所属宿主；独立构造（测试）时可为空。</param>
         public UITKWidgetView(VisualElement root, UITKHost owner)

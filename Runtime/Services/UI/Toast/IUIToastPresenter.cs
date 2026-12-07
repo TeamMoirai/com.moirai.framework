@@ -3,7 +3,9 @@ using Moirai.Atropos.UI.Contracts;
 
 namespace Moirai.Atropos.UI.Core
 {
-    /// <summary>Toast 上屏载荷：句柄、合并键、文案、层级与时长。</summary>
+    /// <summary>
+    /// Toast 上屏载荷：句柄、合并键、文案、层级与时长。
+    /// </summary>
     public readonly struct UIToastVisual
     {
         /// <summary>获取 Toast 句柄（DismissToast 用）。</summary>
@@ -47,11 +49,15 @@ namespace Moirai.Atropos.UI.Core
     /// </remarks>
     public interface IUIToastPresenter
     {
-        /// <summary>上屏或刷新一个 Toast。</summary>
+        /// <summary>
+        /// 上屏或刷新一个 Toast。
+        /// </summary>
         /// <param name="toast">上屏载荷。</param>
         void ShowToast(UIToastVisual toast);
 
-        /// <summary>收起一个 Toast；句柄未命中为空操作。</summary>
+        /// <summary>
+        /// 收起一个 Toast；句柄未命中为空操作。
+        /// </summary>
         /// <param name="toastId">Toast 句柄。</param>
         void DismissToast(int toastId);
     }

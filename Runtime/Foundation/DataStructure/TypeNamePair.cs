@@ -87,7 +87,9 @@ namespace Moirai.Atropos
             return _type == value._type && _name == value._name;
         }
 
-        /// <summary>判断两个对象是否相等。</summary>
+        /// <summary>
+        /// 判断两个对象是否相等。
+        /// </summary>
         /// <param name="a">值 a。</param>
         /// <param name="b">值 b。</param>
         /// <returns>两个对象是否相等。</returns>
@@ -96,7 +98,9 @@ namespace Moirai.Atropos
             return a.Equals(b);
         }
 
-        /// <summary>判断两个对象是否不相等。</summary>
+        /// <summary>
+        /// 判断两个对象是否不相等。
+        /// </summary>
         /// <param name="a">值 a。</param>
         /// <param name="b">值 b。</param>
         /// <returns>两个对象是否不相等。</returns>

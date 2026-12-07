@@ -128,7 +128,9 @@ namespace Moirai.Atropos.UI.Core
             return false;
         }
 
-        /// <summary>清空登记、编号与代次表，仅供测试隔离使用。</summary>
+        /// <summary>
+        /// 清空登记、编号与代次表，仅供测试隔离使用。
+        /// </summary>
         public static void ResetForTests()
         {
             s_Entries.Clear();
@@ -136,7 +138,9 @@ namespace Moirai.Atropos.UI.Core
             s_NextWindowId = 0;
         }
 
-        /// <summary>取窗口类型的下一个生命周期代次；首次为 1。</summary>
+        /// <summary>
+        /// 取窗口类型的下一个生命周期代次；首次为 1。
+        /// </summary>
         /// <param name="windowType">窗口类。</param>
         /// <returns>递增后的代次。</returns>
         private static ushort NextGeneration(Type windowType)
@@ -151,7 +155,9 @@ namespace Moirai.Atropos.UI.Core
             return generation;
         }
 
-        /// <summary>登记条目：描述符与工厂成对，开窗一次查表全取。</summary>
+        /// <summary>
+        /// 登记条目：描述符与工厂成对，开窗一次查表全取。
+        /// </summary>
         private readonly struct UIWindowRegistryEntry
         {
             /// <summary>注册期解析好的元数据描述符。</summary>

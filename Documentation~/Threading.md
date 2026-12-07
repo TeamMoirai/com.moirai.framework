@@ -1,6 +1,6 @@
 # 线程模型
 
-> 状态：**硬规则**（重构方案 W9.3）。违反即缺陷；由 `GameServicesThreadAffinityTests`（L1）固定。
+> 状态：**硬规则**。违反即缺陷；由 `GameServicesThreadAffinityTests`（L1）固定。
 
 ## 规则
 
@@ -16,7 +16,7 @@
 - 存档管线的工作线程段（序列化 / 压缩 / 加密 / 落盘）只操作纯 .NET 数据，不触达 Unity 主线程 API；
   文件级串行门在调用线程进入、释放落在线程池（`Leave` 不假设主线程，见 `SaveServiceHandler.RunWriteOnThreadPool`）。
 - UniTask 切线程的续体回到主线程后，方可调用服务 API（UniTask 切换语义见框架异步规范）。
-- IO 类后端的超时 / 重试 / 熔断口径见 [IoResilience](IoResilience.md)（重构方案 W9.2 契约文档，由 `SaveWriteNoRetryTests` / `SaveIdempotenceTests` 固定）。
+- IO 类后端的超时 / 重试 / 熔断口径见 [IoResilience](IoResilience.md)（契约文档，由 `SaveWriteNoRetryTests` / `SaveIdempotenceTests` 固定）。
 
 ## 契约测试
 

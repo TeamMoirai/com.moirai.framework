@@ -55,13 +55,17 @@ namespace Moirai.Atropos.UI.UGUI.Controls
         /// <summary>接管时内容的位置（归位基准）。</summary>
         private Vector2 _contentStart;
 
-        /// <summary>初始化上游引用。</summary>
+        /// <summary>
+        /// 初始化上游引用。
+        /// </summary>
         private void Awake()
         {
             _scrollRect = GetComponent<ScrollRect>();
         }
 
-        /// <summary>组件停用时归位（窗口失活/销毁）。</summary>
+        /// <summary>
+        /// 组件停用时归位（窗口失活/销毁）。
+        /// </summary>
         private void OnDisable()
         {
             Cancel();
@@ -115,7 +119,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             }
         }
 
-        /// <summary>开始接管下拉：禁用 ScrollRect 并记录归位基准。</summary>
+        /// <summary>
+        /// 开始接管下拉：禁用 ScrollRect 并记录归位基准。
+        /// </summary>
         public void BeginPull()
         {
             if (_pulling)
@@ -144,7 +150,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             }
         }
 
-        /// <summary>累加下拉距离（阻尼后钳制到上限）并应用视觉位移。</summary>
+        /// <summary>
+        /// 累加下拉距离（阻尼后钳制到上限）并应用视觉位移。
+        /// </summary>
         /// <param name="deltaY">本次拖动纵向增量（像素，向下为正）。</param>
         public void Accumulate(float deltaY)
         {
@@ -157,7 +165,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             ApplyOffset();
         }
 
-        /// <summary>松手：超过阈值触发刷新事件并归位。</summary>
+        /// <summary>
+        /// 松手：超过阈值触发刷新事件并归位。
+        /// </summary>
         /// <returns>是否触发了刷新。</returns>
         public bool Release()
         {
@@ -177,7 +187,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             return trigger;
         }
 
-        /// <summary>取消下拉并归位（不触发刷新）。</summary>
+        /// <summary>
+        /// 取消下拉并归位（不触发刷新）。
+        /// </summary>
         public void Cancel()
         {
             if (!_pulling)
@@ -189,7 +201,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             ResetOffset();
         }
 
-        /// <summary>把下拉距离写回内容位置。</summary>
+        /// <summary>
+        /// 把下拉距离写回内容位置。
+        /// </summary>
         private void ApplyOffset()
         {
             var content = _scrollRect != null ? _scrollRect.content : null;
@@ -202,7 +216,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             onPullChanged?.Invoke(_pull);
         }
 
-        /// <summary>归位并交还滚动。</summary>
+        /// <summary>
+        /// 归位并交还滚动。
+        /// </summary>
         private void ResetOffset()
         {
             var content = _scrollRect != null ? _scrollRect.content : null;
@@ -221,7 +237,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             }
         }
 
-        /// <summary>判断列表是否在顶部。</summary>
+        /// <summary>
+        /// 判断列表是否在顶部。
+        /// </summary>
         /// <returns>在顶为真。</returns>
         private bool IsAtTop()
         {

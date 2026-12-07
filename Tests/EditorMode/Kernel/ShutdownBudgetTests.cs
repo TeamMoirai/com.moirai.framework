@@ -11,7 +11,7 @@ using static Moirai.Atropos.LogHandler;
 namespace Kernel
 {
     /// <summary>
-    /// 关闭预算用例（方案 W4.6）：单项超时记 Fatal 并进入同步兜底、作用域预算耗尽后余下服务不再等待、预算内完成不记 Fatal。
+    /// 关闭预算用例：单项超时记 Fatal 并进入同步兜底、作用域预算耗尽后余下服务不再等待、预算内完成不记 Fatal。
     /// </summary>
     public class ShutdownBudgetTests
     {
@@ -130,7 +130,9 @@ namespace Kernel
             Assert.AreEqual(1, CountFatalBudgetLogs());
         }
 
-        /// <summary>永不完成异步关闭的探针服务（无 <c>[Serializable]</c>，避免进 ProviderDropdown 候选）。</summary>
+        /// <summary>
+        /// 永不完成异步关闭的探针服务（无 <c>[Serializable]</c>，避免进 ProviderDropdown 候选）。
+        /// </summary>
         private abstract class StuckShutdownServiceBase : ServiceBase, IAsyncShutdownService
         {
             public bool AsyncShutdownRan { get; private set; }
@@ -148,22 +150,30 @@ namespace Kernel
             }
         }
 
-        /// <summary>探针 A：独立类型避免同契约二次注册被重复契约策略丢弃。</summary>
+        /// <summary>
+        /// 探针 A：独立类型避免同契约二次注册被重复契约策略丢弃。
+        /// </summary>
         private sealed class StuckShutdownServiceA : StuckShutdownServiceBase
         {
         }
 
-        /// <summary>探针 B：独立类型避免同契约二次注册被重复契约策略丢弃。</summary>
+        /// <summary>
+        /// 探针 B：独立类型避免同契约二次注册被重复契约策略丢弃。
+        /// </summary>
         private sealed class StuckShutdownServiceB : StuckShutdownServiceBase
         {
         }
 
-        /// <summary>永不完成异步关闭的探针（单一实例场景用）。</summary>
+        /// <summary>
+        /// 永不完成异步关闭的探针（单一实例场景用）。
+        /// </summary>
         private sealed class StuckShutdownService : StuckShutdownServiceBase
         {
         }
 
-        /// <summary>一帧内完成异步关闭的探针服务。</summary>
+        /// <summary>
+        /// 一帧内完成异步关闭的探针服务。
+        /// </summary>
         private sealed class FastShutdownService : ServiceBase, IAsyncShutdownService
         {
             public bool AsyncShutdownRan { get; private set; }

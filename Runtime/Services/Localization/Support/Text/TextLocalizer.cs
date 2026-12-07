@@ -153,7 +153,9 @@ namespace Moirai.Atropos.Localization
 		}
 
 #if (TEXT_MESH_PRO_INSTALLED || UNITY_UGUI2_INSTALLED)
-		/// <summary>异步取 TMP 字体回填；版本过期或空值不动组件。</summary>
+		/// <summary>
+		/// 异步取 TMP 字体回填；版本过期或空值不动组件。
+		/// </summary>
 		private async UniTaskVoid ApplyTmpFontAsync(TMPInjector injector, AssetReference<TMP_FontAsset> reference)
 		{
 			var version = ++_presentationVersion;
@@ -166,7 +168,9 @@ namespace Moirai.Atropos.Localization
 		}
 #endif
 
-		/// <summary>异步取 UGUI 字体回填；版本过期或空值不动组件。</summary>
+		/// <summary>
+		/// 异步取 UGUI 字体回填；版本过期或空值不动组件。
+		/// </summary>
 		private async UniTaskVoid ApplyUguiFontAsync(UITextInjector injector, AssetReference<Font> reference)
 		{
 			var version = ++_presentationVersion;

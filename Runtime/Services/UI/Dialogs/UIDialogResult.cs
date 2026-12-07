@@ -40,7 +40,9 @@ namespace Moirai.Atropos.UI.Contracts
             CancelSource = cancelSource;
         }
 
-        /// <summary>按钮路径结果。</summary>
+        /// <summary>
+        /// 按钮路径结果。
+        /// </summary>
         /// <param name="buttonId">按钮 Id。</param>
         /// <param name="inputText">输入文本。</param>
         /// <returns>按钮结果。</returns>
@@ -49,7 +51,9 @@ namespace Moirai.Atropos.UI.Contracts
             return new UIDialogResult(EUIErrorCode.None, buttonId, inputText, EUIDialogCancelSource.None);
         }
 
-        /// <summary>取消路径结果。</summary>
+        /// <summary>
+        /// 取消路径结果。
+        /// </summary>
         /// <param name="source">取消来源。</param>
         /// <param name="errorCode">结果错误码；正常取消为 None。</param>
         /// <returns>取消结果。</returns>

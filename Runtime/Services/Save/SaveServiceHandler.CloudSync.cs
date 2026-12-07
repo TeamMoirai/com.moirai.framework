@@ -8,9 +8,9 @@ namespace Moirai.Atropos.Save
     /// 存档处理器云同步泵：待回传意图的后台在途泵——登记触发调度、合并窗并趟、失败指数退避、退出后重查自愈漏触发、关停收尾直通回传。
     /// </summary>
     /// <remarks>
-    /// 泵经 <see cref="RunTrackedAsync"/> 登记在途并纳入关停排空（W4.5 守卫），网络等待全部发生在工作线程，不阻塞任何调用方。 <br />
-    /// D3 裁决：泵归处理器持有（不在后端内部自持后台任务），1 秒合并窗把「写主块 + 写元数据 + 删空档」等连续提交并成一趟； <br />
-    /// D4 裁决：远端失败按指数退避重试，上限 60 秒——「联网后自动补传」是云同步的默认预期。 <br />
+    /// 泵经 <see cref="RunTrackedAsync"/> 登记在途并纳入关停排空，网络等待全部发生在工作线程，不阻塞任何调用方。 <br />
+    /// 泵归处理器持有（不在后端内部自持后台任务），1 秒合并窗把「写主块 + 写元数据 + 删空档」等连续提交并成一趟； <br />
+    /// 远端失败按指数退避重试，上限 60 秒——「联网后自动补传」是云同步的默认预期。 <br />
     /// 排程在关停后拒绝（关停收尾直通回传接管，余项留待下次启动补传）。
     /// </remarks>
     public abstract partial class SaveServiceHandler
@@ -23,7 +23,7 @@ namespace Moirai.Atropos.Save
         /// <summary>泵的失败退避起点（D4；测试注入零值跳过等待）。</summary>
         [NonSerialized] internal TimeSpan CloudSyncRetryBackoffInitial = TimeSpan.FromSeconds(1);
 
-        /// <summary>泵的失败退避上限（D4 裁决：60 秒）。</summary>
+        /// <summary>泵的失败退避上限（60 秒）。</summary>
         [NonSerialized] internal static readonly TimeSpan CloudSyncRetryBackoffMax = TimeSpan.FromSeconds(60);
 
         /// <summary>泵在途/排队守卫（0 = 空闲，1 = 已排队或在途；Interlocked 通道，收尾回传接管同一槽位）。</summary>
@@ -70,7 +70,9 @@ namespace Moirai.Atropos.Save
             return flushCts;
         }
 
-        /// <summary>常规泵主体：合并窗 → 排空循环；退出时复位守卫并重查待同步（登记晚于最后一次空查也不漏触发）。</summary>
+        /// <summary>
+        /// 常规泵主体：合并窗 → 排空循环；退出时复位守卫并重查待同步（登记晚于最后一次空查也不漏触发）。
+        /// </summary>
         private async UniTask RunCloudSyncPumpAsync(CancellationToken linkedToken)
         {
             try
@@ -92,7 +94,9 @@ namespace Moirai.Atropos.Save
             }
         }
 
-        /// <summary>关停收尾回传主体：无合并窗的排空循环；预算耗尽由 <see cref="OnShutdownAsync"/> 取消，余项留待下次启动补传。</summary>
+        /// <summary>
+        /// 关停收尾回传主体：无合并窗的排空循环；预算耗尽由 <see cref="OnShutdownAsync"/> 取消，余项留待下次启动补传。
+        /// </summary>
         private async UniTask RunCloudSyncFlushAsync(CancellationToken linkedToken)
         {
             try
@@ -182,7 +186,9 @@ namespace Moirai.Atropos.Save
             }
         }
 
-        /// <summary>键是否为拉取目标扩展名（存档容器 / 截图 sidecar；其余键不参与对账；扩展名取主线程物化的快照）。</summary>
+        /// <summary>
+        /// 键是否为拉取目标扩展名（存档容器 / 截图 sidecar；其余键不参与对账；扩展名取主线程物化的快照）。
+        /// </summary>
         private static bool IsPullTargetExtension(string key, string saveFileExtension)
         {
             if (key.EndsWith(saveFileExtension, StringComparison.OrdinalIgnoreCase))
@@ -201,21 +207,27 @@ namespace Moirai.Atropos.Save
             return false;
         }
 
-        /// <summary>云端键切出文件夹名（首段；无文件夹段回退默认）。</summary>
+        /// <summary>
+        /// 云端键切出文件夹名（首段；无文件夹段回退默认）。
+        /// </summary>
         private static string folderNameOf(string cloudKey)
         {
             int slash = cloudKey.IndexOf('/');
             return slash > 0 ? cloudKey.Substring(0, slash) : SaveServiceDefaults.DEFAULT_FOLDER_NAME;
         }
 
-        /// <summary>云端键切出文件名（末段）。</summary>
+        /// <summary>
+        /// 云端键切出文件名（末段）。
+        /// </summary>
         private static string fileNameOf(string cloudKey)
         {
             int slash = cloudKey.LastIndexOf('/');
             return slash >= 0 ? cloudKey.Substring(slash + 1) : cloudKey;
         }
 
-        /// <summary>云同步对账能力实现（门面经 <see cref="ISaveBackendCloudSyncCapability"/> 协商取用）。</summary>
+        /// <summary>
+        /// 云同步对账能力实现（门面经 <see cref="ISaveBackendCloudSyncCapability"/> 协商取用）。
+        /// </summary>
         UniTask ISaveBackendCloudSyncCapability.SynchronizeAsync(CancellationToken cancellationToken)
         {
             return RunTrackedAsync("CloudSyncPull", cancellationToken, SynchronizeCoreAsync);

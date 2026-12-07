@@ -72,7 +72,9 @@ namespace Moirai.Atropos.Save
     /// </summary>
     internal static class SaveDataBackendPolicy
     {
-        /// <summary>从类型集合取出 <c>[SaveData]</c> 声明；未标注的类型不出声明。</summary>
+        /// <summary>
+        /// 从类型集合取出 <c>[SaveData]</c> 声明；未标注的类型不出声明。
+        /// </summary>
         internal static IEnumerable<SaveDataBackendDeclaration> CollectDeclarations(IEnumerable<Type> types)
         {
             foreach (Type type in types)
@@ -85,7 +87,9 @@ namespace Moirai.Atropos.Save
             }
         }
 
-        /// <summary>某后端要求的类型级序列化标注全名；无标注要求的后端（JSON 与项目自定义）返回 <c>null</c>。</summary>
+        /// <summary>
+        /// 某后端要求的类型级序列化标注全名；无标注要求的后端（JSON 与项目自定义）返回 <c>null</c>。
+        /// </summary>
         internal static string GetRequiredTypeAttribute(ushort backendId)
         {
             switch (backendId)
@@ -97,7 +101,9 @@ namespace Moirai.Atropos.Save
             }
         }
 
-        /// <summary>按特性全名比对：框架不引用二进制序列化库，拿不到特性类型。</summary>
+        /// <summary>
+        /// 按特性全名比对：框架不引用二进制序列化库，拿不到特性类型。
+        /// </summary>
         internal static bool IsTypeAttributeDefined(Type type, string attributeFullName)
         {
             return CustomAttributeData.GetCustomAttributes(type).Any(data => data.AttributeType.FullName == attributeFullName);
@@ -133,7 +139,9 @@ namespace Moirai.Atropos.Save
         }
     }
 
-    /// <summary>一条 <c>[SaveData]</c> 声明：块类型与其声明的序列化后端。</summary>
+    /// <summary>
+    /// 一条 <c>[SaveData]</c> 声明：块类型与其声明的序列化后端。
+    /// </summary>
     internal readonly struct SaveDataBackendDeclaration
     {
         internal SaveDataBackendDeclaration(Type type, ushort backendId)

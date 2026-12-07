@@ -34,7 +34,9 @@ namespace Moirai.Atropos.UI.UGUI.Binding
         /// <summary>是否为 Widget 引用字段。</summary>
         public readonly bool IsWidget;
 
-        /// <summary>构造单控件收集结果。</summary>
+        /// <summary>
+        /// 构造单控件收集结果。
+        /// </summary>
         /// <param name="fieldName">生成的字段名。</param>
         /// <param name="controlType">控件契约类型。</param>
         /// <param name="sourceComponent">来源组件。</param>
@@ -46,7 +48,9 @@ namespace Moirai.Atropos.UI.UGUI.Binding
         {
         }
 
-        /// <summary>构造完整收集结果。</summary>
+        /// <summary>
+        /// 构造完整收集结果。
+        /// </summary>
         /// <param name="fieldName">生成的字段名。</param>
         /// <param name="controlType">控件契约类型。</param>
         /// <param name="serializedType">Prefab 序列化字段类型。</param>
@@ -69,7 +73,9 @@ namespace Moirai.Atropos.UI.UGUI.Binding
         /// <summary>获取首个来源组件；数组为空时返回 <c>null</c>。</summary>
         public Component SourceComponent => Sources != null && Sources.Length > 0 ? Sources[0] : null;
 
-        /// <summary>从字段名推导 ViewModel 成员名。</summary>
+        /// <summary>
+        /// 从字段名推导 ViewModel 成员名。
+        /// </summary>
         /// <param name="fieldName">字段名。</param>
         /// <returns>成员名。</returns>
         private static string DeriveMemberName(string fieldName)
@@ -92,7 +98,9 @@ namespace Moirai.Atropos.UI.UGUI.Binding
         }
     }
 
-    /// <summary>节点收集器：按节点命名约定把层级映射成绑定字段。</summary>
+    /// <summary>
+    /// 节点收集器：按节点命名约定把层级映射成绑定字段。
+    /// </summary>
     /// <remarks>
     /// 约定（对齐旧生成工作流）： <c>Text@Name</c> → <c>NameLabel</c>；<c>Image@Icon</c> → <c>IconImage</c>；
     /// <c>Button@Submit</c> → <c>SubmitButton</c>；<c>Input@Title</c> → <c>TitleInput</c>；<c>List@Items</c> → <c>ItemsList</c>；
@@ -100,7 +108,9 @@ namespace Moirai.Atropos.UI.UGUI.Binding
     /// </remarks>
     public sealed class UIBindDataCollector
     {
-        /// <summary>收集根节点下的全部绑定字段。</summary>
+        /// <summary>
+        /// 收集根节点下的全部绑定字段。
+        /// </summary>
         /// <param name="root">根节点。</param>
         /// <returns>收集结果列表。</returns>
         public List<UIBindData> Collect(GameObject root)
@@ -115,7 +125,9 @@ namespace Moirai.Atropos.UI.UGUI.Binding
             return results;
         }
 
-        /// <summary>递归收集节点。</summary>
+        /// <summary>
+        /// 递归收集节点。
+        /// </summary>
         /// <param name="transform">当前节点。</param>
         /// <param name="results">收集结果列表。</param>
         private void CollectTransform(Transform transform, List<UIBindData> results)
@@ -138,7 +150,9 @@ namespace Moirai.Atropos.UI.UGUI.Binding
             }
         }
 
-        /// <summary>收集 Widget 根引用并停止递归。</summary>
+        /// <summary>
+        /// 收集 Widget 根引用并停止递归。
+        /// </summary>
         /// <param name="transform">当前节点。</param>
         /// <param name="results">收集结果列表。</param>
         /// <returns>命中 Widget 节点为真。</returns>
@@ -161,7 +175,9 @@ namespace Moirai.Atropos.UI.UGUI.Binding
             return true;
         }
 
-        /// <summary>收集单控件字段并停止递归。</summary>
+        /// <summary>
+        /// 收集单控件字段并停止递归。
+        /// </summary>
         /// <param name="transform">当前节点。</param>
         /// <param name="results">收集结果列表。</param>
         /// <returns>命中控件节点为真。</returns>
@@ -182,7 +198,9 @@ namespace Moirai.Atropos.UI.UGUI.Binding
             return true;
         }
 
-        /// <summary>解析控件节点名。</summary>
+        /// <summary>
+        /// 解析控件节点名。
+        /// </summary>
         /// <param name="nodeName">节点名。</param>
         /// <param name="kind">控件 Kind。</param>
         /// <param name="localName">本地名。</param>
@@ -202,7 +220,9 @@ namespace Moirai.Atropos.UI.UGUI.Binding
             return true;
         }
 
-        /// <summary>清洗为合法 C# 标识符。</summary>
+        /// <summary>
+        /// 清洗为合法 C# 标识符。
+        /// </summary>
         /// <param name="raw">原始名称。</param>
         /// <returns>合法标识符。</returns>
         private static string SanitizeIdentifier(string raw)
@@ -222,7 +242,9 @@ namespace Moirai.Atropos.UI.UGUI.Binding
             return sanitized;
         }
 
-        /// <summary>判断 Kind 是否为已知控件。</summary>
+        /// <summary>
+        /// 判断 Kind 是否为已知控件。
+        /// </summary>
         /// <param name="kind">控件 Kind。</param>
         /// <returns>已知控件为真。</returns>
         private static bool IsKnownKind(string kind)
@@ -231,7 +253,9 @@ namespace Moirai.Atropos.UI.UGUI.Binding
                    || kind == "Input" || kind == "List";
         }
 
-        /// <summary>收集当前层级的数组节点组。</summary>
+        /// <summary>
+        /// 收集当前层级的数组节点组。
+        /// </summary>
         /// <param name="parent">父节点。</param>
         /// <param name="results">收集结果列表。</param>
         private static void CollectArrayGroups(Transform parent, List<UIBindData> results)
@@ -288,7 +312,9 @@ namespace Moirai.Atropos.UI.UGUI.Binding
             }
         }
 
-        /// <summary>解析数组节点名。</summary>
+        /// <summary>
+        /// 解析数组节点名。
+        /// </summary>
         /// <param name="nodeName">节点名。</param>
         /// <param name="kind">控件 Kind。</param>
         /// <param name="localName">数组基名。</param>
@@ -329,7 +355,9 @@ namespace Moirai.Atropos.UI.UGUI.Binding
             return localName.Length > 0;
         }
 
-        /// <summary>判断节点是否为数组节点。</summary>
+        /// <summary>
+        /// 判断节点是否为数组节点。
+        /// </summary>
         /// <param name="nodeName">节点名。</param>
         /// <returns>是数组节点为真。</returns>
         private static bool IsArrayNode(string nodeName)
@@ -337,7 +365,9 @@ namespace Moirai.Atropos.UI.UGUI.Binding
             return TryParseArrayNode(nodeName, out _, out _, out _);
         }
 
-        /// <summary>按 Kind 解析契约映射。</summary>
+        /// <summary>
+        /// 按 Kind 解析契约映射。
+        /// </summary>
         /// <param name="kind">节点 Kind。</param>
         /// <param name="node">节点。</param>
         /// <param name="component">来源组件。</param>
@@ -389,7 +419,9 @@ namespace Moirai.Atropos.UI.UGUI.Binding
             return component != null;
         }
 
-        /// <summary>复数化字段后缀。</summary>
+        /// <summary>
+        /// 复数化字段后缀。
+        /// </summary>
         /// <param name="suffix">单数后缀。</param>
         /// <returns>复数后缀。</returns>
         private static string Pluralize(string suffix)

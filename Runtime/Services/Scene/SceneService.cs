@@ -12,10 +12,12 @@ namespace Moirai.Atropos.Scene
     /// 场景服务外观（Facade）：统一静态访问入口 + 后端实例公共缓存。
     /// </summary>
     /// <remarks>
-    /// 容器是唯一事实源：settings 选出的后端 handler（<see cref="DefaultSceneHandler"/>）作为 <see cref="ISceneService"/> 契约服务注册进 <see cref="GameServices"/>， <br />
+    /// 容器是唯一事实源：settings 选出的后端 handler（<see cref="DefaultSceneHandler"/>）作为 <see cref="ISceneService"/> <br />
+    /// 契约服务注册进 <see cref="GameServices"/>， <br />
     /// 本类缓存该实例（懒链注册结果回填）并把后端基础 API 组合成常用功能；服务互调经 <c>GameServices.GetRequiredService&lt;ISceneService&gt;()</c> 解析。 <br />
     /// 未显式设置处理器时，懒加载优先经 <c>GetHandlerFromSettings</c> 从 <see cref="SceneServiceSettings"/> 解析， <br />
-    /// 未配置则回退 <see cref="CreateDefaultHandler"/>；<see cref="Handler"/> 由 <c>ProviderHandlerHostGenerator</c> 源生成器自动生成（懒加载 + 绑定即注册）。 <br />
+    /// 未配置则回退 <see cref="CreateDefaultHandler"/>；<see cref="Handler"/> 由 <c>ProviderHandlerHostGenerator</c> <br />
+    /// 源生成器自动生成（懒加载 + 绑定即注册）。 <br />
     /// 错误契约：加载失败抛出 <see cref="GameException"/>；卸载失败以 <c>false</c> 返回并保留登记；服务未注册时查询降级返回默认值、 <br />
     /// 加载静默无效（调用方须检查 <see cref="UnityEngine.SceneManagement.Scene.IsValid"/>）。 <br />
     /// 生命周期事件（<see cref="onMainSceneChanged"/> 等）在主线程同步触发，订阅者异常被隔离记录，不影响其他订阅者；服务关闭时静态事件会被清空。 <br />
@@ -109,7 +111,8 @@ namespace Moirai.Atropos.Scene
         /// 异步加载场景。加载失败抛出 <see cref="GameException"/>。
         /// </summary>
         /// <remarks>
-        /// 挂起加载（<c>suspendLoad</c>）须经 <see cref="UnSuspend"/> 解除后才会完成——底层加载不可中止，<paramref name="cancellationToken"/> 仅取消等待与进度回调， <br />
+        /// 挂起加载（<c>suspendLoad</c>）须经 <see cref="UnSuspend"/> 解除后才会完成——底层加载不可中止， <br />
+        /// <paramref name="cancellationToken"/> 仅取消等待与进度回调， <br />
         /// 登记由处理器收尾。
         /// </remarks>
         /// <param name="location">场景资源定位地址。</param>

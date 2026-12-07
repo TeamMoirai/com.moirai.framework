@@ -4,13 +4,14 @@
 
 UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos`（无独立 asmdef，层界由目录约定与源码级守卫承接）。分层约束保留为代码评审口径：Contracts/Core 不引入 Unity 渲染类型，开/关窗主干、窗口栈、导航不依赖呈现层，可在 IL2CPP 玩家域裸跑。
 
-服务形态为**实例化服务** `UIService : ServiceBase`（旧静态门面已删除）：组合根只做装配，开/关窗主干在 `UIOpenCoordinator`/`UICloseCoordinator`，栈与模态在 `UIWindowLedger`，导航在 `UINavigationService`。
+服务形态为**静态门面 + 实例后端**：`UIService`（静态门面，按设置预热/懒装配）→ `IUIService`（契约）→ `DefaultUIHandler`（`ServiceBase` 后端）。组合根只做装配，开/关窗主干在 `UIOpenCoordinator`/`UICloseCoordinator`，栈与模态在 `UIWindowLedger`，导航在 `UINavigationService`。
 
 | 命名空间 | 职责 |
 |---|---|
+| `Moirai.Atropos.UI` | 静态门面 `UIService`、装配面 `UIHandlerAssembly`、UI 设置政策 |
 | `Moirai.Atropos.UI.Contracts` | 公开接口、值类型、错误码、能力标记、`[Window]`/`[Route]` 特性 |
-| `Moirai.Atropos.UI.Core` | `IUIService` 契约与懒加载宿主 `UIServiceHost`、窗口状态机、共享栈、模态租约、导航、开/关窗协调器、后端目录与解析器 |
-| `Moirai.Atropos.UI.Runtime` | 服务组合根（`UIService`）、构建器、假后端测试替身 |
+| `Moirai.Atropos.UI.Core` | `IUIService` 契约、窗口状态机、共享栈、模态租约、导航、开/关窗协调器、后端目录与解析器 |
+| `Moirai.Atropos.UI.Runtime` | 服务后端（`DefaultUIHandler`）、构建器、假后端测试替身 |
 | `Moirai.Atropos.UI.UGUI` | 内置 UGUI Host（自建 Canvas/Camera/Raycaster）、视图状态落地、控件适配与一键生成 |
 | `Moirai.Atropos.UI.UITK` | 内置 UIToolkit 后端：独立 Host、视图状态落地、控件桥与 UXML 收集 |
 | `Moirai.Atropos.UI.Binding` | MVVM 绑定：ViewModel、可观察属性/集合、命令、`BindingContext` |
@@ -78,8 +79,8 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 
 | 类型 | 说明 |
 |---------|------|
-| `UIService` | 服务组合根（`ServiceBase` + `IUIService` + `IServiceTickable`）：开/关窗、查询、系统返回、导航、诊断、后端生命周期 |
-| `UIServiceHost` | 懒加载宿主：首次取用按 `UIServiceSettings` 构建并注册 `IUIService`；已注入实例优先，不参与组合根预热 |
+| `DefaultUIHandler` | 服务后端（`ServiceBase` + `IUIService` + `IServiceTickable`）：开/关窗、查询、系统返回、导航、诊断、后端生命周期 |
+| `UIService` | 静态门面（`static partial class`，`Moirai.Atropos.UI`）：业务代码的唯一 UI 入口，读面未就绪静默降级 |
 | `UIServiceBuilder` | 组装构建器：`WithUGUI()`/`WithUITK()`/`WithBackend(factory)`/`WithFakeBackend(capabilities)`/`WithSettings(settings)`/`WithEnabledHandlers(handlers)`/`WithDefaultBackendId(id)`/`WithBindingScopeFactory(factory)`/`WithCollectionDispatcher(dispatcher)` → `Build()` |
 | `UIBackendHandler` | 可序列化的「启用哪支后端」配置项（内置 `UGUIBackendHandler`（含 `HostMode`）/`UITKBackendHandler`，插件各自提供具体子类）：封装 `BackendId` / `Descriptor` / `CreateFactory()` / `CreateCollectionDispatcher()`；由 `UIServiceSettings.EnabledHandlers` 消费，**首项即默认后端** |
 | `UIServiceSettings` | 框架配置资产（`FrameworkSettings<UIServiceSettings>`，统一由 `Assets/Settings/Framework/Resources/UIServiceSettings.asset` 加载）：启用清单、内置资源窗父目录、统一 UI 层（`UILayer`，默认 UI(5)）；不另设默认后端字段 |
@@ -135,18 +136,17 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 
 ### 1. 组装 UI 服务
 
-框架默认按 `UIServiceSettings` 懒装配：首次访问 `UIServiceHost.Service` 时，
-`UIServiceHost` 读取框架配置构建 `UIService` 并注册为 `App` 作用域的 `IUIService` 契约，项目侧无需再写组合根。
+框架按 `UIServiceSettings` 预热装配（与其他内置服务一致）：门面宿主自动纳入 `BuiltinServiceRegistration`，组合根的 `RegisterAll` 构建并注册 `App` 作用域的 `IUIService`；预热未覆盖的场合（隔离世界、直接 new 的部件）首次经 `UIService` 访问会走同一条懒装配链，调用点不需要自己 `new`。
 
 ```csharp
 using Moirai.Atropos.UI;
-using Moirai.Atropos.UI.Core;
 
-// 正常用法：首次读取即按配置懒装配
-var service = UIServiceHost.Service;
+// 正常用法：静态门面（读面服务未就绪返回默认值；开窗未就绪 fail-fast；关窗未就绪空操作）
+await UIService.OpenAsync<SettingsWindow, object>("settings", null);
+UIService.Close("settings");
 
-// 测试 / Mod 注入：提前换入实例后，懒链直接复用，不再读配置构建
-UIServiceHost.Service = customService;   // customService : IUIService（ServiceBase 派生）
+// 测试 / Mod 注入：换默认世界 App 绑定（internal 接缝，生产程序集不得调用）
+GameServices.SetAppServiceForTests(typeof(IUIService), customService);   // 测试/MOD 注入
 ```
 
 隔离测试仍可独立构建，不触碰全局装配：
@@ -255,15 +255,13 @@ await service.OpenAsync(new UIOpenRequest<InventoryArgs>("inventory", null, args
 
 ### 8. 跨模块查询（`IUIService` 实例）
 
-非 UI 组件统一从 `UIServiceHost.Service`（或注入的 `IUIService`）取入口，未装配完成时返回安全默认值、不抛异常：
+非 UI 组件统一经静态门面（或注入的 `IUIService`）取入口，服务未就绪时返回安全默认值、不抛异常：
 
 ```csharp
-var ui = UIServiceHost.Service;
-
-bool blocked = ui.IsInteractionBlockedByModal;   // 全局压制位或模态遮挡
-ui.IsUIObjectInteractable(gameObject);           // 逐对象交互资格（模态窗自身豁免）
-ui.CloseAll();                                   // 关闭全部窗口（含停放）
-ui.Close("settings");                            // 按标识异步关窗
+bool blocked = UIService.IsInteractionBlockedByModal;   // 全局压制位或模态遮挡
+bool canInteract = UIService.IsUIObjectInteractable(gameObject);   // 逐对象交互资格（模态窗自身豁免）
+UIService.CloseAll();                                   // 关闭全部窗口（含停放）
+UIService.Close("settings");                            // 按标识异步关窗
 Camera uiCam = (ui as UIService)?.UICamera;      // UI 专用相机；后端不提供时为空
 ```
 
@@ -555,7 +553,7 @@ dispatcher.Reset(list, controller.Items);
 
 - `[Window]` 窗口类必标，未标注的窗口类不可开；面板地址不进 `[Window]`——由开窗标识换算（`ConfigTableService.GetUIWindowLocation`，`fromResources` 档按 `UIServiceSettings.ResourcesFolder` 拼接）。
 - 开/关窗只走异步路径（同步方法已下线）：预期失败返回结构化错误码，不抛异常。
-- 停放档延时销毁计时由 `UIService.Tick(realElapseSeconds)` 驱动（`CacheTimeToDestroy > 0` 到期销毁，< 0 永久停放，= 0 关闭即销毁）。
+- 停放档延时销毁计时由 `DefaultUIHandler.Tick(realElapseSeconds)` 驱动（`CacheTimeToDestroy > 0` 到期销毁，< 0 永久停放，= 0 关闭即销毁）。
 - 绑定处理器只在集合增量通知同步窗口内读取批量快照（池化 List 复用）。
 - 绑定与适配器泛型入口带引用类型约束；动态访问器只接受显式登记，不做运行期反射。
 - 层界为评审口径：Contracts/Core 不出现 Unity 渲染类型；后端互不引用；目录约定 → 脚本守卫的源码级层界守卫属后续待办。

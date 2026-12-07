@@ -29,10 +29,14 @@ namespace Moirai.Atropos.UI.Contracts
         /// <inheritdoc />
         public override int GetHashCode() => _value.GetHashCode();
 
-        /// <summary>两个代次是否相同。</summary>
+        /// <summary>
+        /// 两个代次是否相同。
+        /// </summary>
         public static bool operator ==(UITransitionEpoch left, UITransitionEpoch right) => left.Equals(right);
 
-        /// <summary>两个代次是否不同。</summary>
+        /// <summary>
+        /// 两个代次是否不同。
+        /// </summary>
         public static bool operator !=(UITransitionEpoch left, UITransitionEpoch right) => !left.Equals(right);
     }
 
@@ -55,7 +59,9 @@ namespace Moirai.Atropos.UI.Contracts
         /// <summary>最后一个等待者离开时回调（通常掐断在途装载）。</summary>
         private readonly Action _onLastWaiterLeft;
 
-        /// <summary>构造代次守卫。</summary>
+        /// <summary>
+        /// 构造代次守卫。
+        /// </summary>
         /// <param name="onLastWaiterLeft">最后一个等待者离开时回调；可为空。</param>
         public UIWindowEpochGuard(Action onLastWaiterLeft)
         {
@@ -68,17 +74,25 @@ namespace Moirai.Atropos.UI.Contracts
         /// <summary>获取当前在飞等待者数。</summary>
         public int WaiterCount => _waiters;
 
-        /// <summary>开启一次过渡轮次并返回可被续体按值携带的快照。</summary>
+        /// <summary>
+        /// 开启一次过渡轮次并返回可被续体按值携带的快照。
+        /// </summary>
         public UITransitionEpoch BeginTransition() => new UITransitionEpoch(++_epoch);
 
-        /// <summary>作废当前轮次：重开/销毁接管时调用，使旧续体的快照失配。</summary>
+        /// <summary>
+        /// 作废当前轮次：重开/销毁接管时调用，使旧续体的快照失配。
+        /// </summary>
         public void Invalidate() => _epoch++;
 
-        /// <summary>续体快照是否仍是当前轮次。</summary>
+        /// <summary>
+        /// 续体快照是否仍是当前轮次。
+        /// </summary>
         /// <param name="epoch">续体携带的快照。</param>
         public bool IsCurrent(UITransitionEpoch epoch) => epoch == new UITransitionEpoch(_epoch);
 
-        /// <summary>登记一个在飞等待者。</summary>
+        /// <summary>
+        /// 登记一个在飞等待者。
+        /// </summary>
         public void JoinWaiter() => _waiters++;
 
         /// <summary>
@@ -99,7 +113,9 @@ namespace Moirai.Atropos.UI.Contracts
             _onLastWaiterLeft?.Invoke();
         }
 
-        /// <summary>登记调用方取消令牌：取消时自动撤离一个等待者。</summary>
+        /// <summary>
+        /// 登记调用方取消令牌：取消时自动撤离一个等待者。
+        /// </summary>
         /// <param name="callerToken">调用方取消令牌。</param>
         public void RegisterCallerCancel(CancellationToken callerToken)
         {
@@ -116,7 +132,9 @@ namespace Moirai.Atropos.UI.Contracts
             _registrations.Add(callerToken.Register(s_LeaveWaiter, this));
         }
 
-        /// <summary>结算全部等待者：清零计数并解除所有取消登记（装载完成/失败/销毁时调用）。</summary>
+        /// <summary>
+        /// 结算全部等待者：清零计数并解除所有取消登记（装载完成/失败/销毁时调用）。
+        /// </summary>
         public void SettleWaiters()
         {
             _waiters = 0;

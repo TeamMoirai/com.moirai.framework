@@ -3,9 +3,7 @@ using UnityEngine;
 
 namespace Moirai.Atropos.Debugger
 {
-    /// <summary>
-    /// 调试设置。
-    /// </summary>
+    /// <summary>调试设置。</summary>
     /// <remarks>
     /// 激活策略直接存于设置资产（独立于处理器配置），初始化期早于服务注册的调用方（如 UI 错误日志开关解析）也可直接读取。
     /// </remarks>

@@ -6,7 +6,9 @@ namespace Moirai.Atropos.UI.Contracts
     /// <typeparam name="TArgs">只读开窗参数类型。</typeparam>
     public interface IUIWindow<TArgs> : IUIWindowLifecycle
     {
-        /// <summary>写入本次开窗参数。</summary>
+        /// <summary>
+        /// 写入本次开窗参数。
+        /// </summary>
         void SetArgs(TArgs args);
     }
 }

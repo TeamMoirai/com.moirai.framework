@@ -51,7 +51,9 @@ namespace Tools.PackageManager
             Assert.IsEmpty(errors);
         }
 
-        /// <summary>上限是可选字段：不写=无上限，写了就必须三段可读，否则整条清单判非。</summary>
+        /// <summary>
+        /// 上限是可选字段：不写=无上限，写了就必须三段可读，否则整条清单判非。
+        /// </summary>
         [Test]
         [TestCase("6.2")]
         [TestCase("beyond")]
@@ -85,7 +87,9 @@ namespace Tools.PackageManager
             StringAssert.Contains("maxFrameworkVersion", string.Join(" | ", errors));
         }
 
-        /// <summary>区间判定的边界：等于上限即已停止提供；上限之下照常放行（同一方法的正对照）。</summary>
+        /// <summary>
+        /// 区间判定的边界：等于上限即已停止提供；上限之下照常放行（同一方法的正对照）。
+        /// </summary>
         [Test]
         public void SatisfiesUnityVersion_CeilingBoundary_IsHalfOpen()
         {
@@ -105,7 +109,9 @@ namespace Tools.PackageManager
             Assert.IsFalse(capped.SatisfiesFrameworkVersion(new PluginVersion(1, 2, 0)));
         }
 
-        /// <summary>地板读不懂仍按不满足处理（与加上限之前的判据同形），不能因为解析失败就放行。</summary>
+        /// <summary>
+        /// 地板读不懂仍按不满足处理（与加上限之前的判据同形），不能因为解析失败就放行。
+        /// </summary>
         [Test]
         public void SatisfiesUnityVersion_MalformedFloor_IsNotSatisfied()
         {
@@ -430,7 +436,9 @@ namespace Tools.PackageManager
         // 都表示「该实现只随本插件本体、不依赖第三方 UPM 包」，一律放行。判非会让整条清单被
         // PluginCatalog 丢弃（TryParse 返 false 即 continue），插件从目录里少掉。
 
-        /// <summary>requiresUpm 缺席（null）合法：这是全部不依赖第三方包的插件走的形态。</summary>
+        /// <summary>
+        /// requiresUpm 缺席（null）合法：这是全部不依赖第三方包的插件走的形态。
+        /// </summary>
         [Test]
         public void Validate_RequiresUpmAbsent_SucceedsWithoutErrors()
         {
@@ -440,7 +448,9 @@ namespace Tools.PackageManager
             Assert.IsEmpty(errors);
         }
 
-        /// <summary>requiresUpm 显式写成空串同样合法：作者写了键不代表他声明了一个包。</summary>
+        /// <summary>
+        /// requiresUpm 显式写成空串同样合法：作者写了键不代表他声明了一个包。
+        /// </summary>
         [Test]
         public void Validate_RequiresUpmEmptyString_SucceedsWithoutErrors()
         {
@@ -450,7 +460,9 @@ namespace Tools.PackageManager
             Assert.IsEmpty(errors);
         }
 
-        /// <summary>两种「空」形态经解析通道都要整条收下——目录侧就是拿 TryParse 的返回值决定这条插件进不进目录。</summary>
+        /// <summary>
+        /// 两种「空」形态经解析通道都要整条收下——目录侧就是拿 TryParse 的返回值决定这条插件进不进目录。
+        /// </summary>
         [Test]
         public void TryParse_RequiresUpmAbsentOrEmpty_ManifestStillParses()
         {

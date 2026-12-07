@@ -10,7 +10,7 @@ using UnityEngine.TestTools;
 namespace Moirai.Atropos.UI.Tests.PlayMode.UGUI
 {
     /// <summary>
-    /// UGUI 独立 Host/视图共存测试：Host 自建 Canvas/Camera/Raycaster，不依赖旧 UIService.UIRoot。
+    /// UGUI 独立 Host/视图共存测试：Host 自建 Canvas/Camera/Raycaster，不依赖门面 UI 根。
     /// </summary>
     /// <remarks>含 await 的用例统一经 <see cref="UniTask.ToCoroutine"/> 包装（迭代器内禁止 await）。</remarks>
     public sealed class UGUIWindowCoexistenceTests

@@ -187,7 +187,9 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
             Assert.IsNull(list.makeItem, "旧模式不得接管 ListView 的项工厂。");
         });
 
-        /// <summary>在文档根下建一个固定高度的列表。</summary>
+        /// <summary>
+        /// 在文档根下建一个固定高度的列表。
+        /// </summary>
         /// <returns>列表元素。</returns>
         private async UniTask<ListView> CreateList()
         {
@@ -205,7 +207,9 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
             return list;
         }
 
-        /// <summary>等两帧，让面板完成布局与虚拟化计算。</summary>
+        /// <summary>
+        /// 等两帧，让面板完成布局与虚拟化计算。
+        /// </summary>
         /// <returns>任务。</returns>
         private static async UniTask Layout()
         {
@@ -213,7 +217,9 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
             await UniTask.Yield();
         }
 
-        /// <summary>创建一个带名字的模板实例。</summary>
+        /// <summary>
+        /// 创建一个带名字的模板实例。
+        /// </summary>
         /// <param name="name">实例名。</param>
         /// <returns>元素。</returns>
         private static VisualElement NewCell(string name)

@@ -5,7 +5,9 @@ namespace Moirai.Atropos.UI.Contracts
     /// </summary>
     public interface IUIHost
     {
-        /// <summary>应用宿主级安全区边距。</summary>
+        /// <summary>
+        /// 应用宿主级安全区边距。
+        /// </summary>
         /// <param name="left">左侧安全边距。</param>
         /// <param name="top">顶部安全边距。</param>
         /// <param name="right">右侧安全边距。</param>

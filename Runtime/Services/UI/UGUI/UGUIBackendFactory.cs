@@ -26,20 +26,26 @@ namespace Moirai.Atropos.UI.UGUI
         /// <summary>后端描述符；空值使用默认 OwnRoot 描述符。</summary>
         private readonly UGUIBackendDescriptor _descriptor;
 
-        /// <summary>构造使用生产资产装载器的 UGUI 后端工厂。</summary>
+        /// <summary>
+        /// 构造使用生产资产装载器的 UGUI 后端工厂。
+        /// </summary>
         public UGUIBackendFactory()
             : this(null, -1, CameraClearFlags.SolidColor)
         {
         }
 
-        /// <summary>构造带自定义视图装载器的 UGUI 后端工厂。</summary>
+        /// <summary>
+        /// 构造带自定义视图装载器的 UGUI 后端工厂。
+        /// </summary>
         /// <param name="viewLoader">视图资产装载器。</param>
         public UGUIBackendFactory(Func<UIViewLoadRequest, CancellationToken, UniTask<GameObject>> viewLoader)
             : this(viewLoader, -1, CameraClearFlags.SolidColor)
         {
         }
 
-        /// <summary>构造带自定义视图装载器与 UI 相机参数的 UGUI 后端工厂。</summary>
+        /// <summary>
+        /// 构造带自定义视图装载器与 UI 相机参数的 UGUI 后端工厂。
+        /// </summary>
         /// <param name="viewLoader">视图资产装载器。</param>
         /// <param name="uiCullingMask">UI 相机裁剪掩码。</param>
         /// <param name="uiClearFlags">UI 相机清屏方式。</param>
@@ -49,7 +55,9 @@ namespace Moirai.Atropos.UI.UGUI
         {
         }
 
-        /// <summary>构造带自定义视图装载器与 UI 相机参数（含深度）的 UGUI 后端工厂。</summary>
+        /// <summary>
+        /// 构造带自定义视图装载器与 UI 相机参数（含深度）的 UGUI 后端工厂。
+        /// </summary>
         /// <param name="viewLoader">视图资产装载器。</param>
         /// <param name="uiCullingMask">UI 相机裁剪掩码。</param>
         /// <param name="uiClearFlags">UI 相机清屏方式。</param>
@@ -63,7 +71,9 @@ namespace Moirai.Atropos.UI.UGUI
             _uiCameraDepth = uiCameraDepth;
         }
 
-        /// <summary>构造带描述符与视图装载器的 UGUI 后端工厂（SharedRoot/Overlay 模式不需要相机参数）。</summary>
+        /// <summary>
+        /// 构造带描述符与视图装载器的 UGUI 后端工厂（SharedRoot/Overlay 模式不需要相机参数）。
+        /// </summary>
         /// <param name="descriptor">后端描述符；空值使用默认 OwnRoot 描述符。</param>
         /// <param name="viewLoader">视图资产装载器。</param>
         public UGUIBackendFactory(UGUIBackendDescriptor descriptor,

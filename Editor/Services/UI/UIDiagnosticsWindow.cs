@@ -1,3 +1,5 @@
+using Moirai.Atropos;
+using Moirai.Atropos.UI;
 using Moirai.Atropos.UI.Core;
 using Moirai.Atropos.UI.Runtime;
 using UnityEditor;
@@ -14,7 +16,9 @@ namespace Moirai.Atropos.UI.Editor.Diagnostics
         /// <summary>滚动位置。</summary>
         private Vector2 _scroll;
 
-        /// <summary>打开 UI 诊断窗口。</summary>
+        /// <summary>
+        /// 打开 UI 诊断窗口。
+        /// </summary>
         [MenuItem("Tools/Moirai/UI/UI 诊断", priority = 100)]
         private static void Open()
         {
@@ -23,7 +27,9 @@ namespace Moirai.Atropos.UI.Editor.Diagnostics
             window.Show();
         }
 
-        /// <summary>绘制面板：非播放模式提示，播放模式读取快照并保持刷新。</summary>
+        /// <summary>
+        /// 绘制面板：非播放模式提示，播放模式读取快照并保持刷新。
+        /// </summary>
         private void OnGUI()
         {
             if (!Application.isPlaying)
@@ -35,7 +41,7 @@ namespace Moirai.Atropos.UI.Editor.Diagnostics
             IUIService service;
             try
             {
-                service = UIServiceHost.Service;
+                service = UIService.Internal_PeekHandler();
             }
             catch (System.Exception exception)
             {

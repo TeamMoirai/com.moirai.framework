@@ -16,7 +16,9 @@ namespace Service.Save
     {
         private const ushort UNKNOWN_BACKEND = 9000;
 
-        /// <summary>只为产出"后端不在册"样本：写出时在册，回归时无人认领。</summary>
+        /// <summary>
+        /// 只为产出"后端不在册"样本：写出时在册，回归时无人认领。
+        /// </summary>
         private sealed class UnknownBackendSerializer : ISaveSerializer
         {
             public ushort BackendId => UNKNOWN_BACKEND;
@@ -151,7 +153,9 @@ namespace Service.Save
             File.Copy(slot, Path.Combine(directory, "unknown_backend_id.sav"), true);
         }
 
-        /// <summary>覆盖文件头载荷 CRC（offset 20-23）：头字段本身改动无需连带，载荷改动才要重算。</summary>
+        /// <summary>
+        /// 覆盖文件头载荷 CRC（offset 20-23）：头字段本身改动无需连带，载荷改动才要重算。
+        /// </summary>
         private static void PatchHeaderCrc(byte[] fileBytes)
         {
             uint crc = Crc32.Compute(fileBytes.AsSpan(SaveFileHeader.Size));

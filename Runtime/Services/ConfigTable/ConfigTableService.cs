@@ -23,7 +23,8 @@ namespace Moirai.Atropos.ConfigTable
         /// <summary>
         /// 从设置解析配置表处理器（懒链 settings 来源；注册由生成代码完成，读面经缓存可见）。
         /// </summary>
-        /// <remarks>表数据经资源系统装载（依赖 <see cref="Asset.AssetService"/>）；被 <see cref="Localization.LocalizationService"/> 反向依赖（本地化默认数据源即配置表）。</remarks>
+        /// <remarks>表数据经资源系统装载（依赖 <see cref="Asset.AssetService"/>）；被 <br />
+        /// <see cref="Localization.LocalizationService"/> 反向依赖（本地化默认数据源即配置表）。</remarks>
         /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultHandler"/>。</returns>
         private static IConfigTableService GetHandlerFromSettings()
         {

@@ -10,7 +10,9 @@ using Moirai.Atropos.UI.Runtime;
 
 namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
 {
-    /// <summary>服务级 UI 层：在后端 Initialize 前下发。</summary>
+    /// <summary>
+    /// 服务级 UI 层：在后端 Initialize 前下发。
+    /// </summary>
     public sealed class UIServiceUILayerTests
     {
         [SetUp]

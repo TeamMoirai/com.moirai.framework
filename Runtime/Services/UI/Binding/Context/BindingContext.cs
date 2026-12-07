@@ -21,7 +21,9 @@ namespace Moirai.Atropos.UI.Binding
         /// <summary>可选诊断计数器。</summary>
         private readonly UIBindingDiagnostics _diagnostics;
 
-        /// <summary>构造绑定上下文。</summary>
+        /// <summary>
+        /// 构造绑定上下文。
+        /// </summary>
         public BindingContext(UIBindingDiagnostics diagnostics = null)
         {
             _diagnostics = diagnostics;
@@ -39,12 +41,12 @@ namespace Moirai.Atropos.UI.Binding
         /// <summary>获取或设置本地化提供器；空值保持源字符串。</summary>
         public ILocalizationProvider Localization { get; set; }
 
-        /// <summary>
-        /// 获取或设置集合绑定增量落地器；空值时生成代码回退到 SetItemCount 水位语义。
-        /// </summary>
+        /// <summary>获取或设置集合绑定增量落地器；空值时生成代码回退到 SetItemCount 水位语义。</summary>
         public ICollectionBindDispatcher CollectionDispatcher { get; set; }
 
-        /// <summary>解析字符串本地化键。</summary>
+        /// <summary>
+        /// 解析字符串本地化键。
+        /// </summary>
         public string ResolveLocalized(string value)
         {
             return Localization?.Get(value) ?? value;
@@ -256,7 +258,9 @@ namespace Moirai.Atropos.UI.Binding
             _bindings.Clear();
         }
 
-        /// <summary>已释放后拒绝新绑定。</summary>
+        /// <summary>
+        /// 已释放后拒绝新绑定。
+        /// </summary>
         private void ThrowIfDisposed()
         {
             if (_disposed)
@@ -265,7 +269,9 @@ namespace Moirai.Atropos.UI.Binding
             }
         }
 
-        /// <summary>命令绑定订阅：CanExecuteChanged 增量应用。</summary>
+        /// <summary>
+        /// 命令绑定订阅：CanExecuteChanged 增量应用。
+        /// </summary>
         /// <typeparam name="TTarget">目标类型。</typeparam>
         private sealed class CommandSubscription<TTarget> : IDisposable
         {
@@ -292,20 +298,26 @@ namespace Moirai.Atropos.UI.Binding
                 _command.CanExecuteChanged += OnChanged;
             }
 
-            /// <summary>退订。</summary>
+            /// <summary>
+            /// 退订。
+            /// </summary>
             public void Dispose()
             {
                 _command.CanExecuteChanged -= OnChanged;
             }
 
-            /// <summary>增量应用。</summary>
+            /// <summary>
+            /// 增量应用。
+            /// </summary>
             private void OnChanged()
             {
                 _apply(_target, _command.CanExecute);
             }
         }
 
-        /// <summary>集合绑定订阅：结构化变更增量转发。</summary>
+        /// <summary>
+        /// 集合绑定订阅：结构化变更增量转发。
+        /// </summary>
         /// <typeparam name="TTarget">目标类型。</typeparam>
         /// <typeparam name="TItem">项类型。</typeparam>
         private sealed class CollectionSubscription<TTarget, TItem> : IDisposable
@@ -339,13 +351,17 @@ namespace Moirai.Atropos.UI.Binding
                 _list.CollectionChanged += OnChanged;
             }
 
-            /// <summary>退订。</summary>
+            /// <summary>
+            /// 退订。
+            /// </summary>
             public void Dispose()
             {
                 _list.CollectionChanged -= OnChanged;
             }
 
-            /// <summary>增量转发。</summary>
+            /// <summary>
+            /// 增量转发。
+            /// </summary>
             /// <param name="change">变更载荷。</param>
             private void OnChanged(CollectionChange<TItem> change)
             {
@@ -358,13 +374,17 @@ namespace Moirai.Atropos.UI.Binding
             }
         }
 
-        /// <summary>空订阅：Dispose 空操作。</summary>
+        /// <summary>
+        /// 空订阅：Dispose 空操作。
+        /// </summary>
         private sealed class EmptySubscription : IDisposable
         {
             /// <summary>共享实例。</summary>
             public static readonly EmptySubscription Instance = new EmptySubscription();
 
-            /// <summary>空操作。</summary>
+            /// <summary>
+            /// 空操作。
+            /// </summary>
             public void Dispose()
             {
             }

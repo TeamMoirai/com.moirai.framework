@@ -20,7 +20,9 @@ namespace Service.Audio
     [TestFixture]
     public sealed class AudioMiddlewareBackendFailurePlayModeTests
     {
-        /// <summary>中间件后端的本地替身：失败即整体禁用的降级面全在框架契约基类里，默认桥用同文件的 <see cref="DeadBridge"/>。</summary>
+        /// <summary>
+        /// 中间件后端的本地替身：失败即整体禁用的降级面全在框架契约基类里，默认桥用同文件的 <see cref="DeadBridge"/>。
+        /// </summary>
         private sealed class FailureHandler : MiddlewareAudioHandler
         {
             protected override IAudioMiddlewareBridge CreateDefaultBridge() => new DeadBridge();

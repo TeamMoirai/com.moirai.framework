@@ -57,7 +57,7 @@ namespace Moirai.Atropos.Asset
             }
 
             AssetOwner owner = EnsureAssetOwner(instance);
-            EAssetBindStatus bindStatus = _bindingService.RegisterPrefabSource(owner, prefabLease, prefab);
+            EAssetBindStatus bindStatus = _bindings.RegisterPrefabSource(owner, prefabLease, prefab);
             if (bindStatus != EAssetBindStatus.Success)
             {
                 UObject.Destroy(instance);
@@ -126,7 +126,7 @@ namespace Moirai.Atropos.Asset
             }
 
             AssetOwner owner = EnsureAssetOwner(instance);
-            EAssetBindStatus bindStatus = _bindingService.RegisterPrefabSource(owner, prefabLease, prefab);
+            EAssetBindStatus bindStatus = _bindings.RegisterPrefabSource(owner, prefabLease, prefab);
             if (bindStatus != EAssetBindStatus.Success)
             {
                 UObject.Destroy(instance);

@@ -53,7 +53,9 @@ namespace Service.Save
             }
         }
 
-        /// <summary>契约实现但不派生家族基座的最小后端：28 个契约成员全部抛桩——断言点在能力协商，先于任何契约成员分发。</summary>
+        /// <summary>
+        /// 契约实现但不派生家族基座的最小后端：28 个契约成员全部抛桩——断言点在能力协商，先于任何契约成员分发。
+        /// </summary>
         private sealed class BareSaveBackend : ServiceBase, ISaveService
         {
             public void CreateBackup(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) => throw NotContract();
@@ -88,7 +90,9 @@ namespace Service.Save
             private static NotImplementedException NotContract() => new NotImplementedException("BareSaveBackend contract stub.");
         }
 
-        /// <summary>判据往返用数据块。</summary>
+        /// <summary>
+        /// 判据往返用数据块。
+        /// </summary>
         [Serializable]
         private class SaveData
         {

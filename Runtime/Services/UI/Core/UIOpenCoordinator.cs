@@ -28,7 +28,7 @@ namespace Moirai.Atropos.UI.Core
         /// <summary>绑定作用域工厂。</summary>
         private readonly Func<IBindingScope> _bindingScopeFactory;
 
-        /// <summary>地址解析回调：由服务层直连配置表/资源目录（旧 UIService.ResolveWindowLocation 同口径）。</summary>
+        /// <summary>地址解析回调：由服务层直连配置表/资源目录（与门面地址解析同口径）。</summary>
         private readonly Func<string, bool, string> _resolveLocation;
 
         /// <summary>转场超时调度；空表示不限时。</summary>
@@ -233,7 +233,9 @@ namespace Moirai.Atropos.UI.Core
             return window is IUIWindow<TArgs> || IsEmptyArgsType(typeof(TArgs));
         }
 
-        /// <summary>判断参数类型是否为空参数：非类、无任何实例字段；结果按类型缓存。</summary>
+        /// <summary>
+        /// 判断参数类型是否为空参数：非类、无任何实例字段；结果按类型缓存。
+        /// </summary>
         /// <param name="argsType">参数类型。</param>
         /// <returns>空参数时为真。</returns>
         private static bool IsEmptyArgsType(Type argsType)
@@ -288,7 +290,9 @@ namespace Moirai.Atropos.UI.Core
             return new ExistingResolution(true, new UIOpenResult(EUIErrorCode.None, entry.Window));
         }
 
-        /// <summary>加入在途开窗：登记等待者，等待共享完成源；调用方取消只放弃等待，返回 Cancelled。</summary>
+        /// <summary>
+        /// 加入在途开窗：登记等待者，等待共享完成源；调用方取消只放弃等待，返回 Cancelled。
+        /// </summary>
         /// <param name="entry">栈内条目。</param>
         /// <param name="ct">取消令牌。</param>
         /// <returns>共享的最终开窗结果。</returns>
@@ -319,7 +323,9 @@ namespace Moirai.Atropos.UI.Core
             }
         }
 
-        /// <summary>等待在途关闭终止；调用方取消时返回假。</summary>
+        /// <summary>
+        /// 等待在途关闭终止；调用方取消时返回假。
+        /// </summary>
         /// <param name="entry">栈内条目。</param>
         /// <param name="ct">取消令牌。</param>
         /// <returns>关闭已终止为真；等待被取消为假。</returns>
@@ -462,7 +468,7 @@ namespace Moirai.Atropos.UI.Core
             var epoch = window.EpochGuard.BeginTransition();
             try
             {
-                // 服务层直连配置表/资源目录解析地址，解析失败回退到窗口自身登记的地址（旧 UIService.ResolveWindowLocation 同口径）。
+                // 服务层直连配置表/资源目录解析地址，解析失败回退到窗口自身登记的地址（与门面地址解析同口径）。
                 var assetLocation = _resolveLocation?.Invoke(windowId, window.FromResources);
                 if (string.IsNullOrEmpty(assetLocation))
                 {
@@ -610,7 +616,9 @@ namespace Moirai.Atropos.UI.Core
             }
         }
 
-        /// <summary>装载回滚后结算装载期间登记的关闭请求：仅当窗口已落回滚终态时唤醒关窗等待者。</summary>
+        /// <summary>
+        /// 装载回滚后结算装载期间登记的关闭请求：仅当窗口已落回滚终态时唤醒关窗等待者。
+        /// </summary>
         /// <param name="entry">窗口条目。</param>
         /// <param name="window">目标窗口。</param>
         private static void MaybeCompleteClose(UIWindowEntry entry, UIWindow window)
@@ -627,7 +635,9 @@ namespace Moirai.Atropos.UI.Core
             }
         }
 
-        /// <summary>构造窗口：登记窗口走零反射工厂，未登记窗口回退泛型构造。</summary>
+        /// <summary>
+        /// 构造窗口：登记窗口走零反射工厂，未登记窗口回退泛型构造。
+        /// </summary>
         /// <typeparam name="TWindow">窗口类型。</typeparam>
         /// <param name="windowId">窗口标识。</param>
         /// <returns>已初始化身份的窗口；构造失败为 <c>null</c>。</returns>
@@ -654,7 +664,9 @@ namespace Moirai.Atropos.UI.Core
             return window;
         }
 
-        /// <summary>创建窗口绑定作用域；工厂返回空视为动态绑定不可用。</summary>
+        /// <summary>
+        /// 创建窗口绑定作用域；工厂返回空视为动态绑定不可用。
+        /// </summary>
         private IBindingScope CreateBindingScope()
         {
             var scope = _bindingScopeFactory();
@@ -662,7 +674,9 @@ namespace Moirai.Atropos.UI.Core
                 "UIOPEN: 绑定作用域工厂返回空。");
         }
 
-        /// <summary>回滚失败的开窗：出栈、解绑、销毁视图、落失败终态并记诊断。</summary>
+        /// <summary>
+        /// 回滚失败的开窗：出栈、解绑、销毁视图、落失败终态并记诊断。
+        /// </summary>
         private void Rollback(UIWindow window, EUIErrorCode errorCode)
         {
             _ledger.Pop(window.Handle);
@@ -693,7 +707,9 @@ namespace Moirai.Atropos.UI.Core
             _diagnostics.OnWindowOpenFailed(window.WindowId, errorCode);
         }
 
-        /// <summary>解析后端子视图宿主；后端未实现该能力时为空。</summary>
+        /// <summary>
+        /// 解析后端子视图宿主；后端未实现该能力时为空。
+        /// </summary>
         /// <param name="backend">目标后端。</param>
         /// <returns>子视图宿主。</returns>
         private static IUIWidgetHost ResolveWidgetHost(IUIBackend backend)
@@ -701,7 +717,9 @@ namespace Moirai.Atropos.UI.Core
             return backend is IUIHostProvider provider ? provider.Host as IUIWidgetHost : null;
         }
 
-        /// <summary>栈内同 Key 窗口的处理结论。</summary>
+        /// <summary>
+        /// 栈内同 Key 窗口的处理结论。
+        /// </summary>
         /// <param name="isHandled">已处理为真，调用方直接返回 <paramref name="Result"/>。</param>
         /// <param name="result">处理结果。</param>
         private readonly struct ExistingResolution

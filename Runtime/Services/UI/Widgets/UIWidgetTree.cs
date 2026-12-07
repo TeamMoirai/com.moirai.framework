@@ -157,7 +157,9 @@ namespace Moirai.Atropos.UI.Widgets
             return widget;
         }
 
-        /// <summary>销毁整棵树：取消令牌、按逆序销毁全部子 Widget；幂等。</summary>
+        /// <summary>
+        /// 销毁整棵树：取消令牌、按逆序销毁全部子 Widget；幂等。
+        /// </summary>
         public void Dispose()
         {
             if (_isDisposed)
@@ -176,7 +178,9 @@ namespace Moirai.Atropos.UI.Widgets
             _parentRegistration.Dispose();
         }
 
-        /// <summary>解析装载槽位：请求显式槽位优先，否则用树默认槽位。</summary>
+        /// <summary>
+        /// 解析装载槽位：请求显式槽位优先，否则用树默认槽位。
+        /// </summary>
         /// <param name="request">原始请求。</param>
         /// <returns>挂载槽位已补全的请求。</returns>
         private UIWidgetLoadRequest ResolveRequest(UIWidgetLoadRequest request)

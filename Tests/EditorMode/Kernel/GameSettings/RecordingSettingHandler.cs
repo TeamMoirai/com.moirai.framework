@@ -2,7 +2,9 @@ using System.Collections.Generic;
 
 namespace Kernel.GameSettings
 {
-    /// <summary>只记数不落盘的配置后端：把 checkpoint 政策变成可断言的计数，用例因此不碰 persistentDataPath。</summary>
+    /// <summary>
+    /// 只记数不落盘的配置后端：把 checkpoint 政策变成可断言的计数，用例因此不碰 persistentDataPath。
+    /// </summary>
     /// <remarks>
     /// 缓解口径同 <c>L10nProbeHandler</c>：internal 且不带 <c>[Serializable]</c>——ProviderDropdown 走
     /// <c>TypeCache.GetTypesDerivedFrom</c> 且只收录带该特性的派生，替身因此不进生产资产的下拉。
@@ -15,7 +17,9 @@ namespace Kernel.GameSettings
         internal int SaveCount;
         internal int LoadCount;
 
-        /// <summary>取回写过的键：直接走字典，不经 <see cref="GetString(string)"/> 的缺键路径。</summary>
+        /// <summary>
+        /// 取回写过的键：直接走字典，不经 <see cref="GetString(string)"/> 的缺键路径。
+        /// </summary>
         internal bool TryGetStored(string key, out string value) => _values.TryGetValue(key, out value);
 
         public override int Count => _values.Count;

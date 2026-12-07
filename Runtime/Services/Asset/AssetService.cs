@@ -197,7 +197,7 @@ namespace Moirai.Atropos.Asset
         }
 
         /// <summary>资源绑定服务。</summary>
-        public static IAssetBindingService BindingService => Internal_PeekHandler()?.BindingService;
+        public static IAssetBindingRegistry Bindings => Internal_PeekHandler()?.Bindings;
 
         /// <summary>热更 URL，资源服务器地址。</summary>
         public static string HostServerURL

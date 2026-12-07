@@ -11,7 +11,8 @@ namespace Service.Audio
     /// <summary>
     /// <see cref="AudioClipCache"/> 语义回归：单飞加载、引用计数、LRU/TTL/Pin 驱逐、容量上界、lowMemory 回收、迟到回调作废、关停后租约归还。
     /// </summary>
-    /// <remarks>TTL 与失败冷却的时间判据经 <see cref="GameTime"/> 注入虚拟时钟确定性推进（<see cref="AdvanceRealtime"/>），不依赖真实墙钟等待；超额归还的举报日志经 <c>UtfLogExpect</c> 声明（恰好一条 Error）。</remarks>
+    /// <remarks>TTL 与失败冷却的时间判据经 <see cref="GameTime"/> 注入虚拟时钟确定性推进（<see cref="AdvanceRealtime"/>），不依赖真实墙钟等待； <br />
+    /// 超额归还的举报日志经 <c>UtfLogExpect</c> 声明（恰好一条 Error）。</remarks>
     [TestFixture]
     public class AudioClipCacheTests
     {

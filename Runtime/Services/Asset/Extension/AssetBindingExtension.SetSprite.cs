@@ -19,7 +19,7 @@ namespace Moirai.Atropos.Asset
                 return false;
             }
 
-            IAssetBindingService bindingService = AssetService.BindingService;
+            IAssetBindingRegistry bindingService = AssetService.Bindings;
             if (bindingService == null)
             {
                 return false;
@@ -64,7 +64,7 @@ namespace Moirai.Atropos.Asset
                 return;
             }
 
-            if (!TryGetAssetService(out _, out IAssetBindingService bindingService))
+            if (!TryGetAssetService(out _, out IAssetBindingRegistry bindingService))
             {
                 return;
             }
@@ -106,7 +106,7 @@ namespace Moirai.Atropos.Asset
                 return;
             }
 
-            if (!TryGetAssetService(out _, out IAssetBindingService bindingService))
+            if (!TryGetAssetService(out _, out IAssetBindingRegistry bindingService))
             {
                 return;
             }
@@ -160,7 +160,7 @@ namespace Moirai.Atropos.Asset
                 return;
             }
 
-            if (!TryGetAssetService(out _, out IAssetBindingService bindingService))
+            if (!TryGetAssetService(out _, out IAssetBindingRegistry bindingService))
             {
                 return;
             }
@@ -201,7 +201,7 @@ namespace Moirai.Atropos.Asset
                 return;
             }
 
-            if (!TryGetAssetService(out _, out IAssetBindingService bindingService))
+            if (!TryGetAssetService(out _, out IAssetBindingRegistry bindingService))
             {
                 return;
             }

@@ -7,7 +7,9 @@ namespace Moirai.Atropos.UI.Core
     /// </summary>
     public sealed class UIBackendResolver
     {
-        /// <summary>解析后端。</summary>
+        /// <summary>
+        /// 解析后端。
+        /// </summary>
         /// <param name="backendId">后端标识。</param>
         /// <param name="required">请求必需能力矩阵。</param>
         /// <returns>解析结果；失败时描述符与工厂为空。</returns>

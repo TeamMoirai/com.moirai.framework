@@ -296,7 +296,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreEqual(2, window.Received.Value);
         });
 
-        private static UIService NewService()
+        private static DefaultUIHandler NewService()
         {
             return new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
         }

@@ -21,7 +21,9 @@ namespace Moirai.Atropos.UI.Core
         /// <returns>创建完成的子视图句柄。</returns>
         UniTask<IUIWidgetView> CreateWidgetAsync(UIWidgetLoadRequest request, CancellationToken ct);
 
-        /// <summary>销毁子视图实例；幂等。</summary>
+        /// <summary>
+        /// 销毁子视图实例；幂等。
+        /// </summary>
         /// <param name="view">子视图句柄。</param>
         void DestroyWidget(IUIWidgetView view);
     }

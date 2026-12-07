@@ -38,9 +38,7 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
         /// <summary>是否附加 <c>[DisallowMultipleComponent]</c>。</summary>
         public bool IncludeDisallowMultipleComponent { get; set; }
 
-        /// <summary>
-        /// 绑定特性发射回调：入参为 Binder 类型名与条目，返回整行特性（如 <c>[Bind("Title")]</c>）；返回空表示不发射。
-        /// </summary>
+        /// <summary>绑定特性发射回调：入参为 Binder 类型名与条目，返回整行特性（如 <c>[Bind("Title")]</c>）；返回空表示不发射。</summary>
         public Func<string, UIBindData, string> AttributeLineResolver { get; set; }
 
         /// <summary>组件类型名 → 适配器类型全名；默认框架内置映射。</summary>
@@ -183,7 +181,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return body.ToString();
         }
 
-        /// <summary>推导原始访问器名：与契约字段同名时加 Raw 后缀避免冲突。</summary>
+        /// <summary>
+        /// 推导原始访问器名：与契约字段同名时加 Raw 后缀避免冲突。
+        /// </summary>
         /// <param name="entry">绑定条目。</param>
         /// <returns>访问器名。</returns>
         private static string AccessorName(UIBindData entry)
@@ -196,7 +196,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return ContractName(entry) == entry.FieldName ? entry.FieldName + "Raw" : entry.FieldName;
         }
 
-        /// <summary>按契约类型推导契约字段名；已带后缀时不重复追加。</summary>
+        /// <summary>
+        /// 按契约类型推导契约字段名；已带后缀时不重复追加。
+        /// </summary>
         /// <param name="entry">绑定条目。</param>
         /// <returns>契约字段名。</returns>
         private static string ContractName(UIBindData entry)
@@ -220,7 +222,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return name + suffix;
         }
 
-        /// <summary>发射单个条目的适配器初始化；未映射适配器时跳过。</summary>
+        /// <summary>
+        /// 发射单个条目的适配器初始化；未映射适配器时跳过。
+        /// </summary>
         /// <param name="builder">目标缓冲。</param>
         /// <param name="entry">绑定条目。</param>
         /// <param name="adapterTypes">适配器映射。</param>
@@ -262,7 +266,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             builder.AppendLine("\t\t}");
         }
 
-        /// <summary>解析组件类型对应的适配器类型全名；未映射返回 null 并记录。</summary>
+        /// <summary>
+        /// 解析组件类型对应的适配器类型全名；未映射返回 null 并记录。
+        /// </summary>
         /// <param name="entry">绑定条目。</param>
         /// <param name="adapterTypes">适配器映射。</param>
         /// <param name="unmapped">未映射类型收集器。</param>
@@ -286,7 +292,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return null;
         }
 
-        /// <summary>契约字段类型（数组展开）。</summary>
+        /// <summary>
+        /// 契约字段类型（数组展开）。
+        /// </summary>
         /// <param name="entry">绑定条目。</param>
         /// <returns>类型表达式。</returns>
         private static string FormatContractType(UIBindData entry)
@@ -295,7 +303,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return entry.IsArray ? type + "[]" : type;
         }
 
-        /// <summary>类型全名（嵌套类型用点号展开）。</summary>
+        /// <summary>
+        /// 类型全名（嵌套类型用点号展开）。
+        /// </summary>
         /// <param name="type">类型。</param>
         /// <returns>类型表达式。</returns>
         private static string FormatType(Type type)

@@ -44,13 +44,17 @@ namespace Moirai.Atropos.UI.Binding
             _execute();
         }
 
-        /// <summary>手动触发可执行性变化通知（ViewModel 门卫变化时调用）。</summary>
+        /// <summary>
+        /// 手动触发可执行性变化通知（ViewModel 门卫变化时调用）。
+        /// </summary>
         public void RaiseCanExecuteChanged()
         {
             CanExecuteChanged?.Invoke();
         }
 
-        /// <summary>设置命令启用状态并通知可执行性变化。</summary>
+        /// <summary>
+        /// 设置命令启用状态并通知可执行性变化。
+        /// </summary>
         public void SetEnabled(bool isEnabled)
         {
             IsEnabled = isEnabled;

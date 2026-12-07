@@ -19,7 +19,9 @@ namespace Service.Audio
     [TestFixture]
     public sealed class AudioTrackPauseFlagTests
     {
-        /// <summary>能出声的本地桥：每次播放给一个自增实例 ID，与被外置的 Stub 同一口径。</summary>
+        /// <summary>
+        /// 能出声的本地桥：每次播放给一个自增实例 ID，与被外置的 Stub 同一口径。
+        /// </summary>
         private sealed class PauseFlagBridge : IAudioMiddlewareBridge
         {
             private ulong _nextId = 1UL;
@@ -42,7 +44,9 @@ namespace Service.Audio
                 => clip == null || string.IsNullOrEmpty(clip.name) ? null : "event:/" + clip.name;
         }
 
-        /// <summary>中间件后端的本地替身：只提供抽象的默认桥工厂，暂停标记语义全在框架契约里。</summary>
+        /// <summary>
+        /// 中间件后端的本地替身：只提供抽象的默认桥工厂，暂停标记语义全在框架契约里。
+        /// </summary>
         private sealed class PauseFlagHandler : MiddlewareAudioHandler
         {
             protected override IAudioMiddlewareBridge CreateDefaultBridge() => new PauseFlagBridge();

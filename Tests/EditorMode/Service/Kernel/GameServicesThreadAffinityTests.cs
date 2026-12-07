@@ -8,7 +8,7 @@ using UnityAssertionException = UnityEngine.Assertions.AssertionException;
 namespace Service.Kernel
 {
     /// <summary>
-    /// <see cref="GameServices"/> 线程亲和契约（方案 W9.3）：后台线程直接调用门面必须 fail-fast。
+    /// <see cref="GameServices"/> 线程亲和契约：后台线程直接调用门面必须 fail-fast。
     /// </summary>
     /// <remarks>
     /// 守卫只在编辑器与开发构建参与编译，故判据落在 L1；后台线程经 <c>MainThreadDispatcher</c> 切回的正向路径见 <c>MainThreadDispatcherTests</c>。

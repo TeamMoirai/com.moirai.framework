@@ -92,7 +92,9 @@ namespace Service.Localization
             Assert.IsFalse(LocalizationService.IsDataLoaded);
         }
 
-        /// <summary>确保 <c>Assets/Temp/L10nHardeningTests</c> 存在（父级逐级补建），返回路径。</summary>
+        /// <summary>
+        /// 确保 <c>Assets/Temp/L10nHardeningTests</c> 存在（父级逐级补建），返回路径。
+        /// </summary>
         /// <remarks>建完即 Refresh：同帧接着 CreateAsset 时资产库须已登记新文件夹。</remarks>
         private static string EnsureTempFolder()
         {

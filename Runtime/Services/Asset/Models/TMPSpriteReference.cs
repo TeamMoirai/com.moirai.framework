@@ -7,10 +7,7 @@ using UnityEngine;
 
 namespace Moirai.Atropos.Asset
 {
-    /// <summary>
-    /// TMP 图文混排引用：<see cref="TMP_SpriteAsset"/> 图集 + 图集内下标，
-    /// 供配置资产（货币、伤害类型等）与 UI 组件以 <c>&lt;sprite=N tint&gt;</c> 富文本嵌图。
-    /// </summary>
+    /// <summary>TMP 图文混排引用：<see cref="TMP_SpriteAsset"/> 图集 + 图集内下标， 供配置资产（货币、伤害类型等）与 UI 组件以 <c>&lt;sprite=N tint&gt;</c> 富文本嵌图。</summary>
     /// <remarks>
     /// 检视绘制在 Editor 侧 <c>TMPSpriteReferenceDrawer</c>（Moirai.Atropos.Asset）：
     /// 图集弱引用一行（AssetReference 默认 Drawer 实现）、下标用按图集精灵数钳制的滑动条、

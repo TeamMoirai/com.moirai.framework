@@ -136,9 +136,7 @@ namespace Moirai.Atropos.Save
             return ToCloudKey(normalized);
         }
 
-        /// <summary>
-        /// 是否存在待回传变更（待传上传、待删单键或待删前缀任一非空）。
-        /// </summary>
+        /// <summary>是否存在待回传变更（待传上传、待删单键或待删前缀任一非空）。</summary>
         public override bool HasPendingSync
         {
             get
@@ -255,7 +253,9 @@ namespace Moirai.Atropos.Save
             }
         }
 
-        /// <summary>把意图追加落盘（意图在数据内、键在云端——日志路径由条目路径反推，反推失败退维护段缓存；仍为 null 放弃落盘仅内存登记）。</summary>
+        /// <summary>
+        /// 把意图追加落盘（意图在数据内、键在云端——日志路径由条目路径反推，反推失败退维护段缓存；仍为 null 放弃落盘仅内存登记）。
+        /// </summary>
         /// <param name="intent">待落盘意图。</param>
         /// <param name="pathUnderDataRoot">产生意图的本地条目路径。</param>
         private void AppendJournalIntent(in CloudSyncIntent intent, string pathUnderDataRoot)
@@ -282,7 +282,9 @@ namespace Moirai.Atropos.Save
             }
         }
 
-        /// <summary>按当前待同步集合整写日志（须持 <see cref="_syncLock"/> 调用；每项回放成功后调用，使日志与内存集合保持一致）。</summary>
+        /// <summary>
+        /// 按当前待同步集合整写日志（须持 <see cref="_syncLock"/> 调用；每项回放成功后调用，使日志与内存集合保持一致）。
+        /// </summary>
         private void RewriteJournalFromStateLocked()
         {
             string journalPath = _pendingJournalPath;

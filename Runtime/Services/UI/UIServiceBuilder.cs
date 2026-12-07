@@ -8,7 +8,7 @@ using Moirai.Atropos.UI.UITK;
 namespace Moirai.Atropos.UI.Runtime
 {
     /// <summary>
-    /// UI 服务构建器：收集后端工厂并构造实例化 <see cref="UIService"/>。
+    /// UI 服务构建器：收集后端工厂并构造实例化 <see cref="DefaultUIHandler"/>。
     /// </summary>
     /// <remarks>
     /// 支持 App 作用域装配与隔离测试实例（<see cref="UIFakeBackend"/>）；不触碰全局静态门面。
@@ -51,7 +51,9 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>Toast 默认时长（unscaled 秒）。</summary>
         private float _toastDefaultDuration = 3f;
 
-        /// <summary>登记一个后端工厂。</summary>
+        /// <summary>
+        /// 登记一个后端工厂。
+        /// </summary>
         /// <param name="factory">后端工厂。</param>
         /// <returns>构建器本身。</returns>
         public UIServiceBuilder WithBackend(IUIBackendFactory factory)
@@ -65,7 +67,9 @@ namespace Moirai.Atropos.UI.Runtime
             return this;
         }
 
-        /// <summary>登记内置 UGUI 后端，并幂等写入公开登记目录。</summary>
+        /// <summary>
+        /// 登记内置 UGUI 后端，并幂等写入公开登记目录。
+        /// </summary>
         /// <returns>构建器本身。</returns>
         public UIServiceBuilder WithUGUI()
         {
@@ -74,7 +78,9 @@ namespace Moirai.Atropos.UI.Runtime
             return WithBackend(new UGUIBackendFactory());
         }
 
-        /// <summary>登记内置 UITK 后端，并幂等写入公开登记目录。</summary>
+        /// <summary>
+        /// 登记内置 UITK 后端，并幂等写入公开登记目录。
+        /// </summary>
         /// <returns>构建器本身。</returns>
         public UIServiceBuilder WithUITK()
         {
@@ -83,7 +89,9 @@ namespace Moirai.Atropos.UI.Runtime
             return WithBackend(new UITKBackendFactory());
         }
 
-        /// <summary>登记假后端（测试与隔离验证用），并幂等写入公开登记目录。</summary>
+        /// <summary>
+        /// 登记假后端（测试与隔离验证用），并幂等写入公开登记目录。
+        /// </summary>
         /// <param name="capabilities">假后端声明的能力矩阵。</param>
         /// <returns>构建器本身。</returns>
         public UIServiceBuilder WithFakeBackend(EUIBackendCapability capabilities)
@@ -94,7 +102,9 @@ namespace Moirai.Atropos.UI.Runtime
             return WithBackend(factory);
         }
 
-        /// <summary>注入对话框展示器（应用/Samples 提供视觉呈现；Core 无视觉资源）。</summary>
+        /// <summary>
+        /// 注入对话框展示器（应用/Samples 提供视觉呈现；Core 无视觉资源）。
+        /// </summary>
         /// <param name="presenter">对话框展示器。</param>
         /// <returns>构建器本身。</returns>
         public UIServiceBuilder WithDialogPresenter(IUIDialogPresenter presenter)
@@ -103,7 +113,9 @@ namespace Moirai.Atropos.UI.Runtime
             return this;
         }
 
-        /// <summary>注入 Toast 展示器与同屏配置（应用/Samples 提供视觉呈现）。</summary>
+        /// <summary>
+        /// 注入 Toast 展示器与同屏配置（应用/Samples 提供视觉呈现）。
+        /// </summary>
         /// <param name="presenter">Toast 展示器。</param>
         /// <param name="maxOnScreen">同屏上限。</param>
         /// <param name="defaultDuration">默认时长（unscaled 秒）。</param>
@@ -117,7 +129,9 @@ namespace Moirai.Atropos.UI.Runtime
             return this;
         }
 
-        /// <summary>注入 Loading 展示器与最短展示配置（应用/Samples 提供视觉呈现）。</summary>
+        /// <summary>
+        /// 注入 Loading 展示器与最短展示配置（应用/Samples 提供视觉呈现）。
+        /// </summary>
         /// <param name="presenter">Loading 展示器。</param>
         /// <param name="minDisplaySeconds">最短展示时长（unscaled 秒）。</param>
         /// <returns>构建器本身。</returns>
@@ -160,7 +174,9 @@ namespace Moirai.Atropos.UI.Runtime
             return WithEnabledHandlers(settings.EnabledHandlers);
         }
 
-        /// <summary>覆盖所有 UI 对象统一使用的层；须被 UI 相机 culling mask 包含。</summary>
+        /// <summary>
+        /// 覆盖所有 UI 对象统一使用的层；须被 UI 相机 culling mask 包含。
+        /// </summary>
         /// <param name="layer">层索引 0-31。</param>
         /// <returns>构建器本身。</returns>
         public UIServiceBuilder WithUILayer(int layer)
@@ -237,7 +253,9 @@ namespace Moirai.Atropos.UI.Runtime
             return this;
         }
 
-        /// <summary>指定默认后端标识，覆盖"初始化顺序首个"的解析口径。</summary>
+        /// <summary>
+        /// 指定默认后端标识，覆盖"初始化顺序首个"的解析口径。
+        /// </summary>
         /// <param name="backendId">默认后端标识。</param>
         /// <returns>构建器本身。</returns>
         public UIServiceBuilder WithDefaultBackendId(string backendId)
@@ -267,7 +285,9 @@ namespace Moirai.Atropos.UI.Runtime
             return this;
         }
 
-        /// <summary>幂等登记到公开目录：已登记时跳过，避免测试内多次构建同 id 抛异常。</summary>
+        /// <summary>
+        /// 幂等登记到公开目录：已登记时跳过，避免测试内多次构建同 id 抛异常。
+        /// </summary>
         private static void RegisterCatalogOnce(string backendId, IUIBackendDescriptor descriptor,
             IUIBackendFactory factory)
         {
@@ -277,7 +297,9 @@ namespace Moirai.Atropos.UI.Runtime
             }
         }
 
-        /// <summary>登记绑定作用域工厂，用于隔离测试或宿主定制。</summary>
+        /// <summary>
+        /// 登记绑定作用域工厂，用于隔离测试或宿主定制。
+        /// </summary>
         public UIServiceBuilder WithBindingScopeFactory(Func<IBindingScope> factory)
         {
             _bindingScopeFactory = factory ?? throw new ArgumentNullException(nameof(factory));
@@ -295,11 +317,13 @@ namespace Moirai.Atropos.UI.Runtime
             return this;
         }
 
-        /// <summary>构造 UI 服务实例。</summary>
+        /// <summary>
+        /// 构造 UI 服务实例。
+        /// </summary>
         /// <returns>新的 UI 服务。</returns>
-        public UIService Build()
+        public DefaultUIHandler Build()
         {
-            return new UIService(_factories, _bindingScopeFactory, _defaultBackendId, _collectionDispatcher,
+            return new DefaultUIHandler(_factories, _bindingScopeFactory, _defaultBackendId, _collectionDispatcher,
                 _uiLayer, _transitionTimeoutSeconds, _dialogPresenter, _toastPresenter,
                 _toastMaxOnScreen, _toastDefaultDuration, _loadingPresenter,
                 _loadingMinDisplaySeconds);

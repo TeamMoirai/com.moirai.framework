@@ -2,7 +2,8 @@ using System;
 using System.Collections;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
-using UnityEngine.SceneManagement;
+using UnityEngine.SceneManagement;
+using Moirai.Atropos;
 
 namespace Moirai.Atropos
 {
@@ -110,7 +111,8 @@ namespace Moirai.Atropos
         /// <remarks>
         /// 编辑器退出 Play 与 <c>ApplicationQuit</c> 均走此入口。 <br />
         /// 关闭会把 <see cref="PauseGame"/> 计数归零并回放 <see cref="GameSpeed"/>，避免下一次启动从冻结实况播种出速度 0。 <br />
-        /// 关闭后运行态属性（<see cref="FrameRate"/> / <see cref="GameSpeed"/> / <see cref="RunInBackground"/> / <see cref="NeverSleep"/> / <br />
+        /// 关闭后运行态属性（<see cref="FrameRate"/> / <see cref="GameSpeed"/> / <see cref="RunInBackground"/> / <br />
+        /// <see cref="NeverSleep"/> / <br />
         /// <see cref="IsGamePaused"/>）仍可读写并成为下一轮基线；帧订阅与协程不再被驱动。
         /// </remarks>
         /// <param name="quitting">是否处于应用退出流程；退出期跳过 <see cref="GameAppHost.Release"/> 的主动销毁。</param>
@@ -124,7 +126,7 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 异步关闭游戏框架（优雅退出入口，方案 W4.4）：先在关闭预算内排空各服务的在途操作（<see cref="GameServices.ShutdownAsync"/>），再执行同步收尾。
+        /// 异步关闭游戏框架（优雅退出入口）：先在关闭预算内排空各服务的在途操作（<see cref="GameServices.ShutdownAsync"/>），再执行同步收尾。
         /// </summary>
         /// <remarks>
         /// 能 await 的退出流程（宿主“退出游戏”入口）应调用本方法或 <see cref="QuitAsync"/>； <br />

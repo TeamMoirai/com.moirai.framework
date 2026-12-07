@@ -7,7 +7,7 @@ using UnityEngine;
 namespace Service.Serialization
 {
     /// <summary>
-    /// 兼容门对账验收（方案 W6.1/W6.3）：迁移器稳定 ID 缩小阻断；[SaveData] 块键缩小告警级；热更程序集序列化器判定；入库基线对当前工程全量对账。
+    /// 兼容门对账验收：迁移器稳定 ID 缩小阻断；[SaveData] 块键缩小告警级；热更程序集序列化器判定；入库基线对当前工程全量对账。
     /// </summary>
     public class SerializationCompatibilityGateTests
     {
@@ -26,7 +26,7 @@ namespace Service.Serialization
             IReadOnlyList<string> missing = SerializationBaselineGuard.FindMissingMigratorIds(
                 new[] { "profile_1_2" }, new[] { "profile_1_2", "profile_2_3" });
 
-            Assert.IsEmpty(missing, "新增迁移器允许（W6.1：新增一律放行）");
+            Assert.IsEmpty(missing, "新增迁移器允许（新增一律放行）");
         }
 
         [Test]
@@ -133,7 +133,9 @@ namespace Service.Serialization
             Assert.IsEmpty(violations, "null 类型跳过不抛");
         }
 
-        /// <summary>违规判定桩（非 [Serializable]：避免被 ProviderDropdown 类型扫描收进生产资产候选）。</summary>
+        /// <summary>
+        /// 违规判定桩（非 [Serializable]：避免被 ProviderDropdown 类型扫描收进生产资产候选）。
+        /// </summary>
         private sealed class GateProbeSerializer : ISaveSerializer
         {
             public ushort BackendId => 2001;

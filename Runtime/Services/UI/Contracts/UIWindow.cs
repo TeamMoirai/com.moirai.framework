@@ -35,7 +35,9 @@ namespace Moirai.Atropos.UI.Contracts
         /// <summary>获取窗口是否为模态窗口。</summary>
         public bool IsModal { get; private set; }
 
-        /// <summary>设置窗口模态档；由注册/开窗协调器按描述符与层级解析后写入。</summary>
+        /// <summary>
+        /// 设置窗口模态档；由注册/开窗协调器按描述符与层级解析后写入。
+        /// </summary>
         /// <param name="isModal">是否模态。</param>
         internal void SetModal(bool isModal)
         {
@@ -51,17 +53,13 @@ namespace Moirai.Atropos.UI.Contracts
         /// <summary>获取窗口运行期状态；引用语义，生命周期原位迁移。</summary>
         public UIWindowRuntimeState Runtime { get; } = new UIWindowRuntimeState();
 
-        /// <summary>
-        /// 获取过渡代次守卫：开窗/关窗续体按值捕获轮次，被接管时旧续体自动失配。
-        /// </summary>
+        /// <summary>获取过渡代次守卫：开窗/关窗续体按值捕获轮次，被接管时旧续体自动失配。</summary>
         public UIWindowEpochGuard EpochGuard { get; } = new UIWindowEpochGuard(null);
 
         /// <summary>获取窗口必需的后端能力矩阵；默认无必需能力，窗口类可覆写声明。</summary>
         public virtual EUIBackendCapability RequiredCapabilities => EUIBackendCapability.None;
 
-        /// <summary>
-        /// 获取是否为常驻窗口：TrimCache（主场景切换/低内存）豁免销毁；默认 false，常驻 HUD 类窗口覆写声明。
-        /// </summary>
+        /// <summary>获取是否为常驻窗口：TrimCache（主场景切换/低内存）豁免销毁；默认 false，常驻 HUD 类窗口覆写声明。</summary>
         /// <remarks>
         /// 停放 TTL 到期销毁不受本标记影响；预设定档（HUD）接入后由描述符承载并经源生成发射。
         /// </remarks>
@@ -83,20 +81,26 @@ namespace Moirai.Atropos.UI.Contracts
             }
         }
 
-        /// <summary>取消窗口寿命令牌；由 Core 在最终销毁路径调用，幂等。</summary>
+        /// <summary>
+        /// 取消窗口寿命令牌；由 Core 在最终销毁路径调用，幂等。
+        /// </summary>
         internal void CancelLifetime()
         {
             _lifetimeCancellation?.Cancel();
         }
 
-        /// <summary>设置或清除窗口的后端视图句柄；由 Core 生命周期管理。</summary>
+        /// <summary>
+        /// 设置或清除窗口的后端视图句柄；由 Core 生命周期管理。
+        /// </summary>
         /// <param name="view">后端视图；传空清除。</param>
         internal void SetView(IUIView view)
         {
             View = view;
         }
 
-        /// <summary>绑定窗口作用域；已有作用域时拒绝覆盖。</summary>
+        /// <summary>
+        /// 绑定窗口作用域；已有作用域时拒绝覆盖。
+        /// </summary>
         /// <param name="scope">绑定作用域。</param>
         internal void SetBindingScope(IBindingScope scope)
         {
@@ -108,7 +112,9 @@ namespace Moirai.Atropos.UI.Contracts
             BindingScope = scope ?? throw new ArgumentNullException(nameof(scope));
         }
 
-        /// <summary>释放并清空窗口绑定作用域；幂等。</summary>
+        /// <summary>
+        /// 释放并清空窗口绑定作用域；幂等。
+        /// </summary>
         internal void ReleaseBindingScope()
         {
             var scope = BindingScope;
@@ -136,7 +142,9 @@ namespace Moirai.Atropos.UI.Contracts
             FullScreen = fullScreen;
         }
 
-        /// <summary>附着窗口上下文；Core 开窗时调用，窗口实例一生仅一次。</summary>
+        /// <summary>
+        /// 附着窗口上下文；Core 开窗时调用，窗口实例一生仅一次。
+        /// </summary>
         /// <param name="context">窗口上下文。</param>
         internal void AttachContext(UIWindowContext context)
         {
@@ -153,7 +161,9 @@ namespace Moirai.Atropos.UI.Contracts
         /// <inheritdoc />
         void IUIWindowLifecycle.OnViewReady(IUIView view) => OnViewReady(view);
 
-        /// <summary>后端视图装载完成、绑定作用域创建前调用。</summary>
+        /// <summary>
+        /// 后端视图装载完成、绑定作用域创建前调用。
+        /// </summary>
         protected virtual void OnViewReady(IUIView view)
         {
         }
@@ -161,7 +171,9 @@ namespace Moirai.Atropos.UI.Contracts
         /// <inheritdoc />
         void IUIWindowLifecycle.OnOpened() => OnOpened();
 
-        /// <summary>窗口完成开启或停放复用后调用。</summary>
+        /// <summary>
+        /// 窗口完成开启或停放复用后调用。
+        /// </summary>
         protected virtual void OnOpened()
         {
         }
@@ -169,7 +181,9 @@ namespace Moirai.Atropos.UI.Contracts
         /// <inheritdoc />
         void IUIWindowLifecycle.OnClosing() => OnClosing();
 
-        /// <summary>窗口进入关闭流程时调用。</summary>
+        /// <summary>
+        /// 窗口进入关闭流程时调用。
+        /// </summary>
         protected virtual void OnClosing()
         {
         }
@@ -177,7 +191,9 @@ namespace Moirai.Atropos.UI.Contracts
         /// <inheritdoc />
         void IUIWindowLifecycle.OnParked() => OnParked();
 
-        /// <summary>窗口停放、绑定解绑后调用。</summary>
+        /// <summary>
+        /// 窗口停放、绑定解绑后调用。
+        /// </summary>
         protected virtual void OnParked()
         {
         }
@@ -185,7 +201,9 @@ namespace Moirai.Atropos.UI.Contracts
         /// <inheritdoc />
         void IUIWindowLifecycle.OnDestroyed() => OnDestroyed();
 
-        /// <summary>窗口视图与绑定释放后调用。</summary>
+        /// <summary>
+        /// 窗口视图与绑定释放后调用。
+        /// </summary>
         protected virtual void OnDestroyed()
         {
         }
@@ -193,7 +211,9 @@ namespace Moirai.Atropos.UI.Contracts
         /// <inheritdoc />
         void IUIWindowLifecycle.OnOpenFailed() => OnOpenFailed();
 
-        /// <summary>开窗装载或绑定失败、资源回滚后调用。</summary>
+        /// <summary>
+        /// 开窗装载或绑定失败、资源回滚后调用。
+        /// </summary>
         protected virtual void OnOpenFailed()
         {
         }
@@ -203,7 +223,9 @@ namespace Moirai.Atropos.UI.Contracts
         /// <inheritdoc />
         void IUIWindowActivation.OnActivated() => OnActivated();
 
-        /// <summary>窗口完成开启或停放复用后调用；窗口转发给自身 ViewModel 的 Activate。</summary>
+        /// <summary>
+        /// 窗口完成开启或停放复用后调用；窗口转发给自身 ViewModel 的 Activate。
+        /// </summary>
         protected virtual void OnActivated()
         {
         }
@@ -211,7 +233,9 @@ namespace Moirai.Atropos.UI.Contracts
         /// <inheritdoc />
         void IUIWindowActivation.OnDeactivated() => OnDeactivated();
 
-        /// <summary>窗口停放（VM 保留）时调用；转发给 ViewModel 的 Deactivate。</summary>
+        /// <summary>
+        /// 窗口停放（VM 保留）时调用；转发给 ViewModel 的 Deactivate。
+        /// </summary>
         protected virtual void OnDeactivated()
         {
         }
@@ -219,7 +243,9 @@ namespace Moirai.Atropos.UI.Contracts
         /// <inheritdoc />
         void IUIWindowActivation.OnWindowDisposed() => OnWindowDisposed();
 
-        /// <summary>窗口销毁（VM 释放）时调用；转发给 ViewModel 的 Dispose。</summary>
+        /// <summary>
+        /// 窗口销毁（VM 释放）时调用；转发给 ViewModel 的 Dispose。
+        /// </summary>
         protected virtual void OnWindowDisposed()
         {
         }

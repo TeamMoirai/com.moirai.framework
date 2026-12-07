@@ -3,7 +3,7 @@ using System.Runtime.CompilerServices;
 namespace Moirai.Atropos
 {
     /// <summary>
-    /// 泛型 App 服务缓存：静态门面热路径的读取面（方案 W7.2）。
+    /// 泛型 App 服务缓存：静态门面热路径的读取面。
     /// </summary>
     /// <remarks>
     /// 缓存不是事实源：默认世界引用 + <see cref="ServiceWorld.AppBindingVersion"/> 共同决定有效性，App 绑定增/删后自动重绑定。 <br />

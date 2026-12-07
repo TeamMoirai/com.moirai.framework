@@ -1,13 +1,12 @@
 using System;
 using Cysharp.Threading.Tasks;
 using Sirenix.OdinInspector;
-using UnityEngine;
+using UnityEngine;
+using Moirai.Atropos;
 
 namespace Moirai.Atropos
 {
-    /// <summary>
-    /// 框架基础设置：帧率 / 游戏速度 / 后台运行 / 休眠的开机默认值，以及各 Utility 的可拔插 Handler 配置。
-    /// </summary>
+    /// <summary>框架基础设置：帧率 / 游戏速度 / 后台运行 / 休眠的开机默认值，以及各 Utility 的可拔插 Handler 配置。</summary>
     /// <remarks><c>m_*</c> 字段仅作开机默认值，由 <c>Initiation</c> 推给引擎一次；运行期读写走 <see cref="GameApp"/>，不回写本资产。</remarks>
     [FrameworkSetting("[框架]基础配置", "框架基础设置", int.MinValue)]
     public sealed partial class GameAppSettings : FrameworkSettings<GameAppSettings>
@@ -50,9 +49,7 @@ namespace Moirai.Atropos
         internal static TimeSpan ServiceShutdownTimeout =>
             s_ServiceShutdownTimeoutForTests ?? TimeSpan.FromSeconds(Instance.m_ServiceShutdownTimeout);
 
-        /// <summary>
-        /// 异步关闭预算（方案 W4.6）：由宿主统一设定，容器在 <c>OnShutdownAsync</c> 外围计时，服务不得自行约定。
-        /// </summary>
+        /// <summary>异步关闭预算：由宿主统一设定，容器在 <c>OnShutdownAsync</c> 外围计时，服务不得自行约定。</summary>
         /// <remarks>在主线程读取（<see cref="FrameworkSettings{T}.Instance"/> 走 <c>Resources.Load</c>）；关闭编排本就是主线程契约。</remarks>
         internal static ShutdownBudget ShutdownBudget => new ShutdownBudget(ShutdownTimeout, ServiceShutdownTimeout);
 

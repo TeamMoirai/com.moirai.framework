@@ -18,7 +18,9 @@ namespace Moirai.Atropos.UI.Core
         /// <summary>获取当前登记条目数。</summary>
         public static int RegisteredCount => s_Entries.Count;
 
-        /// <summary>判断后端是否具备全部必需能力。</summary>
+        /// <summary>
+        /// 判断后端是否具备全部必需能力。
+        /// </summary>
         /// <param name="actual">后端实际能力矩阵。</param>
         /// <param name="required">请求必需能力矩阵。</param>
         /// <returns>实际能力覆盖全部必需能力时为真。</returns>
@@ -27,7 +29,9 @@ namespace Moirai.Atropos.UI.Core
             return (actual & required) == required;
         }
 
-        /// <summary>登记后端描述符与工厂；重复标识、空标识或空成员抛出 <see cref="UIException"/>。</summary>
+        /// <summary>
+        /// 登记后端描述符与工厂；重复标识、空标识或空成员抛出 <see cref="UIException"/>。
+        /// </summary>
         /// <param name="backendId">后端标识。</param>
         /// <param name="descriptor">后端描述符。</param>
         /// <param name="factory">后端工厂。</param>
@@ -57,7 +61,9 @@ namespace Moirai.Atropos.UI.Core
             s_Order.Add(backendId);
         }
 
-        /// <summary>按标识查询后端描述符与工厂。</summary>
+        /// <summary>
+        /// 按标识查询后端描述符与工厂。
+        /// </summary>
         /// <param name="backendId">后端标识。</param>
         /// <param name="descriptor">命中的后端描述符；未命中为空。</param>
         /// <param name="factory">命中的后端工厂；未命中为空。</param>
@@ -114,14 +120,18 @@ namespace Moirai.Atropos.UI.Core
             return output.Count;
         }
 
-        /// <summary>清空登记目录，仅供测试隔离使用。</summary>
+        /// <summary>
+        /// 清空登记目录，仅供测试隔离使用。
+        /// </summary>
         public static void ResetForTests()
         {
             s_Entries.Clear();
             s_Order.Clear();
         }
 
-        /// <summary>登记快照：标识、描述符与工厂的只读三元组。</summary>
+        /// <summary>
+        /// 登记快照：标识、描述符与工厂的只读三元组。
+        /// </summary>
         public readonly struct UIBackendRegistration
         {
             /// <summary>后端标识。</summary>
@@ -133,7 +143,9 @@ namespace Moirai.Atropos.UI.Core
             /// <summary>后端工厂。</summary>
             public readonly IUIBackendFactory Factory;
 
-            /// <summary>构造登记快照。</summary>
+            /// <summary>
+            /// 构造登记快照。
+            /// </summary>
             public UIBackendRegistration(string id, IUIBackendDescriptor descriptor, IUIBackendFactory factory)
             {
                 Id = id;
@@ -142,7 +154,9 @@ namespace Moirai.Atropos.UI.Core
             }
         }
 
-        /// <summary>登记目录的条目。</summary>
+        /// <summary>
+        /// 登记目录的条目。
+        /// </summary>
         private readonly struct UIBackendCatalogEntry
         {
             /// <summary>后端描述符。</summary>

@@ -9,7 +9,8 @@ namespace Moirai.Atropos.ObjectPool
     /// </summary>
     /// <remarks>
     /// 默认实现为 <see cref="DefaultObjectPoolHandler"/>（分页槽位 + 代系租约 + 最小堆维护调度，PoolCatalog 数据驱动）， <br />
-    /// 可在 <see cref="ObjectPoolServiceSettings"/> 中替换。实现约束：实现类须继承 <see cref="Moirai.Atropos.ServiceBase"/>（绑定即注册进容器，生命周期由容器拓扑驱动）。 <br />
+    /// 可在 <see cref="ObjectPoolServiceSettings"/> 中替换。实现约束：实现类须继承 <see cref="Moirai.Atropos.ServiceBase"/> <br />
+    /// （绑定即注册进容器，生命周期由容器拓扑驱动）。 <br />
     /// <see cref="TryResolveInstance"/> 是框架内部回调面（租约包装与 <c>Despawn</c> 使用），不由门面暴露。
     /// </remarks>
     public interface IObjectPoolService

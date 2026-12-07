@@ -61,7 +61,9 @@ namespace Moirai.Atropos.SourceGenerators
             return failures.Count == 0;
         }
 
-        /// <summary>基类链命中（类契约）或接口集合命中（接口契约）都算实现——生成器对两种契约形态统一放行。</summary>
+        /// <summary>
+        /// 基类链命中（类契约）或接口集合命中（接口契约）都算实现——生成器对两种契约形态统一放行。
+        /// </summary>
         private static bool IsAssignableToContract(INamedTypeSymbol declaredDefault, INamedTypeSymbol handlerType)
         {
             if (handlerType.TypeKind == TypeKind.Interface)
@@ -72,13 +74,17 @@ namespace Moirai.Atropos.SourceGenerators
             return InheritsHandlerType(declaredDefault, handlerType);
         }
 
-        /// <summary>沿基类链查找 FrameworkHandler——类契约（工具处理器）缺它则生成代码的 Internal_Init/Internal_Shutdown 调用在运行期失效。</summary>
+        /// <summary>
+        /// 沿基类链查找 FrameworkHandler——类契约（工具处理器）缺它则生成代码的 Internal_Init/Internal_Shutdown 调用在运行期失效。
+        /// </summary>
         private static bool InheritsFrameworkHandler(INamedTypeSymbol declaredDefault)
         {
             return InheritsBase(declaredDefault, FrameworkHandlerFullName);
         }
 
-        /// <summary>沿基类链查找 ServiceBase——接口契约（服务后端）绑定即注册进容器，容器要求 IService 生命周期状态机。</summary>
+        /// <summary>
+        /// 沿基类链查找 ServiceBase——接口契约（服务后端）绑定即注册进容器，容器要求 IService 生命周期状态机。
+        /// </summary>
         private static bool InheritsServiceBase(INamedTypeSymbol declaredDefault)
         {
             return InheritsBase(declaredDefault, ServiceBaseFullName);
@@ -130,7 +136,9 @@ namespace Moirai.Atropos.SourceGenerators
             return false;
         }
 
-        /// <summary>构造函数可达性 = 自身声明级别 + 全部包含类型的声明级别均对宿主可见（4.3.0 无 EffectiveAccessibility 扩展，按包含链逐级判定）。</summary>
+        /// <summary>
+        /// 构造函数可达性 = 自身声明级别 + 全部包含类型的声明级别均对宿主可见（4.3.0 无 EffectiveAccessibility 扩展，按包含链逐级判定）。
+        /// </summary>
         private static bool IsAccessibleFromHost(ISymbol symbol, bool sameAssembly)
         {
             if (!IsAccessibleLevel(symbol.DeclaredAccessibility, sameAssembly))

@@ -1,7 +1,6 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Moirai.Atropos;
-using Moirai.Atropos.UI;
 using UnityEngine;
 using UObject = UnityEngine.Object;
 
@@ -18,6 +17,9 @@ namespace Moirai.GameMain.UI
         private const string FAILURE_NO_ASSET = ":noAsset";
         private const string FAILURE_BAD_CLONE = ":badClone";
         private const string FAILURE_NO_RECT = ":noRect";
+
+        /// <summary>引导窗容器：跨场景存活（引导界面不得随场景卸载）。</summary>
+        private static Transform s_Root;
 
         /// <summary>
         /// 打开引导窗；同名已存在则直接复用登记表里的那一只。
@@ -88,7 +90,14 @@ namespace Moirai.GameMain.UI
                 return null;
             }
 
-            window.transform.SetParent(UIService.UIRoot);
+            if (s_Root == null)
+            {
+                var rootObject = new GameObject("[LauncherUI]");
+                UObject.DontDestroyOnLoad(rootObject);
+                s_Root = rootObject.transform;
+            }
+
+            window.transform.SetParent(s_Root);
             window.name = uiName;
             window.transform.localScale = Vector3.one;
             window.transform.localPosition = Vector3.zero;

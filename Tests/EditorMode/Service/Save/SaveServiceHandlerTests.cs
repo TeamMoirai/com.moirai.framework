@@ -16,7 +16,8 @@ using static Moirai.Atropos.LogHandler;
 namespace Service.Save
 {
     /// <summary>
-    /// <see cref="SaveServiceHandler"/> 文件管线测试（经框架内置 <see cref="PlainSaveHandler"/> 消费同步核心路径）：多块容器往返与合并、原子写入与覆盖、孤儿临时文件清扫、 <br />
+    /// <see cref="SaveServiceHandler"/> 文件管线测试（经框架内置 <see cref="PlainSaveHandler"/> 消费同步核心路径）：多块容器往返与合并、 <br />
+    /// 原子写入与覆盖、孤儿临时文件清扫、 <br />
     /// 版本化文件头校验（v2 / v1 旧档作废）、损坏兜底分型、块键与路径参数校验、删除与槽位/块枚举、外观兼容映射与降级契约。
     /// </summary>
     /// <remarks>

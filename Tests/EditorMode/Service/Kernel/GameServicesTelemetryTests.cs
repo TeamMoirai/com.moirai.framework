@@ -6,16 +6,18 @@ using NUnit.Framework;
 namespace Service.Kernel
 {
     /// <summary>
-    /// 统一遥测验收（方案 W9.1）：通道注册/解除/异常隔离、必须上报事件挂点（服务初始化失败）、诊断快照公开面。
+    /// 统一遥测验收：通道注册/解除/异常隔离、必须上报事件挂点（服务初始化失败）、诊断快照公开面。
     /// </summary>
     /// <remarks>
-    /// 初始化失败挂点经隔离 <see cref="ServiceWorld"/> 驱动（业务测试桩沙盒，不依赖内置服务，W7 架构口径）； <br />
-    /// 关闭超预算挂点依赖真实异步关闭超时（编辑器实时等待），不在此重放——挂点与详细日志同点位，由代码评审钉住； <br />
+    /// 初始化失败挂点经隔离 <see cref="ServiceWorld"/> 驱动（业务测试桩沙盒，不依赖内置服务）； <br />
+    /// 关闭超预算挂点依赖真实异步关闭超时（编辑器实时等待），不在此重放——挂点与详细日志同点位，由用例断言钉住； <br />
     /// 存档迁移结果挂点由 Save 域验收覆盖。
     /// </remarks>
     public class GameServicesTelemetryTests
     {
-        /// <summary>记录型上报通道（可注入故障）。</summary>
+        /// <summary>
+        /// 记录型上报通道（可注入故障）。
+        /// </summary>
         private sealed class RecordingSink : ITelemetrySink
         {
             public readonly List<TelemetryEvent> Events = new List<TelemetryEvent>();
@@ -38,7 +40,9 @@ namespace Service.Kernel
         {
         }
 
-        /// <summary>初始化即抛的探针（触发 ServiceInitFailed 挂点）。</summary>
+        /// <summary>
+        /// 初始化即抛的探针（触发 ServiceInitFailed 挂点）。
+        /// </summary>
         private sealed class TelemetryProbeFailing : ServiceBase, ITelemetryProbeContract
         {
             protected override void OnInit()
@@ -131,7 +135,7 @@ namespace Service.Kernel
                 }
             }
 
-            Assert.AreEqual(1, sink.Events.Count, "服务初始化失败必须产生遥测事件（W9.1 三类必须上报之一）");
+            Assert.AreEqual(1, sink.Events.Count, "服务初始化失败必须产生遥测事件（三类必须上报之一）");
             TelemetryEvent received = sink.Events[0];
             Assert.AreEqual(ETelemetryEventKind.ServiceInitFailed, received.Kind);
             Assert.AreEqual(typeof(TelemetryProbeFailing).FullName, received.ContractFullName);

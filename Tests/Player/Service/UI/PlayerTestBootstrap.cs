@@ -15,7 +15,9 @@ namespace Moirai.Atropos.UI.Tests.Player
     /// </remarks>
     internal static class PlayerTestBootstrap
     {
-        /// <summary>关闭框架自动启动（玩家测试宿主专用）。</summary>
+        /// <summary>
+        /// 关闭框架自动启动（玩家测试宿主专用）。
+        /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterAssembliesLoaded)]
         private static void DisableFrameworkAutoBoot()
         {

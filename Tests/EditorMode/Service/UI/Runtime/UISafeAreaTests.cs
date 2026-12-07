@@ -58,7 +58,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             });
         }
 
-        /// <summary>固定返回同一实例的后端工厂。</summary>
+        /// <summary>
+        /// 固定返回同一实例的后端工厂。
+        /// </summary>
         private sealed class FixedFactory : IUIBackendFactory
         {
             private readonly IUIBackend _backend;
@@ -71,7 +73,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             public IUIBackend Create() => _backend;
         }
 
-        /// <summary>带宿主的探针后端。</summary>
+        /// <summary>
+        /// 带宿主的探针后端。
+        /// </summary>
         private sealed class HostedBackend : IUIBackend, IUIHostProvider
         {
             private readonly IUIBackendDescriptor _descriptor =
@@ -107,7 +111,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             }
         }
 
-        /// <summary>记录安全区下压的探针宿主。</summary>
+        /// <summary>
+        /// 记录安全区下压的探针宿主。
+        /// </summary>
         private sealed class ProbeHost : IUIHost
         {
             /// <summary>获取应用次数。</summary>

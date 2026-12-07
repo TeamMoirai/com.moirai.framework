@@ -72,7 +72,7 @@ namespace Moirai.Atropos.Save
             }
 
 #if HYBRIDCLR_INSTALLED
-            // D2（方案 W6.3）：settings 引用后端必须位于 AOT 程序集（热更程序集内的实现在 AOT 侧读档前不存在）
+            // settings 引用后端必须位于 AOT 程序集（热更程序集内的实现在 AOT 侧读档前不存在）
             System.Type serializerType = settings.m_DefaultSerializer != null
                 ? settings.m_DefaultSerializer.GetType()
                 : null;

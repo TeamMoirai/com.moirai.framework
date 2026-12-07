@@ -13,7 +13,8 @@ namespace Service.Kernel
     /// <summary>
     /// 内核（ServiceWorld / GameServices）测试。
     /// </summary>
-    /// <remarks>两阶段语义：RegisterService 仅入图（世界未初始化时不驱动 OnInit），<see cref="ServiceWorld.Initialize"/> 按依赖图拓扑统一驱动——初始化顺序与注册顺序无关。 <br />
+    /// <remarks>两阶段语义：RegisterService 仅入图（世界未初始化时不驱动 OnInit），<see cref="ServiceWorld.Initialize"/> <br />
+    /// 按依赖图拓扑统一驱动——初始化顺序与注册顺序无关。 <br />
     /// 观察器/异常路径的日志内容断言经 <see cref="LogUtility.onMessageLogged"/> 捕获（与处理器无关）；UTF 消噪经 <c>UtfLogExpect</c> 统一声明。
     /// </remarks>
     [TestFixture]
@@ -151,7 +152,9 @@ namespace Service.Kernel
             GameServices.Shutdown();
         }
 
-        /// <summary>统计捕获到的、正文含指定片段的某级别日志条数（内容断言通道，与处理器无关）。</summary>
+        /// <summary>
+        /// 统计捕获到的、正文含指定片段的某级别日志条数（内容断言通道，与处理器无关）。
+        /// </summary>
         private int CountLogCaptured(ELogLevel level, string fragment)
         {
             int count = 0;
@@ -1444,7 +1447,7 @@ namespace Service.Kernel
         /// <summary>
         /// 生成的服务门面在世界关停后缓存落空。
         /// </summary>
-        /// <remarks>W7.3 后门面读面走 AppServiceCache：世界销毁置关闭态并丢引用，缓存重绑得 null——无需清槽推送。</remarks>
+        /// <remarks>门面读面走 AppServiceCache：世界销毁置关闭态并丢引用，缓存重绑得 null——无需清槽推送。</remarks>
         [Test]
         public void Shutdown_AfterServiceFacadeWarm_ClearsGeneratedSlot()
         {

@@ -142,7 +142,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.IsFalse(viewModel.IsActivated);
         }
 
-        /// <summary>探针 ViewModel：记录生命周期回调次数。</summary>
+        /// <summary>
+        /// 探针 ViewModel：记录生命周期回调次数。
+        /// </summary>
         private sealed class ProbeViewModel : ViewModelBase
         {
             public int ActivatedCount { get; private set; }

@@ -15,7 +15,9 @@ namespace Moirai.Atropos
         // 跳过创建时只报一次：导入期的设置访问是反复的，别把原来的递归换成刷屏
         private static string s_SkippedCreatePath;
 
-        /// <summary>加载或创建设置文件，新创建时通过 onNewAsset 回调初始化。</summary>
+        /// <summary>
+        /// 加载或创建设置文件，新创建时通过 onNewAsset 回调初始化。
+        /// </summary>
         // ReSharper disable once InconsistentNaming
         public static TSetting LoadSettingSO<TSetting>(string settingPath, Action<TSetting> onNewAsset = null) where TSetting : ScriptableObject
         {

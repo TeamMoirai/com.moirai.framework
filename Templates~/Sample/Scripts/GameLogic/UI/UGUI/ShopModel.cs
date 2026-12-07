@@ -2,7 +2,9 @@ using System;
 
 namespace Moirai.GameLogic.UI
 {
-    /// <summary>购买结果。</summary>
+    /// <summary>
+    /// 购买结果。
+    /// </summary>
     public enum EShopBuyResult
     {
         /// <summary>购买成功。</summary>
@@ -18,7 +20,9 @@ namespace Moirai.GameLogic.UI
         InvalidIndex,
     }
 
-    /// <summary>商店商品条目。</summary>
+    /// <summary>
+    /// 商店商品条目。
+    /// </summary>
     public sealed class ShopItem
     {
         /// <summary>商品名。</summary>
@@ -43,7 +47,9 @@ namespace Moirai.GameLogic.UI
             Stock = stock;
         }
 
-        /// <summary>扣减一件库存。</summary>
+        /// <summary>
+        /// 扣减一件库存。
+        /// </summary>
         public void DecreaseStock()
         {
             Stock = Math.Max(0, Stock - 1);
@@ -76,7 +82,9 @@ namespace Moirai.GameLogic.UI
             Items = items ?? Array.Empty<ShopItem>();
         }
 
-        /// <summary>按序号购买一件商品；成功时同步扣金币与库存。</summary>
+        /// <summary>
+        /// 按序号购买一件商品；成功时同步扣金币与库存。
+        /// </summary>
         /// <param name="index">商品序号。</param>
         /// <returns>购买结果。</returns>
         public EShopBuyResult TryBuy(int index)

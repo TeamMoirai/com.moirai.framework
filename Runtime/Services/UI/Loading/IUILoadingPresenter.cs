@@ -3,7 +3,9 @@ using Moirai.Atropos.UI.Contracts;
 
 namespace Moirai.Atropos.UI.Core
 {
-    /// <summary>Loading 展示载荷：引用计数与层级。</summary>
+    /// <summary>
+    /// Loading 展示载荷：引用计数与层级。
+    /// </summary>
     public readonly struct UILoadingVisual
     {
         /// <summary>获取当前引用计数。</summary>
@@ -32,11 +34,15 @@ namespace Moirai.Atropos.UI.Core
     /// </remarks>
     public interface IUILoadingPresenter
     {
-        /// <summary>展示或刷新 Loading 视觉。</summary>
+        /// <summary>
+        /// 展示或刷新 Loading 视觉。
+        /// </summary>
         /// <param name="visual">展示载荷。</param>
         void ShowLoading(UILoadingVisual visual);
 
-        /// <summary>收起 Loading 视觉。</summary>
+        /// <summary>
+        /// 收起 Loading 视觉。
+        /// </summary>
         void HideLoading();
     }
 }

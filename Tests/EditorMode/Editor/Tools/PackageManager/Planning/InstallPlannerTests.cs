@@ -181,7 +181,9 @@ namespace Tools.PackageManager
             Assert.IsEmpty(plan.ToInstall);
         }
 
-        /// <summary>正对照：两档上限都还在当前版本之上时，装得下去——否则上面两条红可能是量具恒判。</summary>
+        /// <summary>
+        /// 正对照：两档上限都还在当前版本之上时，装得下去——否则上面两条红可能是量具恒判。
+        /// </summary>
         [Test]
         public void Plan_CeilingsAboveCurrent_InstallsWithoutConflict()
         {
@@ -194,7 +196,9 @@ namespace Tools.PackageManager
             Assert.AreEqual("ok", IdsOf(plan));
         }
 
-        /// <summary>读不出框架版本时上限也不判：量具没读数不能把人已装的挡在门外。</summary>
+        /// <summary>
+        /// 读不出框架版本时上限也不判：量具没读数不能把人已装的挡在门外。
+        /// </summary>
         [Test]
         public void Plan_FrameworkCeilingWithoutMeasuredVersion_SkipsTheCheck()
         {

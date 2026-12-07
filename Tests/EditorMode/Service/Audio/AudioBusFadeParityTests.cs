@@ -19,7 +19,9 @@ namespace Service.Audio
     [TestFixture]
     public sealed class AudioBusFadeParityTests
     {
-        /// <summary>记录总线音量的本地桥——写入夹取一次、未写过读作 0，与被外置的 Stub 同一口径。</summary>
+        /// <summary>
+        /// 记录总线音量的本地桥——写入夹取一次、未写过读作 0，与被外置的 Stub 同一口径。
+        /// </summary>
         private sealed class ParityBridge : IAudioMiddlewareBridge
         {
             private readonly System.Collections.Generic.Dictionary<string, float> _busVolumes =
@@ -50,7 +52,9 @@ namespace Service.Audio
                 => clip == null || string.IsNullOrEmpty(clip.name) ? null : "event:/" + clip.name;
         }
 
-        /// <summary>中间件后端的本地替身：契约基类的过渡与总线语义全在框架，这里只补上抽象的默认桥工厂。</summary>
+        /// <summary>
+        /// 中间件后端的本地替身：契约基类的过渡与总线语义全在框架，这里只补上抽象的默认桥工厂。
+        /// </summary>
         private sealed class ParityHandler : MiddlewareAudioHandler
         {
             protected override IAudioMiddlewareBridge CreateDefaultBridge() => new ParityBridge();

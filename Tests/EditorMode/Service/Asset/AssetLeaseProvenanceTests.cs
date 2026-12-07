@@ -32,7 +32,9 @@ namespace Service.Asset
             AssetLeaseProvenance.ClearUnload();
         }
 
-        /// <summary>开关关掉：来源交回空值，取用路径不建调用栈也不建字符串。</summary>
+        /// <summary>
+        /// 开关关掉：来源交回空值，取用路径不建调用栈也不建字符串。
+        /// </summary>
         [Test]
         public void Capture_ToggleOff_ReturnsEmptySource()
         {
@@ -43,7 +45,9 @@ namespace Service.Asset
             Assert.AreEqual(0, source.Line, "关掉开关行号留在 0");
         }
 
-        /// <summary>开关打开：来源落在测试自身这一帧——资源内核自己的帧必须被跳过。</summary>
+        /// <summary>
+        /// 开关打开：来源落在测试自身这一帧——资源内核自己的帧必须被跳过。
+        /// </summary>
         [Test]
         public void Capture_ToggleOn_ReportsCallerOutsideTheResourceKernel()
         {
@@ -58,7 +62,9 @@ namespace Service.Asset
             Assert.Greater(source.Line, 0, "行号要真采到，0 说明没带文件行信息");
         }
 
-        /// <summary>卸载账按最新优先读出，读取序与写入序相反。</summary>
+        /// <summary>
+        /// 卸载账按最新优先读出，读取序与写入序相反。
+        /// </summary>
         [Test]
         public void UnloadRing_ReadsNewestFirst()
         {
@@ -73,7 +79,9 @@ namespace Service.Asset
             Assert.AreEqual("AudioClip", AssetLeaseProvenance.GetNewestUnload(0).TypeName, "类型名跟着地址一起记");
         }
 
-        /// <summary>超出容量覆盖最旧并计入丢弃数，留住的仍是最近一整窗。</summary>
+        /// <summary>
+        /// 超出容量覆盖最旧并计入丢弃数，留住的仍是最近一整窗。
+        /// </summary>
         [Test]
         public void UnloadRing_IsBoundedAndCountsDropped()
         {
@@ -92,7 +100,9 @@ namespace Service.Asset
                 "最旧留住的那条应该是第 5 条——前 5 条已被覆盖");
         }
 
-        /// <summary>清空连计数与丢弃数一起归零，越界读当场抬错而不是静默回旧值。</summary>
+        /// <summary>
+        /// 清空连计数与丢弃数一起归零，越界读当场抬错而不是静默回旧值。
+        /// </summary>
         [Test]
         public void ClearUnload_ResetsBothCounters_AndOutOfRangeThrows()
         {
@@ -106,7 +116,9 @@ namespace Service.Asset
             Assert.Catch<ArgumentOutOfRangeException>(() => AssetLeaseProvenance.GetNewestUnload(0));
         }
 
-        /// <summary>地址与类型名为 null 时收空串：账面不能因为内核某侧没名字而整条丢掉。</summary>
+        /// <summary>
+        /// 地址与类型名为 null 时收空串：账面不能因为内核某侧没名字而整条丢掉。
+        /// </summary>
         [Test]
         public void AddUnload_NormalizesNullNames_KeepsTheRecord()
         {

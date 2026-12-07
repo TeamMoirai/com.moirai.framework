@@ -197,7 +197,9 @@ namespace Moirai.Atropos.Asset
             }
         }
 
-        /// <summary>标签 tooltip 附资源解析路径；已有 tooltip 时保留（与 AssetReferenceDrawer 同款）。</summary>
+        /// <summary>
+        /// 标签 tooltip 附资源解析路径；已有 tooltip 时保留（与 AssetReferenceDrawer 同款）。
+        /// </summary>
         private static GUIContent BuildLabel(GUIContent label, string path)
         {
             if (string.IsNullOrEmpty(path))
@@ -209,7 +211,9 @@ namespace Moirai.Atropos.Asset
             return new GUIContent(label.text, tooltip);
         }
 
-        /// <summary>应用序列化改动并标脏目标资产（与 AssetReferenceDrawer 同口径）。</summary>
+        /// <summary>
+        /// 应用序列化改动并标脏目标资产（与 AssetReferenceDrawer 同口径）。
+        /// </summary>
         private static void WriteThrough(SerializedProperty property)
         {
             property.serializedObject.ApplyModifiedProperties();
@@ -235,7 +239,9 @@ namespace Moirai.Atropos.Asset
             return spriteAsset.spriteGlyphTable?.Count ?? 0;
         }
 
-        /// <summary>当前下标命中的精灵；越界或缺失时为 null。精灵表非空走精灵表，否则退回字形表。</summary>
+        /// <summary>
+        /// 当前下标命中的精灵；越界或缺失时为 null。精灵表非空走精灵表，否则退回字形表。
+        /// </summary>
         private static Sprite GetSpriteAt(TMP_SpriteAsset spriteAsset, int index)
         {
             if (spriteAsset == null || index < 0)
@@ -253,7 +259,9 @@ namespace Moirai.Atropos.Asset
                 : null;
         }
 
-        /// <summary>把精灵按纹理坐标等比缩放画进预览框（相对框中心对齐——框由调用方平移到字段块中心，斜放图形不因透明边距显得偏下）。</summary>
+        /// <summary>
+        /// 把精灵按纹理坐标等比缩放画进预览框（相对框中心对齐——框由调用方平移到字段块中心，斜放图形不因透明边距显得偏下）。
+        /// </summary>
         private static void DrawSprite(Rect position, Sprite sprite)
         {
             Texture texture = sprite.texture;

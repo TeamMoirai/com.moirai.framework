@@ -1,4 +1,6 @@
+using Moirai.Atropos;
 using Moirai.Atropos.UI;
+using Moirai.Atropos;
 using Moirai.Atropos.UI.Core;
 using UnityEngine;
 
@@ -9,7 +11,9 @@ namespace Moirai.GameLogic.UI
     /// </summary>
     public sealed class SampleBackHotkey : MonoBehaviour
     {
-        /// <summary>顶层不是入口界面时，把系统返回投递给 UI 服务。</summary>
+        /// <summary>
+        /// 顶层不是入口界面时，把系统返回投递给 UI 服务。
+        /// </summary>
         private void Update()
         {
             if (!Input.GetKeyDown(KeyCode.Escape))
@@ -17,10 +21,10 @@ namespace Moirai.GameLogic.UI
                 return;
             }
 
-            var top = UIServiceHost.Service.GetTopWindow();
+            var top = UIService.GetTopWindow();
             if (top != null && top.WindowId != "start")
             {
-                UIServiceHost.Service.HandleSystemBack();
+                UIService.HandleSystemBack();
             }
         }
     }

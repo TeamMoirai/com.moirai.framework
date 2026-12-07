@@ -1,6 +1,8 @@
 namespace Moirai.Atropos.UI.Binding
 {
-    /// <summary>绑定诊断计数：记录绑定、集合增量与解绑次数。</summary>
+    /// <summary>
+    /// 绑定诊断计数：记录绑定、集合增量与解绑次数。
+    /// </summary>
     public sealed class UIBindingDiagnostics
     {
         /// <summary>获取属性绑定次数。</summary>
@@ -18,7 +20,9 @@ namespace Moirai.Atropos.UI.Binding
         /// <summary>获取解绑次数。</summary>
         public int UnbindCount { get; internal set; }
 
-        /// <summary>记录一次集合增量转发。</summary>
+        /// <summary>
+        /// 记录一次集合增量转发。
+        /// </summary>
         public void NotifyCollectionChanged()
         {
             CollectionChangeCount++;

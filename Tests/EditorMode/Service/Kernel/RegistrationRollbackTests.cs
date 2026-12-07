@@ -15,7 +15,9 @@ namespace Moirai.Atropos.Tests.EditorMode.Service.Kernel
             protected override void OnShutdown() { }
         }
 
-        /// <summary>声明了一个未注册依赖的依赖方：运行时注册时依赖校验必须失败。</summary>
+        /// <summary>
+        /// 声明了一个未注册依赖的依赖方：运行时注册时依赖校验必须失败。
+        /// </summary>
         [ServiceDependency(typeof(Tim.ITimerService))]
         private sealed class DependentService : ServiceBase
         {
@@ -48,7 +50,9 @@ namespace Moirai.Atropos.Tests.EditorMode.Service.Kernel
             }
         }
 
-        /// <summary>依赖探针契约：仅用于校验失败的注册声明。</summary>
+        /// <summary>
+        /// 依赖探针契约：仅用于校验失败的注册声明。
+        /// </summary>
         private interface IDependencyProbe { }
     }
 }

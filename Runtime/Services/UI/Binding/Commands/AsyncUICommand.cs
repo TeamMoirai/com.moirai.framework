@@ -29,20 +29,26 @@ namespace Moirai.Atropos.UI.Binding
         /// <inheritdoc />
         public event Action CanExecuteChanged;
 
-        /// <summary>构造异步命令。</summary>
+        /// <summary>
+        /// 构造异步命令。
+        /// </summary>
         public AsyncUICommand(Func<CancellationToken, UniTask> execute, Func<bool> canExecute = null)
         {
             _execute = execute ?? throw new ArgumentNullException(nameof(execute));
             _canExecute = canExecute;
         }
 
-        /// <summary>异步执行命令；门卫关闭或运行中时返回已完成任务。</summary>
+        /// <summary>
+        /// 异步执行命令；门卫关闭或运行中时返回已完成任务。
+        /// </summary>
         public UniTask ExecuteAsync(CancellationToken ct)
         {
             return CanExecute ? RunAsync(ct) : UniTask.CompletedTask;
         }
 
-        /// <summary>取消当前运行。</summary>
+        /// <summary>
+        /// 取消当前运行。
+        /// </summary>
         public void Cancel()
         {
             _currentCancellation?.Cancel();
@@ -79,7 +85,9 @@ namespace Moirai.Atropos.UI.Binding
             CanExecuteChanged?.Invoke();
         }
 
-        /// <summary>设置命令启用状态并通知可执行性变化。</summary>
+        /// <summary>
+        /// 设置命令启用状态并通知可执行性变化。
+        /// </summary>
         public void SetEnabled(bool isEnabled)
         {
             IsEnabled = isEnabled;

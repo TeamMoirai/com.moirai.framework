@@ -47,7 +47,9 @@ namespace Moirai.Atropos.UI.Toast
             _defaultDuration = defaultDuration;
         }
 
-        /// <summary>展示/合并一个 Toast：同 Key 刷新、有空位上屏、满则按优先级挤占或排队。</summary>
+        /// <summary>
+        /// 展示/合并一个 Toast：同 Key 刷新、有空位上屏、满则按优先级挤占或排队。
+        /// </summary>
         /// <param name="request">Toast 请求。</param>
         public void Enqueue(UIToastRequest request)
         {
@@ -107,7 +109,9 @@ namespace Moirai.Atropos.UI.Toast
             _waiting.Enqueue(request);
         }
 
-        /// <summary>推进计时并结算到期；到期后从等位提升补位。</summary>
+        /// <summary>
+        /// 推进计时并结算到期；到期后从等位提升补位。
+        /// </summary>
         /// <param name="realElapseSeconds">真实秒增量（暂停冻结由调用方传 0）。</param>
         public void Tick(float realElapseSeconds)
         {
@@ -132,7 +136,9 @@ namespace Moirai.Atropos.UI.Toast
             }
         }
 
-        /// <summary>按作用域清理。</summary>
+        /// <summary>
+        /// 按作用域清理。
+        /// </summary>
         /// <param name="scope">作用域。</param>
         /// <param name="owner">Owner（Owner 作用域）。</param>
         /// <param name="layer">层级（Layer 作用域）。</param>
@@ -153,7 +159,9 @@ namespace Moirai.Atropos.UI.Toast
             _waiting.Clear();
         }
 
-        /// <summary>清空当前全部在屏与等位 Toast；服务仍可接受新展示（主场景切换/低内存走此路径）。</summary>
+        /// <summary>
+        /// 清空当前全部在屏与等位 Toast；服务仍可接受新展示（主场景切换/低内存走此路径）。
+        /// </summary>
         public void ClearAll()
         {
             for (var i = _active.Count - 1; i >= 0; i--)
@@ -165,7 +173,9 @@ namespace Moirai.Atropos.UI.Toast
             _waiting.Clear();
         }
 
-        /// <summary>关停：清空全部并永久拒绝新展示。</summary>
+        /// <summary>
+        /// 关停：清空全部并永久拒绝新展示。
+        /// </summary>
         public void Shutdown()
         {
             ClearAll();
@@ -174,7 +184,9 @@ namespace Moirai.Atropos.UI.Toast
 
         private bool _isCleared;
 
-        /// <summary>上屏一个新 Toast。</summary>
+        /// <summary>
+        /// 上屏一个新 Toast。
+        /// </summary>
         /// <param name="request">请求。</param>
         /// <param name="duration">时长。</param>
         private void Activate(UIToastRequest request, float duration)
@@ -185,7 +197,9 @@ namespace Moirai.Atropos.UI.Toast
             _sink.OnShown(toast.ToVisual());
         }
 
-        /// <summary>判断在屏 Toast 是否命中作用域。</summary>
+        /// <summary>
+        /// 判断在屏 Toast 是否命中作用域。
+        /// </summary>
         /// <param name="toast">在屏 Toast。</param>
         /// <param name="scope">作用域。</param>
         /// <param name="owner">Owner。</param>
@@ -204,7 +218,9 @@ namespace Moirai.Atropos.UI.Toast
             }
         }
 
-        /// <summary>在屏 Toast（结构体值语义，写回需整体替换）。</summary>
+        /// <summary>
+        /// 在屏 Toast（结构体值语义，写回需整体替换）。
+        /// </summary>
         private struct ActiveToast
         {
             public readonly int Id;
@@ -248,14 +264,20 @@ namespace Moirai.Atropos.UI.Toast
             }
         }
 
-        /// <summary>Toast 结构变化通知（服务映射到展示器）。</summary>
+        /// <summary>
+        /// Toast 结构变化通知（服务映射到展示器）。
+        /// </summary>
         public interface IUIToastSink
         {
-            /// <summary>上屏或刷新一个 Toast。</summary>
+            /// <summary>
+            /// 上屏或刷新一个 Toast。
+            /// </summary>
             /// <param name="toast">上屏载荷。</param>
             void OnShown(UIToastVisual toast);
 
-            /// <summary>收起一个 Toast。</summary>
+            /// <summary>
+            /// 收起一个 Toast。
+            /// </summary>
             /// <param name="toastId">Toast 句柄。</param>
             void OnDismissed(int toastId);
         }

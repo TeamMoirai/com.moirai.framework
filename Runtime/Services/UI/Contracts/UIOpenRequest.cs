@@ -1,6 +1,8 @@
 namespace Moirai.Atropos.UI.Contracts
 {
-    /// <summary>强类型动态开窗请求；参数按值传递，不经过 object 装箱通道。</summary>
+    /// <summary>
+    /// 强类型动态开窗请求；参数按值传递，不经过 object 装箱通道。
+    /// </summary>
     /// <typeparam name="TArgs">开窗参数类型。</typeparam>
     public readonly struct UIOpenRequest<TArgs> where TArgs : IUIParameterSet
     {
@@ -13,7 +15,9 @@ namespace Moirai.Atropos.UI.Contracts
         /// <summary>获取开窗参数。</summary>
         public TArgs Parameters { get; }
 
-        /// <summary>构造强类型开窗请求。</summary>
+        /// <summary>
+        /// 构造强类型开窗请求。
+        /// </summary>
         public UIOpenRequest(string windowId, string backendId, TArgs parameters)
         {
             WindowId = windowId;

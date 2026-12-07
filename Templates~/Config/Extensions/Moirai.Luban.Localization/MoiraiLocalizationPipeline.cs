@@ -164,7 +164,9 @@ public sealed class MoiraiLocalizationPipeline : IPipeline
         Console.WriteLine("[moirai] CHECK 通过：生成产物与仓库一致。");
     }
 
-    /// <summary>递归同步 stage → real：只写字节有变化或新增的文件；过期文件连同 .meta 删除。</summary>
+    /// <summary>
+    /// 递归同步 stage → real：只写字节有变化或新增的文件；过期文件连同 .meta 删除。
+    /// </summary>
     private static void SyncTree(Stats stats, string realDir, string stageDir)
     {
         Dictionary<string, byte[]> expected = CollectExpected(stageDir);
@@ -182,7 +184,9 @@ public sealed class MoiraiLocalizationPipeline : IPipeline
         DeleteEmptyDirs(stats, realDir);
     }
 
-    /// <summary>数据根目录只同步顶层文件（语言无关的普通表 bytes）；语言子目录由语言趟与过期目录清理负责。</summary>
+    /// <summary>
+    /// 数据根目录只同步顶层文件（语言无关的普通表 bytes）；语言子目录由语言趟与过期目录清理负责。
+    /// </summary>
     private static void SyncTopLevel(Stats stats, string realDir, string stageDir)
     {
         var expected = Directory.Exists(stageDir)
@@ -206,7 +210,9 @@ public sealed class MoiraiLocalizationPipeline : IPipeline
             DeleteFileWithMeta(stats, Path.Combine(realDir, name));
     }
 
-    /// <summary>真实数据根下不属于语言清单的子目录（含 bytes 的语言数据目录）整体删除。</summary>
+    /// <summary>
+    /// 真实数据根下不属于语言清单的子目录（含 bytes 的语言数据目录）整体删除。
+    /// </summary>
     private static void DeleteObsoleteLanguageDirs(Stats stats, string dataRoot, string[] languages)
     {
         if (!Directory.Exists(dataRoot)) return;
@@ -289,7 +295,9 @@ public sealed class MoiraiLocalizationPipeline : IPipeline
         stats.Deleted++;
     }
 
-    /// <summary>自底向上删除清空后的目录及目录 .meta，避免 Unity 里残留空生成目录。</summary>
+    /// <summary>
+    /// 自底向上删除清空后的目录及目录 .meta，避免 Unity 里残留空生成目录。
+    /// </summary>
     private static void DeleteEmptyDirs(Stats stats, string root)
     {
         if (!Directory.Exists(root)) return;

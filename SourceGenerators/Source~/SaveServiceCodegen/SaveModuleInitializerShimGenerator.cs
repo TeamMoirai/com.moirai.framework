@@ -9,9 +9,11 @@ namespace Moirai.Atropos.SourceGenerators
     /// </summary>
     /// <remarks>
     /// 这份副本由本生成器唯一所有：捕获器/迁移器/后端三个初始化器各自成文件，任何一处重复定义同一个 internal 类型都是 CS0101。 <br />
-    /// 判据要问"绑定阶段用得上吗"，不能只问"引用集里有同名类型吗"：本工程引用集里 <c>MessagePack</c>/<c>ZLogger</c>/<c>Serilog</c>/<c>UniTask</c>/<c>PrimeTween</c>/<c>LitMotion</c>/<c>Unity.Addressables</c>
-    /// 各带一份 <b>internal</b> 同名副本，它们不进 <c>GetTypeByMetadataName</c> 的答案（实测），却是绑定时能解析到的候选——本装配没有可用定义时特性名就落在它们身上，
-    /// 刷 <c>CS0122 'ModuleInitializerAttribute' is inaccessible due to its protection level</c>（离线实测：同引用集去掉自身定义即复现，列位与生成文件的 4,46 对齐）。 <br />
+    /// 判据要问"绑定阶段用得上吗"，不能只问"引用集里有同名类型吗"：本工程引用集里 <c>MessagePack</c>/<c>ZLogger</c>/<c>Serilog</c>/<c>UniTask</c>/ <br />
+    /// <c>PrimeTween</c>/<c>LitMotion</c>/<c>Unity.Addressables</c>
+    /// 各带一份 <b>internal</b> 同名副本，它们不进 <c>GetTypeByMetadataName</c> 的答案，却是绑定时能解析到的候选——本装配没有可用定义时特性名就落在它们身上，
+    /// 刷 <c>CS0122 'ModuleInitializerAttribute' is inaccessible due to its protection level</c>（同引用集去掉自身定义即触发， <br />
+    /// 列位与生成文件的 4,46 对齐）。 <br />
     /// 转发目标缺席时按 <c>TypeKind.Error</c> 现形，同样照发补丁。
     /// </remarks>
     [Generator(LanguageNames.CSharp)]

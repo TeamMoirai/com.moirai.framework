@@ -112,7 +112,9 @@ public sealed class EventBusSubscriptionPairAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    /// <summary>沿语法祖先链定位最近的类型声明符号（partial 分部归一到同一符号）。</summary>
+    /// <summary>
+    /// 沿语法祖先链定位最近的类型声明符号（partial 分部归一到同一符号）。
+    /// </summary>
     private static INamedTypeSymbol? FindOwnerType(
         SyntaxNode node, SemanticModel model, CancellationToken ct)
     {

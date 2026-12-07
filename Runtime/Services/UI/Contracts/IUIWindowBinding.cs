@@ -9,7 +9,9 @@ namespace Moirai.Atropos.UI.Contracts
     /// </remarks>
     public interface IUIWindowBinding
     {
-        /// <summary>绑定作用域创建后调用；窗口在此建立 ViewModel 与视图绑定。</summary>
+        /// <summary>
+        /// 绑定作用域创建后调用；窗口在此建立 ViewModel 与视图绑定。
+        /// </summary>
         void BindView(IUIView view, IBindingScope scope);
     }
 }

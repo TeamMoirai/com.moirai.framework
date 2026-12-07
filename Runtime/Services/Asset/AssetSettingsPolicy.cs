@@ -29,14 +29,18 @@ namespace Moirai.Atropos.Asset
             handler.IdleAssetCapacity = AssetServiceSettings.IdleAssetCapacity;
         }
 
-        /// <summary>启动期配置自检（只报不改，判据住在设置类里）与运行模式日志。</summary>
+        /// <summary>
+        /// 启动期配置自检（只报不改，判据住在设置类里）与运行模式日志。
+        /// </summary>
         internal static void ReportStartupConfiguration()
         {
             AssetServiceSettings.Instance.ReportConfigurationIssues();
             LogUtility.Info("AssetService Run Mode：{0}", AssetServiceSettings.PlayMode);
         }
 
-        /// <summary>读一帧维护调度要用的卸载与 GC 参数。</summary>
+        /// <summary>
+        /// 读一帧维护调度要用的卸载与 GC 参数。
+        /// </summary>
         internal static AssetMaintenancePolicy ReadMaintenancePolicy() => new AssetMaintenancePolicy
         {
             MinUnloadInterval = AssetServiceSettings.MinUnloadUnusedAssetsInterval,
@@ -49,7 +53,9 @@ namespace Moirai.Atropos.Asset
         };
     }
 
-    /// <summary>一帧维护调度的卸载与 GC 参数快照。</summary>
+    /// <summary>
+    /// 一帧维护调度的卸载与 GC 参数快照。
+    /// </summary>
     internal struct AssetMaintenancePolicy
     {
         /// <summary>无用资源卸载的最小间隔（秒）。</summary>

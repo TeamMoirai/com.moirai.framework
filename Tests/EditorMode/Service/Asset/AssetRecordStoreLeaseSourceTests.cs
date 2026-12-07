@@ -50,7 +50,9 @@ namespace Service.Asset
             _host = null;
         }
 
-        /// <summary>开关开着取用：来源要答出取用那一行的调用方类型、方法与文件。</summary>
+        /// <summary>
+        /// 开关开着取用：来源要答出取用那一行的调用方类型、方法与文件。
+        /// </summary>
         [Test]
         public void TryGetLeaseSource_SourcedLease_AnswersTheAcquiringCallSite()
         {
@@ -70,7 +72,9 @@ namespace Service.Asset
             Assert.Greater(line, 0, "PDB 行号可用时必须带上");
         }
 
-        /// <summary>开关没开时取的租约：读面回假，出口参数归零。</summary>
+        /// <summary>
+        /// 开关没开时取的租约：读面回假，出口参数归零。
+        /// </summary>
         [Test]
         public void TryGetLeaseSource_ToggleOffAtAcquire_AnswersFalseWithEmptyOutputs()
         {
@@ -84,7 +88,9 @@ namespace Service.Asset
             Assert.AreEqual(0, line, "回假时出口参数要归零");
         }
 
-        /// <summary>归还后的句柄与从未发出的句柄都答不了来源。</summary>
+        /// <summary>
+        /// 归还后的句柄与从未发出的句柄都答不了来源。
+        /// </summary>
         [Test]
         public void TryGetLeaseSource_ReleasedOrInvalidHandle_AnswersFalse()
         {
@@ -98,7 +104,9 @@ namespace Service.Asset
                 "无效句柄答不了任何东西");
         }
 
-        /// <summary>两条开着开关取、一条关着取：在途与带来源分开计数，行内容能按句柄答回同一来源。</summary>
+        /// <summary>
+        /// 两条开着开关取、一条关着取：在途与带来源分开计数，行内容能按句柄答回同一来源。
+        /// </summary>
         [Test]
         public void GetLeaseSourceInfos_MixedLeases_CountsSourcedAndOutstanding()
         {
@@ -122,7 +130,9 @@ namespace Service.Asset
             StringAssert.Contains("AssetRecordStoreLeaseSourceTests", display, "答回的来源仍指向本测试类");
         }
 
-        /// <summary>行数截到 maxCount，计数照旧全量：读数不会被截断窗口缩小。</summary>
+        /// <summary>
+        /// 行数截到 maxCount，计数照旧全量：读数不会被截断窗口缩小。
+        /// </summary>
         [Test]
         public void GetLeaseSourceInfos_TruncatesRowsWhileCountingEverything()
         {
@@ -140,7 +150,9 @@ namespace Service.Asset
             Assert.AreEqual(2, sourced, "带来源计数不受行数截断影响");
         }
 
-        /// <summary>计数与快照都自 startIndex 起算：跳过的槽位不进任何读数。</summary>
+        /// <summary>
+        /// 计数与快照都自 startIndex 起算：跳过的槽位不进任何读数。
+        /// </summary>
         [Test]
         public void GetLeaseSourceInfos_ScopesReadoutToStartIndex()
         {
@@ -166,7 +178,9 @@ namespace Service.Asset
             return assetId;
         }
 
-        /// <summary>注册一条 Sprite 记录并直接取用：返回租约句柄（来源落在本辅助方法的调用点）。</summary>
+        /// <summary>
+        /// 注册一条 Sprite 记录并直接取用：返回租约句柄（来源落在本辅助方法的调用点）。
+        /// </summary>
         private AssetLeaseHandle AcquireLease(string location)
         {
             AssetLeaseHandle lease = _store.AcquireLease(CreateRecord(location), EAssetLeaseKind.Direct,

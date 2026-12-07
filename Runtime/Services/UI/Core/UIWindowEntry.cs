@@ -51,7 +51,9 @@ namespace Moirai.Atropos.UI.Core
             IsModal = isModal;
         }
 
-        /// <summary>开始一次在途开窗：创建等待者列表与共享装载令牌。</summary>
+        /// <summary>
+        /// 开始一次在途开窗：创建等待者列表与共享装载令牌。
+        /// </summary>
         internal void BeginOpen()
         {
             _openWaiters = new List<UIWindowOpenWaiter>(2);
@@ -61,7 +63,9 @@ namespace Moirai.Atropos.UI.Core
         /// <summary>获取共享装载取消令牌。</summary>
         internal CancellationToken OpenLoadToken => OpenLoadLease.Source.Token;
 
-        /// <summary>登记一个新的等待者。</summary>
+        /// <summary>
+        /// 登记一个新的等待者。
+        /// </summary>
         /// <returns>等待者凭证；离开时必须调用 <see cref="UIWindowOpenWaiter.Leave"/>。</returns>
         internal UIWindowOpenWaiter JoinOpenWaiter()
         {
@@ -70,7 +74,9 @@ namespace Moirai.Atropos.UI.Core
             return waiter;
         }
 
-        /// <summary>一个等待者离开；最后一个离开时取消共享装载。</summary>
+        /// <summary>
+        /// 一个等待者离开；最后一个离开时取消共享装载。
+        /// </summary>
         /// <param name="waiter">离开的等待者。</param>
         internal void RemoveOpenWaiter(UIWindowOpenWaiter waiter)
         {
@@ -86,7 +92,9 @@ namespace Moirai.Atropos.UI.Core
             }
         }
 
-        /// <summary>结算在途开窗：唤醒仍在等待的全部等待者并归还装载令牌。</summary>
+        /// <summary>
+        /// 结算在途开窗：唤醒仍在等待的全部等待者并归还装载令牌。
+        /// </summary>
         /// <param name="result">最终开窗结果。</param>
         internal void EndOpen(UIOpenResult result)
         {
@@ -103,7 +111,9 @@ namespace Moirai.Atropos.UI.Core
             }
         }
 
-        /// <summary>登记关闭请求并返回共享的关窗完成源。</summary>
+        /// <summary>
+        /// 登记关闭请求并返回共享的关窗完成源。
+        /// </summary>
         /// <returns>关窗完成源；终止时完成。</returns>
         internal UniTaskCompletionSource RequestClose()
         {
@@ -111,7 +121,9 @@ namespace Moirai.Atropos.UI.Core
             return CloseCompletion ??= new UniTaskCompletionSource();
         }
 
-        /// <summary>结算关窗：清空在途标记并唤醒全部等待者。</summary>
+        /// <summary>
+        /// 结算关窗：清空在途标记并唤醒全部等待者。
+        /// </summary>
         internal void CompleteClose()
         {
             CloseRequested = false;
@@ -142,7 +154,9 @@ namespace Moirai.Atropos.UI.Core
             _entry = entry;
         }
 
-        /// <summary>离开等待（调用方取消或结算后清理）；首个调用移除登记，后续调用为空操作。</summary>
+        /// <summary>
+        /// 离开等待（调用方取消或结算后清理）；首个调用移除登记，后续调用为空操作。
+        /// </summary>
         public void Leave()
         {
             var entry = Interlocked.Exchange(ref _entry, null);
@@ -152,7 +166,9 @@ namespace Moirai.Atropos.UI.Core
             }
         }
 
-        /// <summary>投递最终结果（仅由条目结算调用）。</summary>
+        /// <summary>
+        /// 投递最终结果（仅由条目结算调用）。
+        /// </summary>
         /// <param name="result">最终开窗结果。</param>
         internal void Succeed(UIOpenResult result)
         {

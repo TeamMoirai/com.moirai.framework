@@ -16,17 +16,23 @@ namespace Moirai.Atropos.Localization
 		// 场景物体的 Awake 可能早于世界初始化，先挂起，Handler OnInit 回灌；回灌即弃，稳态（服务就绪后）不留存、零开销
 		private static readonly List<LocalizerBase> s_PendingLocalizers = new List<LocalizerBase>(4);
 
-		/// <summary>服务未就绪时挂起注册（去重）；Handler 就绪后由门面经 <see cref="DrainPendingLocalizers"/> 回灌。</summary>
+		/// <summary>
+		/// 服务未就绪时挂起注册（去重）；Handler 就绪后由门面经 <see cref="DrainPendingLocalizers"/> 回灌。
+		/// </summary>
 		internal static void RegisterPendingLocalizer(LocalizerBase localizer)
 		{
 			if (!s_PendingLocalizers.Contains(localizer)) s_PendingLocalizers.Add(localizer);
 		}
 
-		/// <summary>取消尚未回灌的挂起注册；命中返回 <c>true</c>。</summary>
+		/// <summary>
+		/// 取消尚未回灌的挂起注册；命中返回 <c>true</c>。
+		/// </summary>
 		internal static bool UnregisterPendingLocalizer(LocalizerBase localizer)
 			=> s_PendingLocalizers.Remove(localizer);
 
-		/// <summary>回灌挂起队列到处理器（处理器未就绪时保留队列不丢注册）。</summary>
+		/// <summary>
+		/// 回灌挂起队列到处理器（处理器未就绪时保留队列不丢注册）。
+		/// </summary>
 		internal static void DrainPendingLocalizers(ILocalizationService handler)
 		{
 			if (handler == null || s_PendingLocalizers.Count == 0) return;
@@ -39,7 +45,9 @@ namespace Moirai.Atropos.Localization
 			}
 		}
 
-		/// <summary>清空挂起队列（Handler 收尾编排：悬挂注册随会话终止）。</summary>
+		/// <summary>
+		/// 清空挂起队列（Handler 收尾编排：悬挂注册随会话终止）。
+		/// </summary>
 		internal static void ClearPendingLocalizers() => s_PendingLocalizers.Clear();
 
 		protected virtual void Awake()

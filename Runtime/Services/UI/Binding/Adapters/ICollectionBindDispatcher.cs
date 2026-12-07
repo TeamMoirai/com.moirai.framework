@@ -10,13 +10,17 @@ namespace Moirai.Atropos.UI.Binding
     /// </remarks>
     public interface ICollectionBindDispatcher
     {
-        /// <summary>初始全量落地：按当前列表重建目标视图。</summary>
+        /// <summary>
+        /// 初始全量落地：按当前列表重建目标视图。
+        /// </summary>
         /// <typeparam name="TItem">项类型。</typeparam>
         /// <param name="view">目标视图（UGUI 侧为 IListView）。</param>
         /// <param name="source">源列表。</param>
         void Reset<TItem>(object view, ObservableList<TItem> source);
 
-        /// <summary>增量落地一次结构化变更。</summary>
+        /// <summary>
+        /// 增量落地一次结构化变更。
+        /// </summary>
         /// <typeparam name="TItem">项类型。</typeparam>
         /// <param name="view">目标视图（UGUI 侧为 IListView）。</param>
         /// <param name="source">源列表。</param>

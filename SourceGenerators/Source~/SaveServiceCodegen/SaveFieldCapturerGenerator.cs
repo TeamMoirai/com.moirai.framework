@@ -15,10 +15,13 @@ namespace Moirai.Atropos.SourceGenerators
     /// <remarks>
     /// 捕获器嵌套在组件类型内部以访问私有字段（零反射零装箱），经 <c>SaveCapturerRegistry.Register</c> 自注册（AOT 安全，无运行期反射扫描）。<br />
     /// 同装配内按功能分立的兄弟生成器各占一个初始化器：<see cref="SaveMigratorRegistrationGenerator"/>（<c>SaveMigrationManager</c>）、<br />
-    /// <see cref="SaveSerializerRegistrationGenerator"/>（<c>SaveSerializerRegistry</c>）、<see cref="SaveModuleInitializerShimGenerator"/>（<c>ModuleInitializerAttribute</c> 缺失时的同程序集私有副本，唯一归属方）。<br />
+    /// <see cref="SaveSerializerRegistrationGenerator"/>（<c>SaveSerializerRegistry</c>）、 <br />
+    /// <see cref="SaveModuleInitializerShimGenerator"/>（<c>ModuleInitializerAttribute</c> 缺失时的同程序集私有副本，唯一归属方）。 <br />
+    /// <br />
     /// 支持字段：基元/枚举/string/DateTime/TimeSpan、Unity 数学类型、集合（数组/List/Queue/Stack/HashSet/Dictionary，元素递归支持标量与嵌套数据类，引用元素不支持）、<br />
     /// 嵌套 <c>[SaveData]</c> 数据类、UnityEngine.Object 引用（场景对象存引用 ID，其余存资产定位串）。<br />
-    /// 捕获器额外发射 <see cref="SaveFieldModel.SchemaVersion"/>（<c>[SaveComponentSchema]</c> 声明，缺省 1）；非 MonoBehaviour 类型上的 <c>[SaveField]</c> 不生成捕获器。<br />
+    /// 捕获器额外发射 <see cref="SaveFieldModel.SchemaVersion"/>（<c>[SaveComponentSchema]</c> 声明，缺省 1）； <br />
+    /// 非 MonoBehaviour 类型上的 <c>[SaveField]</c> 不生成捕获器。<br />
     /// 诊断 MA3000/301/303/304/305/306/307/308：字段类型不支持 / 存档键重复 / 包含类型须为 partial class / 须为实例字段 /<br />
     /// 场景引用需 SaveObjectIdentity / 引用类型不明 / 嵌套数据类型无效 / 集合元素或映射键值类型不支持（MA3002 属迁移器，309~312 属后端）。
     /// </remarks>

@@ -51,7 +51,9 @@ public sealed class EventBusAnonymousHandlerAnalyzer : DiagnosticAnalyzer
         }
     }
 
-    /// <summary>剥开括号/强转/显式委托构造等包装，定位其中的匿名函数节点。</summary>
+    /// <summary>
+    /// 剥开括号/强转/显式委托构造等包装，定位其中的匿名函数节点。
+    /// </summary>
     private static SyntaxNode? FindAnonymousFunction(ExpressionSyntax expression)
     {
         switch (expression)

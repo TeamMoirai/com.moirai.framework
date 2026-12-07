@@ -15,7 +15,8 @@ namespace Moirai.Atropos.Tests.EditorMode
     /// 可见性取决于运行期生效的处理器（<c>GameAppSettings.asset</c> 的 <c>m_LogHandler</c>）：内置默认后端经 <c>Debug</c> 通路，UTF 可见。 <br />
     /// <c>plugin</c> 分支的外置后端可能绕开 <c>Debug.unityLogger</c> 直写控制台而对 UTF 不可见，但本装配看不见插件类型， <br />
     /// 「按后端类型跳过声明」这层判定已随后端一起出站到插件里；本文件只保留与后端无关的契约判据（级别由处理器自述，见 <see cref="ErrorWithException"/>）。 <br />
-    /// 只承担「消除未处理日志」：正则固定 <c>.*</c>，不耦合处理器渲染前缀（各后端前缀格式不同，耦合它会成批假红）；断言日志内容请走 <see cref="LogUtility.onMessageLogged"/>，那条通道与处理器无关。 <br />
+    /// 只承担「消除未处理日志」：正则固定 <c>.*</c>，不耦合处理器渲染前缀（各后端前缀格式不同，耦合它会成批假红）；断言日志内容请走 <br />
+    /// <see cref="LogUtility.onMessageLogged"/>，那条通道与处理器无关。 <br />
     /// <see cref="ScopedIgnore"/> 是唯一允许触碰 <c>LogAssert.ignoreFailingMessages</c> 的入口（故障注入窗口，语义见其 remarks）。
     /// </remarks>
     internal static class UtfLogExpect
@@ -60,7 +61,9 @@ namespace Moirai.Atropos.Tests.EditorMode
             return new ScopedIgnoreToken();
         }
 
-        /// <summary>窗口句柄：构造时快照并打开开关，<see cref="IDisposable.Dispose"/> 还原快照值。</summary>
+        /// <summary>
+        /// 窗口句柄：构造时快照并打开开关，<see cref="IDisposable.Dispose"/> 还原快照值。
+        /// </summary>
         private sealed class ScopedIgnoreToken : IDisposable
         {
             private readonly bool _previous;
@@ -81,10 +84,11 @@ namespace Moirai.Atropos.Tests.EditorMode
         /// 为随后一条「带异常对象的 Error 日志」声明 UTF 预期，级别判定同样收在这唯一一处。
         /// </summary>
         /// <remarks>
-        /// LogUtility 的 Error(Exception) 重载在不同处理器下落成不同级别：条目带异常即升级成 Exception 的后端（<c>plugin</c> 分支的 zlogger 插件）转 <c>LogType.Exception</c>， <br />
+        /// LogUtility 的 Error(Exception) 重载在不同处理器下落成不同级别：条目带异常即升级成 Exception 的后端（<c>plugin</c> <br />
+        /// 分支的 zlogger 插件）转 <c>LogType.Exception</c>， <br />
         /// 而 <c>DefaultLogHandler</c> 的 Error 分支仍是 <c>LogType.Error</c>。 <br />
         /// 级别由处理器自述（<c>LogHandler.ErrorWithExceptionUsesExceptionChannel</c>）：本装配拿不到后端的 <c>*_INSTALLED</c> 宏， <br />
-        /// 按类型名判定的写法会被预处理裁掉而恒走 Error 分支——实测假红过一次。
+        /// 按类型名判定的写法会被预处理裁掉而恒走 Error 分支。
         /// </remarks>
         /// <param name="fragment">日志正文需匹配的片段（正则）。</param>
         public static void ErrorWithException(string fragment)

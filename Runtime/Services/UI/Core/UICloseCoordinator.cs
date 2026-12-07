@@ -101,7 +101,9 @@ namespace Moirai.Atropos.UI.Core
             return completion.Task;
         }
 
-        /// <summary>关窗过渡续体：播完（或异常退 Snap 终态）再走终止路径并结算完成源。</summary>
+        /// <summary>
+        /// 关窗过渡续体：播完（或异常退 Snap 终态）再走终止路径并结算完成源。
+        /// </summary>
         /// <param name="window">关闭中的窗口。</param>
         /// <param name="transition">窗口过渡。</param>
         /// <param name="epoch">本轮过渡代次快照。</param>
@@ -172,7 +174,9 @@ namespace Moirai.Atropos.UI.Core
             }
         }
 
-        /// <summary>关停强制终止单个窗口：停放销毁、其余跳过过渡直接终止；已终态跳过。</summary>
+        /// <summary>
+        /// 关停强制终止单个窗口：停放销毁、其余跳过过渡直接终止；已终态跳过。
+        /// </summary>
         /// <param name="window">目标窗口。</param>
         private void ForceFinalize(UIWindow window)
         {
@@ -223,7 +227,9 @@ namespace Moirai.Atropos.UI.Core
             FinalizeClose(window, entry);
         }
 
-        /// <summary>销毁停放档（缓存到期/Trim/低内存/关停）：移出停放表、销毁视图与实例并落终态。</summary>
+        /// <summary>
+        /// 销毁停放档（缓存到期/Trim/低内存/关停）：移出停放表、销毁视图与实例并落终态。
+        /// </summary>
         /// <param name="window">停放中的窗口。</param>
         internal void DestroyParked(UIWindow window)
         {
@@ -247,7 +253,9 @@ namespace Moirai.Atropos.UI.Core
             _diagnostics.OnWindowClosed(window.WindowId);
         }
 
-        /// <summary>装载中窗口的强制销毁：出栈、销毁视图并直接落 Destroyed。</summary>
+        /// <summary>
+        /// 装载中窗口的强制销毁：出栈、销毁视图并直接落 Destroyed。
+        /// </summary>
         /// <param name="window">目标窗口。</param>
         /// <param name="entry">窗口条目。</param>
         private void ForceDestroy(UIWindow window, UIWindowEntry entry)
@@ -273,7 +281,9 @@ namespace Moirai.Atropos.UI.Core
             entry.CompleteClose();
         }
 
-        /// <summary>终止路径：停放档交还视图，其余销毁视图与窗口实例；终止后刷新压制位并结算关窗完成源。</summary>
+        /// <summary>
+        /// 终止路径：停放档交还视图，其余销毁视图与窗口实例；终止后刷新压制位并结算关窗完成源。
+        /// </summary>
         /// <param name="window">终止中的窗口。</param>
         /// <param name="entry">窗口条目。</param>
         private void FinalizeClose(UIWindow window, UIWindowEntry entry)
@@ -331,7 +341,9 @@ namespace Moirai.Atropos.UI.Core
             entry.CompleteClose();
         }
 
-        /// <summary>过渡期间锁交互：状态位与视图同步下压（模态压制位由服务随租约仲裁维持）。</summary>
+        /// <summary>
+        /// 过渡期间锁交互：状态位与视图同步下压（模态压制位由服务随租约仲裁维持）。
+        /// </summary>
         /// <param name="window">目标窗口。</param>
         private static void LockInteraction(UIWindow window)
         {
@@ -339,7 +351,9 @@ namespace Moirai.Atropos.UI.Core
             window.View?.SetInteractable(false);
         }
 
-        /// <summary>过渡结束交还交互。</summary>
+        /// <summary>
+        /// 过渡结束交还交互。
+        /// </summary>
         /// <param name="window">目标窗口。</param>
         private static void UnlockInteraction(UIWindow window)
         {

@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Kernel
 {
     /// <summary>
-    /// App 服务缓存与 App-only 解析用例（方案 W7.1 / W7.2 / W7.9.1 的内核面）。
+    /// App 服务缓存与 App-only 解析用例。
     /// </summary>
     /// <remarks>
     /// 覆盖：首次解析、缓存命中返回同实例、注销/重注册自动重绑定、Gameplay/Scene 覆盖不影响 App-only、 <br />
@@ -116,7 +116,7 @@ namespace Kernel
             GameServices.RegisterService(EServiceScopeKind.App, typeof(IAppProbeContract), probe);
             Assert.AreSame(probe, AppServiceCache<IAppProbeContract>.GetOrNull());
 
-            // 处理器直驱销毁（容器绑定仍在）：读面必须降级为未绑定，不得把已销毁实例重新投影回来（W7.3 哨兵）
+            // 处理器直驱销毁（容器绑定仍在）：读面必须降级为未绑定，不得把已销毁实例重新投影回来
             AppServiceCache<IAppProbeContract>.InvalidateIf(probe);
             Assert.IsNull(AppServiceCache<IAppProbeContract>.GetOrNull(),
                 "定点失效后、绑定未变期间必须维持空读数");

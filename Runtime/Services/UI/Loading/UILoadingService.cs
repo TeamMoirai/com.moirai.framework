@@ -89,7 +89,9 @@ namespace Moirai.Atropos.UI.Loading
             }
         }
 
-        /// <summary>释放一个租约：计数递减，收起门为「计数归零且最短展示满足」。</summary>
+        /// <summary>
+        /// 释放一个租约：计数递减，收起门为「计数归零且最短展示满足」。
+        /// </summary>
         /// <param name="leaseId">租约编号；0 为作废租约，空操作。</param>
         internal void Release(int leaseId)
         {
@@ -112,7 +114,9 @@ namespace Moirai.Atropos.UI.Loading
             }
         }
 
-        /// <summary>推进计时：超时自动释放、展示时长累计与收起门结算。</summary>
+        /// <summary>
+        /// 推进计时：超时自动释放、展示时长累计与收起门结算。
+        /// </summary>
         /// <param name="realElapseSeconds">真实秒增量（暂停冻结由调用方传 0）。</param>
         internal void Tick(float realElapseSeconds)
         {
@@ -140,7 +144,9 @@ namespace Moirai.Atropos.UI.Loading
             TryCollapse();
         }
 
-        /// <summary>关停兜底：全部租约作废并立即收起视觉。</summary>
+        /// <summary>
+        /// 关停兜底：全部租约作废并立即收起视觉。
+        /// </summary>
         internal void Shutdown()
         {
             if (_isShutdown)
@@ -162,7 +168,9 @@ namespace Moirai.Atropos.UI.Loading
             }
         }
 
-        /// <summary>收起门结算：计数归零且展示时长满足最短展示时收起；刷新载荷。</summary>
+        /// <summary>
+        /// 收起门结算：计数归零且展示时长满足最短展示时收起；刷新载荷。
+        /// </summary>
         private void TryCollapse()
         {
             if (_presenter == null)
@@ -193,7 +201,9 @@ namespace Moirai.Atropos.UI.Loading
             // 未满足最短展示：保持展示，Tick 继续累计后在满足时收起。
         }
 
-        /// <summary>租约实现：Dispose 幂等，委托服务释放。</summary>
+        /// <summary>
+        /// 租约实现：Dispose 幂等，委托服务释放。
+        /// </summary>
         private sealed class LoadingLease : IUILoadingLease
         {
             private readonly UILoadingService _service;
@@ -239,14 +249,18 @@ namespace Moirai.Atropos.UI.Loading
                 }
             }
 
-            /// <summary>写回超时剩余。</summary>
+            /// <summary>
+            /// 写回超时剩余。
+            /// </summary>
             /// <param name="timeout">超时剩余。</param>
             public void SetTimeout(float timeout)
             {
                 TimeoutRemaining = timeout;
             }
 
-            /// <summary>标记已释放（服务侧释放路径回写）：释放取消注册，避免租约被令牌长期持有。</summary>
+            /// <summary>
+            /// 标记已释放（服务侧释放路径回写）：释放取消注册，避免租约被令牌长期持有。
+            /// </summary>
             public void MarkDisposed()
             {
                 if (Interlocked.Exchange(ref _disposed, 1) != 0)

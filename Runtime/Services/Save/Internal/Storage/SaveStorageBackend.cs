@@ -267,9 +267,7 @@ namespace Moirai.Atropos.Save
 
         #region 待同步状态 [PENDING SYNC]
 
-        /// <summary>
-        /// 是否存在未同步到下沉目标的待回传变更（云镜像类后端返回真；本地文件后端恒假）。
-        /// </summary>
+        /// <summary>是否存在未同步到下沉目标的待回传变更（云镜像类后端返回真；本地文件后端恒假）。</summary>
         /// <remarks>处理器云同步泵据此循环回传；登记新意图（含启动时加载落盘日志）与重放成功都会改变该状态。</remarks>
         public virtual bool HasPendingSync => false;
 
@@ -286,7 +284,9 @@ namespace Moirai.Atropos.Save
         /// <summary>待同步状态变化回调（登记新意图后触发；处理器据此调度云同步泵。事件由基类持有，派生实现经 <see cref="RaisePendingSyncChanged"/> 触发）。</summary>
         internal event Action PendingSyncChanged;
 
-        /// <summary>触发待同步状态变化回调（派生实现在登记新意图后调用）。</summary>
+        /// <summary>
+        /// 触发待同步状态变化回调（派生实现在登记新意图后调用）。
+        /// </summary>
         protected void RaisePendingSyncChanged()
         {
             PendingSyncChanged?.Invoke();

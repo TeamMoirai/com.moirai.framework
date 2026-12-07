@@ -35,7 +35,7 @@ namespace Service.Serialization
         {
             IReadOnlyList<string> violations = SerializationCompatibilityGate.FindDeclaredSerializerViolations();
 
-            Assert.IsNotNull(violations, "玩家构建与热更 DLL 构建须共用同一 D2 收口");
+            Assert.IsNotNull(violations, "玩家构建与热更 DLL 构建须共用同一 AOT 归属收口");
         }
     }
 }

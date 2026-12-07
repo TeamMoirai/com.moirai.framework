@@ -211,7 +211,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
             Assert.AreEqual(1, fired);
         }
 
-        /// <summary>构造带滚动视图的列表并挂拖拽组件。</summary>
+        /// <summary>
+        /// 构造带滚动视图的列表并挂拖拽组件。
+        /// </summary>
         /// <param name="list">列表。</param>
         /// <returns>拖拽组件。</returns>
         private UGUIListDragReorder CreateReorder(out UGUIListView list)
@@ -223,7 +225,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
             return reorder;
         }
 
-        /// <summary>构造带滚动视图的列表并挂下拉刷新组件。</summary>
+        /// <summary>
+        /// 构造带滚动视图的列表并挂下拉刷新组件。
+        /// </summary>
         /// <returns>下拉刷新组件。</returns>
         private UGUIListPullRefresh CreatePull()
         {
@@ -233,7 +237,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
             return pull;
         }
 
-        /// <summary>构造 ScrollRect + Viewport + Content(列表)。</summary>
+        /// <summary>
+        /// 构造 ScrollRect + Viewport + Content(列表)。
+        /// </summary>
         /// <returns>列表。</returns>
         private UGUIListView CreateList()
         {
@@ -277,14 +283,18 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
             return _list;
         }
 
-        /// <summary>拒绝全部排序。</summary>
+        /// <summary>
+        /// 拒绝全部排序。
+        /// </summary>
         private sealed class RejectHandler : IUIListReorderHandler
         {
             /// <inheritdoc />
             public bool CanReorder(UIListReorderRequest request) => false;
         }
 
-        /// <summary>允许全部排序。</summary>
+        /// <summary>
+        /// 允许全部排序。
+        /// </summary>
         private sealed class AcceptHandler : IUIListReorderHandler
         {
             /// <inheritdoc />

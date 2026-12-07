@@ -8,11 +8,15 @@ namespace Moirai.Atropos.UI.Contracts
     /// </remarks>
     public interface IUIToastService
     {
-        /// <summary>展示/合并一个 Toast（同 Key 合并刷新时长与文案）。</summary>
+        /// <summary>
+        /// 展示/合并一个 Toast（同 Key 合并刷新时长与文案）。
+        /// </summary>
         /// <param name="request">Toast 请求。</param>
         void Show(UIToastRequest request);
 
-        /// <summary>按作用域清理在屏与排队 Toast。</summary>
+        /// <summary>
+        /// 按作用域清理在屏与排队 Toast。
+        /// </summary>
         /// <param name="scope">作用域。</param>
         /// <param name="owner">Owner（Owner 作用域必填）。</param>
         /// <param name="layer">层级（Layer 作用域必填）。</param>

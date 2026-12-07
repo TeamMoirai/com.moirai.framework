@@ -85,7 +85,9 @@ namespace Tools.PackageManager
             Assert.AreEqual(DEFAULT_REPO_URL, state.settings.repoUrl);
         }
 
-        /// <summary>两套包源各持一份账本：同一工程里两份管理器并存时不得互相读写对方的已装记录。</summary>
+        /// <summary>
+        /// 两套包源各持一份账本：同一工程里两份管理器并存时不得互相读写对方的已装记录。
+        /// </summary>
         [Test]
         public void TwoRegistriesWithDifferentPaths_KeepIndependentLedgers()
         {
@@ -165,7 +167,9 @@ namespace Tools.PackageManager
             Assert.IsFalse(_registry.TryGetCachedCatalog(_registry.LoadCache(), NewState().settings, out _, out _));
         }
 
-        /// <summary>检出与刷新缓存统一落 <c>Library/MoiraiCache/</c>，缓存名取检出目录名而不是账本文件名。</summary>
+        /// <summary>
+        /// 检出与刷新缓存统一落 <c>Library/MoiraiCache/</c>，缓存名取检出目录名而不是账本文件名。
+        /// </summary>
         [Test]
         public void LocalCacheLayout_UsesWorkspaceFolderNameUnderMoiraiCache()
         {

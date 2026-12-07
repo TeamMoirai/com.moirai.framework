@@ -217,14 +217,18 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Navigation
             Assert.AreEqual(1, _navigation.RollbackFailureCount);
         });
 
-        /// <summary>构造一个已初始化身份的窗口实例。</summary>
+        /// <summary>
+        /// 构造一个已初始化身份的窗口实例。
+        /// </summary>
         private static UIWindow CreateWindow(string windowId)
         {
             var window = new ProbeWindow(windowId, false);
             return window;
         }
 
-        /// <summary>导航开窗缝：按窗口标识放行、挂起或失败。</summary>
+        /// <summary>
+        /// 导航开窗缝：按窗口标识放行、挂起或失败。
+        /// </summary>
         private sealed class FakeOpener : IUINavigationOpener
         {
             /// <summary>打开顺序记录。</summary>
@@ -294,7 +298,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Navigation
                 return UniTask.FromResult(!CloseFailNext);
             }
 
-            /// <summary>为指定窗口标识挂起打开，返回由测试控制的完成源。</summary>
+            /// <summary>
+            /// 为指定窗口标识挂起打开，返回由测试控制的完成源。
+            /// </summary>
             public UniTaskCompletionSource<UIOpenResult> Gate(string windowId)
             {
                 var gate = new UniTaskCompletionSource<UIOpenResult>();
@@ -302,7 +308,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Navigation
                 return gate;
             }
 
-            /// <summary>构造已初始化身份的探针窗口。</summary>
+            /// <summary>
+            /// 构造已初始化身份的探针窗口。
+            /// </summary>
             private UIWindow CreateWindow(string windowId)
             {
                 var window = new ProbeWindow(windowId, false);
@@ -318,12 +326,16 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Navigation
         {
         }
 
-        /// <summary>空参数占位。</summary>
+        /// <summary>
+        /// 空参数占位。
+        /// </summary>
         private readonly struct EmptyArgs
         {
         }
 
-        /// <summary>typed 路由参数样例。</summary>
+        /// <summary>
+        /// typed 路由参数样例。
+        /// </summary>
         private readonly struct RouteArgs : IUIParameterSet
         {
             public RouteArgs(int value) { Value = value; }

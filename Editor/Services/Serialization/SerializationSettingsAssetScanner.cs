@@ -18,7 +18,9 @@ namespace Moirai.Atropos.Editor
         /// <summary>下钻深度上限：设置到最深的可选件远不到这里，超出只可能是对象图成环。</summary>
         private const int MAX_DEPTH = 16;
 
-        /// <summary>遍历工程内全部设置资产，采集必填却为 null 的后端引用。</summary>
+        /// <summary>
+        /// 遍历工程内全部设置资产，采集必填却为 null 的后端引用。
+        /// </summary>
         public static IReadOnlyList<NullBackendFinding> CollectNullBackends()
         {
             var findings = new List<NullBackendFinding>();
@@ -56,7 +58,9 @@ namespace Moirai.Atropos.Editor
             Walk(root, assetPath, string.Empty, createDefaults, findings, new HashSet<object>(ReferenceComparer<object>.Instance), 0);
         }
 
-        /// <summary>下钻一个持有引用字段的对象：根上的引用一律必填，其余按代码初值判。</summary>
+        /// <summary>
+        /// 下钻一个持有引用字段的对象：根上的引用一律必填，其余按代码初值判。
+        /// </summary>
         private static void Walk(
             object holder, string assetPath, string path, Func<Type, object> createDefaults,
             List<NullBackendFinding> findings, HashSet<object> visited, int depth)
@@ -122,7 +126,9 @@ namespace Moirai.Atropos.Editor
             Walk(value, assetPath, referencePath + ".", createDefaults, findings, visited, depth + 1);
         }
 
-        /// <summary>造一份只跑过字段初值的实例；后端带无参构造是 <c>[SerializeReference]</c> 的既定前提，造不出按无法判定处理。</summary>
+        /// <summary>
+        /// 造一份只跑过字段初值的实例；后端带无参构造是 <c>[SerializeReference]</c> 的既定前提，造不出按无法判定处理。
+        /// </summary>
         private static object CreateDefaults(Type type)
         {
             try

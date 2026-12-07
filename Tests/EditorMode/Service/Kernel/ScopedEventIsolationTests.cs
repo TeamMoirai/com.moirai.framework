@@ -4,7 +4,7 @@ using NUnit.Framework;
 namespace Service.Kernel
 {
     /// <summary>
-    /// 作用域订阅台账实例级化验收（方案 W7.7/W7.9.4）：两个世界各自作用域订阅互不干扰；世界销毁只清理本世界订阅；未作用域订阅仍走进程级通道。
+    /// 作用域订阅台账实例级化验收：两个世界各自作用域订阅互不干扰；世界销毁只清理本世界订阅；未作用域订阅仍走进程级通道。
     /// </summary>
     public class ScopedEventIsolationTests
     {
@@ -38,7 +38,7 @@ namespace Service.Kernel
 
                 EventBus.Publish(new Ping());
                 Assert.AreEqual(1, aReceived, "A 关停 Scene 只清理 A 自己的登记");
-                Assert.AreEqual(2, bReceived, "B 的订阅不受 A 关停影响（实例级台账，W7.7）");
+                Assert.AreEqual(2, bReceived, "B 的订阅不受 A 关停影响（实例级台账）");
             }
         }
 
@@ -115,7 +115,7 @@ namespace Service.Kernel
             }
 
             EventBus.Publish(new Ping());
-            Assert.AreEqual(1, received, "未作用域订阅仍走进程级通道，不随世界销毁清理（W7.7 口径）");
+            Assert.AreEqual(1, received, "未作用域订阅仍走进程级通道，不随世界销毁清理");
         }
     }
 }

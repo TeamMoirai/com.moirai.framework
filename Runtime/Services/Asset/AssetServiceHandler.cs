@@ -72,7 +72,7 @@ namespace Moirai.Atropos.Asset
         }
 
         /// <summary>绑定服务。</summary>
-        public abstract IAssetBindingService BindingService { get; }
+        public abstract IAssetBindingRegistry Bindings { get; }
 
         /// <summary>资源系统热更服务器地址。</summary>
         public abstract string HostServerURL { get; set; }
@@ -132,7 +132,8 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 初始化指定资源包并收成成败布尔，是 <see cref="InitializePackageAsync"/> 的便捷薄壳（不更新清单）。
         /// </summary>
-        /// <remarks>非空的 <paramref name="hostServerURL"/> / <paramref name="fallbackHostServerURL"/> 先写入 <see cref="HostServerURL"/> <br />
+        /// <remarks>非空的 <paramref name="hostServerURL"/> / <paramref name="fallbackHostServerURL"/> 先写入 <br />
+        /// <see cref="HostServerURL"/> <br />
         /// / <see cref="FallbackHostServerURL"/>；并发去重与幂等语义同 <see cref="InitializePackageAsync"/>。</remarks>
         /// <param name="packageName">资源包名称。为空时使用默认资源包。</param>
         /// <param name="hostServerURL">资源服务器地址。非空时写入 <see cref="HostServerURL"/>。</param>
@@ -475,7 +476,7 @@ namespace Moirai.Atropos.Asset
                 owner = root.AddComponent<AssetOwner>();
             }
 
-            BindingService?.RegisterOwner(owner);
+            Bindings?.RegisterOwner(owner);
             return owner;
         }
 

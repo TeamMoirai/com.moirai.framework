@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Service.Save
 {
     /// <summary>
-    /// 门面能力契约编译期化验收（方案 W8.3）：核心契约必实现面、可选能力协商（TryGetCapability）、内建 Handler 全能力声明。
+    /// 门面能力契约编译期化验收：核心契约必实现面、可选能力协商（TryGetCapability）、内建 Handler 全能力声明。
     /// </summary>
     /// <remarks>
     /// 能力桩沙盒（IVT 放行面实现 internal 契约，业务测试桩不加 <c>[Serializable]</c>）； <br />
@@ -17,7 +17,9 @@ namespace Service.Save
     /// </remarks>
     public class SaveServiceCapabilityTests
     {
-        /// <summary>仅实现核心契约的桩（模拟缺席可选能力的外部后端）。</summary>
+        /// <summary>
+        /// 仅实现核心契约的桩（模拟缺席可选能力的外部后端）。
+        /// </summary>
         private class CoreOnlyBackendStub : ISaveServiceBackend
         {
             SaveStorageBackend ISaveServiceBackend.StorageBackend => null;
@@ -31,7 +33,9 @@ namespace Service.Save
             }
         }
 
-        /// <summary>全能力桩（核心 + 两类可选能力）。</summary>
+        /// <summary>
+        /// 全能力桩（核心 + 两类可选能力）。
+        /// </summary>
         private sealed class FullBackendStub : CoreOnlyBackendStub, ISaveBackendScreenshotCapability, ISaveBackendSyncBlockWriteCapability
         {
             UniTask ISaveBackendScreenshotCapability.WriteScreenshotAsync(SavePaths paths, byte[] pngBytes, CancellationToken cancellationToken) => UniTask.CompletedTask;
@@ -45,7 +49,7 @@ namespace Service.Save
         {
             bool available = SaveService.TryGetCapability(new CoreOnlyBackendStub(), out ISaveServiceBackend capability);
 
-            Assert.IsTrue(available, "实现核心契约的桩协商核心能力必须成功（W8.3 编译期化主面）");
+            Assert.IsTrue(available, "实现核心契约的桩协商核心能力必须成功（编译期化主面）");
             Assert.IsNotNull(capability);
         }
 

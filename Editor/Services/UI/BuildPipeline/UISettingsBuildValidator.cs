@@ -155,7 +155,9 @@ namespace Moirai.Atropos.UI.Editor.BuildPipeline
             return (report.summary.options & BuildOptions.Development) == 0;
         }
 
-        /// <summary>只读地取设置资产，资产缺失时不创建。</summary>
+        /// <summary>
+        /// 只读地取设置资产，资产缺失时不创建。
+        /// </summary>
         /// <returns>设置资产；缺失为 <c>null</c>。</returns>
         private static UIServiceSettings LoadSettingsWithoutCreating()
         {

@@ -11,9 +11,11 @@ namespace Moirai.Atropos.Asset
     /// 资源服务契约（策略模式契约接口）：资源后端的唯一实现契约，也是服务互调与单测的注入契约。
     /// </summary>
     /// <remarks>
-    /// 通用资源加载、缓存、租约与绑定契约，框架不依赖具体资源系统；内建后端 <see cref="YooAssetHandler"/>（经家族基座 <see cref="AssetRecordHostHandler"/> 承载记录簿共享实现）， <br />
+    /// 通用资源加载、缓存、租约与绑定契约，框架不依赖具体资源系统；内建后端 <see cref="YooAssetHandler"/>（经家族基座 <br />
+    /// <see cref="AssetRecordHostHandler"/> 承载记录簿共享实现）， <br />
     /// 装配外的后端（如 addressables 插件）实现本契约即可。实现约束：实现类须继承 <see cref="Moirai.Atropos.ServiceBase"/>（绑定即注册进容器，生命周期由容器拓扑驱动）。 <br />
-    /// 各成员的语义文档与 <see cref="AssetService"/> 门面对应 API 同源；internal 诊断面（<c>GetLeaseSourceInfos</c>）在附属接口 <see cref="IAssetLeaseDiagnostics"/>，租约窄缝在 <see cref="IAssetLeaseSource"/>。
+    /// 各成员的语义文档与 <see cref="AssetService"/> 门面对应 API 同源；internal 诊断面（<c>GetLeaseSourceInfos</c>）在附属接口 <br />
+    /// <see cref="IAssetLeaseDiagnostics"/>，租约窄缝在 <see cref="IAssetLeaseSource"/>。
     /// </remarks>
     public interface IAssetService
     {
@@ -65,8 +67,8 @@ namespace Moirai.Atropos.Asset
         /// <summary>IdleAssetCapacity。</summary>
         int IdleAssetCapacity { get; set; }
 
-        /// <summary>BindingService。</summary>
-        IAssetBindingService BindingService { get; }
+        /// <summary>资源绑定登记。</summary>
+        IAssetBindingRegistry Bindings { get; }
 
         /// <summary>ApplicableGameVersion。</summary>
         string ApplicableGameVersion { get; }

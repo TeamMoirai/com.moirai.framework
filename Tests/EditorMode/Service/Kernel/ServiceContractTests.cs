@@ -50,7 +50,7 @@ namespace Service.Kernel
             Tim.TimerService.Internal_UseHandler(null);
             Proc.ProcedureService.Internal_UseHandler(null);
             OPo.ObjectPoolService.Internal_UseHandler(null);
-            Moirai.Atropos.UI.Core.UIServiceHost.Internal_UseHandler(null);
+            GameServices.SetAppServiceForTests(typeof(Moirai.Atropos.UI.Core.IUIService), null);
         }
 
         [Test]
@@ -162,12 +162,11 @@ namespace Service.Kernel
 
         #region ② ServiceDependency 声明完整性静态分析 [DEPENDENCY STATIC ANALYSIS]
 
-        /// <summary>
-        /// 框架全部 App 服务实现类型（静态分析目标集）。
-        /// </summary>
+        /// <summary>框架全部 App 服务实现类型（静态分析目标集）。</summary>
         /// <remarks>
         /// 架构回摆迁移期混合态：已迁移模块记 handler（音频 = <see cref="Aud.UnityAudioHandler"/>、 <br />
-        /// 场景 = <see cref="Scn.DefaultSceneHandler"/>、配置表 = <see cref="Cfg.DefaultConfigTableHandler"/>、调试器 = <see cref="Dbg.DefaultDebuggerHandler"/>， <br />
+        /// 场景 = <see cref="Scn.DefaultSceneHandler"/>、配置表 = <see cref="Cfg.DefaultConfigTableHandler"/>、调试器 = <br />
+        /// <see cref="Dbg.DefaultDebuggerHandler"/>， <br />
         /// 依赖声明随 handler 走），未迁移模块仍记门面；全部迁移完成后此表应全量为 handler。
         /// </remarks>
         private static readonly Type[] FrameworkServices =

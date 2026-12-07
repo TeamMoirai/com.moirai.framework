@@ -36,7 +36,9 @@ namespace Moirai.Atropos.UI.Tests.Player
             }
         }
 
-        /// <summary>值类型矩阵。</summary>
+        /// <summary>
+        /// 值类型矩阵。
+        /// </summary>
         public static System.Collections.Generic.IEnumerable<Type> ValueTypeCases()
         {
             yield return typeof(bool);
@@ -58,7 +60,9 @@ namespace Moirai.Atropos.UI.Tests.Player
             yield return typeof(SampleStruct);
         }
 
-        /// <summary>单类型矩阵体：GC.Alloc 事件口径稳态 0 分配。</summary>
+        /// <summary>
+        /// 单类型矩阵体：GC.Alloc 事件口径稳态 0 分配。
+        /// </summary>
         private static void RunMatrix<T>()
         {
             RequirePlayerDomain();
@@ -92,7 +96,9 @@ namespace Moirai.Atropos.UI.Tests.Player
             }
         }
 
-        /// <summary>按类型构造第二个值（分配发生在测量窗之外）。</summary>
+        /// <summary>
+        /// 按类型构造第二个值（分配发生在测量窗之外）。
+        /// </summary>
         /// <typeparam name="T">值类型。</typeparam>
         /// <returns>第二个值。</returns>
         private static T SecondOf<T>()
@@ -107,7 +113,9 @@ namespace Moirai.Atropos.UI.Tests.Player
             return (T)Convert.ChangeType(1, typeof(T));
         }
 
-        /// <summary>自定义结构样例。</summary>
+        /// <summary>
+        /// 自定义结构样例。
+        /// </summary>
         private readonly struct SampleStruct
         {
             /// <summary>X 分量。</summary>
@@ -128,7 +136,9 @@ namespace Moirai.Atropos.UI.Tests.Player
             }
         }
 
-        /// <summary>值接收器。</summary>
+        /// <summary>
+        /// 值接收器。
+        /// </summary>
         /// <typeparam name="T">值类型。</typeparam>
         private sealed class ValueSink<T>
         {

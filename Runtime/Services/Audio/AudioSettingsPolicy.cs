@@ -18,9 +18,7 @@ namespace Moirai.Atropos.Audio
         /// <summary>未写入过时的静音缺省。</summary>
         internal const bool DefaultMuted = false;
 
-        /// <summary>
-        /// 设置里手工登记的混音快照映射（无配置资产时为 null）；未覆盖的状态按名自动绑定。
-        /// </summary>
+        /// <summary>设置里手工登记的混音快照映射（无配置资产时为 null）；未覆盖的状态按名自动绑定。</summary>
         internal static AudioMixSnapshotEntry[] MixSnapshotOverrides => AudioServiceSettings.MixSnapshots;
 
         /// <summary>

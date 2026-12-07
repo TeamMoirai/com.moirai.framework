@@ -54,12 +54,16 @@ namespace Moirai.Atropos.UI.Contracts
     /// </summary>
     public interface IUILoadingService
     {
-        /// <summary>获取一个 Loading 租约；首个租约触发视觉展示。</summary>
+        /// <summary>
+        /// 获取一个 Loading 租约；首个租约触发视觉展示。
+        /// </summary>
         /// <param name="request">Loading 请求。</param>
         /// <returns>租约；关停后返回已释放租约。</returns>
         IUILoadingLease Acquire(UILoadingRequest request);
 
-        /// <summary>释放指定 Owner 的全部租约（页面销毁级联）。</summary>
+        /// <summary>
+        /// 释放指定 Owner 的全部租约（页面销毁级联）。
+        /// </summary>
         /// <param name="owner">页面/系统所有者。</param>
         void ReleaseOwner(object owner);
 

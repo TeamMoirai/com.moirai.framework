@@ -70,14 +70,18 @@ namespace Moirai.GameLogic.UI
             _binder = null;
         }
 
-        /// <summary>释放 Presenter 并置空。</summary>
+        /// <summary>
+        /// 释放 Presenter 并置空。
+        /// </summary>
         private void ReleasePresenter()
         {
             _presenter?.Dispose();
             _presenter = null;
         }
 
-        /// <summary>登录成功后的收尾：按句柄异步关窗。</summary>
+        /// <summary>
+        /// 登录成功后的收尾：按句柄异步关窗。
+        /// </summary>
         private void CloseSelf()
         {
             this.CloseSelfAsync().Forget();

@@ -61,7 +61,7 @@ namespace Moirai.Atropos.Save
 #endif
 
         /// <summary>
-        /// 门面可选能力协商（方案 W8.3 编译期化）：核心契约（<see cref="ISaveServiceBackend"/>）由接入方实现时编译期强制；
+        /// 门面可选能力协商（编译期化）：核心契约（<see cref="ISaveServiceBackend"/>）由接入方实现时编译期强制；
         /// 可选能力（<see cref="ISaveBackendScreenshotCapability"/> / <see cref="ISaveBackendSyncBlockWriteCapability"/>）
         /// 经本口运行期协商：读路径与非关键 sidecar 缺失按未就绪同款降级（会话级告警 + 跳过），写路径走 <c>RequireCapability</c> fail-fast。
         /// </summary>

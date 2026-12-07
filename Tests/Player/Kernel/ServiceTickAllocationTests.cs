@@ -8,7 +8,7 @@ using Testing;
 namespace Service.Kernel
 {
     /// <summary>
-    /// 轮询 0-GC 审计（方案 W8.6）：每个可直驱的轮询服务与容器分发，预热后连续 600 次空闲轮询不得产生托管分配。
+    /// 轮询 0-GC 审计：每个可直驱的轮询服务与容器分发，预热后连续 600 次空闲轮询不得产生托管分配。
     /// </summary>
     /// <remarks>
     /// 处理器脱离容器直驱，发布出口以玩家侧报告为准；构造不了的登记 <see cref="s_WorldBound"/>，未登记即判红。
@@ -135,7 +135,9 @@ namespace Service.Kernel
         {
         }
 
-        /// <summary>只计数的探针：证明分发确实走到了服务。</summary>
+        /// <summary>
+        /// 只计数的探针：证明分发确实走到了服务。
+        /// </summary>
         private sealed class TickProbe : ServiceBase, ITickProbe, IServiceTickable
         {
             public int Polls;

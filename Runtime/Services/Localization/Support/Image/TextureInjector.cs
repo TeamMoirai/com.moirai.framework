@@ -6,7 +6,8 @@ namespace Moirai.Atropos.Localization
 	/// <summary>
 	/// 渲染器纹理本地化注入器：把本地化纹理设置到 <see cref="Renderer"/> 材质的指定纹理属性。
 	/// </summary>
-	/// <remarks>预期 <see cref="Texture2D"/>（<see cref="Sprite"/> 改用其底层纹理）；索引模式为 <see cref="AssetReference{TObject}"/> 数组，解析成 location 后与资源模式共用租约管线。</remarks>
+	/// <remarks>预期 <see cref="Texture2D"/>（<see cref="Sprite"/> 改用其底层纹理）；索引模式为 <br />
+	/// <see cref="AssetReference{TObject}"/> 数组，解析成 location 后与资源模式共用租约管线。</remarks>
 	public class TextureInjector : ImageInjectorBase
 	{
 		private readonly Renderer _renderer;

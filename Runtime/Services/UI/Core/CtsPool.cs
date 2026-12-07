@@ -46,7 +46,9 @@ namespace Moirai.Atropos.UI.Core
     {
         private static readonly Stack<UICtsLease> s_Pool = new Stack<UICtsLease>(16);
 
-        /// <summary>租出一个 CTS 租约。</summary>
+        /// <summary>
+        /// 租出一个 CTS 租约。
+        /// </summary>
         public static UICtsLease Rent() => s_Pool.Count > 0 ? s_Pool.Pop() : new UICtsLease();
 
         /// <summary>
@@ -64,7 +66,9 @@ namespace Moirai.Atropos.UI.Core
             s_Pool.Push(lease);
         }
 
-        /// <summary>清空对象池，仅供测试隔离使用。</summary>
+        /// <summary>
+        /// 清空对象池，仅供测试隔离使用。
+        /// </summary>
         public static void ResetForTests() => s_Pool.Clear();
     }
 }

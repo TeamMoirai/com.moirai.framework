@@ -3,7 +3,8 @@ namespace Moirai.Atropos.Save
     /// <summary>
     /// 存取失败事件。
     /// </summary>
-    /// <remarks>写路径失败同时以 <see cref="GameException"/> fail-fast 上抛（事件不替代异常）；读路径缺档（<see cref="SaveError.FileNotFound"/>）属正常业务流， <br />
+    /// <remarks>写路径失败同时以 <see cref="GameException"/> fail-fast 上抛（事件不替代异常）；读路径缺档（ <br />
+    /// <see cref="SaveError.FileNotFound"/>）属正常业务流， <br />
     /// 不产生失败事件。</remarks>
     public readonly struct SaveFailedEvent : IGameEvent
     {

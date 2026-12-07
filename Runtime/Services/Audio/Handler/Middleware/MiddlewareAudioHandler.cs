@@ -1155,7 +1155,8 @@ public void FadeAudio(ulong handle, float duration, float initialVolume, float f
         /// <summary>
         /// 测试接缝：取过渡目标包装（懒建，与运行期同一实例）。
         /// </summary>
-        /// <remarks>调度器的 <c>Update</c> 要一个 <c>IAudioFadeTarget</c>；本类不再直接实现它，故开此 internal 窄接缝（同 <see cref="Internal_PeekDefaultBridge"/> 的口径）。</remarks>
+        /// <remarks>调度器的 <c>Update</c> 要一个 <c>IAudioFadeTarget</c>；本类不再直接实现它，故开此 internal 窄接缝（同 <br />
+        /// <see cref="Internal_PeekDefaultBridge"/> 的口径）。</remarks>
         /// <returns>本处理器的过渡目标。</returns>
         internal IAudioFadeTarget Internal_PeekFadeTarget() => _fadeSink ??= new FadeSink(this);
 

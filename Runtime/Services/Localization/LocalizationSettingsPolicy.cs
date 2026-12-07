@@ -36,9 +36,7 @@ namespace Moirai.Atropos.Localization
         /// </summary>
         internal static void Remove() => GameSettings.RemoveSetting(GameConstant.Setting.LANGUAGE);
 
-        /// <summary>
-        /// 编辑器语言偏好（仅编辑器有值；未选时为「未指定」哨兵）。
-        /// </summary>
+        /// <summary>编辑器语言偏好（仅编辑器有值；未选时为「未指定」哨兵）。</summary>
         internal static string EditorLanguage
         {
             get
@@ -51,9 +49,7 @@ namespace Moirai.Atropos.Localization
             }
         }
 
-        /// <summary>
-        /// 编辑器里未注册处理器时设置中配置的处理器（仅编辑器有值；供语言导出读数）。
-        /// </summary>
+        /// <summary>编辑器里未注册处理器时设置中配置的处理器（仅编辑器有值；供语言导出读数）。</summary>
         internal static LocalizationServiceHandler ExportedLanguageHandler
         {
             get

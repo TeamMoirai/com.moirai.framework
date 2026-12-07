@@ -15,7 +15,8 @@ namespace Moirai.Atropos
     /// </summary>
     /// <remarks>
     /// 任务存于无锁队列、由主线程泵按序执行（播放模式 <see cref="Update"/>，编辑模式 <see cref="UnityEditor.EditorApplication.update"/>）； <br />
-    /// 静态 <c>Post/Send</c>（含 <see cref="Post(IEnumerator)"/>，依赖 <c>StartCoroutine</c>、仅播放模式）可任意线程调用，入队不触碰 Unity API，任务在主线程串行执行、 <br />
+    /// 静态 <c>Post/Send</c>（含 <see cref="Post(IEnumerator)"/>，依赖 <c>StartCoroutine</c>、仅播放模式）可任意线程调用， <br />
+    /// 入队不触碰 Unity API，任务在主线程串行执行、 <br />
     /// 异常分级：开发档 Fatal 后上抛中止本次泵（fail-fast），发布档隔离续跑并对连续失败告警；新代码一律使用静态 API。 <br />
     /// 可等待 API（<c>PostAsync/SendAsync</c>）基于池化 <see cref="AutoResetUniTaskCompletionSource{T}"/>：稳态每次 2 次堆分配、主线程快速路径零分配； <br />
     /// 停机（<see cref="BeginShutdown"/>）统一取消挂起任务，等待方收到携带调用方令牌的 <see cref="OperationCanceledException"/>，不会永久挂起。
@@ -35,12 +36,14 @@ namespace Moirai.Atropos
         /// <summary>积压告警阈值：待执行任务数持续超过此值时输出警告。</summary>
         public const int BACKLOG_WARN_THRESHOLD = 1024;
 
-        /// <summary>积压告警解除阈值（低于此值时复位告警，滞回避免抖动）。
-        /// 取触发阈值的 50%（惯例滞回比）：过高会悬挂告警（恢复后错失后续尖峰），过低会在 512-1024 波动区间反复触发。</summary>
+        /// <summary>积压告警解除阈值（低于此值时复位告警，滞回避免抖动）。</summary>
+        /// <remarks>取触发阈值的 50%（惯例滞回比）：过高会悬挂告警（恢复后错失后续尖峰），过低会在 512-1024 波动区间反复触发。
+        /// </remarks>
         private const int BACKLOG_CLEAR_THRESHOLD = 512;
 
-        /// <summary>积压采样掩码：每 256 次入队采样一次队列深度（ConcurrentQueue.Count 非零成本，避免高频路径每次读取）。
-        /// 计数器 int 溢出不影响采样节奏：补码自增保持低 8 位连续跨越符号边界；非原子自增的并发丢失仅让采样点偶发后移，诊断用途可接受。</summary>
+        /// <summary>积压采样掩码：每 256 次入队采样一次队列深度（ConcurrentQueue.Count 非零成本，避免高频路径每次读取）。</summary>
+        /// <remarks>计数器 int 溢出不影响采样节奏：补码自增保持低 8 位连续跨越符号边界；非原子自增的并发丢失仅让采样点偶发后移，诊断用途可接受。
+        /// </remarks>
         private const int BACKLOG_SAMPLE_MASK = 0xFF;
 
         /// <summary>单次冲刷的最大轮数（防自旋护栏）：队列被并发生产者持续填充时到此为止并告警。</summary>
@@ -115,8 +118,9 @@ namespace Moirai.Atropos
 
         private sealed class AwaiterHandle<T> : AwaiterHandle
         {
-            /// <summary>池化完成源（AutoReset：await 消费后自动回池）。所有 TrySet* 经其 version 护栏仲裁：
-            /// 源回收复用后，本句柄的陈旧 setter 自动失效，无需额外状态。</summary>
+            /// <summary>池化完成源（AutoReset：await 消费后自动回池）。</summary>
+            /// <remarks>所有 TrySet* 经其 version 护栏仲裁： 源回收复用后，本句柄的陈旧 setter 自动失效，无需额外状态。
+            /// </remarks>
             private readonly AutoResetUniTaskCompletionSource<T> _source;
             private readonly CancellationToken _token; // 调用方令牌：停机取消时回传，便于调用方异常过滤器匹配
 
@@ -773,7 +777,8 @@ namespace Moirai.Atropos
         /// <returns>已停机返回 false（由调用方就地取消完成源并直接返回任务）。</returns>
         /// <remarks>
         /// 本方法（①登记注册表）与调用方随后的入队（②TryPost）之间存在非原子窗口：若 <see cref="BeginShutdown"/> 恰在两者之间运行，
-        /// 句柄已被 <see cref="CancelAllAwaiters"/> 取消且注册表被 Clear，此时 ② 失败，调用方清理路径的 TryRemove / TrySetCanceled 均为幂等空操作，最终状态仍为"已取消"。 <br />
+        /// 句柄已被 <see cref="CancelAllAwaiters"/> 取消且注册表被 Clear，此时 ② 失败， <br />
+        /// 调用方清理路径的 TryRemove / TrySetCanceled 均为幂等空操作，最终状态仍为"已取消"。 <br />
         /// 该窗口是设计上接受的良性竞态，安全性依赖 TrySetCanceled 幂等 + 完成源 version 护栏。
         /// </remarks>
         private static bool TryBeginAwaiter(AwaiterHandle handle, CancellationToken cancellationToken,

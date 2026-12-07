@@ -123,7 +123,9 @@ namespace Moirai.Atropos.UI.SourceGenerators
             return null;
         }
 
-        /// <summary>判定窗口类直接或间接继承 <c>Moirai.Atropos.UI.Contracts.UIWindow</c>。</summary>
+        /// <summary>
+        /// 判定窗口类直接或间接继承 <c>Moirai.Atropos.UI.Contracts.UIWindow</c>。
+        /// </summary>
         /// <param name="type">窗口类。</param>
         /// <returns>派生自窗口基类时为真。</returns>
         private static bool DerivesUIWindow(INamedTypeSymbol type)
@@ -139,7 +141,9 @@ namespace Moirai.Atropos.UI.SourceGenerators
             return false;
         }
 
-        /// <summary>判定窗口类有本装配可访问的无参构造函数（生成工厂按 <c>new X()</c> 调用）。</summary>
+        /// <summary>
+        /// 判定窗口类有本装配可访问的无参构造函数（生成工厂按 <c>new X()</c> 调用）。
+        /// </summary>
         /// <param name="type">窗口类。</param>
         /// <returns>存在可访问无参构造时为真。</returns>
         private static bool HasAccessibleParameterlessConstructor(INamedTypeSymbol type)
@@ -156,7 +160,9 @@ namespace Moirai.Atropos.UI.SourceGenerators
             return false;
         }
 
-        /// <summary>判定窗口类或其外层类型链上有 private 声明：生成的顶层初始化器够不到它。</summary>
+        /// <summary>
+        /// 判定窗口类或其外层类型链上有 private 声明：生成的顶层初始化器够不到它。
+        /// </summary>
         /// <param name="type">窗口类。</param>
         /// <returns>存在不可达嵌套时为真。</returns>
         private static bool IsNestedInaccessible(INamedTypeSymbol type)
@@ -217,7 +223,9 @@ namespace Moirai.Atropos.UI.SourceGenerators
             return builder.ToString();
         }
 
-        /// <summary>生成器诊断集合。</summary>
+        /// <summary>
+        /// 生成器诊断集合。
+        /// </summary>
         private static class WindowDiagnostics
         {
             /// <summary>诊断类别。</summary>
@@ -356,7 +364,9 @@ namespace Moirai.Atropos.UI.SourceGenerators
                 modal, hideTimeToClose, cacheTimeToDestroy);
         }
 
-        /// <summary>特性实参解析失败的诊断成因。</summary>
+        /// <summary>
+        /// 特性实参解析失败的诊断成因。
+        /// </summary>
         /// <returns>错误诊断描述。</returns>
         private static DiagnosticDescriptor WindowDiagnosticsOfInvalidArguments()
         {

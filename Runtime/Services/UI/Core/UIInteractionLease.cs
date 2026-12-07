@@ -50,7 +50,9 @@ namespace Moirai.Atropos.UI.Core
             return true;
         }
 
-        /// <summary>判断租约是否由指定句柄持有。</summary>
+        /// <summary>
+        /// 判断租约是否由指定句柄持有。
+        /// </summary>
         /// <param name="handle">待判定句柄。</param>
         /// <returns>持有中为真。</returns>
         public bool IsHeldBy(UIWindowHandle handle)
@@ -58,7 +60,9 @@ namespace Moirai.Atropos.UI.Core
             return CurrentHolder.IsValid && CurrentHolder.Equals(handle);
         }
 
-        /// <summary>清空租约，仅供测试隔离使用。</summary>
+        /// <summary>
+        /// 清空租约，仅供测试隔离使用。
+        /// </summary>
         public void ResetForTests()
         {
             CurrentHolder = default;

@@ -10,7 +10,8 @@ namespace Service.Asset
     /// <see cref="AssetService"/> 未就绪时的降级行为：配置写入必须抛错，读数必须回空不回 null。
     /// </summary>
     /// <remarks>
-    /// 两格都经 <see cref="AssetService.Internal_PeekHandler"/>/<see cref="AssetService.Internal_UseHandler"/> 把门面处理器换成 null 再调公共入口，出门还原。<br />
+    /// 两格都经 <see cref="AssetService.Internal_PeekHandler"/>/<see cref="AssetService.Internal_UseHandler"/> <br />
+    /// 把门面处理器换成 null 再调公共入口，出门还原。<br />
     /// 写侧抛 <see cref="GameException"/> 防「静默丢写」；读侧回空数组防调用方 <c>foreach</c> NRE。
     /// </remarks>
     public sealed class AssetFacadeUnreadyDegradationTests
@@ -66,7 +67,7 @@ namespace Service.Asset
         /// 未就绪读的降级契约：同一门面在 null 窗口内连续多次读，全部静默降级且不产生任何告警。
         /// </summary>
         /// <remarks>
-        /// W7.3 后服务门面读面走 AppServiceCache，不再有「未就绪读一次性告警闩」——降级为静默语义； <br />
+        /// 服务门面读面走 AppServiceCache，不再有「未就绪读一次性告警闩」——降级为静默语义； <br />
         /// 本用例转为守这个新契约：降级值照常返回、日志面零告警。
         /// </remarks>
         [Test]
@@ -95,7 +96,7 @@ namespace Service.Asset
             }
 
             Assert.IsEmpty(warnings,
-                "未就绪读不再产生告警（W7.3：缓存读面静默降级），不得随读次数放大");
+                "未就绪读不再产生告警（缓存读面静默降级），不得随读次数放大");
         }
     }
 }

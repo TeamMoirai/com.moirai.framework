@@ -5,14 +5,16 @@ namespace Moirai.Atropos.UI.Runtime
     /// <summary>
     /// UI 服务调试窗口：只读展示窗口/导航/Loading/Toast 快照与最近事件，操作走正式 API。
     /// </summary>
-    public sealed class UIDebuggerWindow : ServiceDebugView
+    public sealed class UIServiceDebuggerWindow : ServiceDebugView
     {
         /// <summary>获取所属服务。</summary>
-        private readonly UIService _service;
+        private readonly DefaultUIHandler _service;
 
-        /// <summary>构造调试窗口。</summary>
+        /// <summary>
+        /// 构造调试窗口。
+        /// </summary>
         /// <param name="service">所属服务。</param>
-        public UIDebuggerWindow(UIService service)
+        public UIServiceDebuggerWindow(DefaultUIHandler service)
         {
             _service = service;
         }

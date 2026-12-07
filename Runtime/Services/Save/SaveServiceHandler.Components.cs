@@ -256,7 +256,8 @@ namespace Moirai.Atropos.Save
         /// </summary>
         /// <remarks>
         /// IO 在工作线程执行，单趟读单趟写。 <br />
-        /// 删除集双通道：<paramref name="removals"/> 为调用方已确定集合（会话内可判定，无需读档）；<paramref name="removalResolver"/> 在持门读档后解析（孤儿判定依赖档内实时块集， <br />
+        /// 删除集双通道：<paramref name="removals"/> 为调用方已确定集合（会话内可判定，无需读档）；<paramref name="removalResolver"/> <br />
+        /// 在持门读档后解析（孤儿判定依赖档内实时块集， <br />
         /// 不得在门外预计算）。
         /// </remarks>
         /// <param name="paths">已解析的路径集合。</param>

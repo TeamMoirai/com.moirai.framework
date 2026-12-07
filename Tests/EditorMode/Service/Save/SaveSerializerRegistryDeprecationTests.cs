@@ -6,11 +6,13 @@ using NUnit.Framework;
 namespace Service.Save
 {
     /// <summary>
-    /// 序列化后端废弃验收（方案 W6.5）：废弃后端保留读取工厂（历史块可读）；新写入 fail-fast；框架占号/KEY_VALUE 不可废弃。
+    /// 序列化后端废弃验收：废弃后端保留读取工厂（历史块可读）；新写入 fail-fast；框架占号/KEY_VALUE 不可废弃。
     /// </summary>
     public class SaveSerializerRegistryDeprecationTests
     {
-        /// <summary>废弃语义用自定义后端桩（1002，避开既有用例的 1000/1001）。</summary>
+        /// <summary>
+        /// 废弃语义用自定义后端桩（1002，避开既有用例的 1000/1001）。
+        /// </summary>
         /// <remarks>非 <c>[Serializable]</c>：避免被 ProviderDropdown 的类型扫描收进生产资产的候选。</remarks>
         private sealed class DeprecateStub : ISaveSerializer
         {

@@ -32,7 +32,9 @@ namespace Moirai.Atropos.UI.Core
             target?.OnFocus();
         }
 
-        /// <summary>清除当前焦点并通知原目标失焦。</summary>
+        /// <summary>
+        /// 清除当前焦点并通知原目标失焦。
+        /// </summary>
         public void ClearFocus()
         {
             if (_current == null)

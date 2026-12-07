@@ -310,8 +310,7 @@ namespace Moirai.Atropos.Save
         /// 打开加密写流（密钥材料直给）：明文经返回流写入即加密并落底层流，关闭返回流补齐末块密文并追加 HMAC 摘要尾。
         /// </summary>
         /// <remarks>
-        /// 输出布局与 <see cref="TryEncryptWithMaterial(byte[], byte[], byte[], out byte[])"/> 一致： <c>[16B 随机 IV][密文][32B <br />
-        /// HMAC(IV‖密文)]</c>——流式写全程无整档明文/密文驻留。
+        /// 输出布局与 <see cref="TryEncryptWithMaterial(byte[], byte[], byte[], out byte[])"/> 一致： <c>[16B 随机 IV][密文][32BHMAC(IV‖密文)]</c>——流式写全程无整档明文/密文驻留。
         /// </remarks>
         /// <param name="target">密文落点流（生命周期由调用方管理；关闭返回流不关闭该流）。</param>
         /// <param name="encryptionKey">加密密钥（<see cref="ENCRYPTION_KEY_SIZE"/> 字节）。</param>

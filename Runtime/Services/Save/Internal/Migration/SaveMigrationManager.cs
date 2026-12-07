@@ -9,11 +9,16 @@ namespace Moirai.Atropos.Save
     /// 存档迁移管理器：迁移器注册表 + 文件级版本链解析与执行（迁移总线核心）。
     /// </summary>
     /// <remarks>
-    /// 版本模型：存档数据版本为 int 递增（0 = 版本化前的基线存档）；游戏层启动期设置 <see cref="CurrentVersion"/>，并为每个跃迁注册 <see cref="ISaveMigrator"/>（SaveServiceCodegen 生成器 扫描自注册，AOT 安全）。<br />
-    /// 链契约：触达低于 <see cref="CurrentVersion"/> 的存档沿 <c>FromVersion == 当前步版本</c> 逐段升级，同一边多个迁移器按 <see cref="ISaveMigrator.Priority"/> 升序执行。<br />
-    /// 同起始版本多条不同目标版本的边、链缺失或执行异常均为 <see cref="SaveError.MigrationFailed"/> fail-fast（降级为 <see cref="SaveError.UnsupportedVersion"/>）。<br />
+    /// 版本模型：存档数据版本为 int 递增（0 = 版本化前的基线存档）；游戏层启动期设置 <see cref="CurrentVersion"/>，并为每个跃迁注册 <br />
+    /// <see cref="ISaveMigrator"/>（SaveServiceCodegen 生成器 扫描自注册，AOT 安全）。<br />
+    /// 链契约：触达低于 <see cref="CurrentVersion"/> 的存档沿 <c>FromVersion == 当前步版本</c> 逐段升级，同一边多个迁移器按 <br />
+    /// <see cref="ISaveMigrator.Priority"/> 升序执行。<br />
+    /// 同起始版本多条不同目标版本的边、链缺失或执行异常均为 <see cref="SaveError.MigrationFailed"/> fail-fast（降级为 <br />
+    /// <see cref="SaveError.UnsupportedVersion"/>）。<br />
     /// 启用版本化且存在旧档时，须注册自版本 0 起的迁移链（旧档无元数据块按版本 0 处理；形状未变可用空迁移器桥接 0→1）。<br />
-    /// 每步向 <see cref="SaveMetadata.MigrationHistory"/> 追加 <c>"{起始}->{目标}|{迁移器稳定 ID}|{UTC ticks}|ok"</c>（W6.4：不再写类型全名，解析经 <see cref="SaveMigrationHistory.TryParseEntry"/>），成功后按 <see cref="SaveServiceHandler.MigrationWriteBack"/> 惰性回写（同文件同会话重复迁移经会话级缓存短路）。<br />
+    /// 每步向 <see cref="SaveMetadata.MigrationHistory"/> 追加 <c>"{起始}->{目标}|{迁移器稳定 ID}|{UTC ticks}|ok"</c> <br />
+    /// （不再写类型全名，解析经 <see cref="SaveMigrationHistory.TryParseEntry"/>），成功后按 <br />
+    /// <see cref="SaveServiceHandler.MigrationWriteBack"/> 惰性回写（同文件同会话重复迁移经会话级缓存短路）。<br />
     /// 注册表在启动期（主线程）写入、管线期（工作线程）只读快照。
     /// </remarks>
     public static class SaveMigrationManager
@@ -21,14 +26,14 @@ namespace Moirai.Atropos.Save
         /// <summary>版本链步数防御上限（注册校验已保证 To &gt; From 严格递增，此为防环兜底）。</summary>
         internal const int MaxChainSteps = 1024;
 
-        /// <summary>迁移遥测事件的域标识（W9.1：迁移是域级事件，非单契约）。</summary>
+        /// <summary>迁移遥测事件的域标识（迁移是域级事件，非单契约）。</summary>
         private const string MigrationDomain = "SaveService.Migration";
 
         /// <summary>迁移器注册表（写入持锁；读取经 <see cref="SnapshotMigrators"/> 数组快照）。</summary>
         private static readonly List<ISaveMigrator> s_Migrators = new List<ISaveMigrator>();
         private static readonly object s_RegistryLock = new object();
 
-        /// <summary>会话级已校验文件路径缓存（存档路径 → 标记时最后写入时间 UTC；版本相等或已迁移同会话不再重复探测——写入时间变化（外部替换/云同步落盘/备份恢复）或 <see cref="InvalidateSession"/> 使条目失效重探测）。</summary>
+        /// <summary>会话级已校验文件路径缓存（存档路径 → 标记时最后写入时间 UTC；版本相等或已迁移同会话不再重复探测——写入时间变化（外部替换/云同步落盘/备份恢复）或<see cref="InvalidateSession"/> 使条目失效重探测）。</summary>
         private static readonly Dictionary<string, DateTime> s_MigratedPaths = new Dictionary<string, DateTime>(StringComparer.Ordinal);
         private static readonly object s_SessionLock = new object();
 
@@ -324,7 +329,7 @@ namespace Moirai.Atropos.Save
                 stepVersion = nextVersion;
             }
 
-            // W9.1 必须上报事件：存档迁移结果（DetailCode = SaveError，0 = 成功；通道未注册时空操作）
+            // 必须上报事件：存档迁移结果（DetailCode = SaveError，0 = 成功；通道未注册时空操作）
             GameServices.ReportTelemetry(new TelemetryEvent(
                 ETelemetryEventKind.SaveMigrationResult, MigrationDomain, 0, DateTime.UtcNow.Ticks));
 
@@ -484,7 +489,7 @@ namespace Moirai.Atropos.Save
         }
 
         /// <summary>
-        /// 追加迁移历史审计记录（W6.4：稳定迁移器 ID，不写类型全名）。
+        /// 追加迁移历史审计记录。
         /// </summary>
         /// <param name="history">历史列表（null 时创建）。</param>
         /// <param name="fromVersion">迁移步起始版本。</param>

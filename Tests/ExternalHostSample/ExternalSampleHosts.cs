@@ -17,20 +17,26 @@ namespace ExternalHost.Sample
         bool IsActive { get; }
     }
 
-    /// <summary>样例默认服务后端：ServiceBase 派生，绑定即注册进容器。</summary>
+    /// <summary>
+    /// 样例默认服务后端：ServiceBase 派生，绑定即注册进容器。
+    /// </summary>
     public sealed class SampleMagicDefaultHandler : ServiceBase, ISampleMagicService
     {
         /// <inheritdoc />
         public bool IsActive => true;
     }
 
-    /// <summary>样例服务契约宿主：接口契约 + 声明默认后端，走容器懒装配链。</summary>
+    /// <summary>
+    /// 样例服务契约宿主：接口契约 + 声明默认后端，走容器懒装配链。
+    /// </summary>
     [ProviderHandlerHost(typeof(ISampleMagicService), typeof(SampleMagicDefaultHandler))]
     public static partial class SampleMagicService
     {
     }
 
-    /// <summary>样例工具处理器：FrameworkHandler 派生，直驱生命周期、不进容器。</summary>
+    /// <summary>
+    /// 样例工具处理器：FrameworkHandler 派生，直驱生命周期、不进容器。
+    /// </summary>
     public sealed class SampleToolHandler : FrameworkHandler
     {
         /// <summary>OnInit 次数（直驱装配路径行为自证）。</summary>
@@ -46,7 +52,9 @@ namespace ExternalHost.Sample
         protected override void OnShutdown() => ShutdownCount++;
     }
 
-    /// <summary>样例类契约宿主：类契约 + 声明默认后端，走静态槽懒加载链。</summary>
+    /// <summary>
+    /// 样例类契约宿主：类契约 + 声明默认后端，走静态槽懒加载链。
+    /// </summary>
     [ProviderHandlerHost(typeof(SampleToolHandler), typeof(SampleToolHandler))]
     public static partial class SampleToolHost
     {

@@ -15,7 +15,9 @@ namespace Moirai.Atropos.UI.Binding
         /// <summary>获取当前订阅者数量。</summary>
         int SubscriberCount { get; }
 
-        /// <summary>订阅值变更通知。</summary>
+        /// <summary>
+        /// 订阅值变更通知。
+        /// </summary>
         /// <param name="onChanged">变更回调。</param>
         /// <returns>订阅句柄；Dispose 幂等。</returns>
         IDisposable Subscribe(Action<T> onChanged);
@@ -114,7 +116,9 @@ namespace Moirai.Atropos.UI.Binding
             _listeners.Clear();
         }
 
-        /// <summary>逆序通知：允许订阅者在通知期间自摘除而不打断其余通知。</summary>
+        /// <summary>
+        /// 逆序通知：允许订阅者在通知期间自摘除而不打断其余通知。
+        /// </summary>
         /// <param name="value">新值。</param>
         private void Notify(T value)
         {
@@ -130,7 +134,9 @@ namespace Moirai.Atropos.UI.Binding
             }
         }
 
-        /// <summary>订阅句柄：Dispose 幂等，只在持有者列表移除一次。</summary>
+        /// <summary>
+        /// 订阅句柄：Dispose 幂等，只在持有者列表移除一次。
+        /// </summary>
         private sealed class Subscription : IDisposable
         {
             /// <summary>所属属性。</summary>
@@ -153,7 +159,9 @@ namespace Moirai.Atropos.UI.Binding
                 _listener = listener;
             }
 
-            /// <summary>退订；幂等。</summary>
+            /// <summary>
+            /// 退订；幂等。
+            /// </summary>
             public void Dispose()
             {
                 if (_unsubscribed)

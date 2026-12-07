@@ -14,7 +14,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Widgets
     /// </summary>
     public sealed class UIWindowWidgetLifetimeTests
     {
-        private UIService _service;
+        private DefaultUIHandler _service;
 
         [SetUp]
         public void SetUp()
@@ -81,7 +81,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Widgets
             Assert.IsFalse(window.Token.IsCancellationRequested, "停放重开仍不得取消寿命令牌。");
         });
 
-        /// <summary>探针窗口：记录寿命令牌与销毁时的取消状态。</summary>
+        /// <summary>
+        /// 探针窗口：记录寿命令牌与销毁时的取消状态。
+        /// </summary>
         private sealed class LifetimeProbeWindow : UIWindow
         {
             /// <summary>获取开窗时捕获的窗口寿命令牌。</summary>

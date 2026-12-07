@@ -15,7 +15,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
     /// </summary>
     public sealed class UIServicePlatformTests
     {
-        private UIService _service;
+        private DefaultUIHandler _service;
 
         [SetUp]
         public void SetUp()
@@ -113,20 +113,26 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreEqual(EUIWindowState.Parked, persistent.Window.Runtime.State, "常驻窗口必须豁免 TrimCache。");
         });
 
-        /// <summary>构造并初始化服务（平台钩子在 OnInit 订阅）。</summary>
-        private static UIService NewInitializedService()
+        /// <summary>
+        /// 构造并初始化服务（平台钩子在 OnInit 订阅）。
+        /// </summary>
+        private static DefaultUIHandler NewInitializedService()
         {
             var service = new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
             ((IServiceLifecycle)service).Initialize();
             return service;
         }
 
-        /// <summary>平台钩子探针窗口（永久停放档）。</summary>
+        /// <summary>
+        /// 平台钩子探针窗口（永久停放档）。
+        /// </summary>
         private sealed class PlatformWindow : UIWindow
         {
         }
 
-        /// <summary>常驻窗口探针（豁免 TrimCache）。</summary>
+        /// <summary>
+        /// 常驻窗口探针（豁免 TrimCache）。
+        /// </summary>
         private sealed class PersistentWindow : UIWindow
         {
             /// <inheritdoc />

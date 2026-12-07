@@ -430,7 +430,7 @@ namespace Moirai.Atropos.Localization
         internal bool IsLoading => _isAsyncLoading;
 
         /// <summary>
-        /// 异步关闭（方案 W4.5）：预算内等待在途本地化加载任务收尾，再放行同步兑底。
+        /// 异步关闭：预算内等待在途本地化加载任务收尾，再放行同步兑底。
         /// </summary>
         /// <remarks>
         /// 在途任务经 <c>Preserve</c> 共享（可重复等待）；已加载或未在途时立即完成。 <br />
@@ -1333,7 +1333,8 @@ namespace Moirai.Atropos.Localization
         /// <summary>
         /// 根据文本 ID 和指定语言获取本地化字符串（无格式化参数：零分配，不经 params 数组）。
         /// </summary>
-        /// <remarks>零参调用固定绑定本重载，规避调用点为 <see cref="GetTextFromIdLanguage(string,Language,object[])"/> 构造参数数组的隐患；语义与其零参分支一致。</remarks>
+        /// <remarks>零参调用固定绑定本重载，规避调用点为 <see cref="GetTextFromIdLanguage(string,Language,object[])"/> 构造参数数组的隐患； <br />
+        /// 语义与其零参分支一致。</remarks>
         /// <param name="id">文本 ID。</param>
         /// <param name="language">要获取的语言；<c>null</c> 表示当前语言。</param>
         public string GetTextFromIdLanguage(string id, Language language)

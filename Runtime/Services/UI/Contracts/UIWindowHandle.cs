@@ -25,17 +25,23 @@ namespace Moirai.Atropos.UI.Contracts
         /// <summary>获取句柄是否具有正数编号与非零代次。</summary>
         public bool IsValid => Id > 0 && Generation > 0;
 
-        /// <summary>比较两个句柄的编号与代次是否相同。</summary>
+        /// <summary>
+        /// 比较两个句柄的编号与代次是否相同。
+        /// </summary>
         /// <param name="other">待比较的句柄。</param>
         /// <returns>编号与代次均相同时为真。</returns>
         public bool Equals(UIWindowHandle other) => Id == other.Id && Generation == other.Generation;
 
-        /// <summary>比较句柄与指定对象是否相等。</summary>
+        /// <summary>
+        /// 比较句柄与指定对象是否相等。
+        /// </summary>
         /// <param name="obj">待比较的对象。</param>
         /// <returns>对象是具有相同编号与代次的句柄时为真。</returns>
         public override bool Equals(object obj) => obj is UIWindowHandle other && Equals(other);
 
-        /// <summary>返回句柄的哈希码。</summary>
+        /// <summary>
+        /// 返回句柄的哈希码。
+        /// </summary>
         /// <returns>由窗口编号与代次组合的哈希码。</returns>
         public override int GetHashCode() => System.HashCode.Combine(Id, Generation);
     }

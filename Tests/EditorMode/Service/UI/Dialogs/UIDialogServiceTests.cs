@@ -175,7 +175,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Dialogs
             Assert.AreEqual(0, service.Navigation.Depth);
         });
 
-        /// <summary>可控展示器：记录展示请求，测试直接结算。</summary>
+        /// <summary>
+        /// 可控展示器：记录展示请求，测试直接结算。
+        /// </summary>
         private sealed class ProbePresenter : IUIDialogPresenter
         {
             /// <summary>获取当前展示的挂起项。</summary>
@@ -186,7 +188,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Dialogs
 
             private readonly Dictionary<string, ProbeGate> _byTitle = new Dictionary<string, ProbeGate>();
 
-            /// <summary>按标题窥探尚未展示的挂起项（未展示返回 null）。</summary>
+            /// <summary>
+            /// 按标题窥探尚未展示的挂起项（未展示返回 null）。
+            /// </summary>
             /// <param name="title">标题。</param>
             /// <returns>挂起项；未展示为 null。</returns>
             public ProbeGate PeekPending(string title)
@@ -205,7 +209,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Dialogs
             }
         }
 
-        /// <summary>单次展示的测试闸门。</summary>
+        /// <summary>
+        /// 单次展示的测试闸门。
+        /// </summary>
         private sealed class ProbeGate
         {
             private int _done;
@@ -242,7 +248,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Dialogs
             /// <summary>获取展示任务。</summary>
             public UniTask<UIDialogOutcome> Task => _completion.Task;
 
-            /// <summary>以按钮结算。</summary>
+            /// <summary>
+            /// 以按钮结算。
+            /// </summary>
             /// <param name="buttonId">按钮 Id。</param>
             public void Complete(string buttonId)
             {

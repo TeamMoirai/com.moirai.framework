@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Moirai.Atropos.Save
 {
     /// <summary>
-    /// 存档后端 AOT 判定（方案 W6.3/D2）：热更程序集内的存档序列化器实现一律阻断。
+    /// 存档后端 AOT 判定：热更程序集内的存档序列化器实现一律阻断。
     /// </summary>
     /// <remarks>
     /// 原理：存档读写在 AOT 侧管线进行，热更程序集内的实现只有在热更域加载后才存在—— <br />

@@ -18,7 +18,9 @@ namespace Moirai.Atropos.UI.Core
         /// <summary>转场超时秒数；不大于 0 表示不限。</summary>
         public float TimeoutSeconds { get; set; }
 
-        /// <summary>开始一次在播转场的超时轮。</summary>
+        /// <summary>
+        /// 开始一次在播转场的超时轮。
+        /// </summary>
         /// <returns>超时轮句柄；转场结束必须调用其 <see cref="UITransitionTimeout.End"/>。</returns>
         public UITransitionTimeout Begin()
         {
@@ -27,7 +29,9 @@ namespace Moirai.Atropos.UI.Core
             return handle;
         }
 
-        /// <summary>推进时间并结算到期的转场轮。</summary>
+        /// <summary>
+        /// 推进时间并结算到期的转场轮。
+        /// </summary>
         /// <param name="realElapseSeconds">本帧真实秒增量。</param>
         public void Tick(float realElapseSeconds)
         {
@@ -51,14 +55,18 @@ namespace Moirai.Atropos.UI.Core
             }
         }
 
-        /// <summary>移除一轮（转场自然完成时）。</summary>
+        /// <summary>
+        /// 移除一轮（转场自然完成时）。
+        /// </summary>
         /// <param name="handle">待移除句柄。</param>
         private void Remove(UITransitionTimeout handle)
         {
             _active.Remove(handle);
         }
 
-        /// <summary>一次转场的超时轮：按值/引用皆可，结束必须 End。</summary>
+        /// <summary>
+        /// 一次转场的超时轮：按值/引用皆可，结束必须 End。
+        /// </summary>
         public sealed class UITransitionTimeout
         {
             /// <summary>所属调度器。</summary>
@@ -79,7 +87,9 @@ namespace Moirai.Atropos.UI.Core
                 _owner = owner;
             }
 
-            /// <summary>结束本轮（转场自然完成或被放弃时调用）；幂等。</summary>
+            /// <summary>
+            /// 结束本轮（转场自然完成或被放弃时调用）；幂等。
+            /// </summary>
             public void End()
             {
                 _owner.Remove(this);

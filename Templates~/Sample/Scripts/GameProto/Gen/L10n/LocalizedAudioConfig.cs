@@ -27,13 +27,9 @@ public sealed partial class LocalizedAudioConfig : Luban.BeanBase
         return new L10n.LocalizedAudioConfig(_buf);
     }
 
-    /// <summary>
-    /// 占位符
-    /// </summary>
+    /// <summary>占位符</summary>
     public readonly string Key;
-    /// <summary>
-    /// 支持的多语言
-    /// </summary>
+    /// <summary>支持的多语言</summary>
     public readonly L10n.LocalizationBean Res;
    
     public const int __ID__ = 538394376;

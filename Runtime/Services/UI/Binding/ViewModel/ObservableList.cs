@@ -25,7 +25,9 @@ namespace Moirai.Atropos.UI.Binding
         /// <summary>获取集合是否只读；恒为假。</summary>
         public bool IsReadOnly => false;
 
-        /// <summary>获取或设置指定索引项；赋值产生 <see cref="ECollectionChangeType.Replace"/> 变更。</summary>
+        /// <summary>
+        /// 获取或设置指定索引项；赋值产生 <see cref="ECollectionChangeType.Replace"/> 变更。
+        /// </summary>
         /// <param name="index">项索引。</param>
         public T this[int index]
         {
@@ -38,7 +40,9 @@ namespace Moirai.Atropos.UI.Binding
             }
         }
 
-        /// <summary>追加一项。</summary>
+        /// <summary>
+        /// 追加一项。
+        /// </summary>
         /// <param name="item">项。</param>
         public void Add(T item)
         {
@@ -46,7 +50,9 @@ namespace Moirai.Atropos.UI.Binding
             NotifyAddSingle(_items.Count - 1, item);
         }
 
-        /// <summary>批量追加：整批合并为一次 <see cref="ECollectionChangeType.Add"/> 变更。</summary>
+        /// <summary>
+        /// 批量追加：整批合并为一次 <see cref="ECollectionChangeType.Add"/> 变更。
+        /// </summary>
         /// <param name="items">待追加项。</param>
         public void AddRange(params T[] items)
         {
@@ -64,7 +70,9 @@ namespace Moirai.Atropos.UI.Binding
             NotifyAddBatch(_items.Count - items.Length, items);
         }
 
-        /// <summary>插入一项。</summary>
+        /// <summary>
+        /// 插入一项。
+        /// </summary>
         /// <param name="index">插入索引。</param>
         /// <param name="item">项。</param>
         public void Insert(int index, T item)
@@ -73,7 +81,9 @@ namespace Moirai.Atropos.UI.Binding
             NotifyAddSingle(index, item);
         }
 
-        /// <summary>移除首个匹配项。</summary>
+        /// <summary>
+        /// 移除首个匹配项。
+        /// </summary>
         /// <param name="item">项。</param>
         /// <returns>移除成功时为真。</returns>
         public bool Remove(T item)
@@ -88,7 +98,9 @@ namespace Moirai.Atropos.UI.Binding
             return true;
         }
 
-        /// <summary>移除指定索引项。</summary>
+        /// <summary>
+        /// 移除指定索引项。
+        /// </summary>
         /// <param name="index">项索引。</param>
         public void RemoveAt(int index)
         {
@@ -97,7 +109,9 @@ namespace Moirai.Atropos.UI.Binding
             NotifyRemove(index, old);
         }
 
-        /// <summary>把指定索引项移动到目标索引。</summary>
+        /// <summary>
+        /// 把指定索引项移动到目标索引。
+        /// </summary>
         /// <param name="oldIndex">旧索引。</param>
         /// <param name="newIndex">新索引。</param>
         public void Move(int oldIndex, int newIndex)
@@ -108,7 +122,9 @@ namespace Moirai.Atropos.UI.Binding
             NotifyMove(oldIndex, newIndex, item);
         }
 
-        /// <summary>清空列表。</summary>
+        /// <summary>
+        /// 清空列表。
+        /// </summary>
         public void Clear()
         {
             var snapshot = CollectionChangePool<T>.Rent();
@@ -118,14 +134,18 @@ namespace Moirai.Atropos.UI.Binding
             CollectionChangePool<T>.Return(snapshot);
         }
 
-        /// <summary>复制当前项到新数组。</summary>
+        /// <summary>
+        /// 复制当前项到新数组。
+        /// </summary>
         /// <returns>项数组。</returns>
         public T[] ToArray()
         {
             return _items.ToArray();
         }
 
-        /// <summary>查询是否包含指定项。</summary>
+        /// <summary>
+        /// 查询是否包含指定项。
+        /// </summary>
         /// <param name="item">项。</param>
         /// <returns>包含为真。</returns>
         public bool Contains(T item)
@@ -133,7 +153,9 @@ namespace Moirai.Atropos.UI.Binding
             return _items.Contains(item);
         }
 
-        /// <summary>取指定项首个索引。</summary>
+        /// <summary>
+        /// 取指定项首个索引。
+        /// </summary>
         /// <param name="item">项。</param>
         /// <returns>索引；未命中为 -1。</returns>
         public int IndexOf(T item)
@@ -141,7 +163,9 @@ namespace Moirai.Atropos.UI.Binding
             return _items.IndexOf(item);
         }
 
-        /// <summary>复制到目标数组。</summary>
+        /// <summary>
+        /// 复制到目标数组。
+        /// </summary>
         /// <param name="array">目标数组。</param>
         /// <param name="arrayIndex">起始索引。</param>
         public void CopyTo(T[] array, int arrayIndex)
@@ -149,21 +173,27 @@ namespace Moirai.Atropos.UI.Binding
             _items.CopyTo(array, arrayIndex);
         }
 
-        /// <summary>取泛型枚举器。</summary>
+        /// <summary>
+        /// 取泛型枚举器。
+        /// </summary>
         /// <returns>枚举器。</returns>
         public IEnumerator<T> GetEnumerator()
         {
             return _items.GetEnumerator();
         }
 
-        /// <summary>取非泛型枚举器。</summary>
+        /// <summary>
+        /// 取非泛型枚举器。
+        /// </summary>
         /// <returns>枚举器。</returns>
         IEnumerator IEnumerable.GetEnumerator()
         {
             return _items.GetEnumerator();
         }
 
-        /// <summary>发出单项 Add 变更并归还快照。</summary>
+        /// <summary>
+        /// 发出单项 Add 变更并归还快照。
+        /// </summary>
         private void NotifyAddSingle(int index, T item)
         {
             var rented = CollectionChangePool<T>.Rent();
@@ -172,7 +202,9 @@ namespace Moirai.Atropos.UI.Binding
             CollectionChangePool<T>.Return(rented);
         }
 
-        /// <summary>发出批量 Add 变更并归还快照。</summary>
+        /// <summary>
+        /// 发出批量 Add 变更并归还快照。
+        /// </summary>
         private void NotifyAddBatch(int index, T[] batch)
         {
             var rented = CollectionChangePool<T>.Rent();
@@ -181,7 +213,9 @@ namespace Moirai.Atropos.UI.Binding
             CollectionChangePool<T>.Return(rented);
         }
 
-        /// <summary>发出 Remove 变更并归还快照。</summary>
+        /// <summary>
+        /// 发出 Remove 变更并归还快照。
+        /// </summary>
         private void NotifyRemove(int index, T old)
         {
             var rented = CollectionChangePool<T>.Rent();
@@ -190,7 +224,9 @@ namespace Moirai.Atropos.UI.Binding
             CollectionChangePool<T>.Return(rented);
         }
 
-        /// <summary>发出 Replace 变更并归还快照。</summary>
+        /// <summary>
+        /// 发出 Replace 变更并归还快照。
+        /// </summary>
         private void NotifyReplace(int index, T newitem, T old)
         {
             var newSnapshot = CollectionChangePool<T>.Rent();
@@ -202,7 +238,9 @@ namespace Moirai.Atropos.UI.Binding
             CollectionChangePool<T>.Return(oldSnapshot);
         }
 
-        /// <summary>发出 Move 变更并归还快照。</summary>
+        /// <summary>
+        /// 发出 Move 变更并归还快照。
+        /// </summary>
         private void NotifyMove(int oldIndex, int newIndex, T item)
         {
             var rented = CollectionChangePool<T>.Rent();
@@ -211,7 +249,9 @@ namespace Moirai.Atropos.UI.Binding
             CollectionChangePool<T>.Return(rented);
         }
 
-        /// <summary>发出变更事件。</summary>
+        /// <summary>
+        /// 发出变更事件。
+        /// </summary>
         /// <param name="change">变更载荷。</param>
         private void Notify(CollectionChange<T> change)
         {

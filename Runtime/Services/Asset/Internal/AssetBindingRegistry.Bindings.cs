@@ -9,9 +9,9 @@ namespace Moirai.Atropos.Asset
     /// <summary>
     /// 绑定注册与应用——Sprite / Material / SubSprite 绑定与 PrefabSource 槽位落地，含组件槽位的清理与复原。
     /// </summary>
-    partial class AssetBindingService
+    partial class AssetBindingRegistry
     {
-        #region IAssetBindingService 实现 [IMPLEMENTATION]
+        #region IAssetBindingRegistry 实现 [IMPLEMENTATION]
 
         /// <inheritdoc />
         public EAssetBindStatus BindSprite(AssetOwner owner, Image image, AssetKey key,

@@ -122,14 +122,18 @@ namespace Moirai.Atropos
 
         #region 工具 [UTILITY]
 
-        /// <summary>候选路径的可读描述，用于告知用户有哪些配置可选。</summary>
+        /// <summary>
+        /// 候选路径的可读描述，用于告知用户有哪些配置可选。
+        /// </summary>
         internal static string Describe(IEnumerable<string> paths)
             => paths == null ? string.Empty : string.Join("、", paths);
 
         private static string Normalize(string path)
             => string.IsNullOrEmpty(path) ? path : path.Replace('\\', '/').TrimEnd('/');
 
-        /// <summary>递归创建资产目录；已存在时直接返回 true。</summary>
+        /// <summary>
+        /// 递归创建资产目录；已存在时直接返回 true。
+        /// </summary>
         private static bool EnsureFolder(string assetFolder)
         {
             if (string.IsNullOrEmpty(assetFolder)) return false;

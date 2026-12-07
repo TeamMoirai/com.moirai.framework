@@ -7,7 +7,9 @@ namespace Moirai.Atropos.UI.Binding
     /// </summary>
     public static class ViewModelActivation
     {
-        /// <summary>确认 ViewModel 可执行：已释放即抛出 <see cref="ObjectDisposedException"/>。</summary>
+        /// <summary>
+        /// 确认 ViewModel 可执行：已释放即抛出 <see cref="ObjectDisposedException"/>。
+        /// </summary>
         /// <param name="viewModel">待确认的 ViewModel。</param>
         public static void EnsureUsableViewModel(ViewModelBase viewModel)
         {

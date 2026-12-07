@@ -89,14 +89,18 @@ namespace Moirai.Atropos.UI.UGUI.Controls
         /// <summary>进入拖拽时指针的内容本地坐标（用于换算条目偏移）。</summary>
         private Vector2 _grabLocal;
 
-        /// <summary>初始化上游引用。</summary>
+        /// <summary>
+        /// 初始化上游引用。
+        /// </summary>
         private void Awake()
         {
             _scrollRect = GetComponent<ScrollRect>();
             _interactionGroup = GetComponentInParent<CanvasGroup>();
         }
 
-        /// <summary>每帧：拖拽中驱动自动滚动与目标更新；未拖拽时长按计时到点进入拖拽。</summary>
+        /// <summary>
+        /// 每帧：拖拽中驱动自动滚动与目标更新；未拖拽时长按计时到点进入拖拽。
+        /// </summary>
         private void Update()
         {
             if (_dragging)
@@ -118,7 +122,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             }
         }
 
-        /// <summary>组件停用（窗口失活/销毁）时结束拖拽。</summary>
+        /// <summary>
+        /// 组件停用（窗口失活/销毁）时结束拖拽。
+        /// </summary>
         private void OnDisable()
         {
             if (_dragging)
@@ -205,7 +211,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             }
         }
 
-        /// <summary>进入拖拽：禁用上游滚动，被拖条目随指针、指示器显示在起始行。</summary>
+        /// <summary>
+        /// 进入拖拽：禁用上游滚动，被拖条目随指针、指示器显示在起始行。
+        /// </summary>
         /// <param name="index">被拖条目索引。</param>
         /// <param name="pointerContentLocal">指针的内容本地坐标。</param>
         public void BeginDrag(int index, Vector2 pointerContentLocal)
@@ -234,7 +242,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             List.ShowDropIndicator(index);
         }
 
-        /// <summary>按指针位置更新被拖条目偏移与目标索引。</summary>
+        /// <summary>
+        /// 按指针位置更新被拖条目偏移与目标索引。
+        /// </summary>
         /// <param name="pointerContentLocal">指针的内容本地坐标。</param>
         public void DragTo(Vector2 pointerContentLocal)
         {
@@ -254,7 +264,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             List.ShowDropIndicator(_targetIndex);
         }
 
-        /// <summary>提交拖拽：同索引直接结束；否则交裁决，允许才发提交事件。</summary>
+        /// <summary>
+        /// 提交拖拽：同索引直接结束；否则交裁决，允许才发提交事件。
+        /// </summary>
         public void CommitDrag()
         {
             if (!_dragging)
@@ -293,7 +305,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             }
         }
 
-        /// <summary>取消拖拽并回滚视觉（不触发提交）。</summary>
+        /// <summary>
+        /// 取消拖拽并回滚视觉（不触发提交）。
+        /// </summary>
         public void CancelDrag()
         {
             if (!_dragging)
@@ -305,7 +319,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             onReorderCancelled?.Invoke();
         }
 
-        /// <summary>清理拖拽视觉与上游滚动开关。</summary>
+        /// <summary>
+        /// 清理拖拽视觉与上游滚动开关。
+        /// </summary>
         private void Cleanup()
         {
             _dragging = false;
@@ -325,7 +341,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             }
         }
 
-        /// <summary>指针靠近视口上下边缘时滚动内容（仅拖拽中）。</summary>
+        /// <summary>
+        /// 指针靠近视口上下边缘时滚动内容（仅拖拽中）。
+        /// </summary>
         private void AutoScroll()
         {
             if (_scrollRect == null || List == null)
@@ -375,7 +393,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             List.RefreshVisible();
         }
 
-        /// <summary>按屏幕位置命中条目。</summary>
+        /// <summary>
+        /// 按屏幕位置命中条目。
+        /// </summary>
         /// <param name="screen">屏幕坐标。</param>
         /// <param name="camera">事件相机。</param>
         /// <returns>条目索引；未命中为 -1。</returns>
@@ -386,7 +406,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
                 : -1;
         }
 
-        /// <summary>屏幕坐标转内容本地坐标。</summary>
+        /// <summary>
+        /// 屏幕坐标转内容本地坐标。
+        /// </summary>
         /// <param name="screen">屏幕坐标。</param>
         /// <param name="camera">事件相机。</param>
         /// <returns>内容本地坐标。</returns>

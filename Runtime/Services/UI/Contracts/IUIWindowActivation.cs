@@ -9,13 +9,19 @@ namespace Moirai.Atropos.UI.Contracts
     /// </remarks>
     public interface IUIWindowActivation
     {
-        /// <summary>窗口完成开启或停放复用后调用；转发给 ViewModel 的 Activate。</summary>
+        /// <summary>
+        /// 窗口完成开启或停放复用后调用；转发给 ViewModel 的 Activate。
+        /// </summary>
         void OnActivated();
 
-        /// <summary>窗口停放（VM 保留）时调用；转发给 ViewModel 的 Deactivate。</summary>
+        /// <summary>
+        /// 窗口停放（VM 保留）时调用；转发给 ViewModel 的 Deactivate。
+        /// </summary>
         void OnDeactivated();
 
-        /// <summary>窗口销毁（VM 释放）时调用；转发给 ViewModel 的 Dispose。</summary>
+        /// <summary>
+        /// 窗口销毁（VM 释放）时调用；转发给 ViewModel 的 Dispose。
+        /// </summary>
         void OnWindowDisposed();
     }
 }

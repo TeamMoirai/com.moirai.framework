@@ -56,7 +56,9 @@ namespace Service.Asset
             }
         }
 
-        /// <summary>真被回收的资产逐条入账，最新优先的读取序就是淘汰序。</summary>
+        /// <summary>
+        /// 真被回收的资产逐条入账，最新优先的读取序就是淘汰序。
+        /// </summary>
         [Test]
         public void UnloadLedger_RecordsEveryRealRelease_InEvictionOrder()
         {
@@ -76,7 +78,9 @@ namespace Service.Asset
             Assert.AreEqual("Sprite", AssetLeaseProvenance.GetNewestUnload(0).TypeName, "类型名取自被卸的那一条");
         }
 
-        /// <summary>没有一次真回收：账必须空着——还挂在租约上的记录不参与淘汰，也就不该留下任何痕迹。</summary>
+        /// <summary>
+        /// 没有一次真回收：账必须空着——还挂在租约上的记录不参与淘汰，也就不该留下任何痕迹。
+        /// </summary>
         [Test]
         public void UnloadLedger_StaysSilentWhenNothingIsReleased()
         {
@@ -94,7 +98,9 @@ namespace Service.Asset
             Assert.AreEqual(0, AssetLeaseProvenance.UnloadCount, "归还本身不是回收，不该记账");
         }
 
-        /// <summary>入账不依赖来源采集开关：关掉采集也要看得见谁被卸了。</summary>
+        /// <summary>
+        /// 入账不依赖来源采集开关：关掉采集也要看得见谁被卸了。
+        /// </summary>
         [Test]
         public void UnloadLedger_DoesNotDependOnSourceCapture()
         {
@@ -108,7 +114,9 @@ namespace Service.Asset
             Assert.AreEqual("toggleFree/0", AssetLeaseProvenance.GetNewestUnload(0).Location, "记的是被卸掉的那条地址");
         }
 
-        /// <summary>造一条记录并取还一次，让它带着指定的空闲到期刻度进入空闲集合。</summary>
+        /// <summary>
+        /// 造一条记录并取还一次，让它带着指定的空闲到期刻度进入空闲集合。
+        /// </summary>
         private void EnterIdleRecord(string location, float idleExpireSeconds)
         {
             int assetId = CreateRecord(location);
@@ -121,7 +129,9 @@ namespace Service.Asset
             _store.Release(lease);
         }
 
-        /// <summary>建一条 Sprite 记录并回它的记录号。</summary>
+        /// <summary>
+        /// 建一条 Sprite 记录并回它的记录号。
+        /// </summary>
         private int CreateRecord(string location)
         {
             StubHandle handle = new StubHandle();
@@ -131,7 +141,9 @@ namespace Service.Asset
             return assetId;
         }
 
-        /// <summary>只回答"句柄还活着吗 / 放掉 / 三个配置读数"的假后端接缝。</summary>
+        /// <summary>
+        /// 只回答"句柄还活着吗 / 放掉 / 三个配置读数"的假后端接缝。
+        /// </summary>
         private sealed class StubRecordHost : IAssetRecordHost
         {
             internal int IdleCapacity = 256;

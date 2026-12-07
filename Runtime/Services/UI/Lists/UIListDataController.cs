@@ -271,7 +271,9 @@ namespace Moirai.Atropos.UI.Lists
             return string.Equals(KeyOf(Items[token.Index]), token.ItemId, StringComparison.Ordinal);
         }
 
-        /// <summary>取指定索引的稳定键。</summary>
+        /// <summary>
+        /// 取指定索引的稳定键。
+        /// </summary>
         /// <param name="index">条目索引。</param>
         /// <returns>稳定键；越界为空。</returns>
         public string GetItemId(int index)
@@ -279,7 +281,9 @@ namespace Moirai.Atropos.UI.Lists
             return index < 0 || index >= Items.Count ? null : KeyOf(Items[index]);
         }
 
-        /// <summary>取指定索引的模板标识。</summary>
+        /// <summary>
+        /// 取指定索引的模板标识。
+        /// </summary>
         /// <param name="index">条目索引。</param>
         /// <returns>模板标识；越界或未提供时为默认模板。</returns>
         public string GetTemplateId(int index)
@@ -295,7 +299,9 @@ namespace Moirai.Atropos.UI.Lists
             return string.IsNullOrEmpty(templateId) ? DEFAULT_TEMPLATE_ID : templateId;
         }
 
-        /// <summary>销毁控制器：取消在途请求并清空集合订阅；幂等。</summary>
+        /// <summary>
+        /// 销毁控制器：取消在途请求并清空集合订阅；幂等。
+        /// </summary>
         public void Dispose()
         {
             if (_isDisposed)
@@ -315,14 +321,18 @@ namespace Moirai.Atropos.UI.Lists
             onStateChanged = null;
         }
 
-        /// <summary>集合变更：推进条目代次（令牌按此失效）。</summary>
+        /// <summary>
+        /// 集合变更：推进条目代次（令牌按此失效）。
+        /// </summary>
         /// <param name="change">集合变更。</param>
         private void OnItemsChanged(CollectionChange<TItem> change)
         {
             Revision++;
         }
 
-        /// <summary>清空数据、游标与去重表。</summary>
+        /// <summary>
+        /// 清空数据、游标与去重表。
+        /// </summary>
         private void ResetData()
         {
             _keys.Clear();
@@ -331,7 +341,9 @@ namespace Moirai.Atropos.UI.Lists
             Items.Clear();
         }
 
-        /// <summary>应用一页数据：稳定键去重后逐条追加。</summary>
+        /// <summary>
+        /// 应用一页数据：稳定键去重后逐条追加。
+        /// </summary>
         /// <param name="page">页结果。</param>
         private void AppendPage(UIPageResult<TItem> page)
         {
@@ -352,7 +364,9 @@ namespace Moirai.Atropos.UI.Lists
             _hasMore = page.HasMore && !string.IsNullOrEmpty(page.NextCursor);
         }
 
-        /// <summary>取条目稳定键；缺选择器且数据未实现契约即报错。</summary>
+        /// <summary>
+        /// 取条目稳定键；缺选择器且数据未实现契约即报错。
+        /// </summary>
         /// <param name="item">条目。</param>
         /// <returns>稳定键。</returns>
         private string KeyOf(TItem item)
@@ -367,7 +381,9 @@ namespace Moirai.Atropos.UI.Lists
             return key;
         }
 
-        /// <summary>状态迁移：只在变化时赋值并发事件。</summary>
+        /// <summary>
+        /// 状态迁移：只在变化时赋值并发事件。
+        /// </summary>
         /// <param name="state">目标状态。</param>
         private void SetState(EUIListState state)
         {
@@ -380,7 +396,9 @@ namespace Moirai.Atropos.UI.Lists
             onStateChanged?.Invoke(state);
         }
 
-        /// <summary>销毁后拒绝操作。</summary>
+        /// <summary>
+        /// 销毁后拒绝操作。
+        /// </summary>
         private void ThrowIfDisposed()
         {
             if (_isDisposed)

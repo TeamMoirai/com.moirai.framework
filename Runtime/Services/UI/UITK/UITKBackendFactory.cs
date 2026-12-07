@@ -7,7 +7,9 @@ using UnityEngine.UIElements;
 
 namespace Moirai.Atropos.UI.UITK
 {
-    /// <summary>UITK 后端工厂。</summary>
+    /// <summary>
+    /// UITK 后端工厂。
+    /// </summary>
     public sealed class UITKBackendFactory : IUIBackendFactory
     {
         /// <summary>视图内容装载器。</summary>
@@ -16,7 +18,9 @@ namespace Moirai.Atropos.UI.UITK
         /// <summary>共享面板配置；空值由宿主创建。</summary>
         private readonly PanelSettings _panelSettings;
 
-        /// <summary>构造 UITK 后端工厂。</summary>
+        /// <summary>
+        /// 构造 UITK 后端工厂。
+        /// </summary>
         /// <param name="viewLoader">视图内容装载器；空值使用生产装载器。</param>
         public UITKBackendFactory(
             Func<UIViewLoadRequest, CancellationToken, UniTask<VisualElement>> viewLoader = null)
@@ -24,7 +28,9 @@ namespace Moirai.Atropos.UI.UITK
         {
         }
 
-        /// <summary>构造 UITK 后端工厂，可注入共享面板配置。</summary>
+        /// <summary>
+        /// 构造 UITK 后端工厂，可注入共享面板配置。
+        /// </summary>
         /// <param name="viewLoader">视图内容装载器；空值使用生产装载器。</param>
         /// <param name="panelSettings">共享面板配置；空值由宿主创建。</param>
         public UITKBackendFactory(
@@ -35,7 +41,9 @@ namespace Moirai.Atropos.UI.UITK
             _panelSettings = panelSettings;
         }
 
-        /// <summary>创建 UITK 后端实例。</summary>
+        /// <summary>
+        /// 创建 UITK 后端实例。
+        /// </summary>
         /// <returns>新的 UITK 后端。</returns>
         public IUIBackend Create()
         {

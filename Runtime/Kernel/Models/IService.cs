@@ -53,7 +53,8 @@ namespace Moirai.Atropos
     /// <remarks>
     /// 实现约束： 必须派生自 <see cref="ServiceBase"/>（纯 C#）或 <see cref="ServiceMono{TScope}"/>（MonoBehaviour）——两者实现的 <br />
     /// <c>IServiceLifecycle</c> 是容器驱动状态机的唯一入口；裸实现本接口的类型会在 <see cref="ServiceWorld.Register"/> 处被拒绝。
-    /// 依赖用 <c>[ServiceDependency]</c> 特性声明；<see cref="ServiceWorld.Initialize"/> 按依赖图拓扑排序驱动 <see cref="OnInit"/>，初始化顺序由声明决定、 <br />
+    /// 依赖用 <c>[ServiceDependency]</c> 特性声明；<see cref="ServiceWorld.Initialize"/> 按依赖图拓扑排序驱动 <br />
+    /// <see cref="OnInit"/>，初始化顺序由声明决定、 <br />
     /// 与注册顺序无关。 <br />
     /// 缺失依赖与循环依赖在初始化期抛 <see cref="GameException"/>（fail-fast）。
     /// </remarks>

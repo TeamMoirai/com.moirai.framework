@@ -1,7 +1,10 @@
 using System;
 using System.Collections.Generic;
+using Moirai.Atropos;
 using Moirai.Atropos.Asset;
+using Moirai.Atropos;
 using Moirai.Atropos.Debugger;
+using Moirai.Atropos;
 using Moirai.Atropos.Timer;
 using UnityEngine;
 using UnityEngine.Audio;
@@ -87,7 +90,8 @@ namespace Moirai.Atropos.Audio
         #region 音轨状态 [TRACK STATUS]
 
         /// <inheritdoc />
-        /// <remarks>即 <c>_unityAudioDisabled</c>：该字段只在 <c>#if UNITY_EDITOR</c> 内被赋值，玩家构建里恒 false——表达的是"开发者在编辑器菜单里关了音频"，不是设备故障。</remarks>
+        /// <remarks>即 <c>_unityAudioDisabled</c>：该字段只在 <c>#if UNITY_EDITOR</c> 内被赋值， <br />
+        /// 玩家构建里恒 false——表达的是"开发者在编辑器菜单里关了音频"，不是设备故障。</remarks>
         public bool IsBackendInert => _unityAudioDisabled;
 
         [NonSerialized] private AudioCategory[] _audioCategories;
@@ -280,7 +284,7 @@ namespace Moirai.Atropos.Audio
             }
 
             Initialize(null, null, null);
-            AudioMixService.Initialize(_audioMixer);
+            AudioMixController.Initialize(_audioMixer);
             ApplyMixSnapshotSettings();
 
             if (containerDriven)
@@ -291,7 +295,7 @@ namespace Moirai.Atropos.Audio
                     AudioAgentHostPool.Warmup(InstanceRoot, AudioServiceSettings.AudioHostWarmupCount);
                 }
 
-                // 加载音频设置：初始化当帧写 AudioMixer 不生效，排到下一帧再应用；回调闭包本实例，不经自身门面静态转发（W7.5）
+                // 加载音频设置：初始化当帧写 AudioMixer 不生效，排到下一帧再应用；回调闭包本实例，不经自身门面静态转发
                 _timer.WaitFrame(1, ApplySettingsDeferred);
 
                 _debugger.RegisterDebuggerWindow("Profiler/Audio", new AudioServiceDebuggerWindow());
@@ -370,7 +374,7 @@ namespace Moirai.Atropos.Audio
             {
                 _debugger?.UnregisterDebuggerWindow("Profiler/Audio");
                 DetachPauseSubscription();
-                AudioMixService.Shutdown();
+                AudioMixController.Shutdown();
                 AudioFault.Reset();
                 AudioWarnOnce.Reset();
             }
@@ -452,14 +456,18 @@ namespace Moirai.Atropos.Audio
         private void AttachPauseSubscription()
             => _pauseSubscription ??= GameApp.AddOnApplicationPauseListener(HandleApplicationPause);
 
-        /// <summary>摘除前后台切换订阅（<see cref="GameApp.Subscription.Dispose"/> 幂等）。</summary>
+        /// <summary>
+        /// 摘除前后台切换订阅（<see cref="GameApp.Subscription.Dispose"/> 幂等）。
+        /// </summary>
         private void DetachPauseSubscription()
         {
             _pauseSubscription?.Dispose();
             _pauseSubscription = null;
         }
 
-        /// <summary>前后台切换回调：转发给本后端，异常隔离进 <see cref="AudioFault"/>，不打断事件源。</summary>
+        /// <summary>
+        /// 前后台切换回调：转发给本后端，异常隔离进 <see cref="AudioFault"/>，不打断事件源。
+        /// </summary>
         private void HandleApplicationPause(bool paused)
         {
             try
@@ -651,7 +659,7 @@ namespace Moirai.Atropos.Audio
             {
                 var entry = entries[i];
                 if (entry == null || entry.Snapshot == null) continue;
-                AudioMixService.RegisterSnapshot(entry.State, entry.Snapshot, entry.Priority);
+                AudioMixController.RegisterSnapshot(entry.State, entry.Snapshot, entry.Priority);
             }
         }
 

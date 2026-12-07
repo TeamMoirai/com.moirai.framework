@@ -6,7 +6,9 @@ using UnityEngine;
 
 namespace Service.Audio
 {
-    /// <summary>音量设置的写入点只写键、一次都不落盘：SetSettings 与 RemoveSetting 各写完后由设置界面统一 flush。</summary>
+    /// <summary>
+    /// 音量设置的写入点只写键、一次都不落盘：SetSettings 与 RemoveSetting 各写完后由设置界面统一 flush。
+    /// </summary>
     /// <remarks>
     /// 后端与轨级配置经 <see cref="AudioSettingsPolicy"/> 写键，滑杆与静音开关这类连续量路径连键都不写。
     /// 面板里预览过又放弃的音量不该已经写进档，所以 flush 归设置界面那一次确认。判据用只记数的

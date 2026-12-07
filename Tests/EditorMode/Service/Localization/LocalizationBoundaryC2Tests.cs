@@ -38,7 +38,9 @@ namespace Service.Localization
             if (_hadSavedLanguage) LocalizationSettingsPolicy.Save(_savedLanguageCode);
         }
 
-        /// <summary>建一份「首列与检测链结果不同」的两语言批：日语在首列，英语在次列。</summary>
+        /// <summary>
+        /// 建一份「首列与检测链结果不同」的两语言批：日语在首列，英语在次列。
+        /// </summary>
         private static L10nProbeHandler CreateJaEnProbe()
         {
             return new L10nProbeHandler

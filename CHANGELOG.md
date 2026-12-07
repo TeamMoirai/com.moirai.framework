@@ -62,10 +62,18 @@
 
 ### Changed
 
+#### 服务层
+
+- ⚠ 静态门面统一为 `XxxService`（`GameApp.<Service>` 属性整体撤除，`GameApp` 只留内核职责；缓存未命中走门面懒装配链，世界未就绪按懒装配闸判红）；业务代码走 `XxxService.X()`，框架内部服务互调走 `Context.GetRequiredService<T>()`。
+- ⚠ UI 收编为 `UIService` 静态门面（`Moirai.Atropos.UI`，`[ProviderHandlerHost(typeof(IUIService))]`）+ `DefaultUIHandler : ServiceBase, IUIService` 后端；`UIServiceHost` 不恢复，`UICamera` 保留在 `IUIService` 契约内。迁移：`UIServiceHost.Service?.X()` → `UIService.X()`。
+- ⚠ `AssetBindingService` 更名 `AssetBindingRegistry`（接口 `IAssetBindingService` → `IAssetBindingRegistry`），`AssetService.BindingService` → `AssetService.Bindings`；`AssetBindingExtension` 去掉手写双静态槽，改经门面版本化缓存取契约。
+- `AudioMixService` 更名 `AudioMixController`（拆为独立文件）。
+- 生成器 `ProviderHandlerHost` 的类型位置改发射全限定名（门面与契约可分处不同命名空间）；新增分析器 MA1006（`Service` 后缀保留给静态门面，放行 `I<类型名>` 契约实现体）。
+
 #### UI
 
 - ⚠ 生命周期钩子改为 `UIWindow` 基类 `protected virtual` 空实现（Core 仍经 `IUIWindowLifecycle`/`IUIWindowActivation` 接口派发，顺序唯一）；`BindView` 迁入新契约 `IUIWindowBinding`，仅绑定窗口创建 BindingContext，轻量中介/MVP/MVC 开窗零绑定分配；`UIWindow` 公开面收敛（`Initialize/SetView/SetBindingScope/SetModal/ReleaseBindingScope` 转 internal）。
-- ⚠ 删除 `UIAccess` 与 `ShowUISync/CloseUISync`：对象交互查询并入 `IUIService` 实例（`IsUIObjectInteractable/IsBlockedByModal/IsInteractionBlockedByModal/Close(windowId)/CloseAll`），服务入口统一 `UIServiceHost.Service`，窗口自助关窗 `this.CloseSelfAsync()`；`UIOpenResult.Window` 转 internal，外部用 `TryGetWindow<TWindow>`；新增 `UIWindowContext`（Core 开窗注入 `Context.UI/Handle`）。
+- ⚠ 删除 `UIAccess` 与 `ShowUISync/CloseUISync`：对象交互查询并入 `IUIService` 实例（`IsUIObjectInteractable/IsBlockedByModal/IsInteractionBlockedByModal/Close(windowId)/CloseAll`），服务入口统一 `UIService` 静态门面，窗口自助关窗 `this.CloseSelfAsync()`；`UIOpenResult.Window` 转 internal，外部用 `TryGetWindow<TWindow>`；新增 `UIWindowContext`（Core 开窗注入 `Context.UI/Handle`）。
 - 停放缓存 TTL 接入服务 `Tick`：`CacheTimeToDestroy` 大于 0 停放并在到期销毁（假时间可注入），等于 0 关闭即销毁，小于 0 永久停放；新增 `UIServiceSettings.TransitionTimeoutSeconds`（默认 2 秒），开/关转场超时 Snap 到终态并记诊断。
 - UI 服务接入平台钩子：主场景切换与低内存清空停放缓存，运行期订阅应用暂停（成对注销）；`GameProfiler` 采样 `UI.Tick`。
 - 新增 `IUIWindowActivation`（Activated/Deactivated/WindowDisposed）：Core 在开启、停放、销毁时调用，窗口转发自身 ViewModel；导航 `Back` 对停放/销毁目标按历史参数恢复重建。

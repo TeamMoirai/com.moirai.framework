@@ -7,7 +7,8 @@ namespace Foundation.Utility
     /// <summary>
     /// 验证 <see cref="PathUtility"/> 的路径规范化（Unity 风格 / 系统风格 / 远程前缀）与合并、URI 判定契约（存档与资源路径的跨平台基座）。
     /// </summary>
-    /// <remarks><c>CommonPath</c> 与 <c>TruncatePath</c> 当前在运行时无调用方（<see cref="PathUtility.CommonPath"/> 对更短的后续路径会越界），不锁用例； <br />
+    /// <remarks><c>CommonPath</c> 与 <c>TruncatePath</c> 当前在运行时无调用方（<see cref="PathUtility.CommonPath"/> <br />
+    /// 对更短的后续路径会越界），不锁用例； <br />
     /// <c>GetPersistentDataPlatformPath</c> 依平台宏分叉，属 L3/平台验收面，不在此处判。</remarks>
     public class PathUtilityTests
     {

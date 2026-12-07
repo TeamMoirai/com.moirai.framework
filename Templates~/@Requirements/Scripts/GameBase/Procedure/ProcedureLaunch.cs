@@ -1,3 +1,4 @@
+using Moirai.Atropos;
 using Moirai.Atropos.Procedure;
 
 namespace Moirai.GameMain
@@ -20,7 +21,7 @@ namespace Moirai.GameMain
             base.OnUpdate(elapseSeconds, realElapseSeconds);
 
             // 运行一帧即切换流程
-            if (ProcedureService.HasProcedure<ProcedureSplash>())
+            if (ProcedureService.HasProcedure(typeof(ProcedureSplash)))
             {
                 ChangeState<ProcedureSplash>();
             }

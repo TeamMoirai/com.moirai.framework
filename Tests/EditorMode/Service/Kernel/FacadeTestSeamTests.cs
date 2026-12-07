@@ -11,7 +11,7 @@ using UnityEngine;
 namespace Service.Kernel
 {
     /// <summary>
-    /// 门面测试接缝验收（方案 W7.9.5）：接缝替换后门面读到新实例；恢复后读回原实例；替换期间其它 App 服务可解析；生产程序集不得调用接缝。
+    /// 门面测试接缝验收：接缝替换后门面读到新实例；恢复后读回原实例；替换期间其它 App 服务可解析；生产程序集不得调用接缝。
     /// </summary>
     public class FacadeTestSeamTests
     {
@@ -80,8 +80,6 @@ namespace Service.Kernel
             var offenders = new List<string>();
             foreach (var file in Directory.GetFiles(runtimeRoot, "*.cs", SearchOption.AllDirectories))
             {
-                // W7.4.4 特批：UIServiceHost.Service setter 是 Mod/测试注入入口，允许经接缝换入
-                if (file.EndsWith("UIServiceHost.cs", StringComparison.Ordinal)) continue;
 
                 int lineNo = 0;
                 foreach (string raw in File.ReadLines(file))
@@ -99,7 +97,7 @@ namespace Service.Kernel
             }
 
             Assert.IsEmpty(offenders,
-                "生产程序集不得调用测试接缝 Internal_UseHandler（方案 W7.6.3；UIServiceHost.Service setter 除外）："
+                "生产程序集不得调用测试接缝 Internal_UseHandler："
                 + Environment.NewLine + string.Join(Environment.NewLine, offenders));
         }
 

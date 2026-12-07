@@ -18,7 +18,7 @@ namespace Moirai.Atropos.Localization
     [ProviderDisplay(title: "配置表数据源", description: "默认：语言代码与文本字典读自 ConfigTableService 多语言表")]
     internal class ConfigTableLocalizationHandler : LocalizationServiceHandler
     {
-        /// <summary>配置表契约视图：经容器上下文解析兄弟服务（W7.5 依赖反转），未入图实例（编辑器预览）返回 null 走未就绪降级。</summary>
+        /// <summary>配置表契约视图：经容器上下文解析兄弟服务（依赖反转），未入图实例（编辑器预览）返回 null 走未就绪降级。</summary>
         /// <remarks>降级语义与门面静态读一致：后端未注册时取数得空/null，由基类按「数据未就绪」保持重试；编辑器直读入口（ForEditor）不经此属性。</remarks>
         private IConfigTableService ConfigTables => Context?.GetService<IConfigTableService>();
 

@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Service.Save
 {
     /// <summary>
-    /// 序列化后端契约套件（方案 W8.1）：以 <see cref="BackendContractScanner"/> 遍历框架内全部 <see cref="ISaveSerializer"/> 实现，逐实现跑同一组契约用例。
+    /// 序列化后端契约套件：以 <see cref="BackendContractScanner"/> 遍历框架内全部 <see cref="ISaveSerializer"/> 实现，逐实现跑同一组契约用例。
     /// </summary>
     /// <remarks>
     /// 契约数据形状 = Unity 序列化兼容面的 <c>[Serializable]</c> POCO（框架默认后端能力面）；byte[]/字典等超出该面数据形状的语义由各后端专项自测。 <br />
@@ -15,7 +15,9 @@ namespace Service.Save
     /// </remarks>
     public class SaveSerializerContractTests
     {
-        /// <summary>契约往返用数据块（JsonUtility 兼容面）。</summary>
+        /// <summary>
+        /// 契约往返用数据块（JsonUtility 兼容面）。
+        /// </summary>
         [Serializable]
         internal class ContractPoco
         {

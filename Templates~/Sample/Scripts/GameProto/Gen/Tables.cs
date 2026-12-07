@@ -21,9 +21,7 @@ public partial class Tables
     private UI.TbSprite _tbSprite;
     private UI.TbSpriteAtlas _tbSpriteAtlas;
 
-    /// <summary>
-    /// 道具配置
-    /// </summary>
+    /// <summary>道具配置</summary>
     public Test.TbItem TbItem
     {
         get
@@ -38,9 +36,7 @@ public partial class Tables
             return loaded;
         }
     }
-    /// <summary>
-    /// UI弹窗配置
-    /// </summary>
+    /// <summary>UI弹窗配置</summary>
     public UI.TbUIWindow TbUIWindow
     {
         get
@@ -55,9 +51,7 @@ public partial class Tables
             return loaded;
         }
     }
-    /// <summary>
-    /// UI图标配置
-    /// </summary>
+    /// <summary>UI图标配置</summary>
     public UI.TbSprite TbSprite
     {
         get
@@ -72,9 +66,7 @@ public partial class Tables
             return loaded;
         }
     }
-    /// <summary>
-    /// UI图集配置
-    /// </summary>
+    /// <summary>UI图集配置</summary>
     public UI.TbSpriteAtlas TbSpriteAtlas
     {
         get

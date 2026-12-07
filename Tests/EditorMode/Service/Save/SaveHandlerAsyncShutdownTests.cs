@@ -13,7 +13,7 @@ using static Moirai.Atropos.LogHandler;
 namespace Service.Save
 {
     /// <summary>
-    /// 存档处理器异步关闭用例（方案 W4.1）：关闭后全异步入口同步拒绝、排空等待带预算、超时记 Fatal、复活后恢复可用。
+    /// 存档处理器异步关闭用例：关闭后全异步入口同步拒绝、排空等待带预算、超时记 Fatal、复活后恢复可用。
     /// </summary>
     public class SaveHandlerAsyncShutdownTests
     {
@@ -185,7 +185,9 @@ namespace Service.Save
             Assert.Throws<GameException>(() => InvokeAsyncEntry(entry), "关闭后异步入口须同步拒绝：" + entry);
         }
 
-        /// <summary>按名调用一条异步入口（入参取最小合法值；只为触发登记路径）。</summary>
+        /// <summary>
+        /// 按名调用一条异步入口（入参取最小合法值；只为触发登记路径）。
+        /// </summary>
         private UniTask InvokeAsyncEntry(string entry)
         {
             SavePaths paths = SavePathResolver.ResolveSavePaths("slot", "Slots");
@@ -226,7 +228,9 @@ namespace Service.Save
             }
         }
 
-        /// <summary>块数据探针（无 <c>[Serializable]</c>，避免进 ProviderDropdown 候选）。</summary>
+        /// <summary>
+        /// 块数据探针（无 <c>[Serializable]</c>，避免进 ProviderDropdown 候选）。
+        /// </summary>
         private sealed class ShutdownProbeData
         {
             public int Value;

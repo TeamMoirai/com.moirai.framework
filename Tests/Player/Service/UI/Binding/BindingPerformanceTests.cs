@@ -33,7 +33,9 @@ namespace Moirai.Atropos.UI.Tests.Player
                 $"绑定更新 P95 {bound:F6}ms 超过直接写 {direct:F6}ms 的 {RATIO_LIMIT} 倍门禁。");
         }
 
-        /// <summary>字符串接收器。</summary>
+        /// <summary>
+        /// 字符串接收器。
+        /// </summary>
         private sealed class ValueSink
         {
             /// <summary>当前值。</summary>

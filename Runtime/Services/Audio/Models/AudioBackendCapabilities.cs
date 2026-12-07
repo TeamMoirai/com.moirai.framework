@@ -13,7 +13,7 @@ namespace Moirai.Atropos.Audio
         /// <summary>是否消费 <see cref="AudioPlayOptions.InitialDelay"/>（延迟起播）。</summary>
         internal bool SupportsDelayedStart;
 
-        /// <summary>是否消费 <see cref="AudioPlayOptions.PlaybackTime"/> 与 <see cref="AudioPlayOptions.PlaybackDuration"/>（按请求裁剪播放区间）。</summary>
+        /// <summary>是否消费 <see cref="AudioPlayOptions.PlaybackTime"/> 与<see cref="AudioPlayOptions.PlaybackDuration"/>（按请求裁剪播放区间）。</summary>
         internal bool SupportsPlaybackTrim;
 
         /// <summary>是否消费 <see cref="AudioPlayOptions.SoloMode"/>（开播时静音其他音频）。</summary>

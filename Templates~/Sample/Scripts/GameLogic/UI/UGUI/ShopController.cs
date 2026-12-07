@@ -35,7 +35,9 @@ namespace Moirai.GameLogic.UI
             }
         }
 
-        /// <summary>订阅视图按钮；由视图在控件就绪后调用。</summary>
+        /// <summary>
+        /// 订阅视图按钮；由视图在控件就绪后调用。
+        /// </summary>
         /// <param name="buyButtons">购买按钮数组（按商品序号排列）。</param>
         public void Attach(IButtonView[] buyButtons)
         {
@@ -54,7 +56,9 @@ namespace Moirai.GameLogic.UI
             }
         }
 
-        /// <summary>解除按钮订阅。</summary>
+        /// <summary>
+        /// 解除按钮订阅。
+        /// </summary>
         public void Dispose()
         {
             if (_isDisposed)
@@ -74,7 +78,9 @@ namespace Moirai.GameLogic.UI
             }
         }
 
-        /// <summary>购买入口：改模型 → 全量重绘视图。</summary>
+        /// <summary>
+        /// 购买入口：改模型 → 全量重绘视图。
+        /// </summary>
         /// <param name="index">商品序号。</param>
         private void OnBuyClicked(int index)
         {

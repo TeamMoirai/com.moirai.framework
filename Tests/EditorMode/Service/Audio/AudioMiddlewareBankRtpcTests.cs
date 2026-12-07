@@ -110,7 +110,9 @@ namespace Service.Audio
             }
         }
 
-        /// <summary>中间件后端的本地替身：Bank / RTPC 的派发语义全在框架的 <see cref="MiddlewareAudioHandler"/> 里。</summary>
+        /// <summary>
+        /// 中间件后端的本地替身：Bank / RTPC 的派发语义全在框架的 <see cref="MiddlewareAudioHandler"/> 里。
+        /// </summary>
         private sealed class ContractHandler : MiddlewareAudioHandler
         {
             protected override IAudioMiddlewareBridge CreateDefaultBridge() => new ContractBridge();

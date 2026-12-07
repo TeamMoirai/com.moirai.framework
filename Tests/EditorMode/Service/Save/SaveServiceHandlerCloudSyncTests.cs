@@ -17,7 +17,7 @@ using static Moirai.Atropos.LogHandler;
 namespace Service.Save
 {
     /// <summary>
-    /// 存档处理器云同步泵用例（D3/D4 裁决落地）：登记触发调度并推送镜像最终内容、远端失败保留待同步并恢复后续传、关停后不排程、启动补传自愈上次会话余项、关停收尾直通回传。
+    /// 存档处理器云同步泵用例：登记触发调度并推送镜像最终内容、远端失败保留待同步并恢复后续传、关停后不排程、启动补传自愈上次会话余项、关停收尾直通回传。
     /// </summary>
     /// <remarks>
     /// 经 <see cref="SaveServiceHandler.InitializeForTests"/> 直接装配（Context 为空，跳过调试面板注册）； <br />

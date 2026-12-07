@@ -9,7 +9,8 @@ namespace Moirai.Atropos.Save
     /// 实现自述 <see cref="BackendId"/>，容器逐块记录该 2 字节标识；内置与保留 ID 见 <see cref="SaveBackendIds"/>。 <br />
     /// 三个二进制内置后端（MessagePack / MemoryPack / protobuf-net）已外置到 plugin 分支发行仓， <br />
     /// 它们的线格式标识经下面的 <c>protected internal</c> 别名开给实现方：数值真源仍在 <see cref="SaveBackendIds"/>，实现按符号引用、不写裸数字。 <br />
-    /// 内置与自定义实现一律标 <see cref="RegisterSerializerAttribute"/>，由源生成器在模块初始化期按 ID→类型登记（首次查询该后端才实例化）；<see cref="SaveServiceSettings.DefaultBackend"/> 为未显式声明后端的数据块提供默认值。 <br />
+    /// 内置与自定义实现一律标 <see cref="RegisterSerializerAttribute"/>，由源生成器在模块初始化期按 ID→类型登记（首次查询该后端才实例化）； <br />
+    /// <see cref="SaveServiceSettings.DefaultBackend"/> 为未显式声明后端的数据块提供默认值。 <br />
     /// 进 <see cref="SaveServiceSettings"/> 默认后端下拉的实现按类型全名实例化（<c>Activator</c> 非公共构造可用），无需 <c>[Serializable]</c>； <br />
     /// 但该 ID 必须在 <see cref="SaveSerializerRegistry"/> 有主，否则块写得出、读不回。
     /// </remarks>

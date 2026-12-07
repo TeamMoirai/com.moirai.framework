@@ -126,7 +126,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             var relPath = assetPath.Substring(resourcesRoot.Length).TrimStart('/');
             return Path.ChangeExtension(relPath, null);
         }
-        /// <summary>Get prefab asset path (asset or prefab stage).</summary>
+        /// <summary>
+        /// Get prefab asset path (asset or prefab stage).
+        /// </summary>
         /// <param name="targetObject">Target object.</param>
         /// <returns>Assets-relative path; null when not a prefab.</returns>
         private static string GetPrefabAssetPath(GameObject targetObject)

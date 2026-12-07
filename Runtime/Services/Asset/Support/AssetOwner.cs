@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Runtime.ExceptionServices;
 using UnityEngine;
@@ -79,7 +79,7 @@ namespace Moirai.Atropos.Asset
             uint currentGeneration = Generation;
             EAssetBindStatus status = EAssetBindStatus.ServiceShutdown;
 
-            IAssetBindingService bindingService = AssetService.BindingService;
+            IAssetBindingRegistry bindingService = AssetService.Bindings;
             if (bindingService != null)
             {
                 status = bindingService.ReleaseOwner(currentOwnerId, currentGeneration);
@@ -187,7 +187,7 @@ namespace Moirai.Atropos.Asset
         /// <param name="target">目标组件。</param>
         /// <param name="bindingService">绑定服务。</param>
         /// <returns>AssetOwner 实例。</returns>
-        public static AssetOwner EnsureFor(Component target, IAssetBindingService bindingService)
+        public static AssetOwner EnsureFor(Component target, IAssetBindingRegistry bindingService)
         {
             if (target == null || target.gameObject == null)
             {

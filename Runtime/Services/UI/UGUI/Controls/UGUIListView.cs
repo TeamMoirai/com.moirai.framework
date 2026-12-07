@@ -107,18 +107,15 @@ namespace Moirai.Atropos.UI.UGUI.Controls
         /// <summary>获取或设置单元格尺寸（虚拟化模式）。</summary>
         public Vector2 ItemSize { get; set; } = new Vector2(100f, 100f);
 
-        /// <summary>
-        /// 获取或设置按行取行高的提供器（仅单列生效）；空值用 <see cref="ItemSize"/> 的高度。
-        /// 多列网格行高必须一致，忽略本提供器。
-        /// </summary>
+        /// <summary>获取或设置按行取行高的提供器（仅单列生效）；空值用 <see cref="ItemSize"/> 的高度。</summary>
+        /// <remarks>多列网格行高必须一致，忽略本提供器。
+        /// </remarks>
         public Func<int, float> ItemHeightProvider { get; set; }
 
         /// <summary>获取或设置单元格间距（虚拟化模式）。</summary>
         public Vector2 Spacing { get; set; }
 
-        /// <summary>
-        /// 获取或设置可见高度覆盖；大于 0 时优先于 ScrollRect 视口，测试与无滚动视图场景使用。
-        /// </summary>
+        /// <summary>获取或设置可见高度覆盖；大于 0 时优先于 ScrollRect 视口，测试与无滚动视图场景使用。</summary>
         public float ViewportHeight { get; set; } = -1f;
 
         /// <summary>获取或设置条目绑定回调：索引与实例（已激活、已定位、已选模板）。</summary>
@@ -127,16 +124,14 @@ namespace Moirai.Atropos.UI.UGUI.Controls
         /// <summary>获取或设置拖拽插入指示器（可选；由业务提供，列表只负责定位与显隐）。</summary>
         public RectTransform DropIndicator { get; set; }
 
-        /// <summary>
-        /// 获取或设置底部预取行数阈值：可见末行进入末尾该行数范围内时触发一次 <see cref="onLoadMoreRequested"/>。
-        /// 默认 2 行；负值按 0 处理。
-        /// </summary>
+        /// <summary>获取或设置底部预取行数阈值：可见末行进入末尾该行数范围内时触发一次 <see cref="onLoadMoreRequested"/>。</summary>
+        /// <remarks>默认 2 行；负值按 0 处理。
+        /// </remarks>
         public int PrefetchRowThreshold { get; set; } = 2;
 
-        /// <summary>
-        /// 可见区间进入末尾预取范围时触发（未接近末尾后重新武装，每次进入只触发一次）。
-        /// 无滚动视口（<see cref="ViewportHeight"/> 与上游 ScrollRect 都取不到高度）时不触发。
-        /// </summary>
+        /// <summary>可见区间进入末尾预取范围时触发（未接近末尾后重新武装，每次进入只触发一次）。</summary>
+        /// <remarks>无滚动视口（<see cref="ViewportHeight"/> 与上游 ScrollRect 都取不到高度）时不触发。
+        /// </remarks>
         public event Action onLoadMoreRequested;
 
         /// <summary>获取或设置模板选择器：按索引返回模板标识；空值用默认模板。</summary>
@@ -304,14 +299,18 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             _pooledTemplates[templateId] = source;
         }
 
-        /// <summary>清空模板注册（不销毁已激活实例）。</summary>
+        /// <summary>
+        /// 清空模板注册（不销毁已激活实例）。
+        /// </summary>
         public void ClearTemplates()
         {
             _templates.Clear();
             _pooledTemplates.Clear();
         }
 
-        /// <summary>登记状态视图：切换到对应状态时激活，其余状态视图停用。</summary>
+        /// <summary>
+        /// 登记状态视图：切换到对应状态时激活，其余状态视图停用。
+        /// </summary>
         /// <param name="state">状态。</param>
         /// <param name="view">状态视图根节点。</param>
         public void SetStateView(EUIListState state, GameObject view)
@@ -326,7 +325,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             view.SetActive(false);
         }
 
-        /// <summary>切换列表状态视图。</summary>
+        /// <summary>
+        /// 切换列表状态视图。
+        /// </summary>
         /// <param name="state">目标状态。</param>
         public void SetState(EUIListState state)
         {
@@ -438,7 +439,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             }
         }
 
-        /// <summary>按当前单元格/列数重算内容高度并强制刷新可见区间。</summary>
+        /// <summary>
+        /// 按当前单元格/列数重算内容高度并强制刷新可见区间。
+        /// </summary>
         public void Relayout()
         {
             if (!Virtualize)
@@ -453,7 +456,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             RefreshVisible(true);
         }
 
-        /// <summary>取指定索引的项容器变换（虚拟化模式下仅返回当前激活实例）。</summary>
+        /// <summary>
+        /// 取指定索引的项容器变换（虚拟化模式下仅返回当前激活实例）。
+        /// </summary>
         /// <param name="index">项索引。</param>
         /// <returns>项容器变换；未激活或越界为 <c>null</c>。</returns>
         public object GetItemRoot(int index)
@@ -471,14 +476,18 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             return _items[index];
         }
 
-        /// <summary>初始化缓存引用并在每帧检测滚动变化。</summary>
+        /// <summary>
+        /// 初始化缓存引用并在每帧检测滚动变化。
+        /// </summary>
         private void Awake()
         {
             _rect = transform as RectTransform;
             _scrollRect = GetComponentInParent<ScrollRect>();
         }
 
-        /// <summary>滚动位置或视口变化时刷新可见区间（仅虚拟化模式）。</summary>
+        /// <summary>
+        /// 滚动位置或视口变化时刷新可见区间（仅虚拟化模式）。
+        /// </summary>
         private void LateUpdate()
         {
             if (Virtualize && _scrollRect != null)
@@ -487,7 +496,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             }
         }
 
-        /// <summary>销毁时回收全部实例，避免本地回收栈泄漏。</summary>
+        /// <summary>
+        /// 销毁时回收全部实例，避免本地回收栈泄漏。
+        /// </summary>
         private void OnDestroy()
         {
             // 回收栈中的实例都是本节点的子物体，随本节点一起销毁，不在这里重复销毁。
@@ -495,7 +506,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             _free.Clear();
         }
 
-        /// <summary>按索引解析模板标识。</summary>
+        /// <summary>
+        /// 按索引解析模板标识。
+        /// </summary>
         /// <param name="index">条目索引。</param>
         /// <returns>模板标识。</returns>
         private string ResolveTemplateId(int index)
@@ -504,7 +517,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             return string.IsNullOrEmpty(templateId) ? UIListDefaults.DEFAULT_TEMPLATE_ID : templateId;
         }
 
-        /// <summary>取一个指定模板的实例：对象池 → 本地回收栈 → 模板工厂 → 旧工厂/占位项。</summary>
+        /// <summary>
+        /// 取一个指定模板的实例：对象池 → 本地回收栈 → 模板工厂 → 旧工厂/占位项。
+        /// </summary>
         /// <param name="templateId">模板标识。</param>
         /// <returns>实例。</returns>
         private RectTransform Rent(string templateId, int index)
@@ -543,7 +558,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             return CreatePlaceholder(0);
         }
 
-        /// <summary>释放指定索引：停用并归还池或本地回收栈。</summary>
+        /// <summary>
+        /// 释放指定索引：停用并归还池或本地回收栈。
+        /// </summary>
         /// <param name="index">条目索引。</param>
         private void Release(int index)
         {
@@ -580,7 +597,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             stack.Push(item);
         }
 
-        /// <summary>释放全部激活实例。</summary>
+        /// <summary>
+        /// 释放全部激活实例。
+        /// </summary>
         private void ReleaseAll()
         {
             if (_active.Count == 0)
@@ -595,7 +614,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             }
         }
 
-        /// <summary>设置实例锚点、尺寸与网格位置（左上锚点假设）。</summary>
+        /// <summary>
+        /// 设置实例锚点、尺寸与网格位置（左上锚点假设）。
+        /// </summary>
         /// <param name="index">条目索引。</param>
         /// <param name="item">实例。</param>
         private void Position(int index, RectTransform item)
@@ -652,7 +673,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             return index >= 0 && index < _count ? index : -1;
         }
 
-        /// <summary>取条目所在行的顶部偏移（内容本地，向下为正）。</summary>
+        /// <summary>
+        /// 取条目所在行的顶部偏移（内容本地，向下为正）。
+        /// </summary>
         /// <param name="index">条目索引。</param>
         /// <returns>行顶偏移；越界为 0。</returns>
         public float GetRowTop(int index)
@@ -668,7 +691,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             return row >= 0 && row < _rowOffsets.Length - 1 ? _rowOffsets[row] : 0f;
         }
 
-        /// <summary>设置拖拽条目偏移：该索引的实例随指针移动，其余条目保持布局位置。</summary>
+        /// <summary>
+        /// 设置拖拽条目偏移：该索引的实例随指针移动，其余条目保持布局位置。
+        /// </summary>
         /// <param name="index">条目索引。</param>
         /// <param name="offset">相对布局位置的偏移。</param>
         public void SetItemDragOffset(int index, Vector2 offset)
@@ -681,7 +706,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             }
         }
 
-        /// <summary>清除拖拽偏移并把被拖条目放回布局位置。</summary>
+        /// <summary>
+        /// 清除拖拽偏移并把被拖条目放回布局位置。
+        /// </summary>
         public void ClearItemDragOffset()
         {
             var index = _dragIndex;
@@ -693,7 +720,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             }
         }
 
-        /// <summary>显示插入指示器到指定条目所在行顶。</summary>
+        /// <summary>
+        /// 显示插入指示器到指定条目所在行顶。
+        /// </summary>
         /// <param name="index">目标条目索引。</param>
         public void ShowDropIndicator(int index)
         {
@@ -709,7 +738,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             }
         }
 
-        /// <summary>隐藏插入指示器。</summary>
+        /// <summary>
+        /// 隐藏插入指示器。
+        /// </summary>
         public void HideDropIndicator()
         {
             if (DropIndicator != null && DropIndicator.gameObject.activeSelf)
@@ -718,7 +749,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             }
         }
 
-        /// <summary>更新内容高度（虚拟化模式）。</summary>
+        /// <summary>
+        /// 更新内容高度（虚拟化模式）。
+        /// </summary>
         private void UpdateContentSize()
         {
             if (_rect == null)
@@ -736,7 +769,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             _rect.sizeDelta = new Vector2(_rect.sizeDelta.x, height);
         }
 
-        /// <summary>按当前数量、列数、尺寸、间距与行高提供器重建行前缀偏移表。</summary>
+        /// <summary>
+        /// 按当前数量、列数、尺寸、间距与行高提供器重建行前缀偏移表。
+        /// </summary>
         private void EnsureLayout()
         {
             var columns = Columns < 1 ? 1 : Columns;
@@ -773,7 +808,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             _rowOffsets = offsets;
         }
 
-        /// <summary>取指定行的行高：单列且有提供器时按行问，否则用单元格高度。</summary>
+        /// <summary>
+        /// 取指定行的行高：单列且有提供器时按行问，否则用单元格高度。
+        /// </summary>
         /// <param name="row">行索引。</param>
         /// <returns>行高。</returns>
         private float RowHeight(int row)
@@ -787,7 +824,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             return ItemSize.y;
         }
 
-        /// <summary>二分定位：行顶不大于给定像素的最后一个行索引。</summary>
+        /// <summary>
+        /// 二分定位：行顶不大于给定像素的最后一个行索引。
+        /// </summary>
         /// <param name="value">像素偏移。</param>
         /// <returns>行索引（无行时为 0）。</returns>
         private int FindRowAtOrBefore(float value)
@@ -816,7 +855,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             return low;
         }
 
-        /// <summary>二分定位：行底不小于给定像素的第一个行索引。</summary>
+        /// <summary>
+        /// 二分定位：行底不小于给定像素的第一个行索引。
+        /// </summary>
         /// <param name="value">像素偏移。</param>
         /// <returns>行索引（无行时为 0）。</returns>
         private int FindRowAtOrAfter(float value)
@@ -845,7 +886,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             return low;
         }
 
-        /// <summary>解析可见高度：显式覆盖优先，其次上游 ScrollRect 视口。</summary>
+        /// <summary>
+        /// 解析可见高度：显式覆盖优先，其次上游 ScrollRect 视口。
+        /// </summary>
         /// <returns>可见高度；无法解析为 0（表示全部可见）。</returns>
         private float ResolveViewportHeight()
         {
@@ -864,7 +907,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
                 : 0f;
         }
 
-        /// <summary>解析滚动偏移：内容节点自身锚点位置的负值。</summary>
+        /// <summary>
+        /// 解析滚动偏移：内容节点自身锚点位置的负值。
+        /// </summary>
         /// <returns>滚动偏移。</returns>
         private float ResolveScrollOffset()
         {
@@ -902,7 +947,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             return true;
         }
 
-        /// <summary>构造内置占位项。</summary>
+        /// <summary>
+        /// 构造内置占位项。
+        /// </summary>
         /// <param name="index">项索引。</param>
         /// <returns>占位项。</returns>
         private static RectTransform CreatePlaceholder(int index)

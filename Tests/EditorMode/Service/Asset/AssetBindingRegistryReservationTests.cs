@@ -15,7 +15,7 @@ namespace Service.Asset
     /// 同一个 (所有者, 组件, 槽位类型) 再绑就会撞上这个版本号。 <br />
     /// 抛出错位取 <see cref="StubLeaseSource"/> 上的开关，不依赖任何真实后端的行为。
     /// </remarks>
-    public sealed class AssetBindingServiceReservationTests
+    public sealed class AssetBindingRegistryReservationTests
     {
         private readonly List<GameObject> _spawned = new List<GameObject>();
 
@@ -40,7 +40,7 @@ namespace Service.Asset
         [Test]
         public void BindSubSpriteAsync_WhenAcquireThrows_CancelsReservation()
         {
-            var bindings = new AssetBindingService(new StubLeaseSource { SubAssetsAcquireThrows = true });
+            var bindings = new AssetBindingRegistry(new StubLeaseSource { SubAssetsAcquireThrows = true });
             SpriteRenderer target = CreateTarget("reservation", out AssetOwner owner);
 
             bool threw = TryBind(bindings.BindSubSpriteAsync(owner, target, AtlasKey, "icon"));
@@ -56,7 +56,7 @@ namespace Service.Asset
         [Test]
         public void BindSubSpriteAsync_AfterThrowingAcquire_LeavesNoMappedKey()
         {
-            var bindings = new AssetBindingService(new StubLeaseSource { SubAssetsAcquireThrows = true });
+            var bindings = new AssetBindingRegistry(new StubLeaseSource { SubAssetsAcquireThrows = true });
             SpriteRenderer target = CreateTarget("reservation-rebind", out AssetOwner owner);
 
             TryBind(bindings.BindSubSpriteAsync(owner, target, AtlasKey, "icon"));
@@ -107,7 +107,7 @@ namespace Service.Asset
             }
         }
 
-        private static int ActiveBindingCount(AssetBindingService bindings)
+        private static int ActiveBindingCount(AssetBindingRegistry bindings)
         {
             AssetBindingInfo[] infos = new AssetBindingInfo[16];
             int total = bindings.GetBindingInfos(infos, 0, infos.Length);

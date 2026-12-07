@@ -25,7 +25,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
         private const string ASSET_PATH_KEY = "Moirai.Atropos.UI.Binding.Generate.AssetPath";
         private const string HIERARCHY_PATH_KEY = "Moirai.Atropos.UI.Binding.Generate.HierarchyPath";
 
-        /// <summary>菜单入口 GameObject/UI Binding/Generate or Refresh。</summary>
+        /// <summary>
+        /// 菜单入口 GameObject/UI Binding/Generate or Refresh。
+        /// </summary>
         [MenuItem("GameObject/UI Binding/Generate or Refresh", false, 2000)]
         public static void GenerateOrRefresh()
         {
@@ -86,7 +88,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             }
         }
 
-        /// <summary>生成 Binder partial 源（默认生成上下文）；用户 partial 文件不会被覆盖。</summary>
+        /// <summary>
+        /// 生成 Binder partial 源（默认生成上下文）；用户 partial 文件不会被覆盖。
+        /// </summary>
         /// <param name="root">视图根节点。</param>
         /// <param name="viewName">视图类型名。</param>
         /// <returns>生成源文本。</returns>
@@ -95,7 +99,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return Emit(root, viewName, UIGeneratorSettingsAdapter.Resolve(GetAssetPath(root)));
         }
 
-        /// <summary>生成 Binder partial 源；按 <see cref="UIGenerationContext"/> 落命名空间与资源档标记。</summary>
+        /// <summary>
+        /// 生成 Binder partial 源；按 <see cref="UIGenerationContext"/> 落命名空间与资源档标记。
+        /// </summary>
         /// <param name="root">视图根节点。</param>
         /// <param name="viewName">视图类型名。</param>
         /// <param name="generation">生成上下文。</param>
@@ -166,7 +172,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return text;
         }
 
-        /// <summary>挂载 Binder 并按收集结果回写序列化引用；重复调用保持幂等。</summary>
+        /// <summary>
+        /// 挂载 Binder 并按收集结果回写序列化引用；重复调用保持幂等。
+        /// </summary>
         /// <param name="root">视图根节点。</param>
         /// <param name="binderTypeName">Binder 类型名或 FullName。</param>
         /// <returns>挂载与回写成功为真。</returns>
@@ -246,10 +254,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             }
         }
 
-        /// <summary>
-        /// 声明式绑定成员名覆盖表：Binder 类型名 → 字段名 → 绑定特性描述。
-        /// 仅列入的条目生成 [Bind]/[Command] 特性；其余契约成员供窗口手写绑定（每后端绑定方式按设计而定，不强行统一）。
-        /// </summary>
+        /// <summary>声明式绑定成员名覆盖表：Binder 类型名 → 字段名 → 绑定特性描述。</summary>
+        /// <remarks>仅列入的条目生成 [Bind]/[Command] 特性；其余契约成员供窗口手写绑定（每后端绑定方式按设计而定，不强行统一）。
+        /// </remarks>
         private static readonly Dictionary<string, Dictionary<string, BindingOverride>>
             BindingNameOverrides = new(StringComparer.Ordinal)
             {
@@ -275,7 +282,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
                 },
             };
 
-        /// <summary>声明式绑定特性描述：特性种类、ViewModel 成员名与可选模式/转换器。</summary>
+        /// <summary>
+        /// 声明式绑定特性描述：特性种类、ViewModel 成员名与可选模式/转换器。
+        /// </summary>
         private readonly struct BindingOverride
         {
             /// <summary>特性种类（Bind/Command）。</summary>
@@ -290,7 +299,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             /// <summary>值转换器类型全名；为空不发射。</summary>
             public readonly string ConverterType;
 
-            /// <summary>构造绑定特性描述。</summary>
+            /// <summary>
+            /// 构造绑定特性描述。
+            /// </summary>
             /// <param name="kind">特性种类。</param>
             /// <param name="member">ViewModel 成员名。</param>
             /// <param name="mode">绑定模式。</param>
@@ -304,7 +315,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
                 ConverterType = converterType;
             }
 
-            /// <summary>发射特性参数串（不含特性名与括号）。</summary>
+            /// <summary>
+            /// 发射特性参数串（不含特性名与括号）。
+            /// </summary>
             /// <returns>参数串。</returns>
             public string FormatArguments()
             {
@@ -323,7 +336,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             }
         }
 
-        /// <summary>解析条目的声明式绑定覆盖；未列入返回空描述。</summary>
+        /// <summary>
+        /// 解析条目的声明式绑定覆盖；未列入返回空描述。
+        /// </summary>
         /// <param name="binderName">Binder 类型名。</param>
         /// <param name="entry">绑定数据。</param>
         /// <returns>绑定特性描述。</returns>
@@ -340,7 +355,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
         }
 
 
-        /// <summary>按生成设置收集绑定数据：元素前缀、分隔符、排除词与数组规则均来自配置。</summary>
+        /// <summary>
+        /// 按生成设置收集绑定数据：元素前缀、分隔符、排除词与数组规则均来自配置。
+        /// </summary>
         /// <param name="root">视图根节点。</param>
         /// <returns>合并后的绑定数据。</returns>
         private static List<UIBindData> CollectBindingData(GameObject root)
@@ -448,7 +465,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return current;
         }
 
-        /// <summary>按类型名查找 Binder 类型：FullName 精确匹配优先；其次取首个简单名命中。</summary>
+        /// <summary>
+        /// 按类型名查找 Binder 类型：FullName 精确匹配优先；其次取首个简单名命中。
+        /// </summary>
         /// <param name="typeName">Binder 类型名或 FullName。</param>
         /// <returns>匹配的 Binder 类型；找不到或无候选为 null。</returns>
         private static Type FindBinderType(string typeName)
@@ -496,7 +515,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             }
         }
 
-        /// <summary>定位节点所属的预制体资产路径：Prefab 模式取阶段资产、资产本体直取、场景实例回退源资产。</summary>
+        /// <summary>
+        /// 定位节点所属的预制体资产路径：Prefab 模式取阶段资产、资产本体直取、场景实例回退源资产。
+        /// </summary>
         /// <param name="root">视图根节点。</param>
         /// <returns>Assets 相对路径；无法定位返回空串。</returns>
         internal static string GetAssetPath(GameObject root)
@@ -519,7 +540,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return prefab != null ? AssetDatabase.GetAssetPath(prefab) : string.Empty;
         }
 
-        /// <summary>拼接已配置的 UI 预制体根目录，供未命中时提示对照。</summary>
+        /// <summary>
+        /// 拼接已配置的 UI 预制体根目录，供未命中时提示对照。
+        /// </summary>
         /// <returns>逗号分隔的根目录列表；未配置返回“（无）”。</returns>
         private static string DescribePrefabRoots()
         {

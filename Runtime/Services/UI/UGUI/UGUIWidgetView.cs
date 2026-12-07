@@ -31,7 +31,9 @@ namespace Moirai.Atropos.UI.UGUI
         /// <inheritdoc />
         object IUIWidgetView.Root => _root;
 
-        /// <summary>设置显隐：激活/停用整棵子树。</summary>
+        /// <summary>
+        /// 设置显隐：激活/停用整棵子树。
+        /// </summary>
         /// <param name="active">是否激活。</param>
         public void SetActive(bool active)
         {
@@ -41,14 +43,18 @@ namespace Moirai.Atropos.UI.UGUI
             }
         }
 
-        /// <summary>销毁视图根节点；幂等。</summary>
+        /// <summary>
+        /// 销毁视图根节点；幂等。
+        /// </summary>
         public void Destroy()
         {
             _owner?.OnWidgetDestroyed(this);
             DestroyObject(_root);
         }
 
-        /// <summary>按 Editor/Player 上下文销毁视图根节点。</summary>
+        /// <summary>
+        /// 按 Editor/Player 上下文销毁视图根节点。
+        /// </summary>
         /// <param name="target">目标对象。</param>
         private static void DestroyObject(Object target)
         {

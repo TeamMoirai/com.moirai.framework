@@ -19,7 +19,9 @@ namespace Service.Audio
     [TestFixture]
     public sealed class AudioMiddlewareEventMapTests
     {
-        /// <summary>中间件后端的本地替身：只提供抽象的默认桥工厂，用例一律经 <c>SetBridge</c> 注入 <see cref="RecordingBridge"/>。</summary>
+        /// <summary>
+        /// 中间件后端的本地替身：只提供抽象的默认桥工厂，用例一律经 <c>SetBridge</c> 注入 <see cref="RecordingBridge"/>。
+        /// </summary>
         private sealed class EventMapHandler : MiddlewareAudioHandler
         {
             protected override IAudioMiddlewareBridge CreateDefaultBridge() => new RecordingBridge();

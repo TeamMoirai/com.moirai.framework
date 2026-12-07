@@ -82,7 +82,9 @@ namespace Moirai.Atropos.Localization
 			ApplyIndexedClipAsync(reference).Forget();
 		}
 
-		/// <summary>异步取语言索引的音频片段并直注播放。</summary>
+		/// <summary>
+		/// 异步取语言索引的音频片段并直注播放。
+		/// </summary>
 		private async UniTaskVoid ApplyIndexedClipAsync(AssetReference<AudioClip> reference)
 		{
 			var clip = await LoadIndexedAsync(reference, this.GetCancellationTokenOnDestroy());

@@ -88,9 +88,6 @@ namespace Service.Kernel
                 // 豁免 1：实现某 ProviderHandlerHost 契约接口的 ServiceBase 派生类（settings 选型驱动）
                 if (IsServiceHandlerBackend(type, providerContracts))
                     continue;
-                // 豁免 2：UI 服务家族（Moirai.Atropos.UI.Runtime.UIService，由项目侧组合根经 UIServiceBuilder 注册，框架不内置）。
-                if (IsUiTrackHandler(type))
-                    continue;
 
                 violators.Add(type.FullName);
             }
@@ -98,12 +95,6 @@ namespace Service.Kernel
             Assert.IsEmpty(violators,
                 "以下可实例化服务不在服务后端豁免面内（漏注册）："
                 + string.Join(", ", violators));
-        }
-
-        /// <summary>UI 服务判据：<see cref="Moirai.Atropos.UI.Runtime.UIService"/> 及其派生类。</summary>
-        private static bool IsUiTrackHandler(Type type)
-        {
-            return typeof(Moirai.Atropos.UI.Runtime.UIService).IsAssignableFrom(type);
         }
 
         private static Type FindTypeInLoadedAssemblies(string fullName)
@@ -117,8 +108,10 @@ namespace Service.Kernel
             return null;
         }
 
-        /// <summary>全部 static [ProviderHandlerHost] 接口契约宿主自报的契约接口类型集合。</summary>
-        /// <remarks>非 static 宿主刻意不参与组合根预热（如 UI 服务按需从配置懒装配），故不进入本清单。</remarks>
+        /// <summary>
+        /// 全部 static [ProviderHandlerHost] 接口契约宿主自报的契约接口类型集合。
+        /// </summary>
+        /// <remarks>非 static 宿主不进预热清单（预热只认绑定即注册的 static 门面）。</remarks>
         private static HashSet<Type> CollectProviderContractInterfaces()
         {
             var contracts = new HashSet<Type>();
@@ -138,7 +131,9 @@ namespace Service.Kernel
             return contracts;
         }
 
-        /// <summary>服务后端判据：实现某宿主契约接口的 ServiceBase 派生类。</summary>
+        /// <summary>
+        /// 服务后端判据：实现某宿主契约接口的 ServiceBase 派生类。
+        /// </summary>
         private static bool IsServiceHandlerBackend(Type type, HashSet<Type> providerContracts)
         {
             if (!typeof(ServiceBase).IsAssignableFrom(type))

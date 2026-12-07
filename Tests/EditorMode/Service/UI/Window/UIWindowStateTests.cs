@@ -121,7 +121,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
             Assert.AreEqual(source, state.State, "被拒绝的迁移不得改变当前状态。");
         }
 
-        /// <summary>构造一个已处于指定状态的运行期状态：按允许边路径逐跳迁移到达。</summary>
+        /// <summary>
+        /// 构造一个已处于指定状态的运行期状态：按允许边路径逐跳迁移到达。
+        /// </summary>
         private static UIWindowRuntimeState CreateStateAt(EUIWindowState source)
         {
             var state = new UIWindowRuntimeState();
@@ -133,7 +135,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
             return state;
         }
 
-        /// <summary>取从 Loading 到指定状态的允许边路径。</summary>
+        /// <summary>
+        /// 取从 Loading 到指定状态的允许边路径。
+        /// </summary>
         /// <param name="source">目标状态。</param>
         /// <returns>迁移步骤序列。</returns>
         private static System.Collections.Generic.IReadOnlyList<EUIWindowState> PathTo(EUIWindowState source)

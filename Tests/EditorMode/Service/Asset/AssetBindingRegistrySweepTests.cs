@@ -16,12 +16,12 @@ namespace Service.Asset
     /// 全部只走槽位层：未初始化的裸 <see cref="YooAssetHandler"/> 加手工构造的租约句柄，
     /// 不触达 YooAssets 静态初始化，也不改真实计数；裸后端无真实引用计数，故此处不直接断言"租约已归还"。
     /// </remarks>
-    public sealed class AssetBindingServiceSweepTests
+    public sealed class AssetBindingRegistrySweepTests
     {
         // 轮转圈数：修复前每圈都抛，5 圈足以把"重复抛出"与"只抛一次"分开
         private const int RevolutionProbes = 5;
 
-        private AssetBindingService _bindings;
+        private AssetBindingRegistry _bindings;
         private AssetBindingInfo[] _bindingInfos;
         private readonly List<GameObject> _spawned = new List<GameObject>();
         private readonly List<Texture2D> _textures = new List<Texture2D>();
@@ -30,7 +30,7 @@ namespace Service.Asset
         [SetUp]
         public void SetUp()
         {
-            _bindings = new AssetBindingService(new YooAssetHandler());
+            _bindings = new AssetBindingRegistry(new YooAssetHandler());
             _bindingInfos = new AssetBindingInfo[32];
         }
 

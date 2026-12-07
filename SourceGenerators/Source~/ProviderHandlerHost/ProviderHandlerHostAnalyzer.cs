@@ -74,9 +74,20 @@ namespace Moirai.Atropos.SourceGenerators
             description: "Static *Service facades must only reference contract interfaces. Concrete Handler/Settings classes belong to the host assembly path: the [ProviderHandlerHost] attribute arguments and the CreateDefaultHandler / GetHandlerFromSettings factory bodies are exempt by design; every other reference inside a static facade is reported so the dependency points stay visible.",
             customTags: new[] { WellKnownDiagnosticTags.NotConfigurable });
 
+        public static readonly DiagnosticDescriptor ServiceSuffixReservationRule = new DiagnosticDescriptor(
+            id: "MA1006",
+            title: "Service 后缀保留给静态门面",
+            messageFormat: "类型 '{0}' 以 Service 结尾但不是 App 服务静态门面——该后缀只保留给带 [ProviderHandlerHost] 的 static partial class；机制类改用 Registry / Controller / StateMachine / Utility 等既有词汇",
+            category: "Naming",
+            defaultSeverity: DiagnosticSeverity.Warning,
+            isEnabledByDefault: true,
+            description: "The *Service suffix is reserved for static App-service facades: a static partial class carrying [ProviderHandlerHost] with an interface contract. Instances, registries, controllers and utilities must use their own vocabulary so that XxxService.Foo() always reads as the product-facing facade.",
+            customTags: new[] { WellKnownDiagnosticTags.NotConfigurable });
+
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics
             => ImmutableArray.Create(MissingHandlerFactoryRule, SettingsOnlyHandlerRule,
-                InvalidDeclaredDefaultRule, RedundantDeclaredDefaultRule, FacadeConcreteTypeReferenceRule);
+                InvalidDeclaredDefaultRule, RedundantDeclaredDefaultRule, FacadeConcreteTypeReferenceRule,
+                ServiceSuffixReservationRule);
 
         public override void Initialize(AnalysisContext context)
         {
@@ -95,6 +106,9 @@ namespace Moirai.Atropos.SourceGenerators
             // 仅检查 class
             if (typeSymbol.TypeKind != TypeKind.Class)
                 return;
+
+            // MA1006：Service 后缀只保留给 App 服务静态门面（static + [ProviderHandlerHost]）
+            ReportServiceSuffixMisuse(context, typeSymbol);
 
             // 查找 [ProviderHandlerHost] attribute
             var handlerHostAttr = typeSymbol.GetAttributes()
@@ -194,6 +208,45 @@ namespace Moirai.Atropos.SourceGenerators
             context.ReportDiagnostic(diagnostic);
         }
 
+        /// <summary>
+        /// MA1006：Service 后缀只保留给静态门面（static partial class + <c>[ProviderHandlerHost]</c>）。
+        /// </summary>
+        /// <remarks>
+        /// 射程：命名空间以 <c>Moirai.Atropos</c> 开头的类型，跳过测试程序集（测试替身按被测服务命名，不属产品面）。 <br />
+        /// 放行面：① 静态类且带 <c>[ProviderHandlerHost]</c>——生成器与 MA1001–MA1005 的前提形状； <br />
+        /// ② 实现自身契约 <c>I&lt;类型名&gt;</c> 的服务后端（含 UI 特性服务与三方适配器）——契约名决定类型名，不属「伪门面」。
+        /// </remarks>
+        /// <param name="context">符号分析上下文。</param>
+        /// <param name="typeSymbol">当前命名类型。</param>
+        private static void ReportServiceSuffixMisuse(SymbolAnalysisContext context, INamedTypeSymbol typeSymbol)
+        {
+            if (!typeSymbol.Name.EndsWith("Service", StringComparison.Ordinal))
+                return;
+
+            string? ns = typeSymbol.ContainingNamespace?.ToDisplayString();
+            if (ns == null || !ns.StartsWith("Moirai.Atropos", StringComparison.Ordinal))
+                return;
+
+            string? assemblyName = context.Compilation.AssemblyName;
+            if (assemblyName != null && assemblyName.Contains("Tests"))
+                return;
+
+            // 契约驱动命名：实现自身契约 I<类型名> 的服务后端合法（UI 特性服务、三方适配器均为此形）
+            if (typeSymbol.AllInterfaces.Any(i => i.Name == "I" + typeSymbol.Name))
+                return;
+
+            bool isFacade = typeSymbol.IsStatic
+                && typeSymbol.GetAttributes().Any(a => a.AttributeClass?.ToDisplayString() == Constants.AttributeFullyQualifiedName);
+            if (isFacade)
+                return;
+
+            var location = typeSymbol.Locations.FirstOrDefault(l => l.IsInSource);
+            if (location == null)
+                return;
+
+            context.ReportDiagnostic(Diagnostic.Create(ServiceSuffixReservationRule, location, typeSymbol.Name));
+        }
+
         private static bool HasUserHandlerFactoryMethod(INamedTypeSymbol typeSymbol, string methodName, INamedTypeSymbol handlerType)
         {
             return typeSymbol.GetMembers(methodName)
@@ -206,7 +259,7 @@ namespace Moirai.Atropos.SourceGenerators
         }
 
         /// <summary>
-        /// MA1005：静态 <c>XxxService</c> 门面内的具体 Handler/Settings 类型引用（方案 W7 收口）。
+        /// MA1005：静态 <c>XxxService</c> 门面内的具体 Handler/Settings 类型引用。
         /// </summary>
         /// <remarks>
         /// 豁免面（按设计）：① <c>[ProviderHandlerHost]</c> 特性参数——宿主声明契约本身要点名 Handler 类型； <br />
@@ -281,7 +334,9 @@ namespace Moirai.Atropos.SourceGenerators
                 referenced.Name));
         }
 
-        /// <summary>生成代码经源生成器产出、文件名以 .g.cs 结尾；手写工厂判定须排除它们，否则生成兜底会被误认成手写。</summary>
+        /// <summary>
+        /// 生成代码经源生成器产出、文件名以 .g.cs 结尾；手写工厂判定须排除它们，否则生成兜底会被误认成手写。
+        /// </summary>
         private static bool IsInGeneratedSource(IMethodSymbol method)
         {
             var location = method.Locations.FirstOrDefault();

@@ -107,7 +107,9 @@ namespace Moirai.GameLogic.UI
             _viewModel = null;
         }
 
-        /// <summary>取消命令的回调：按句柄异步关窗。</summary>
+        /// <summary>
+        /// 取消命令的回调：按句柄异步关窗。
+        /// </summary>
         private void CloseSelf()
         {
             this.CloseSelfAsync().Forget();

@@ -3,7 +3,8 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
-using UObject = UnityEngine.Object;
+using UObject = UnityEngine.Object;
+using Moirai.Atropos;
 
 namespace Moirai.Atropos
 {

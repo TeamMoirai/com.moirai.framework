@@ -12,11 +12,15 @@ namespace Moirai.Atropos.UI.Contracts
         /// <summary>获取挂载根对象；子 Widget 默认挂到它下面。</summary>
         object Root { get; }
 
-        /// <summary>设置显隐：激活/停用整棵子树。</summary>
+        /// <summary>
+        /// 设置显隐：激活/停用整棵子树。
+        /// </summary>
         /// <param name="active">是否激活。</param>
         void SetActive(bool active);
 
-        /// <summary>销毁视图并释放后端实例；幂等。</summary>
+        /// <summary>
+        /// 销毁视图并释放后端实例；幂等。
+        /// </summary>
         void Destroy();
     }
 }

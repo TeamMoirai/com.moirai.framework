@@ -298,7 +298,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Lists
             Assert.AreEqual(0, controller.Items.Count, "销毁清空数据集合。");
         });
 
-        /// <summary>构造一页结果。</summary>
+        /// <summary>
+        /// 构造一页结果。
+        /// </summary>
         /// <param name="cursor">下一页游标。</param>
         /// <param name="hasMore">是否还有更多。</param>
         /// <param name="ids">条目键。</param>
@@ -314,7 +316,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Lists
             return new UIPageResult<PageItem>(items, cursor, hasMore);
         }
 
-        /// <summary>取当前集合键序列。</summary>
+        /// <summary>
+        /// 取当前集合键序列。
+        /// </summary>
         /// <param name="controller">控制器。</param>
         /// <returns>键数组。</returns>
         private static string[] CurrentIds(UIListDataController<PageItem> controller)
@@ -329,10 +333,14 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Lists
         }
     }
 
-    /// <summary>可分页测试条目。</summary>
+    /// <summary>
+    /// 可分页测试条目。
+    /// </summary>
     internal sealed class PageItem : IUIListItem
     {
-        /// <summary>构造条目。</summary>
+        /// <summary>
+        /// 构造条目。
+        /// </summary>
         /// <param name="itemId">稳定键。</param>
         /// <param name="templateId">模板标识。</param>
         public PageItem(string itemId, string templateId = null)
@@ -348,7 +356,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Lists
         public string TemplateId { get; }
     }
 
-    /// <summary>可注入行为的假分页源。</summary>
+    /// <summary>
+    /// 可注入行为的假分页源。
+    /// </summary>
     internal sealed class FakePageSource : IUIPageSource<PageItem>
     {
         /// <summary>收到过的游标序列。</summary>

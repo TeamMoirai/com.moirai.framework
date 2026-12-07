@@ -14,7 +14,9 @@ namespace Service.Save
         /// <summary>测试专用后端 ID（框架保留区之外）。</summary>
         private const ushort TestBackend = 1100;
 
-        /// <summary>测试专用序列化器（无 <c>[Serializable]</c>，不进 ProviderDropdown 候选）。</summary>
+        /// <summary>
+        /// 测试专用序列化器（无 <c>[Serializable]</c>，不进 ProviderDropdown 候选）。
+        /// </summary>
         private sealed class TestBackendSerializer : ISaveSerializer
         {
             public ushort BackendId => TestBackend;

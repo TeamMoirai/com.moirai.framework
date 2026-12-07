@@ -61,7 +61,9 @@ namespace Moirai.Atropos.UI.UITK.Editor
             return results;
         }
 
-        /// <summary>递归收集元素。</summary>
+        /// <summary>
+        /// 递归收集元素。
+        /// </summary>
         /// <param name="element">当前元素。</param>
         /// <param name="results">结果列表。</param>
         private static void CollectElements(VisualElement element, List<UXMLBindData> results)
@@ -78,7 +80,9 @@ namespace Moirai.Atropos.UI.UITK.Editor
             }
         }
 
-        /// <summary>按元素类型映射契约；命中即产出。</summary>
+        /// <summary>
+        /// 按元素类型映射契约；命中即产出。
+        /// </summary>
         /// <param name="element">元素。</param>
         /// <param name="name">元素名。</param>
         /// <param name="results">结果列表。</param>
@@ -120,7 +124,9 @@ namespace Moirai.Atropos.UI.UITK.Editor
             return false;
         }
 
-        /// <summary>判断携带背景纹理的元素是否可作图片契约（运行时 UGUI Image 的 UITK 对位）。</summary>
+        /// <summary>
+        /// 判断携带背景纹理的元素是否可作图片契约（运行时 UGUI Image 的 UITK 对位）。
+        /// </summary>
         /// <param name="element">元素。</param>
         /// <returns>可映射为真。</returns>
         private static bool IsImageLike(VisualElement element)

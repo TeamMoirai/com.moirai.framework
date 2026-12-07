@@ -71,7 +71,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             }
         }
 
-        /// <summary>固定返回同一实例的后端工厂。</summary>
+        /// <summary>
+        /// 固定返回同一实例的后端工厂。
+        /// </summary>
         private sealed class FixedFactory : IUIBackendFactory
         {
             private readonly IUIBackend _backend;
@@ -84,7 +86,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             public IUIBackend Create() => _backend;
         }
 
-        /// <summary>具备相机能力的探针后端。</summary>
+        /// <summary>
+        /// 具备相机能力的探针后端。
+        /// </summary>
         private sealed class CameraBackend : IUIBackend, IUIViewCamera
         {
             private readonly IUIBackendDescriptor _descriptor =

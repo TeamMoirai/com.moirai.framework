@@ -63,7 +63,7 @@ namespace Moirai.Atropos.Editor
         }
 
         /// <summary>
-        /// 找出基线中已消失的迁移器稳定 ID（W6.1：旧档迁移历史无法对账，阻断级）。
+        /// 找出基线中已消失的迁移器稳定 ID（旧档迁移历史无法对账，阻断级）。
         /// </summary>
         /// <param name="baselineIds">基线记录的稳定 ID 集合。</param>
         /// <param name="currentIds">当前声明的稳定 ID 集合。</param>
@@ -186,7 +186,7 @@ namespace Moirai.Atropos.Editor
         }
 
         /// <summary>
-        /// 找出基线中已删除的 [SaveData] 块键（W6.1：旧档孤儿块，告警级——可能是刻意的数据清理决策）。
+        /// 找出基线中已删除的 [SaveData] 块键（旧档孤儿块，告警级——可能是刻意的数据清理决策）。
         /// </summary>
         /// <param name="baselineKeys">基线记录的块键集合。</param>
         /// <param name="currentKeys">当前声明的块键集合。</param>
@@ -337,7 +337,9 @@ namespace Moirai.Atropos.Editor
         /// <summary>该后端是否为必需（可选后端允许为 null）。</summary>
         public bool IsRequired { get; }
 
-        /// <summary>构造一处发现。</summary>
+        /// <summary>
+        /// 构造一处发现。
+        /// </summary>
         public NullBackendFinding(string assetPath, string fieldPath, bool isRequired)
         {
             AssetPath = assetPath;
@@ -352,7 +354,9 @@ namespace Moirai.Atropos.Editor
     /// <remarks>纯集合判据与 IO 校验分离，便于在 EditMode 中无 Unity 构建上下文验证。</remarks>
     public static class SerializationAotCoverageValidator
     {
-        /// <summary>一个程序集的覆盖检查结果。</summary>
+        /// <summary>
+        /// 一个程序集的覆盖检查结果。
+        /// </summary>
         public sealed class CoverageFinding
         {
             /// <summary>程序集短名。</summary>
@@ -361,7 +365,9 @@ namespace Moirai.Atropos.Editor
             /// <summary>是否被 link.xml 覆盖。</summary>
             public bool IsCovered { get; }
 
-            /// <summary>构造检查结果。</summary>
+            /// <summary>
+            /// 构造检查结果。
+            /// </summary>
             public CoverageFinding(string assemblyName, bool isCovered)
             {
                 AssemblyName = assemblyName;
@@ -369,7 +375,9 @@ namespace Moirai.Atropos.Editor
             }
         }
 
-        /// <summary>筛出未被覆盖的程序集。</summary>
+        /// <summary>
+        /// 筛出未被覆盖的程序集。
+        /// </summary>
         public static IReadOnlyList<CoverageFinding> FindUncovered(IEnumerable<CoverageFinding> findings)
         {
             if (findings == null)
@@ -461,7 +469,7 @@ namespace Moirai.Atropos.Editor
         /// <inheritdoc />
         public void OnPreprocessBuild(BuildReport report)
         {
-            // 直接 Build Player 与完整 ReleaseTools 流程走同一道 D2 门：全量声明式序列化器的 AOT/热更归属
+            // 直接 Build Player 与完整 ReleaseTools 流程走同一道 AOT 归属门：全量声明式序列化器的 AOT/热更归属
             // （SaveSettingsBuildValidator 只查 settings 默认引用，覆盖不到其它声明式后端）
             IReadOnlyList<string> hotUpdateViolations = SerializationCompatibilityGate.FindDeclaredSerializerViolations();
             if (hotUpdateViolations.Count > 0)
@@ -526,7 +534,7 @@ namespace Moirai.Atropos.Editor
         }
 
         /// <summary>
-        /// 基线对账核心（W6.1 扩展：类型对账四源合一 + 迁移器稳定 ID 缩小阻断 + [SaveData] 块键缩小告警）。
+        /// 基线对账核心（类型对账四源合一 + 迁移器稳定 ID 缩小阻断 + [SaveData] 块键缩小告警）。
         /// </summary>
         /// <remarks>与构建上下文解耦：发布构建 validator 与 HybridCLR 兼容门（SerializationCompatibilityGate）共用同一判据。</remarks>
         /// <param name="baseline">入库基线清单。</param>
@@ -547,7 +555,7 @@ namespace Moirai.Atropos.Editor
             var result = new BaselineAuditResult();
             List<string> problems = result.Problems;
 
-            // 当前声明面四源合一：[SerializeReference] 宿主/派生 + Save 后端 + [SaveData] 类型 + 迁移器（W6.1）
+            // 当前声明面四源合一：[SerializeReference] 宿主/派生 + Save 后端 + [SaveData] 类型 + 迁移器
             IReadOnlyList<string> declared = SerializationManifestScanner.CollectDeclaredTypes();
             IReadOnlyList<SaveBackendEntry> backends = SerializationManifestScanner.CollectSaveBackends();
             IReadOnlyList<SaveDataTypeEntry> saveDataTypes = SerializationManifestScanner.CollectSaveDataTypes();
@@ -616,7 +624,7 @@ namespace Moirai.Atropos.Editor
                     problems.Add("Save backend identity unstable: " + problem);
                 }
 
-                // 迁移器稳定 ID 缩小 = 旧档迁移历史无法对账（W6.4 动机闭环），阻断
+                // 迁移器稳定 ID 缩小 = 旧档迁移历史无法对账，阻断
                 var baselineIds = new List<string>();
                 foreach (MigratorEntry entry in baseline.Migrators)
                 {

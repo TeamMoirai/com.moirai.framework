@@ -2,7 +2,7 @@
 
 > 框架的服务化基座：以统一服务世界（`ServiceWorld`）管理所有子服务的构造、生命周期、轮询与作用域，并由 `GameApp`（静态外观，不含 MonoBehaviour）经 PlayerLoop 驱动。
 
-`@Service` 是整个框架的服务基础设施。各功能服务的后端 handler 为继承 `ServiceBase` 的普通 C# 类，注册进容器实现契约（依赖通过 `[ServiceDependency(typeof(...))]` 特性声明）；静态门面（`AudioService`/`SaveService` 等）是容器实例的公共缓存与高层封装（UI 服务为例外：实例化服务 `UIService`，无静态门面，见 `Documentation~/UI.md`）；世界构建为两阶段——`GameServices.RegisterService<T>(scope, service)` 仅将服务入图，组合根统一调用 `GameServices.Default.InitializeAsync()` 按依赖图拓扑排序驱动全部 `OnInit`（缺失依赖/循环依赖 fail-fast，初始化顺序与注册顺序无关）；运行时（世界已初始化后）注册的服务立即初始化。非服务代码通过各服务的静态外观访问（如 `AudioService.Xxx()`、`AssetService.Xxx()`），动态服务查找统一走 `GameServices.GetRequiredService<T>()` 等静态方法。服务支持 App/Scene/Gameplay 三级作用域，跨作用域通过内联 3 槽绑定值类型 struct 实现 O(1) 查找（Gameplay > Scene > App 优先级），场景卸载时自动清理场景与玩法级服务。`ServiceWorld` 可实例化（`new ServiceWorld()`）——测试与沙盒场景可构造隔离世界，不触碰 `GameServices.Default`。
+`@Service` 是整个框架的服务基础设施。各功能服务的后端 handler 为继承 `ServiceBase` 的普通 C# 类，注册进容器实现契约（依赖通过 `[ServiceDependency(typeof(...))]` 特性声明）；静态入口只有一层：**全部内置服务的静态入口统一为 `XxxService` 门面**（`static partial class`，缓存未命中走懒装配），`GameApp` 只保留启动、帧驱动、订阅与引擎设置等内核职责；**框架内部服务互调**走 `Context.GetRequiredService<T>()` 契约注入，不调兄弟服务的静态门面；世界构建为两阶段——`GameServices.RegisterService<T>(scope, service)` 仅将服务入图，组合根统一调用 `GameServices.Default.InitializeAsync()` 按依赖图拓扑排序驱动全部 `OnInit`（缺失依赖/循环依赖 fail-fast，初始化顺序与注册顺序无关）；运行时（世界已初始化后）注册的服务立即初始化。非服务代码通过各服务的静态外观访问（如 `AudioService.Xxx()`、`AssetService.Xxx()`），动态服务查找统一走 `GameServices.GetRequiredService<T>()` 等静态方法。服务支持 App/Scene/Gameplay 三级作用域，跨作用域通过内联 3 槽绑定值类型 struct 实现 O(1) 查找（Gameplay > Scene > App 优先级），场景卸载时自动清理场景与玩法级服务。`ServiceWorld` 可实例化（`new ServiceWorld()`）——测试与沙盒场景可构造隔离世界，不触碰 `GameServices.Default`。
 
 ## 核心特性
 
@@ -131,7 +131,7 @@ GameServices.ShutdownContainer(EServiceScopeKind.Gameplay);
 
 默认处理器经 `[ProviderHandlerHost]` 第二构造参数声明，由 `ProviderHandlerHostGenerator` 生成 `CreateDefaultHandler` 兜底工厂（非法声明编译期报 MA1003：接口契约的后端须继承 `ServiceBase`，`FrameworkHandler` 派生**不再放行**——服务侧只有一条经容器的装配路径，生成代码不再按实例类型运行期分派）；懒加载优先读 settings，未配置回退声明默认——**不按已安装包自动优选**，切换后端一律在 settings 里显式选择（引擎宏分派的宿主如 `InputService` 保留手写工厂）。自定义后端：继承家族基座覆写 → 在 `XxxSettings` 的 Provider 下拉框中切换。空壳基座（无共享实现的 `XxxServiceHandler`）已删除；有真实共享实现或被插件继承的家族基座保留（`AssetRecordHostHandler` 链、`SaveServiceHandler`、`MiddlewareAudioHandler`、`LocalizationServiceHandler`）。
 
-**UI 服务例外（终态口径）**：`UIService : ServiceBase, IUIService, IServiceTickable` 为**实例化服务**（无静态门面），由项目组合根经 `GameApp.onServicesComposing` 以 `UIServiceBuilder` 构建注册；后端经构建器/`UIServiceSettings` 启用清单装配。详见 `Documentation~/UI.md`。
+**UI 服务同形态**：静态入口为 `static partial class UIService`（`Moirai.Atropos.UI`，`[ProviderHandlerHost(typeof(IUIService))]`），实例后端为 `DefaultUIHandler : ServiceBase, IUIService, IServiceTickable, IAsyncShutdownService`；`UIHandlerAssembly` 负责「复用已登记实例 → 否则按 `UIServiceSettings` 构建」的装配决策，注册由生成宿主的 `WarmHandler` 完成并自动纳入 `BuiltinServiceRegistration`，未命中的首次访问走同一条懒装配链。`UIServiceBuilder` 保留为实例构造 API（测试与插件组合）。详见 `Documentation~/UI.md`。
 
 ### 生命周期状态机
 
@@ -240,7 +240,7 @@ public class BattleService : ServiceBase
 // （settings 解析 → 注册进容器；门面不持有静态槽，读面经 AppServiceCache 可见）
 BuiltinServiceRegistration.RegisterAll(GameServices.Default);   // 仅入图，顺序无关
 
-// UI 服务为例外：项目组合根经 GameApp.onServicesComposing 以 UIServiceBuilder 构建注册（实例服务，无静态门面）
+// UI 服务同形态：预热按 UIServiceSettings 构建并注册 IUIService 契约（门面与其它服务一致）
 GameApp.onServicesComposing += () => GameServices.RegisterService(EServiceScopeKind.App,
     new UIServiceBuilder().WithSettings(UIServiceSettings.Instance).Build());
 
@@ -451,7 +451,7 @@ await GameApp.QuitAsync();
 ## 注意事项
 
 - `GameServices` 仅允许主线程调用（编辑器/开发构建由断言强制，发布构建不参与编译）；后台线程/异步回调请通过 `MainThreadDispatcher` 的 `Post`/`Send` 切回主线程。隔离世界（`new ServiceWorld()`）不做该断言，可跨线程用于并行测试。
-- 消费政策三车道（详见「ProviderHandlerHost 服务架构」）：游戏业务代码走门面静态 API（如 `AudioService.Play(...)`；UI 服务为例外的实例服务，走 `UIService` 实例方法）；框架服务互调走 `Context` 契约注入；动态服务查找统一走 `GameServices.GetRequiredService<T>()` / `TryGetService<T>()`。
+- 消费政策三车道（详见「ProviderHandlerHost 服务架构」）：游戏业务代码走静态门面 `XxxService.X()`（如 `AudioService.Play(...)`、`UIService.OpenAsync(...)`）；框架服务互调走 `Context` 契约注入；动态服务查找统一走 `GameServices.GetRequiredService<T>()` / `TryGetService<T>()`。
 - `GameServices.GetRequiredService<T>()` 未注册时抛出 `GameException`；`GetService<T>()` 返回 null；`TryGetService<T>()` 返回 bool。
 - 静态门面只面向契约接口：门面文件内引用具体 `XxxHandler` / `XxxSettings` 类型报 MA1005（`[ProviderHandlerHost]` 特性参数、`CreateDefaultHandler` / `GetHandlerFromSettings` 工厂体与 XML 文档注释按设计豁免；门面读设置经各域 `XxxSettingsPolicy` 静态政策容器）；Handler 之间互调走 `Context.GetRequiredService<T>()`，不调兄弟门面（`HandlerDependencyGuardTests` 源码扫描守卫）；门面文件不得声明业务静态字段（`s_Warned*` 一次性诊断闩与 `static readonly` 除外），运行态归门面外的域内容器（如 `AssetMaintenanceState`、`LocalizationPreviewState`）。
 - `AppServiceCache<T>` 是 `GameServices` 与生成代码的内部读面，Runtime 内手写代码不得直接引用；`GameServices.SetAppServiceForTests` 只由生成的 `Internal_UseHandler` 委托调用，生产代码禁止调用。

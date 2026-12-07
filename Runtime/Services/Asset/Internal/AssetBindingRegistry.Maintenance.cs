@@ -7,7 +7,7 @@ namespace Moirai.Atropos.Asset
     /// <summary>
     /// 关停与重置——槽位排空、销毁态所有者与绑定的轮转回收、异常按项隔离后汇总重抛。
     /// </summary>
-    partial class AssetBindingService
+    partial class AssetBindingRegistry
     {
         /// <summary>
         /// 终态关停：排空所有所有者与绑定后保持关闭位，此后的注册与绑定一律以 <see cref="EAssetBindStatus.ServiceShutdown"/> 拒绝。

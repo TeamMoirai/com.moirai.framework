@@ -182,7 +182,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Widgets
             Assert.IsTrue(thrown);
         });
 
-        /// <summary>构造一个页签定义，内容工厂把实例登记到共享列表。</summary>
+        /// <summary>
+        /// 构造一个页签定义，内容工厂把实例登记到共享列表。
+        /// </summary>
         /// <param name="tabId">页签标识。</param>
         /// <param name="pages">内容页收集列表。</param>
         /// <param name="keepAlive">是否常驻。</param>

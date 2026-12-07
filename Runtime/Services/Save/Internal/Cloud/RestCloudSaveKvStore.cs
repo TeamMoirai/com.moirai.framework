@@ -20,7 +20,8 @@ namespace Moirai.Atropos.Save
     /// 写 <c>PUT</c>（application/octet-stream）、删 <c>DELETE</c>（2xx/404 均成功）、存在 <c>HEAD</c>（200/404）。<br />
     /// 枚举 <c>GET {baseUrl}?prefix={keyPrefix}{prefix}</c> 由服务端过滤下推，返回 JSON 数组 <c>[{"key","size","modified","revision"}]</c>。<br />
     /// 数组元素的 modified/revision 可缺省；返回键须含 keyPrefix（本端剥离后交还调用方），前缀外键防御性跳过。<br />
-    /// 超时/非约定状态码/网络失败一律抛异常，由 <see cref="CloudSaveStorageBackend"/> 归一为离线降级；用户取消抛 <see cref="OperationCanceledException"/>，不计为远端失败。<br />
+    /// 超时/非约定状态码/网络失败一律抛异常，由 <see cref="CloudSaveStorageBackend"/> 归一为离线降级；用户取消抛 <br />
+    /// <see cref="OperationCanceledException"/>，不计为远端失败。<br />
     /// 依赖 raw socket，WebGL 不可用（改用 UGS 后端或 UnityWebRequest 自定义实现）。
     /// </remarks>
     [ProviderDisplay(title: "REST 自建云端", description: "极简 REST 契约读写自建服务端；WebGL 不可用（raw socket）")]
@@ -45,9 +46,7 @@ namespace Moirai.Atropos.Save
         [Tooltip("认证头静态值。安全提示：静态密钥随设置资产入库——生产环境建议经代码注入 AuthTokenProvider 提供动态令牌。")]
         [SerializeField] private string m_AuthHeaderValue = "";
 
-        /// <summary>
-        /// 单次远端请求超时（秒；超时抛 <see cref="TimeoutException"/>——远端失败语义）。
-        /// </summary>
+        /// <summary>单次远端请求超时（秒；超时抛 <see cref="TimeoutException"/>——远端失败语义）。</summary>
         [Tooltip("单次远端请求超时（秒）。")]
         [SerializeField, Min(1)] private int m_TimeoutSeconds = 15;
 

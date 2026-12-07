@@ -3,7 +3,9 @@ using System.Globalization;
 
 namespace Moirai.Atropos.Save
 {
-    /// <summary>迁移历史条目结果（W6.4）。</summary>
+    /// <summary>
+    /// 迁移历史条目结果。
+    /// </summary>
     /// <remarks>迁移失败即中止且档不变（失败不落史），现仅成功结果。</remarks>
     public enum ESaveMigrationResult : byte
     {
@@ -11,7 +13,9 @@ namespace Moirai.Atropos.Save
         Ok = 0,
     }
 
-    /// <summary>迁移历史条目（W6.4 结构化审计：稳定迁移器 ID，不存类型全名）。</summary>
+    /// <summary>
+    /// 迁移历史条目（结构化审计：稳定迁移器 ID，不存类型全名）。
+    /// </summary>
     public readonly struct SaveMigrationHistoryEntry
     {
         /// <summary>迁移步起始版本。</summary>
@@ -43,7 +47,7 @@ namespace Moirai.Atropos.Save
     }
 
     /// <summary>
-    /// 迁移历史条目编解码（W6.4：格式唯一真源）。
+    /// 迁移历史条目编解码（格式唯一真源）。
     /// </summary>
     /// <remarks>
     /// 新格式（4 段）<c>"{起始}->{目标}|{迁移器稳定 ID}|{UTC ticks}|{结果}"</c>（结果段现仅 <c>ok</c>）； <br />

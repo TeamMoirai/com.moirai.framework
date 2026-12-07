@@ -3,7 +3,7 @@ using System;
 namespace Moirai.Atropos
 {
     /// <summary>
-    /// 异步关闭预算：作用域总计与单个服务两档（方案 W4.6）。
+    /// 异步关闭预算：作用域总计与单个服务两档。
     /// </summary>
     /// <remarks>
     /// 预算由宿主统一配置（<see cref="GameAppSettings"/>），容器在 <c>OnShutdownAsync</c> 外围计时，服务不得自行约定数值。 <br />
@@ -11,13 +11,13 @@ namespace Moirai.Atropos
     /// </remarks>
     public readonly struct ShutdownBudget : IEquatable<ShutdownBudget>
     {
-        /// <summary>方案建议初值：单个作用域异步关闭总计 5 秒。</summary>
+        /// <summary>建议初值：单个作用域异步关闭总计 5 秒。</summary>
         public static readonly TimeSpan DefaultScopeTotal = TimeSpan.FromSeconds(5);
 
-        /// <summary>方案建议初值：单个服务 2 秒。</summary>
+        /// <summary>建议初值：单个服务 2 秒。</summary>
         public static readonly TimeSpan DefaultPerService = TimeSpan.FromSeconds(2);
 
-        /// <summary>默认预算（方案初值）。</summary>
+        /// <summary>默认预算（初值）。</summary>
         public static ShutdownBudget Default => new ShutdownBudget(DefaultScopeTotal, DefaultPerService);
 
         /// <summary>单个作用域内全部服务 <c>OnShutdownAsync</c> 的总计预算。</summary>

@@ -58,7 +58,8 @@ namespace Moirai.Atropos.Localization
                 : code;
 
         /// <summary>获取或设置编辑器语言（仅编辑器内有效）。</summary>
-        /// <remarks>值为语言 Code（<see cref="LocalizationService.ExportedLanguageCodes"/> 那一族），<see cref="Language.Unspecified"/> 的 Code 表示未选。</remarks>
+        /// <remarks>值为语言 Code（<see cref="LocalizationService.ExportedLanguageCodes"/> 那一族）， <br />
+        /// <see cref="Language.Unspecified"/> 的 Code 表示未选。</remarks>
         public static string EditorLanguage
         {
             // 资产导入完成前 Instance 取不到（见 FrameworkSettings.Loader）：按「未选」降级，检测链继续往下走

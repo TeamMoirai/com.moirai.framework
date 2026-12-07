@@ -20,14 +20,18 @@ namespace Service.Audio
     [TestFixture]
     public sealed class AudioServiceStressPlayModeTests
     {
-        /// <summary>记账桥的实例状态。</summary>
+        /// <summary>
+        /// 记账桥的实例状态。
+        /// </summary>
         private struct StressInstance
         {
             public bool Playing;
             public bool Paused;
         }
 
-        /// <summary>记录播放次数与实例在播状态的本地桥——口径与被外置的 <c>FmodBridgeStub</c> 一致。</summary>
+        /// <summary>
+        /// 记录播放次数与实例在播状态的本地桥——口径与被外置的 <c>FmodBridgeStub</c> 一致。
+        /// </summary>
         private sealed class StressBridge : IAudioMiddlewareBridge
         {
             private readonly Dictionary<ulong, StressInstance> _instances = new Dictionary<ulong, StressInstance>(64);
@@ -78,7 +82,9 @@ namespace Service.Audio
                 => clip == null || string.IsNullOrEmpty(clip.name) ? null : "event:/" + clip.name;
         }
 
-        /// <summary>中间件后端的本地替身：句柄与 Voice 池的记账全在框架契约基类里。</summary>
+        /// <summary>
+        /// 中间件后端的本地替身：句柄与 Voice 池的记账全在框架契约基类里。
+        /// </summary>
         private sealed class StressHandler : MiddlewareAudioHandler
         {
             protected override IAudioMiddlewareBridge CreateDefaultBridge() => new StressBridge();

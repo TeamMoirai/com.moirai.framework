@@ -48,7 +48,9 @@ namespace Moirai.Atropos
 
         #region 基础方法 [CORE METHODS]
 
-        /// <summary>判断指定对象是否正在执行Tween动画。</summary>
+        /// <summary>
+        /// 判断指定对象是否正在执行Tween动画。
+        /// </summary>
         /// <param name="onTarget">需要检查的对象。</param>
         /// <returns>如果正在执行Tween动画则返回true，否则返回false。</returns>
         // ReSharper disable once IdentifierTypo
@@ -116,7 +118,8 @@ namespace Moirai.Atropos
         /// 等待 tween 结束（UniTask）。
         /// </summary>
         /// <remarks>
-        /// 任何结束原因（自然完成/Complete/Stop/目标销毁/清理）均正常返回，不区分死因；仅外部 CancellationToken 取消抛 <see cref="OperationCanceledException"/>（放弃等待， <br />
+        /// 任何结束原因（自然完成/Complete/Stop/目标销毁/清理）均正常返回，不区分死因；仅外部 CancellationToken 取消抛 <br />
+        /// <see cref="OperationCanceledException"/>（放弃等待， <br />
         /// tween 不被停止）。 <br />
         /// 基类默认实现为逐帧轮询兜底（async Yield 循环，无闭包/无每帧委托分配，判定晚一帧）； <br />
         /// <see cref="DefaultTweenHandler"/> 覆写为完成信号即时版本；插件侧的 LitMotion 后端同为即时版本，PrimeTween 后端覆写为同构轮询版。

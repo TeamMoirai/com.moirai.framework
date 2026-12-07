@@ -16,7 +16,8 @@ namespace Moirai.Atropos
     /// 默认工厂三档：声明 <see cref="DefaultHandlerType"/>（第二构造参数）时生成器生成 <c>CreateDefaultHandler</c> 兜底工厂， <br />
     /// 非法声明（未实现处理器契约/生命周期基座不符/抽象/无可访问无参构造）报 MA1003；手写 <c>CreateDefaultHandler</c> 仍合法（引擎宏分派宿主）， <br />
     /// 与声明默认共存时手写生效、声明冗余（MA1004）；懒加载先调 <c>GetHandlerFromSettings</c>、返回 null 回退默认工厂。 <br />
-    /// 工厂全缺（MA1001）时访问 <c>Handler</c> 抛异常；仅 <c>GetHandlerFromSettings</c>（MA1002）必须返回非空，null 即抛 <see cref="InvalidOperationException"/>。类契约宿主的 <c>Handler</c> setter 始终可用；服务契约宿主无 setter，换后端走 <c>Internal_UseHandler(next)</c>。
+    /// 工厂全缺（MA1001）时访问 <c>Handler</c> 抛异常；仅 <c>GetHandlerFromSettings</c>（MA1002）必须返回非空，null 即抛 <br />
+    /// <see cref="InvalidOperationException"/>。类契约宿主的 <c>Handler</c> setter 始终可用；服务契约宿主无 setter，换后端走 <c>Internal_UseHandler(next)</c>。
     /// </remarks>
     /// <example>
     /// <code>
@@ -30,18 +31,13 @@ namespace Moirai.Atropos
     [AttributeUsage(AttributeTargets.Class, Inherited = false, AllowMultiple = false)]
     public sealed class ProviderHandlerHostAttribute : Attribute
     {
-        /// <summary>
-        /// 处理器契约类型（类或接口）：生成代码的 <c>Handler</c> 等成员按此类型化（服务契约的读面为 <c>AppServiceCache&lt;本类型&gt;</c>，类契约为 <c>s_Handler</c> 静态槽）。 <br />
-        /// 接口契约（服务后端）时默认实现须继承 <see cref="ServiceBase"/>（绑定即注册进容器，装配路径只此一条）， <br />
-        /// 类契约（工具处理器）须继承 <see cref="FrameworkHandler"/>。
-        /// </summary>
+        /// <summary>处理器契约类型（类或接口）：生成代码的 <c>Handler</c> 等成员按此类型化（服务契约的读面为 <c>AppServiceCache&lt;本类型&gt;</c>，类契约为 <c>s_Handler</c> 静态槽）。</summary>
+        /// <remarks>接口契约（服务后端）时默认实现须继承 <see cref="ServiceBase"/>（绑定即注册进容器，装配路径只此一条），   类契约（工具处理器）须继承 <br />
+        /// <see cref="FrameworkHandler"/>。
+        /// </remarks>
         public Type HandlerType { get; }
 
-        /// <summary>
-        /// 声明的默认处理器类型：生成器据此生成 <c>CreateDefaultHandler</c>；须实现处理器契约（类契约继承、接口契约实现） <br />
-        /// 并继承对应生命周期基座（接口契约 → <see cref="ServiceBase"/>，类契约 → <see cref="FrameworkHandler"/>）； <br />
-        /// null 表示不生成（手写工厂或 settings-only 宿主）。
-        /// </summary>
+        /// <summary>声明的默认处理器类型：生成器据此生成 <c>CreateDefaultHandler</c>；须实现处理器契约（类契约继承、接口契约实现）   并继承对应生命周期基座（接口契约 →<see cref="ServiceBase"/>，类契约 → <see cref="FrameworkHandler"/>）；null 表示不生成（手写工厂或 settings-only 宿主）。</summary>
         public Type DefaultHandlerType { get; }
 
         /// <param name="handlerType">处理器类型。</param>

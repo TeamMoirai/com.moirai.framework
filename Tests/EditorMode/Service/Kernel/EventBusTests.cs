@@ -13,7 +13,7 @@ namespace Moirai.Atropos.Tests.EditorMode.Service.Kernel
         public void SetUp()
         {
             EventBus.ResetStaticsForPlayModeReset();
-            // W7.7 后作用域订阅台账随世界实例化：每个用例从全新默认世界开始，防跨用例台账残留
+            // 作用域订阅台账随世界实例化：每个用例从全新默认世界开始，防跨用例台账残留
             GameServices.Shutdown();
         }
 
@@ -132,7 +132,7 @@ namespace Moirai.Atropos.Tests.EditorMode.Service.Kernel
             Assert.AreEqual(1, sceneReceived, "作用域关停前订阅照常派发");
             Assert.AreEqual(1, appReceived);
 
-            // W7.7：台账随默认世界实例化，默认世界关停 Scene 清掉本世界登记的订阅
+            // 台账随默认世界实例化，默认世界关停 Scene 清掉本世界登记的订阅
             GameServices.Default.ShutdownScope(EServiceScopeKind.Scene);
 
             EventBus.Publish(new Ping());
@@ -149,7 +149,7 @@ namespace Moirai.Atropos.Tests.EditorMode.Service.Kernel
             EventBus.SubscribeScoped<Ping>(EServiceScopeKind.Gameplay, handler);
             EventBus.Unsubscribe(handler);
 
-            // W7.7：默认世界台账的幂等清理
+            // 默认世界台账的幂等清理
             GameServices.Default.ShutdownScope(EServiceScopeKind.Gameplay);
             GameServices.Default.ShutdownScope(EServiceScopeKind.Gameplay); // 幂等：重复关停不得抛
 

@@ -4,7 +4,9 @@ using UnityEngine;
 
 namespace Moirai.Atropos.UI.Core
 {
-    /// <summary>安全区快照（值类型，测试可注入假屏幕）。</summary>
+    /// <summary>
+    /// 安全区快照（值类型，测试可注入假屏幕）。
+    /// </summary>
     public readonly struct UISafeAreaSnapshot
     {
         /// <summary>
@@ -60,7 +62,9 @@ namespace Moirai.Atropos.UI.Core
             _backends = backends ?? throw new ArgumentNullException(nameof(backends));
         }
 
-        /// <summary>推进一次检测：首帧或快照变化时向全部宿主推送安全区边距。</summary>
+        /// <summary>
+        /// 推进一次检测：首帧或快照变化时向全部宿主推送安全区边距。
+        /// </summary>
         public void Tick()
         {
             var snapshot = SnapshotProvider();

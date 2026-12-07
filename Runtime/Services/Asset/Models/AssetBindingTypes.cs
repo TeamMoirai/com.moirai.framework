@@ -88,7 +88,7 @@ namespace Moirai.Atropos.Asset
     /// <summary>
     /// 资源绑定服务接口。
     /// </summary>
-    public interface IAssetBindingService
+    public interface IAssetBindingRegistry
     {
         /// <summary>
         /// 注册所有者。

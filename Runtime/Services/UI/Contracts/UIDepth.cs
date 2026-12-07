@@ -1,4 +1,5 @@
-﻿using System;
+using System;
+using Moirai.Atropos;
 
 namespace Moirai.Atropos.UI.Contracts
 {
@@ -6,7 +7,7 @@ namespace Moirai.Atropos.UI.Contracts
     /// 深度合成口径：逻辑深度 = 层级 × <see cref="LAYER_DEEP"/> + 层内序 × <see cref="WINDOW_DEEP"/>。
     /// </summary>
     /// <remarks>
-    /// 与旧 <c>Moirai.Atropos.UI.UIService.LAYER_DEEP/WINDOW_DEEP</c> 同值（2000/100），业务侧已按该数值空间设定的
+    /// 业务侧按 2000/100 的数值空间设定（与旧静态门面的 LAYER_DEEP/WINDOW_DEEP 同值），
     /// 转场/特效 sortingOrder 不需改动。每层最多容纳 <see cref="WINDOW_DEEP"/> 个窗口；后端可用 <see cref="WindowDepthStride"/>
     /// 在同一段内为自己的子元素再分段。
     /// </remarks>

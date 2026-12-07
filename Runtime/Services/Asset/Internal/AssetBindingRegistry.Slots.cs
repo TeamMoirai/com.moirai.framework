@@ -5,7 +5,7 @@ namespace Moirai.Atropos.Asset
     /// <summary>
     /// 分页槽位分配——Owner / Binding 两类页表的借用、归还与页构造。
     /// </summary>
-    partial class AssetBindingService
+    partial class AssetBindingRegistry
     {
         private int AllocateOwnerSlot()
         {

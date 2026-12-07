@@ -7,7 +7,9 @@ namespace Moirai.Atropos.UI.Core
     /// </summary>
     public interface IUIBackendFactory
     {
-        /// <summary>创建后端实例。</summary>
+        /// <summary>
+        /// 创建后端实例。
+        /// </summary>
         /// <returns>新的后端实例。</returns>
         IUIBackend Create();
     }

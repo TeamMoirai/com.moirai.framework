@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Service.Save
 {
     /// <summary>
-    /// 写入韧性契约（方案 W9.2）：存储写失败不自动重试，失败如实抛出，是否重试由上层决定。
+    /// 写入韧性契约：存储写失败不自动重试，失败如实抛出，是否重试由上层决定。
     /// </summary>
     /// <remarks>口径文档见 <c>Documentation~/IoResilience.md</c>；同步写入口与异步入口共用 <c>SaveBlockCore</c>，不另设用例。</remarks>
     public class SaveWriteNoRetryTests
@@ -17,7 +17,9 @@ namespace Service.Save
         private const string FILE_NAME = "slot";
         private const string KEY = "key";
 
-        /// <summary>前 N 次流式原子写注入故障、其余透传本地实现的存储后端。</summary>
+        /// <summary>
+        /// 前 N 次流式原子写注入故障、其余透传本地实现的存储后端。
+        /// </summary>
         private sealed class FlakyStorageBackend : FileSaveStorageBackend
         {
             private int _failuresRemaining;
@@ -39,7 +41,9 @@ namespace Service.Save
             }
         }
 
-        /// <summary>块往返用数据。</summary>
+        /// <summary>
+        /// 块往返用数据。
+        /// </summary>
         [Serializable]
         private sealed class ProbeData
         {

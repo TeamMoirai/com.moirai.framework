@@ -16,10 +16,9 @@ namespace Moirai.Atropos.Procedure
         /// <summary>本状态的惰性租约作用域（首次 <see cref="Res"/> 访问时创建；Leave 后由 Owner 清理置空）。</summary>
         private AssetLeaseScope _res;
 
-        /// <summary>
-        /// 本状态的惰性资源作用域：OnEnter/OnUpdate 中按需 <c>Res.Load&lt;T&gt;("location")</c> 拉起资产，
-        /// 离开状态时由流程处理器统一释放（幂等）。仅在主线程访问。
-        /// </summary>
+        /// <summary>本状态的惰性资源作用域：OnEnter/OnUpdate 中按需 <c>Res.Load&lt;T&gt;("location")</c> 拉起资产， 离开状态时由流程处理器统一释放（幂等）。</summary>
+        /// <remarks>仅在主线程访问。
+        /// </remarks>
         protected AssetLeaseScope Res => _res ??= new AssetLeaseScope();
 
         /// <summary>

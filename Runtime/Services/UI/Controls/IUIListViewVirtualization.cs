@@ -18,18 +18,26 @@ namespace Moirai.Atropos.UI.Controls
         /// <summary>获取当前激活（已物化）的条目实例数量。</summary>
         int ActiveItemCount { get; }
 
-        /// <summary>刷新可见区间；无滚动变化时可按需强制重绑。</summary>
+        /// <summary>
+        /// 刷新可见区间；无滚动变化时可按需强制重绑。
+        /// </summary>
         /// <param name="force">是否强制重绑当前可见项。</param>
         void RefreshVisible(bool force = false);
 
-        /// <summary>按当前单元格/列数重算布局并强制刷新。</summary>
+        /// <summary>
+        /// 按当前单元格/列数重算布局并强制刷新。
+        /// </summary>
         void Relayout();
 
-        /// <summary>切换列表状态视图。</summary>
+        /// <summary>
+        /// 切换列表状态视图。
+        /// </summary>
         /// <param name="state">目标状态。</param>
         void SetState(EUIListState state);
 
-        /// <summary>增量落地一次集合变更。</summary>
+        /// <summary>
+        /// 增量落地一次集合变更。
+        /// </summary>
         /// <param name="changeType">变更类型。</param>
         /// <param name="index">变更索引。</param>
         /// <param name="newCount">变更后项数量。</param>

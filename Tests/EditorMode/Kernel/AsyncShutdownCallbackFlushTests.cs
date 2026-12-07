@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Kernel
 {
     /// <summary>
-    /// 异步关闭的回调时序（方案 W4.1）：在途操作排空后入队的主线程回调，必须先于服务的同步收尾派发。
+    /// 异步关闭的回调时序：在途操作排空后入队的主线程回调，必须先于服务的同步收尾派发。
     /// </summary>
     /// <remarks>
     /// 工作线程入队的主线程回调平时由 <see cref="MainThreadDispatcher"/> 的帧泵派发；排空完成即进入同步收尾的话，回调会落在服务关闭之后。 <br />
@@ -15,7 +15,9 @@ namespace Kernel
     /// </remarks>
     public class AsyncShutdownCallbackFlushTests
     {
-        /// <summary>关闭期间在工作线程入队一条主线程回调、阶段随即同步完成的探针服务（无 <c>[Serializable]</c>，避免进 ProviderDropdown 候选）。</summary>
+        /// <summary>
+        /// 关闭期间在工作线程入队一条主线程回调、阶段随即同步完成的探针服务（无 <c>[Serializable]</c>，避免进 ProviderDropdown 候选）。
+        /// </summary>
         private sealed class QueueingShutdownService : ServiceBase, IAsyncShutdownService
         {
             public int CallbackCount;

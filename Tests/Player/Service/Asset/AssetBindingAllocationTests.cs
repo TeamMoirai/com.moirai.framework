@@ -29,7 +29,7 @@ namespace Service.Asset
         private readonly List<GameObject> _spawned = new List<GameObject>();
         private readonly List<UObject> _assets = new List<UObject>();
 
-        private AssetBindingService _bindings;
+        private AssetBindingRegistry _bindings;
         private CountingLeaseSource _leaseSource;
         private AssetOwner _owner;
         private SpriteRenderer _target;
@@ -40,7 +40,7 @@ namespace Service.Asset
         public void SetUp()
         {
             _leaseSource = new CountingLeaseSource();
-            _bindings = new AssetBindingService(_leaseSource);
+            _bindings = new AssetBindingRegistry(_leaseSource);
 
             GameObject root = new GameObject("[ResourceBindingAllocTest]");
             _spawned.Add(root);

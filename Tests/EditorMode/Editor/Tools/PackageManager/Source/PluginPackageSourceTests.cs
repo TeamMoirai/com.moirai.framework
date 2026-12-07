@@ -49,7 +49,9 @@ namespace Tools.PackageManager
             Assert.IsFalse(File.Exists(Path.Combine(_workspace, "package.json")), "分支根的散文件也不该落盘");
         }
 
-        /// <summary>空勾选集不能变成"全选"：摆正分支后工作树里除了 <c>.git</c> 什么都不该有。</summary>
+        /// <summary>
+        /// 空勾选集不能变成"全选"：摆正分支后工作树里除了 <c>.git</c> 什么都不该有。
+        /// </summary>
         [Test]
         public void EnsureBranchAttached_EmptySparseSet_MaterializesNoRootFiles()
         {
@@ -292,7 +294,9 @@ namespace Tools.PackageManager
             Assert.IsFalse(File.Exists(Path.Combine(_workspace, "package.json")), "空勾选集不得变成全选");
         }
 
-        /// <summary>旧检出是 cone 模式：建检出时按现有勾选就地换成按目录模式，并把根文件撤下。</summary>
+        /// <summary>
+        /// 旧检出是 cone 模式：建检出时按现有勾选就地换成按目录模式，并把根文件撤下。
+        /// </summary>
         [Test]
         public void EnsureClone_ConeWorkspace_MigratesToDirectoryPatternsAndDropsRootFiles()
         {
@@ -603,7 +607,9 @@ namespace Tools.PackageManager
             RunInSource("commit -qm fixture");
         }
 
-        /// <summary>把某插件的清单写成可解析的样子并提交一次：版本历史用例靠它造多次改动。</summary>
+        /// <summary>
+        /// 把某插件的清单写成可解析的样子并提交一次：版本历史用例靠它造多次改动。
+        /// </summary>
         /// <remarks>顺带往 <c>Code.cs</c> 追加一行——同一版本连提两次时，光写清单会"没有改动"提交失败。</remarks>
         private void CommitManifest(string id, string version)
         {

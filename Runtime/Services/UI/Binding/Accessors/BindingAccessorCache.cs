@@ -4,7 +4,9 @@ using Moirai.Atropos.UI.Contracts;
 
 namespace Moirai.Atropos.UI.Binding
 {
-    /// <summary>泛型访问器缓存：保存显式登记的强类型访问器，运行期不做反射解析。</summary>
+    /// <summary>
+    /// 泛型访问器缓存：保存显式登记的强类型访问器，运行期不做反射解析。
+    /// </summary>
     /// <typeparam name="TSource">源持有方类型。</typeparam>
     /// <typeparam name="TValue">值类型。</typeparam>
     public static class BindingAccessorCache<TSource, TValue>
@@ -12,7 +14,9 @@ namespace Moirai.Atropos.UI.Binding
         private static readonly Dictionary<string, BindingAccessor<TSource, TValue>> s_Cache =
             new Dictionary<string, BindingAccessor<TSource, TValue>>(32, StringComparer.Ordinal);
 
-        /// <summary>登记一个强类型访问器；重复登记覆盖旧值。</summary>
+        /// <summary>
+        /// 登记一个强类型访问器；重复登记覆盖旧值。
+        /// </summary>
         public static void Register(string propertyName, BindingAccessor<TSource, TValue> accessor)
         {
             if (string.IsNullOrEmpty(propertyName))
@@ -28,7 +32,9 @@ namespace Moirai.Atropos.UI.Binding
             s_Cache[propertyName] = accessor;
         }
 
-        /// <summary>按属性名取显式登记的访问器；未登记时返回动态绑定不可用。</summary>
+        /// <summary>
+        /// 按属性名取显式登记的访问器；未登记时返回动态绑定不可用。
+        /// </summary>
         public static bool TryGet(string propertyName,
             out BindingAccessor<TSource, TValue> accessor, out EUIErrorCode errorCode)
         {
@@ -43,7 +49,9 @@ namespace Moirai.Atropos.UI.Binding
             return false;
         }
 
-        /// <summary>清空缓存，仅供测试隔离使用。</summary>
+        /// <summary>
+        /// 清空缓存，仅供测试隔离使用。
+        /// </summary>
         public static void ResetForTests()
         {
             s_Cache.Clear();

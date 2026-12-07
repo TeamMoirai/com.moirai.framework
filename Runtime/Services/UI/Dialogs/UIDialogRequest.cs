@@ -3,7 +3,9 @@ using System.Collections.Generic;
 
 namespace Moirai.Atropos.UI.Contracts
 {
-    /// <summary>对话框展示策略。</summary>
+    /// <summary>
+    /// 对话框展示策略。
+    /// </summary>
     public enum EUIDialogPolicy : byte
     {
         /// <summary>栈式：后到者在顶，Back 只关栈顶，其余保持排队。</summary>
@@ -16,7 +18,9 @@ namespace Moirai.Atropos.UI.Contracts
         Replace = 2,
     }
 
-    /// <summary>对话框结果取消来源。</summary>
+    /// <summary>
+    /// 对话框结果取消来源。
+    /// </summary>
     public enum EUIDialogCancelSource : byte
     {
         /// <summary>非取消（按钮路径）。</summary>

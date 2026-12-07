@@ -25,7 +25,9 @@ namespace Moirai.Atropos.UI.Binding
     /// </summary>
     public interface IUIControlAdapterFactory
     {
-        /// <summary>尝试为指定目标控件创建强类型适配器。</summary>
+        /// <summary>
+        /// 尝试为指定目标控件创建强类型适配器。
+        /// </summary>
         /// <typeparam name="TControl">控件契约类型。</typeparam>
         /// <param name="target">目标控件。</param>
         /// <param name="adapter">创建的适配器；失败为 <c>null</c>。</param>

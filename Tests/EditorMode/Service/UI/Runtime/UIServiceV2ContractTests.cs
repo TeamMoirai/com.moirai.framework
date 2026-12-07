@@ -139,7 +139,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.IsFalse(service.HandleSystemBack());
         }
 
-        /// <summary>登记模态档探针窗口（Popup 层强制模态）。</summary>
+        /// <summary>
+        /// 登记模态档探针窗口（Popup 层强制模态）。
+        /// </summary>
         private static void RegisterModalWindow()
         {
             UIWindowRegistry.Register(typeof(ModalServiceWindow),
@@ -171,35 +173,47 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.IsTrue(second.Window.Runtime.Visible);
         });
 
-        /// <summary>构造默认假后端服务。</summary>
-        private static UIService NewDefaultService()
+        /// <summary>
+        /// 构造默认假后端服务。
+        /// </summary>
+        private static DefaultUIHandler NewDefaultService()
         {
             return new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
         }
 
-        /// <summary>要求拖放能力的探针窗口。</summary>
+        /// <summary>
+        /// 要求拖放能力的探针窗口。
+        /// </summary>
         private sealed class RequiresDragDropWindow : UIWindow
         {
             /// <summary>声明必需能力：拖放。</summary>
             public override EUIBackendCapability RequiredCapabilities => EUIBackendCapability.DragDrop;
         }
 
-        /// <summary>模态档探针窗口（测试内显式注册 Popup 层强制模态）。</summary>
+        /// <summary>
+        /// 模态档探针窗口（测试内显式注册 Popup 层强制模态）。
+        /// </summary>
         private sealed class ModalServiceWindow : UIWindow
         {
         }
 
-        /// <summary>常规探针窗口。</summary>
+        /// <summary>
+        /// 常规探针窗口。
+        /// </summary>
         private sealed class ProbeServiceWindow : UIWindow
         {
         }
 
-        /// <summary>第二个探针窗口。</summary>
+        /// <summary>
+        /// 第二个探针窗口。
+        /// </summary>
         private sealed class SecondServiceWindow : UIWindow
         {
         }
 
-        /// <summary>空参数占位。</summary>
+        /// <summary>
+        /// 空参数占位。
+        /// </summary>
         private readonly struct EmptyArgs
         {
         }

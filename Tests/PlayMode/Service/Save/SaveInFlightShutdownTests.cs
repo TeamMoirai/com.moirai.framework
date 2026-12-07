@@ -15,7 +15,7 @@ using UnityEngine.TestTools;
 namespace Service.Save
 {
     /// <summary>
-    /// 写入进行中关闭世界（方案 W4.1 失败注入）：不产生半档、无临时文件与 journal 残留、关闭完成后不再派发存档回调。
+    /// 写入进行中关闭世界（失败注入）：不产生半档、无临时文件与 journal 残留、关闭完成后不再派发存档回调。
     /// </summary>
     /// <remarks>
     /// 闸门存储后端把写入挂起在指定时点，模拟"写入进行中"请求关闭。时序依赖真实 PlayerLoop——UniTask 续体泵先于行为
@@ -32,7 +32,9 @@ namespace Service.Save
             public int Value;
         }
 
-        /// <summary>闸门存储后端：原子写入口挂起直至放行；<see cref="IsCancellable"/> 取假模拟已过提交点、不可再取消的写入。</summary>
+        /// <summary>
+        /// 闸门存储后端：原子写入口挂起直至放行；<see cref="IsCancellable"/> 取假模拟已过提交点、不可再取消的写入。
+        /// </summary>
         private sealed class GatedStorageBackend : FileSaveStorageBackend
         {
             internal readonly ManualResetEventSlim Entered = new ManualResetEventSlim(false);
@@ -51,7 +53,9 @@ namespace Service.Save
             }
         }
 
-        /// <summary>调试器契约替身（存档处理器的硬依赖；不触达全局调试器外观）。</summary>
+        /// <summary>
+        /// 调试器契约替身（存档处理器的硬依赖；不触达全局调试器外观）。
+        /// </summary>
         private sealed class NullDebuggerService : ServiceBase, IDebuggerService
         {
             public bool ActiveWindow { get; set; }
@@ -234,7 +238,9 @@ namespace Service.Save
             });
         }
 
-        /// <summary>同步写入一份完整旧档（闸门常开直通），返回其字节并清空回调记录。</summary>
+        /// <summary>
+        /// 同步写入一份完整旧档（闸门常开直通），返回其字节并清空回调记录。
+        /// </summary>
         private byte[] WriteBaseline()
         {
             _handler.SaveBlock(new ProbeData { Value = 1 }, FILE_NAME, KEY, FOLDER_NAME);
@@ -242,7 +248,9 @@ namespace Service.Save
             return File.ReadAllBytes(_paths.SaveFilePath);
         }
 
-        /// <summary>关闸后发起一次异步块写入，等到写入停在闸门再返回。</summary>
+        /// <summary>
+        /// 关闸后发起一次异步块写入，等到写入停在闸门再返回。
+        /// </summary>
         private Task StartGatedWrite()
         {
             _backend.Entered.Reset();
@@ -254,7 +262,9 @@ namespace Service.Save
 
         private Task BeginDispose() => _world.DisposeAsync().AsTask();
 
-        /// <summary>让主线程派发器与 UniTask 泵各跑至少一轮。</summary>
+        /// <summary>
+        /// 让主线程派发器与 UniTask 泵各跑至少一轮。
+        /// </summary>
         private static async UniTask LetMainThreadPump()
         {
             await UniTask.Yield();
@@ -262,7 +272,9 @@ namespace Service.Save
             MainThreadDispatcher.Pump();
         }
 
-        /// <summary>存档目录只剩主档：无临时文件、无 journal 残留。</summary>
+        /// <summary>
+        /// 存档目录只剩主档：无临时文件、无 journal 残留。
+        /// </summary>
         private void AssertSaveDirectoryClean()
         {
             string[] files = Directory.GetFiles(Path.GetDirectoryName(_paths.SaveFilePath));
@@ -270,7 +282,9 @@ namespace Service.Save
             StringAssert.AreEqualIgnoringCase(_paths.SaveFilePath, files[0]);
         }
 
-        /// <summary>任务以取消收尾（Task 取消态，或唯一异常为 <see cref="OperationCanceledException"/>）。</summary>
+        /// <summary>
+        /// 任务以取消收尾（Task 取消态，或唯一异常为 <see cref="OperationCanceledException"/>）。
+        /// </summary>
         private static bool IsCancelled(Task task)
         {
             return task.IsCanceled || task.Exception?.InnerExceptions.Count == 1 &&

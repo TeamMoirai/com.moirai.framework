@@ -67,14 +67,18 @@ namespace Moirai.Atropos.UI.Core
         /// <summary>获取累计回滚关窗失败数（诊断暴露，不改变对外返回值语义）。</summary>
         public int RollbackFailureCount { get; private set; }
 
-        /// <summary>清空页面历史并使在途导航失效。</summary>
+        /// <summary>
+        /// 清空页面历史并使在途导航失效。
+        /// </summary>
         public void Reset()
         {
             _version++;
             _history.Clear();
         }
 
-        /// <summary>查询指定句柄是否在页面历史中（路由页面判定）。</summary>
+        /// <summary>
+        /// 查询指定句柄是否在页面历史中（路由页面判定）。
+        /// </summary>
         /// <param name="handle">窗口句柄。</param>
         /// <returns>在历史中为真。</returns>
         public bool Contains(UIWindowHandle handle)
@@ -382,7 +386,9 @@ namespace Moirai.Atropos.UI.Core
             return new UINavigationResult(EUINavigationStatus.Success, openResult.Window);
         }
 
-        /// <summary>开启一次导航操作并递增代次。</summary>
+        /// <summary>
+        /// 开启一次导航操作并递增代次。
+        /// </summary>
         /// <returns>本次操作的代次版本。</returns>
         private int Begin()
         {
@@ -420,7 +426,9 @@ namespace Moirai.Atropos.UI.Core
             }
         }
 
-        /// <summary>历史入栈：typed 开窗页携带按历史参数重开的回调。</summary>
+        /// <summary>
+        /// 历史入栈：typed 开窗页携带按历史参数重开的回调。
+        /// </summary>
         /// <typeparam name="TWindow">页面窗口类型。</typeparam>
         /// <typeparam name="TArgs">页面参数类型。</typeparam>
         /// <param name="openResult">开窗结果。</param>
@@ -433,7 +441,9 @@ namespace Moirai.Atropos.UI.Core
                 token => _opener.OpenAsync<TWindow, TArgs>(windowId, args, token)));
         }
 
-        /// <summary>历史入栈：路由页携带按路由重开的回调。</summary>
+        /// <summary>
+        /// 历史入栈：路由页携带按路由重开的回调。
+        /// </summary>
         /// <typeparam name="TArgs">页面参数类型。</typeparam>
         /// <param name="openResult">开窗结果。</param>
         /// <param name="routeId">路由标识。</param>

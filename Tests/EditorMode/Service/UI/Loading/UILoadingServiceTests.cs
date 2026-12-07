@@ -16,7 +16,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Loading
     public sealed class UILoadingServiceTests
     {
         private ProbePresenter _presenter;
-        private UIService _service;
+        private DefaultUIHandler _service;
 
         [SetUp]
         public void SetUp()
@@ -138,7 +138,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Loading
             Assert.AreEqual(0, _service.Loading.ActiveCount);
         });
 
-        /// <summary>可控展示器：记录展示/收起与在屏态。</summary>
+        /// <summary>
+        /// 可控展示器：记录展示/收起与在屏态。
+        /// </summary>
         private sealed class ProbePresenter : IUILoadingPresenter
         {
             /// <summary>获取展示次数。</summary>

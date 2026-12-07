@@ -25,7 +25,7 @@ namespace Moirai.Atropos.Save
         /// <summary>注册表读写门（读路径可能在异步管线工作线程，读写并发须互斥）。</summary>
         private static readonly object s_Gate = new object();
 
-        /// <summary>已废弃后端集合（W6.5：序列化器与读取工厂保留——历史块仍可读；新写入被禁，见 <see cref="EnsureNotDeprecated"/>）。</summary>
+        /// <summary>已废弃后端集合（序列化器与读取工厂保留——历史块仍可读；新写入被禁，见 <see cref="EnsureNotDeprecated"/>）。</summary>
         private static readonly HashSet<ushort> s_Deprecated = new HashSet<ushort>();
 
         /// <summary>
@@ -94,9 +94,7 @@ namespace Moirai.Atropos.Save
             }
         }
 
-        /// <summary>
-        /// 按类型登记序列化后端（兼容入口）：首次查询时经反射构造一次。
-        /// </summary>
+        /// <summary>按类型登记序列化后端（兼容入口）：首次查询时经反射构造一次。</summary>
         /// <remarks>
         /// 反射构造依赖类型未被裁剪且留有可访问的无参构造，AOT 保障不如源生成工厂；新登记一律走 <see cref="Register(ushort, Func{ISaveSerializer})"/>。 <br />
         /// 重号与占号判据同工厂登记路径：记 Fatal、保留先到那份，不抛。
@@ -257,7 +255,7 @@ namespace Moirai.Atropos.Save
         #region 废弃后端 [DEPRECATION]
 
         /// <summary>
-        /// 废弃指定后端（W6.5）：保留序列化器与读取工厂（历史块仍可读），禁止新写入。
+        /// 废弃指定后端：保留序列化器与读取工厂（历史块仍可读），禁止新写入。
         /// </summary>
         /// <remarks>
         /// 与 <see cref="Unregister"/> 的区别：注销连读取一并失效（仅适用于确认无历史块引用的动态后端）；废弃保留读取。 <br />

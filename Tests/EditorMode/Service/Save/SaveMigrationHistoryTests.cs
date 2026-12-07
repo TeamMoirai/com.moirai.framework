@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Service.Save
 {
     /// <summary>
-    /// 迁移历史条目编解码验收（方案 W6.4）：新格式（稳定迁移器 ID + UTC ticks + 结果）round-trip；旧格式（类型全名 + ISO）兼容读取为不透明 ID；畸形输入拒绝。
+    /// 迁移历史条目编解码验收：新格式（稳定迁移器 ID + UTC ticks + 结果）round-trip；旧格式（类型全名 + ISO）兼容读取为不透明 ID；畸形输入拒绝。
     /// </summary>
     public class SaveMigrationHistoryTests
     {
@@ -38,7 +38,7 @@ namespace Service.Save
         [Test]
         public void TryParseEntry_LegacyFormat_KeepsOpaqueIdAndParsesIso()
         {
-            // 旧格式（W6.4 前）：迁移器类型全名 + UTC ISO-8601；ID 原样保留为不透明字符串，不回写改写
+            // 旧格式：迁移器类型全名 + UTC ISO-8601；ID 原样保留为不透明字符串，不回写改写
             bool parsed = SaveMigrationHistory.TryParseEntry("1->2|Moirai.Game.LegacyMigrator|2026-12-04T10:00:00.0000000Z", out SaveMigrationHistoryEntry entry);
 
             Assert.IsTrue(parsed);

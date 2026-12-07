@@ -22,7 +22,9 @@ namespace Service.Serialization
         {
         }
 
-        /// <summary>充当设置资产的根：根上的引用字段一律必填，初值为 null 也一样。</summary>
+        /// <summary>
+        /// 充当设置资产的根：根上的引用字段一律必填，初值为 null 也一样。
+        /// </summary>
         private sealed class RootProbe
         {
             [SerializeReference] internal ProbeBackend m_Required = new Holder();
@@ -30,7 +32,9 @@ namespace Service.Serialization
             [SerializeReference] internal ProbeBackend m_Optional;
         }
 
-        /// <summary>带引用字段的探针后端：m_Required 初值非 null，m_Optional 初值即 null。</summary>
+        /// <summary>
+        /// 带引用字段的探针后端：m_Required 初值非 null，m_Optional 初值即 null。
+        /// </summary>
         [Serializable]
         private sealed class Holder : ProbeBackend
         {

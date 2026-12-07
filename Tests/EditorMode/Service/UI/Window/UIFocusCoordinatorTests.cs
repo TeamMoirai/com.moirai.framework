@@ -101,7 +101,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
             Assert.AreSame(left, _coordinator.CurrentFocus);
         }
 
-        /// <summary>探针焦点目标：记录获焦/失焦次数，方向邻位由用例注入。</summary>
+        /// <summary>
+        /// 探针焦点目标：记录获焦/失焦次数，方向邻位由用例注入。
+        /// </summary>
         private sealed class ProbeFocusTarget : IUIFocusTarget
         {
             private readonly Dictionary<UIInputDirection, IUIFocusTarget> _nexts =

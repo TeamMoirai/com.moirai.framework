@@ -1,10 +1,13 @@
+using Moirai.Atropos;
 using Moirai.Atropos.UI.Core;
 using UnityEngine;
 using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Input
 {
-    /// <summary>输入服务外观（Facade）：统一的静态输入访问入口；输入后端经 <see cref="InputServiceSettings"/> 选择。</summary>
+    /// <summary>
+    /// 输入服务外观（Facade）：统一的静态输入访问入口；输入后端经 <see cref="InputServiceSettings"/> 选择。
+    /// </summary>
     /// <remarks>
     /// 懒装配经 <c>GetHandlerFromSettings</c> 从 <see cref="InputServiceSettings"/> 解析， <br />
     /// 未配置则回退 <see cref="CreateDefaultHandler"/>。
@@ -246,7 +249,7 @@ namespace Moirai.Atropos.Input
         }
 
         /// <summary>
-        /// 供 UI 服务在模态位翻转时同步输入处理器（替代旧 UIService 静态开合事件）。
+        /// 供 UI 服务在模态位翻转时同步输入处理器（替代旧 UI 门面静态开合事件）。
         /// </summary>
         /// <param name="hasModal">当前是否存在模态窗。</param>
         internal static void RefreshUIModal(bool hasModal)

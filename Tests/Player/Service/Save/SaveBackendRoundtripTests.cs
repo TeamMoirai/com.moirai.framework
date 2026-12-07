@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Service.Save
 {
     /// <summary>
-    /// 存档序列化后端在玩家运行时的取用与往返（方案 W3 第 5 条）：注册表由源生成的模块初始化器填充，经它取到的每个后端都必须能往返一份数据。
+    /// 存档序列化后端在玩家运行时的取用与往返：注册表由源生成的模块初始化器填充，经它取到的每个后端都必须能往返一份数据。
     /// </summary>
     /// <remarks>
     /// 后端清单按产品程序集里的 <see cref="ISaveSerializer"/> 实现扫描（排除测试程序集）；编辑器 PlayMode 同样执行，IL2CPP 下的结论以玩家运行的报告为准。
@@ -14,7 +14,9 @@ namespace Service.Save
     [TestFixture]
     public sealed class SaveBackendRoundtripTests
     {
-        /// <summary>往返载荷。</summary>
+        /// <summary>
+        /// 往返载荷。
+        /// </summary>
         [Serializable]
         private sealed class Payload
         {

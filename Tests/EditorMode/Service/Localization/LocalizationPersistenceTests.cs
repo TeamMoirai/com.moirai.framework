@@ -6,7 +6,9 @@ using NUnit.Framework;
 
 namespace Service.Localization
 {
-    /// <summary>语言偏好的写入时机：显式切换只写键、一次都不 flush，首启自动解析与直接调处理器连键都不写。</summary>
+    /// <summary>
+    /// 语言偏好的写入时机：显式切换只写键、一次都不 flush，首启自动解析与直接调处理器连键都不写。
+    /// </summary>
     /// <remarks>
     /// 落盘归设置界面那一次确认：预览过又放弃的切换不该已经写进档，所以服务侧的显式入口只把 Code 记进配置项。
     /// 量具换成只记数的 <see cref="RecordingSettingHandler"/>，判据因此是计数而不是 <c>persistentDataPath</c> 的字节。 <br />
@@ -39,7 +41,9 @@ namespace Service.Localization
             LocalizationServiceSettings.EditorLanguage = _savedEditorLanguage;
         }
 
-        /// <summary>两语言批：首列日语、次列英语；首启交接成英语，之后的「切到日语」才是一次真切换。</summary>
+        /// <summary>
+        /// 两语言批：首列日语、次列英语；首启交接成英语，之后的「切到日语」才是一次真切换。
+        /// </summary>
         private static L10nProbeHandler NewEnglishFirstProbe()
         {
             var probe = new L10nProbeHandler

@@ -12,7 +12,7 @@ namespace Moirai.Atropos.Asset
     /// <summary>
     /// 资源绑定服务实现：管理 Owner/Binding/Target 三级关系，底部分页 slot 数组 + generation 验证 + 栈式 free list。
     /// </summary>
-    internal sealed partial class AssetBindingService : IAssetBindingService
+    internal sealed partial class AssetBindingRegistry : IAssetBindingRegistry
     {
         #region 常量 [CONSTANTS]
 
@@ -136,13 +136,13 @@ namespace Moirai.Atropos.Asset
         /// 创建资源绑定服务。
         /// </summary>
         /// <param name="leaseSource">租约提供方（<see cref="IAssetLeaseSource"/> 窄接缝，而非整个 <see cref="IAssetService"/>）。</param>
-        public AssetBindingService(IAssetLeaseSource leaseSource)
+        public AssetBindingRegistry(IAssetLeaseSource leaseSource)
         {
             _leaseSource = leaseSource;
         }
 
         #endregion
-        #region IAssetBindingService 实现 [IMPLEMENTATION]
+        #region IAssetBindingRegistry 实现 [IMPLEMENTATION]
 
         /// <inheritdoc />
         public EAssetBindStatus RegisterOwner(AssetOwner owner)

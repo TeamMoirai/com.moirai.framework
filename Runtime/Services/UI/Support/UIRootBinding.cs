@@ -144,14 +144,18 @@ namespace Moirai.Atropos.UI
             return binding.transform;
         }
 
-        /// <summary>清空手写登记静态，回到干净域状态（供用例与播放会话起始复用）。</summary>
+        /// <summary>
+        /// 清空手写登记静态，回到干净域状态（供用例与播放会话起始复用）。
+        /// </summary>
         internal static void Internal_ResetForTests()
         {
             s_Instance = null;
             s_RootBuffer.Clear();
         }
 
-        /// <summary>播放会话起始清残留：关闭 Domain Reload 的工作流下静态不会随域复位。</summary>
+        /// <summary>
+        /// 播放会话起始清残留：关闭 Domain Reload 的工作流下静态不会随域复位。
+        /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStaticsOnPlay()
         {
@@ -214,7 +218,7 @@ namespace Moirai.Atropos.UI
         }
 
         /// <summary>
-        /// 记录本次兜底解析的落点，只报实测到的档位落空，不把未验证的成因写进文案。
+        /// 记录本次兜底解析的落点，只报运行期实际命中的档位落空，不把未验证的成因写进文案。
         /// </summary>
         /// <param name="adoptedByName">是否按名认领到既有场景根。</param>
         /// <param name="inactiveMatch">是否存在未激活的同名场景根。</param>

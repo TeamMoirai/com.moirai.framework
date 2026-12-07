@@ -6,7 +6,9 @@ using Moirai.Atropos.UI.UGUI.Controls;
 
 namespace Moirai.Atropos.UI.UGUI.Binding
 {
-    /// <summary>UGUI 控件适配器工厂：按强类型契约创建适配器。</summary>
+    /// <summary>
+    /// UGUI 控件适配器工厂：按强类型契约创建适配器。
+    /// </summary>
     public sealed class UGUIControlAdapterFactory : IUIControlAdapterFactory
     {
         /// <inheritdoc />

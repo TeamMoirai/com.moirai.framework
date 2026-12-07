@@ -34,7 +34,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Widgets
             return UniTask.FromResult<IUIWidgetView>(NewView(request));
         }
 
-        /// <summary>登记并返回一个新视图。</summary>
+        /// <summary>
+        /// 登记并返回一个新视图。
+        /// </summary>
         /// <param name="request">装载请求。</param>
         /// <returns>新视图。</returns>
         public FakeWidgetView NewView(UIWidgetLoadRequest request)
@@ -51,10 +53,14 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Widgets
         }
     }
 
-    /// <summary>可观测的假子视图。</summary>
+    /// <summary>
+    /// 可观测的假子视图。
+    /// </summary>
     internal sealed class FakeWidgetView : IUIWidgetView
     {
-        /// <summary>构造假视图。</summary>
+        /// <summary>
+        /// 构造假视图。
+        /// </summary>
         /// <param name="templateId">模板标识。</param>
         public FakeWidgetView(string templateId)
         {
@@ -88,7 +94,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Widgets
         }
     }
 
-    /// <summary>记录生命周期钩子调用次数与顺序的探针 Widget。</summary>
+    /// <summary>
+    /// 记录生命周期钩子调用次数与顺序的探针 Widget。
+    /// </summary>
     internal class ProbeWidget : UIWidget
     {
         /// <summary>创建次数。</summary>

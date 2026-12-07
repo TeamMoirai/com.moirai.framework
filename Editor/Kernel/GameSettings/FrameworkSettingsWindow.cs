@@ -778,7 +778,9 @@ namespace Moirai.Atropos.FrameworkSetting
         private int _selected = -1;
         private Vector2 _scroll;
 
-        /// <summary>打开选择器；回调收到的是被选中的原始资产路径。</summary>
+        /// <summary>
+        /// 打开选择器；回调收到的是被选中的原始资产路径。
+        /// </summary>
         internal static void Open(string expectedPath, IReadOnlyList<string> candidates, Action<string> onPick)
         {
             var window = GetWindow<SettingsCandidatePickerWindow>(true, "选择配置副本");

@@ -270,7 +270,9 @@ namespace Moirai.Atropos.UI.UGUI
             return true;
         }
 
-        /// <summary>把视图根及其全部子物体统一到指定层。</summary>
+        /// <summary>
+        /// 把视图根及其全部子物体统一到指定层。
+        /// </summary>
         /// <param name="transform">视图根。</param>
         /// <param name="layer">目标层。</param>
         private static void ApplyLayerRecursively(Transform transform, int layer)
@@ -282,7 +284,9 @@ namespace Moirai.Atropos.UI.UGUI
             }
         }
 
-        /// <summary>在指定父级下创建（或复用）宿主安全区节点。</summary>
+        /// <summary>
+        /// 在指定父级下创建（或复用）宿主安全区节点。
+        /// </summary>
         private void EnsureSafeAreaUnder(Transform parent)
         {            if (_safeAreaRoot != null)
             {
@@ -412,14 +416,18 @@ namespace Moirai.Atropos.UI.UGUI
             return view;
         }
 
-        /// <summary>取本宿主当前持有的全部视图快照（诊断与测试用）。</summary>
+        /// <summary>
+        /// 取本宿主当前持有的全部视图快照（诊断与测试用）。
+        /// </summary>
         /// <returns>视图列表副本。</returns>
         public List<UGUIView> GetViews()
         {
             return new List<UGUIView>(_views);
         }
 
-        /// <summary>视图销毁时从宿主视图表移除；由 <see cref="UGUIView.Destroy"/> 回调。</summary>
+        /// <summary>
+        /// 视图销毁时从宿主视图表移除；由 <see cref="UGUIView.Destroy"/> 回调。
+        /// </summary>
         /// <param name="view">已销毁的视图。</param>
         internal void OnViewDestroyed(UGUIView view)
         {
@@ -502,14 +510,18 @@ namespace Moirai.Atropos.UI.UGUI
             view?.Destroy();
         }
 
-        /// <summary>取宿主当前持有的全部子视图快照（诊断与测试用）。</summary>
+        /// <summary>
+        /// 取宿主当前持有的全部子视图快照（诊断与测试用）。
+        /// </summary>
         /// <returns>子视图列表副本。</returns>
         public List<UGUIWidgetView> GetWidgets()
         {
             return new List<UGUIWidgetView>(_widgets);
         }
 
-        /// <summary>子视图销毁时从宿主表移除；由 <see cref="UGUIWidgetView.Destroy"/> 回调。</summary>
+        /// <summary>
+        /// 子视图销毁时从宿主表移除；由 <see cref="UGUIWidgetView.Destroy"/> 回调。
+        /// </summary>
         /// <param name="view">已销毁的子视图。</param>
         internal void OnWidgetDestroyed(UGUIWidgetView view)
         {
@@ -551,7 +563,9 @@ namespace Moirai.Atropos.UI.UGUI
             _safeAreaRoot.offsetMax = new Vector2(-right, -top);
         }
 
-        /// <summary>关停宿主并销毁全部宿主对象。</summary>
+        /// <summary>
+        /// 关停宿主并销毁全部宿主对象。
+        /// </summary>
         public void Shutdown()
         {
             for (var i = _widgets.Count - 1; i >= 0; i--)
@@ -593,7 +607,9 @@ namespace Moirai.Atropos.UI.UGUI
             _existingEventSystem = null;
         }
 
-        /// <summary>按 Editor/Player 上下文销毁宿主对象。</summary>
+        /// <summary>
+        /// 按 Editor/Player 上下文销毁宿主对象。
+        /// </summary>
         private static void DestroyObject(UObject target)
         {
             if (target == null)

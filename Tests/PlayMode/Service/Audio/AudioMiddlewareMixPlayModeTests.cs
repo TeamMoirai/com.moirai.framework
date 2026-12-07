@@ -13,7 +13,9 @@ namespace Service.Audio
     [TestFixture]
     public sealed class AudioMiddlewareMixPlayModeTests
     {
-        /// <summary>记录播放的本地桥——口径与被外置的 <c>*BridgeStub</c> 一致，供框架侧的混音/分层用例观测。</summary>
+        /// <summary>
+        /// 记录播放的本地桥——口径与被外置的 <c>*BridgeStub</c> 一致，供框架侧的混音/分层用例观测。
+        /// </summary>
         private sealed class MixBridge : IAudioMiddlewareBridge
         {
             private ulong _nextId = 1UL;
@@ -36,7 +38,9 @@ namespace Service.Audio
                 => clip == null || string.IsNullOrEmpty(clip.name) ? null : "event:/" + clip.name;
         }
 
-        /// <summary>中间件后端的本地替身：只提供抽象的默认桥工厂，混音与分层语义全在框架契约基类里。</summary>
+        /// <summary>
+        /// 中间件后端的本地替身：只提供抽象的默认桥工厂，混音与分层语义全在框架契约基类里。
+        /// </summary>
         private sealed class MixHandler : MiddlewareAudioHandler
         {
             protected override IAudioMiddlewareBridge CreateDefaultBridge() => new MixBridge();
@@ -53,7 +57,9 @@ namespace Service.Audio
             return (MiddlewareAudioHandler)System.Activator.CreateInstance(handlerType, true);
         }
 
-        /// <summary>按名取插件装配里的 Stub 桥（两支 Stub 都实现了主桥接口，公共服务面即可驱动）。</summary>
+        /// <summary>
+        /// 按名取插件装配里的 Stub 桥（两支 Stub 都实现了主桥接口，公共服务面即可驱动）。
+        /// </summary>
         private static IAudioMiddlewareBridge CreatePluginStubBridge(string typeFullName, string assemblyName)
         {
             System.Type bridgeType = System.Type.GetType(typeFullName + ", " + assemblyName, throwOnError: false);

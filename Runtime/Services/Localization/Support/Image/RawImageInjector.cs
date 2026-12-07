@@ -7,7 +7,8 @@ namespace Moirai.Atropos.Localization
 	/// <summary>
 	/// <see cref="RawImage"/> 本地化注入器：把本地化纹理资源应用到 RawImage 组件。
 	/// </summary>
-	/// <remarks>预期 <see cref="Texture"/>（<see cref="Sprite"/> 改用其底层纹理）；索引模式为 <see cref="AssetReference{TObject}"/> 数组，解析成 location 后与资源模式共用租约管线。</remarks>
+	/// <remarks>预期 <see cref="Texture"/>（<see cref="Sprite"/> 改用其底层纹理）；索引模式为 <see cref="AssetReference{TObject}"/> <br />
+	/// 数组，解析成 location 后与资源模式共用租约管线。</remarks>
 	public class RawImageInjector : ImageInjectorBase
 	{
 		private readonly RawImage _rawImage;
@@ -48,7 +49,9 @@ namespace Moirai.Atropos.Localization
 			ApplyFromReference(reference);
 		}
 
-		/// <summary>解析软引用为 location 后交租约管线。</summary>
+		/// <summary>
+		/// 解析软引用为 location 后交租约管线。
+		/// </summary>
 		private void ApplyFromReference(AssetReference<Texture> reference)
 		{
 			if (!reference.TryGetLocation(out string location))

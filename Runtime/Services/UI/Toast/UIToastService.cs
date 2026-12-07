@@ -44,26 +44,34 @@ namespace Moirai.Atropos.UI.Toast
         /// <inheritdoc />
         public int ActiveCount => _queue.ActiveCount;
 
-        /// <summary>推进计时（UI 服务 Tick；暂停期间传 0 冻结）。</summary>
+        /// <summary>
+        /// 推进计时（UI 服务 Tick；暂停期间传 0 冻结）。
+        /// </summary>
         /// <param name="realElapseSeconds">真实秒增量。</param>
         internal void Tick(float realElapseSeconds)
         {
             _queue.Tick(realElapseSeconds);
         }
 
-        /// <summary>清空当前全部（主场景切换/低内存）；服务仍可接受新展示。</summary>
+        /// <summary>
+        /// 清空当前全部（主场景切换/低内存）；服务仍可接受新展示。
+        /// </summary>
         internal void ClearAll()
         {
             _queue.ClearAll();
         }
 
-        /// <summary>关停兜底：清空全部并永久拒绝新展示。</summary>
+        /// <summary>
+        /// 关停兜底：清空全部并永久拒绝新展示。
+        /// </summary>
         internal void Shutdown()
         {
             _queue.Shutdown();
         }
 
-        /// <summary>空通知汇（未注入展示器）。</summary>
+        /// <summary>
+        /// 空通知汇（未注入展示器）。
+        /// </summary>
         private sealed class NoopSink : UIToastQueue.IUIToastSink
         {
             /// <summary>共享单例。</summary>
@@ -80,7 +88,9 @@ namespace Moirai.Atropos.UI.Toast
             }
         }
 
-        /// <summary>展示器映射汇。</summary>
+        /// <summary>
+        /// 展示器映射汇。
+        /// </summary>
         private sealed class PresenterSink : UIToastQueue.IUIToastSink
         {
             private readonly IUIToastPresenter _presenter;

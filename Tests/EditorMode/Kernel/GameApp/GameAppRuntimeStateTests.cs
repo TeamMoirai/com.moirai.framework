@@ -6,7 +6,8 @@ using App = Moirai.Atropos.GameApp;
 namespace Kernel.GameApp
 {
     /// <summary>
-    /// <see cref="GameApp"/> 运行态契约测试： 暂停引用计数（<c>PauseGame</c> / <c>ResumeGame</c> / <c>IsGamePaused</c>）与期望速度（<c>GameSpeed</c> <br />
+    /// <see cref="GameApp"/> 运行态契约测试： 暂停引用计数（<c>PauseGame</c> / <c>ResumeGame</c> / <c>IsGamePaused</c>）与期望速度（ <br />
+    /// <c>GameSpeed</c> <br />
     /// / <c>ResetGameSpeed</c>）。
     /// </summary>
     /// <remarks>

@@ -27,7 +27,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
         /// <summary>组件类型名解析缓存。</summary>
         private static readonly Dictionary<string, Type> s_ComponentTypes = new Dictionary<string, Type>(StringComparer.Ordinal);
 
-        /// <summary>清空本次收集状态（类型缓存跨次复用）。</summary>
+        /// <summary>
+        /// 清空本次收集状态（类型缓存跨次复用）。
+        /// </summary>
         public static void Reset()
         {
             s_ArrayGroups.Clear();
@@ -50,7 +52,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return results;
         }
 
-        /// <summary>递归收集子节点。</summary>
+        /// <summary>
+        /// 递归收集子节点。
+        /// </summary>
         /// <param name="parent">当前父节点。</param>
         /// <param name="root">视图根（数组组按根去重）。</param>
         /// <param name="results">收集结果。</param>
@@ -81,7 +85,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             }
         }
 
-        /// <summary>节点名是否命中排除关键字。</summary>
+        /// <summary>
+        /// 节点名是否命中排除关键字。
+        /// </summary>
         /// <param name="child">节点。</param>
         /// <returns>跳过为真。</returns>
         private static bool ShouldSkip(Transform child)
@@ -104,7 +110,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return false;
         }
 
-        /// <summary>节点名是否以数组前缀开头。</summary>
+        /// <summary>
+        /// 节点名是否以数组前缀开头。
+        /// </summary>
         /// <param name="nodeName">节点名。</param>
         /// <returns>数组节点为真。</returns>
         private static bool IsArrayNode(string nodeName)
@@ -113,7 +121,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return !string.IsNullOrEmpty(prefix) && nodeName.StartsWith(prefix, StringComparison.Ordinal);
         }
 
-        /// <summary>收集单控件节点（含多前缀定义）。</summary>
+        /// <summary>
+        /// 收集单控件节点（含多前缀定义）。
+        /// </summary>
         /// <param name="node">节点。</param>
         /// <param name="results">收集结果。</param>
         private static void CollectSingle(Transform node, List<UIBindData> results)
@@ -157,7 +167,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             }
         }
 
-        /// <summary>收集 Widget 根节点（不递归其子树）。</summary>
+        /// <summary>
+        /// 收集 Widget 根节点（不递归其子树）。
+        /// </summary>
         /// <param name="node">Widget 节点。</param>
         /// <param name="results">收集结果。</param>
         private static void CollectWidget(Transform node, List<UIBindData> results)
@@ -182,7 +194,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             results.Add(new UIBindData(fieldName, type, type, new[] { component }, false, true, LocalName(node.name)));
         }
 
-        /// <summary>收集一个数组组（同组的全部序号节点）。</summary>
+        /// <summary>
+        /// 收集一个数组组（同组的全部序号节点）。
+        /// </summary>
         /// <param name="node">触发节点。</param>
         /// <param name="root">视图根。</param>
         /// <param name="results">收集结果。</param>
@@ -271,7 +285,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             }
         }
 
-        /// <summary>生成字段名：<c>m_{前缀}{后缀}{List?}</c>。</summary>
+        /// <summary>
+        /// 生成字段名：<c>m_{前缀}{后缀}{List?}</c>。
+        /// </summary>
         /// <param name="kind">元素前缀。</param>
         /// <param name="nodeName">节点名。</param>
         /// <param name="array">是否数组。</param>
@@ -294,7 +310,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return $"m_{Normalize(kind)}{Normalize(suffix)}{listSuffix}";
         }
 
-        /// <summary>去掉 <c>m_</c> 与非法字符，得到公共字段名。</summary>
+        /// <summary>
+        /// 去掉 <c>m_</c> 与非法字符，得到公共字段名。
+        /// </summary>
         /// <param name="serializedName">序列化字段名。</param>
         /// <returns>公共字段名。</returns>
         private static string PublicFieldName(string serializedName)
@@ -320,7 +338,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return char.IsDigit(result[0]) ? "_" + result : result;
         }
 
-        /// <summary>取节点本地名（@ 后段，去掉数组序号）。</summary>
+        /// <summary>
+        /// 取节点本地名（@ 后段，去掉数组序号）。
+        /// </summary>
         /// <param name="nodeName">节点名。</param>
         /// <returns>本地名。</returns>
         private static string LocalName(string nodeName)
@@ -336,7 +356,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return Normalize(local);
         }
 
-        /// <summary>拆分节点定义：<c>前缀[分隔符前缀…]@本地名</c>。</summary>
+        /// <summary>
+        /// 拆分节点定义：<c>前缀[分隔符前缀…]@本地名</c>。
+        /// </summary>
         /// <param name="nodeName">节点名。</param>
         /// <returns>前缀数组；非绑定节点为 null。</returns>
         private static string[] SplitDefinition(string nodeName)
@@ -354,7 +376,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
                 : definition.Split(new[] { split }, StringSplitOptions.RemoveEmptyEntries);
         }
 
-        /// <summary>取数组组名（去掉前后数组前缀与序号）。</summary>
+        /// <summary>
+        /// 取数组组名（去掉前后数组前缀与序号）。
+        /// </summary>
         /// <param name="nodeName">节点名。</param>
         /// <param name="groupName">组名。</param>
         /// <returns>命中为真。</returns>
@@ -378,7 +402,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return !string.IsNullOrEmpty(groupName);
         }
 
-        /// <summary>取数组序号。</summary>
+        /// <summary>
+        /// 取数组序号。
+        /// </summary>
         /// <param name="nodeName">节点名。</param>
         /// <returns>序号；非数组节点为 null。</returns>
         private static int? ExtractIndex(string nodeName)
@@ -398,7 +424,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return int.TryParse(nodeName.Substring(last + prefix.Length), out var index) ? index : (int?)null;
         }
 
-        /// <summary>按元素前缀解析组件类型（长前缀优先）。</summary>
+        /// <summary>
+        /// 按元素前缀解析组件类型（长前缀优先）。
+        /// </summary>
         /// <param name="kind">元素前缀。</param>
         /// <returns>组件类型；未配置为 null。</returns>
         private static Type ResolveComponentType(string kind)
@@ -435,7 +463,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return resolved;
         }
 
-        /// <summary>解析配置里的组件类型名（全名优先，其次唯一简称）。</summary>
+        /// <summary>
+        /// 解析配置里的组件类型名（全名优先，其次唯一简称）。
+        /// </summary>
         /// <param name="typeName">类型名。</param>
         /// <returns>组件类型。</returns>
         private static Type ResolveConfiguredType(string typeName)
@@ -462,7 +492,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
                 .FirstOrDefault();
         }
 
-        /// <summary>取节点上可赋给配置类型的组件。</summary>
+        /// <summary>
+        /// 取节点上可赋给配置类型的组件。
+        /// </summary>
         /// <param name="source">节点。</param>
         /// <param name="configured">配置类型。</param>
         /// <param name="component">命中的组件。</param>
@@ -499,7 +531,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return false;
         }
 
-        /// <summary>文本节点优先取本地化承载组件（UILabel*）。</summary>
+        /// <summary>
+        /// 文本节点优先取本地化承载组件（UILabel*）。
+        /// </summary>
         /// <param name="source">节点。</param>
         /// <param name="component">已解析组件。</param>
         /// <returns>最终组件。</returns>
@@ -522,7 +556,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return component;
         }
 
-        /// <summary>数组元素类型：同类取该类，混合取公共组件基类。</summary>
+        /// <summary>
+        /// 数组元素类型：同类取该类，混合取公共组件基类。
+        /// </summary>
         /// <param name="configured">配置类型。</param>
         /// <param name="elementTypes">实际类型集合。</param>
         /// <returns>元素类型。</returns>
@@ -554,7 +590,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return configured;
         }
 
-        /// <summary>规范化标识符片段（保留字母数字下划线）。</summary>
+        /// <summary>
+        /// 规范化标识符片段（保留字母数字下划线）。
+        /// </summary>
         /// <param name="value">原值。</param>
         /// <returns>片段。</returns>
         private static string Normalize(string value)
@@ -569,7 +607,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             return string.Concat(parts);
         }
 
-        /// <summary>字段名是否已存在。</summary>
+        /// <summary>
+        /// 字段名是否已存在。
+        /// </summary>
         /// <param name="data">已收集条目。</param>
         /// <param name="fieldName">字段名。</param>
         /// <returns>存在为真。</returns>

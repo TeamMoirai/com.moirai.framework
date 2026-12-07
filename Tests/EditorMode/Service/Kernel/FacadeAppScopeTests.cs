@@ -5,6 +5,7 @@ using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos;
 using Moirai.Atropos.ConfigTable;
+using Moirai.Atropos.UI;
 using Moirai.Atropos.UI.Core;
 using Moirai.Atropos.UI.Runtime;
 using NUnit.Framework;
@@ -13,7 +14,7 @@ using UnityEngine;
 namespace Service.Kernel
 {
     /// <summary>
-    /// 门面 App 作用域验收（方案 W7.9.2）：同名覆盖下门面仍读 App 实例；门面按接口契约解析；UI 懒装配注册双契约。
+    /// 门面 App 作用域验收：同名覆盖下门面仍读 App 实例；门面按接口契约解析；UI 懒装配注册双契约。
     /// </summary>
     public class FacadeAppScopeTests
     {
@@ -68,17 +69,19 @@ namespace Service.Kernel
         [Test]
         public void UiLazyAssembly_RegistersBothContracts()
         {
-            // 非 static 懒装配宿主（W7.4.4）：WarmHandler 触发按配置装配并注册双契约，
-            // 不经门面取用（OnInit 会拉起 UI 后端，EditMode 需组合根免闸入口 W7.4.6）
-            UIServiceHost.WarmHandler();
+            // 门面宿主：WarmHandler 触发按配置装配并注册接口契约，
+            // 不经门面取用（OnInit 会拉起 UI 后端，EditMode 需组合根免闸入口）
+            UIService.WarmHandler();
 
             Assert.IsNotNull(GameServices.GetService<IUIService>(),
                 "IUIService 消费契约已注册");
-            Assert.IsNotNull(GameServices.GetService<UIService>(),
-                "UIService 具体兼容契约已注册（W7.4.4 双契约）");
+            Assert.IsNull(GameServices.GetService<DefaultUIHandler>(),
+                "契约键是接口；具体实现类型不是注册键（无双契约）");
         }
 
-        /// <summary>关停体内取用门面（走懒链）的探针：记下被拒的异常，不让它打断关闭。</summary>
+        /// <summary>
+        /// 关停体内取用门面（走懒链）的探针：记下被拒的异常，不让它打断关闭。
+        /// </summary>
         private sealed class LazyAssemblyOnShutdownService : ServiceBase
         {
             public Exception Rejection;

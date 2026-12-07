@@ -23,7 +23,7 @@ namespace Moirai.Atropos.Save
 
         /// <summary>迁移历史审计（迁移总线追加，每条记录一次迁移步）。</summary>
         /// <remarks>
-        /// 新格式（W6.4）<c>"{起始版本}->{目标版本}|{迁移器稳定 ID}|{UTC ticks}|{结果}"</c>（结果段现仅 <c>ok</c>）；随迁移回写持久化，游戏层只读使用。 <br />
+        /// 新格式<c>"{起始版本}->{目标版本}|{迁移器稳定 ID}|{UTC ticks}|{结果}"</c>（结果段现仅 <c>ok</c>）；随迁移回写持久化，游戏层只读使用。 <br />
         /// 旧格式 <c>"{起始版本}->{目标版本}|{迁移器类型名}|{UTC 时间 ISO-8601}"</c> 的既有记录原样保留、作为不透明字符串读取且不回写改写。 <br />
         /// 解析经 <see cref="SaveMigrationHistory.TryParseEntry"/>（按段数区分新旧格式）。
         /// </remarks>

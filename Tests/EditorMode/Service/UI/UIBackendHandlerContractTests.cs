@@ -8,10 +8,11 @@ using Service.Save;
 namespace Service.UI
 {
     /// <summary>
-    /// UI 后端契约套件（方案 W8.1）：以 <see cref="BackendContractScanner"/> 遍历框架内全部 <see cref="UIBackendHandler"/> 派生，逐实现跑同一组契约。
+    /// UI 后端契约套件：以 <see cref="BackendContractScanner"/> 遍历框架内全部 <see cref="UIBackendHandler"/> 派生，逐实现跑同一组契约。
     /// </summary>
     /// <remarks>
-    /// UI 后端为三成员轻契约（BackendId/Descriptor/CreateFactory）；装配与渲染行为面由 UI 域既有验收覆盖（FacadeTestSeamTests/FacadeAppScopeTests），契约套件钉标识与工厂面。 <br />
+    /// UI 后端为三成员轻契约（BackendId/Descriptor/CreateFactory）； <br />
+    /// 装配与渲染行为面由 UI 域既有验收覆盖（FacadeTestSeamTests/FacadeAppScopeTests），契约套件钉标识与工厂面。 <br />
     /// 新 UI 后端接入：派生 <see cref="UIBackendHandler"/> 落在 <c>Moirai.</c> 命名空间即被扫描收入。
     /// </remarks>
     public class UIBackendHandlerContractTests

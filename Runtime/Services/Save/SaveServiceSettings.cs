@@ -4,9 +4,7 @@ using UnityEngine;
 
 namespace Moirai.Atropos.Save
 {
-    /// <summary>
-    /// 存档服务设置：存档处理器（存储管线策略——存储后端/压缩提供方/迁移回写随处理器内聚配置）、默认序列化后端与文件扩展名、资产目录、预制体注册表与截图配置。
-    /// </summary>
+    /// <summary>存档服务设置：存档处理器（存储管线策略——存储后端/压缩提供方/迁移回写随处理器内聚配置）、默认序列化后端与文件扩展名、资产目录、预制体注册表与截图配置。</summary>
     [FrameworkSetting("[服务]存档设置", "存档格式与加密配置", -410)]
     public sealed class SaveServiceSettings : FrameworkSettings<SaveServiceSettings>
     {

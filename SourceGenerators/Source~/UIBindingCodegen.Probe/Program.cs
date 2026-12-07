@@ -210,7 +210,9 @@ namespace Moirai.Atropos.UI.Binding
 }
 ";
 
-        /// <summary>探针入口：生成断言全部通过则 exit 0。</summary>
+        /// <summary>
+        /// 探针入口：生成断言全部通过则 exit 0。
+        /// </summary>
         /// <param name="args">参数。</param>
         /// <returns>退出码。</returns>
         public static int Main(string[] args)
@@ -303,7 +305,9 @@ namespace Moirai.Atropos.UI.Binding
             return 0;
         }
 
-        /// <summary>编译错误样例源并断言指定诊断命中。</summary>
+        /// <summary>
+        /// 编译错误样例源并断言指定诊断命中。
+        /// </summary>
         /// <param name="viewName">样例视图类名。</param>
         /// <param name="diagnosticId">期望诊断 ID。</param>
         private static void AssertDiagnostic(string viewName, string diagnosticId)
@@ -364,7 +368,9 @@ namespace Probe.Error.{viewName}
             }
         }
 
-        /// <summary>收集探针自身已加载程序集作为元数据引用。</summary>
+        /// <summary>
+        /// 收集探针自身已加载程序集作为元数据引用。
+        /// </summary>
         /// <returns>引用集合。</returns>
         private static List<MetadataReference> CollectReferences()
         {
@@ -380,7 +386,9 @@ namespace Probe.Error.{viewName}
             return references;
         }
 
-        /// <summary>断言生成产物包含指定片段；缺失即抛出。</summary>
+        /// <summary>
+        /// 断言生成产物包含指定片段；缺失即抛出。
+        /// </summary>
         /// <param name="generated">生成源集合。</param>
         /// <param name="marker">期望片段。</param>
         /// <param name="message">失败消息。</param>

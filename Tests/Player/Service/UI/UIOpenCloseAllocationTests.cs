@@ -16,7 +16,7 @@ namespace Moirai.Atropos.UI.Tests.Player
     public sealed class UIOpenCloseAllocationTests
     {
         /// <summary>被测服务（测量窗外构造）。</summary>
-        private UIService _service;
+        private DefaultUIHandler _service;
 
         [OneTimeSetUp]
         public void OneTimeSetUp()
@@ -95,12 +95,16 @@ namespace Moirai.Atropos.UI.Tests.Player
             }
         }
 
-        /// <summary>稳态探针窗口（永久停放档）。</summary>
+        /// <summary>
+        /// 稳态探针窗口（永久停放档）。
+        /// </summary>
         private sealed class SteadyProbeWindow : UIWindow
         {
         }
 
-        /// <summary>空参数占位。</summary>
+        /// <summary>
+        /// 空参数占位。
+        /// </summary>
         private readonly struct EmptyArgs
         {
         }

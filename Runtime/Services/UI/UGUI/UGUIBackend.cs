@@ -97,7 +97,9 @@ namespace Moirai.Atropos.UI.UGUI
             }
         }
 
-        /// <summary>初始化后端：创建并初始化宿主。</summary>
+        /// <summary>
+        /// 初始化后端：创建并初始化宿主。
+        /// </summary>
         /// <returns>初始化结果错误码。</returns>
         public EUIErrorCode Initialize()
         {
@@ -110,7 +112,9 @@ namespace Moirai.Atropos.UI.UGUI
             return _host.Initialize().ErrorCode;
         }
 
-        /// <summary>创建或返回宿主。</summary>
+        /// <summary>
+        /// 创建或返回宿主。
+        /// </summary>
         /// <returns>宿主实例。</returns>
         public IUIHost CreateHost()
         {
@@ -122,7 +126,9 @@ namespace Moirai.Atropos.UI.UGUI
             return _host;
         }
 
-        /// <summary>装载一个视图。</summary>
+        /// <summary>
+        /// 装载一个视图。
+        /// </summary>
         /// <param name="request">视图装载请求。</param>
         /// <param name="ct">取消令牌。</param>
         /// <returns>装载完成的视图。</returns>
@@ -149,7 +155,9 @@ namespace Moirai.Atropos.UI.UGUI
             _interactionBlocked = isBlocked;
         }
         
-        /// <summary>关停后端并销毁宿主。</summary>
+        /// <summary>
+        /// 关停后端并销毁宿主。
+        /// </summary>
         public void Shutdown()
         {
             if (_host != null)

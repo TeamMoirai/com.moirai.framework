@@ -13,7 +13,7 @@ namespace Service.Asset
     /// 假后端只需实现 <see cref="IAssetLeaseSource"/> 九个成员即可驱动绑定层，
     /// 不触达 YooAssets 静态初始化。
     /// </remarks>
-    public sealed class AssetBindingServiceLeaseSourceTests
+    public sealed class AssetBindingRegistryLeaseSourceTests
     {
         [TearDown]
         public void TearDown()
@@ -50,7 +50,7 @@ namespace Service.Asset
         public void Sweep_ReleasesTheLease_ExactlyOnce()
         {
             var leaseSource = new StubLeaseSource();
-            var bindings = new AssetBindingService(leaseSource);
+            var bindings = new AssetBindingRegistry(leaseSource);
 
             GameObject ownerObject = new GameObject("owner");
             _spawned.Add(ownerObject);
@@ -80,7 +80,7 @@ namespace Service.Asset
         public void Rebind_ReleasesOnlyTheOldLease_AfterTheNewOneLands()
         {
             var leaseSource = new StubLeaseSource();
-            var bindings = new AssetBindingService(leaseSource);
+            var bindings = new AssetBindingRegistry(leaseSource);
 
             GameObject ownerObject = new GameObject("owner");
             _spawned.Add(ownerObject);

@@ -88,7 +88,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.IsTrue(window.ViewModel.IsDisposed, "关停必须释放停放窗口的 VM。");
         });
 
-        /// <summary>携带探针 VM 的窗口。</summary>
+        /// <summary>
+        /// 携带探针 VM 的窗口。
+        /// </summary>
         private sealed class ActivationWindow : UIWindow, IUIWindowActivation
         {
             /// <summary>获取探针 ViewModel。</summary>
@@ -121,7 +123,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             }
         }
 
-        /// <summary>激活探针 ViewModel。</summary>
+        /// <summary>
+        /// 激活探针 ViewModel。
+        /// </summary>
         private sealed class ProbeViewModel : ViewModelBase
         {
         }

@@ -16,9 +16,7 @@ namespace Moirai.GameProto.Config
 		private const string CONFIG_PATH = "Assets/AssetRaw/Default/Config/Table/";
 
 		private static Tables s_Tables;
-		/// <summary>
-		/// 所有配置表。
-		/// </summary>
+		/// <summary>所有配置表。</summary>
 		public static Tables Tables
 		{
 			get

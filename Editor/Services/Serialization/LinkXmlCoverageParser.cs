@@ -14,7 +14,9 @@ namespace Moirai.Atropos.Editor
     /// </remarks>
     public static class LinkXmlCoverageParser
     {
-        /// <summary>一个程序集及其 link.xml 声明文件。</summary>
+        /// <summary>
+        /// 一个程序集及其 link.xml 声明文件。
+        /// </summary>
         public sealed class AssemblyCoverage
         {
             /// <summary>程序集短名。</summary>
@@ -23,7 +25,9 @@ namespace Moirai.Atropos.Editor
             /// <summary>声明该程序集的 link.xml 路径集合。</summary>
             public IReadOnlyList<string> DeclarationFiles { get; }
 
-            /// <summary>构造声明。</summary>
+            /// <summary>
+            /// 构造声明。
+            /// </summary>
             public AssemblyCoverage(string assemblyName, IReadOnlyList<string> declarationFiles)
             {
                 AssemblyName = assemblyName;
@@ -115,7 +119,9 @@ namespace Moirai.Atropos.Editor
             return string.Equals(pattern, typeFullName, System.StringComparison.Ordinal);
         }
 
-        /// <summary>解析 link.xml 文本中的 assembly fullname。</summary>
+        /// <summary>
+        /// 解析 link.xml 文本中的 assembly fullname。
+        /// </summary>
         public static IReadOnlyList<string> ParseAssemblies(string xml)
         {
             if (string.IsNullOrWhiteSpace(xml))
@@ -224,7 +230,9 @@ namespace Moirai.Atropos.Editor
             return result;
         }
 
-        /// <summary>是否为生效的 link.xml（非 .bak / .backup.txt 等）。</summary>
+        /// <summary>
+        /// 是否为生效的 link.xml（非 .bak / .backup.txt 等）。
+        /// </summary>
         public static bool IsEffectiveLinkXml(string path)
         {
             if (string.IsNullOrEmpty(path))
@@ -236,7 +244,9 @@ namespace Moirai.Atropos.Editor
             return string.Equals(fileName, "link.xml", System.StringComparison.OrdinalIgnoreCase);
         }
 
-        /// <summary>筛出无有效 link.xml 声明的程序集。</summary>
+        /// <summary>
+        /// 筛出无有效 link.xml 声明的程序集。
+        /// </summary>
         public static IReadOnlyList<AssemblyCoverage> FindUncovered(
             IEnumerable<AssemblyCoverage> declarations,
             System.Func<string, bool> isEffective)

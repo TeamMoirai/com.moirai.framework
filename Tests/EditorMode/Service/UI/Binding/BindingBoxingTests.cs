@@ -28,7 +28,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             }
         }
 
-        /// <summary>值类型矩阵（覆盖基元、string 引用、日期、时间跨度与自定义结构）。</summary>
+        /// <summary>
+        /// 值类型矩阵（覆盖基元、string 引用、日期、时间跨度与自定义结构）。
+        /// </summary>
         public static System.Collections.Generic.IEnumerable<Type> ValueTypeCases()
         {
             yield return typeof(bool);
@@ -50,7 +52,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             yield return typeof(SampleStruct);
         }
 
-        /// <summary>单类型矩阵体：绑定后两次翻转，值都应到达目标。</summary>
+        /// <summary>
+        /// 单类型矩阵体：绑定后两次翻转，值都应到达目标。
+        /// </summary>
         private static void RunMatrix<T>()
         {
             var property = new ObservableProperty<T>(default);
@@ -101,7 +105,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.AreEqual(default(T), sink.Value, "回到默认值应经绑定到达目标。");
         }
 
-        /// <summary>值接收器。</summary>
+        /// <summary>
+        /// 值接收器。
+        /// </summary>
         /// <typeparam name="T">值类型。</typeparam>
         private sealed class ValueSink<T>
         {
@@ -109,7 +115,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             public T Value;
         }
 
-        /// <summary>自定义结构样例。</summary>
+        /// <summary>
+        /// 自定义结构样例。
+        /// </summary>
         private readonly struct SampleStruct
         {
             /// <summary>X 分量。</summary>

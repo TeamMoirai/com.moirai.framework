@@ -1,4 +1,5 @@
 using Cysharp.Threading.Tasks;
+using Moirai.Atropos;
 
 namespace Moirai.Atropos
 {
@@ -24,11 +25,8 @@ namespace Moirai.Atropos
                     // 起步清世界：关闭域重载时编辑器会话的静态世界会泄漏进播放态，boot 必须从干净世界起步才走确定序。
                     GameServices.Shutdown();
 
-                    // 第一阶段：仅入图，顺序无关
+                    // 第一阶段：仅入图，顺序无关（UI 门面与其余静态宿主同列，生成器按 [ProviderHandlerHost] 发射预热）
                     BuiltinServiceRegistration.RegisterAll(GameServices.Default);
-
-                    // UI 服务保持懒装配：UIServiceHost 首次取用时按 UIServiceSettings 构建并注册 IUIService 契约。
-                    // 已由测试/Mod/宿主提前注入的实例直接复用，不经配置构建。
 
                     // 项目侧扩展点：此时入图的服务与内置服务一并参与拓扑排序
                     GameApp.InvokeServicesComposing();

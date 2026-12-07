@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Service.Save
 {
     /// <summary>
-    /// 压缩提供方契约套件（方案 W8.1）：以 <see cref="BackendContractScanner"/> 遍历框架内全部 <see cref="SaveCompressionProvider"/> 派生，逐实现跑同一组核心契约。
+    /// 压缩提供方契约套件：以 <see cref="BackendContractScanner"/> 遍历框架内全部 <see cref="SaveCompressionProvider"/> 派生，逐实现跑同一组核心契约。
     /// </summary>
     /// <remarks>
     /// 流式契约（Open*Stream 包装语义）由既有专项测试覆盖（SaveCompressionTests），本套件钉任意提供方必须满足的核心往返与失败语义。

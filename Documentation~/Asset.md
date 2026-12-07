@@ -2,14 +2,14 @@
 
 > 基于 YooAsset 封装的资源管理系统，采用 generation 校验的 Lease/Binding 架构，具备零 GC 分页槽位数组、时间轮过期回收、引用计数、多包加载、取消控制与加密解密能力。
 
-Resource 服务（`AssetService`）对 [YooAsset](https://github.com/tuyoogame/YooAsset) 做了面向业务的封装。模块已全面重构为 **Lease/Binding 架构**：资源通过 generation 校验的槽位句柄（`AssetLeaseHandle`）和类型化租约（`AssetLease<T>`）管理，UI/渲染组件可通过 `AssetOwner` + `IAssetBindingService` 进行声明式绑定。通过 `AssetService` 静态外观访问。
+Resource 服务（`AssetService`）对 [YooAsset](https://github.com/tuyoogame/YooAsset) 做了面向业务的封装。模块已全面重构为 **Lease/Binding 架构**：资源通过 generation 校验的槽位句柄（`AssetLeaseHandle`）和类型化租约（`AssetLease<T>`）管理，UI/渲染组件可通过 `AssetOwner` + `IAssetBindingRegistry` 进行声明式绑定。通过 `AssetService` 静态外观访问。
 
 内部引擎使用**分页槽位数组**（`AssetSlot[][]`、`LeaseSlot[][]`、`BindingSlot[][]`、`OwnerSlot[][]`）配合 generation 校验、**自研零 GC 哈希映射**（`AssetUlongIntMap`，Murmur 终结器混合；`AssetIndexMap<TKey,TValue>`）、以及**时间轮**过期系统（idle 桶 + keep-alive 桶，每帧 O(1) 处理）。加载去重通过池化的 `LoadingOperationState` 对象实现。帧驱动编排（配置注入、时间轮推进、销毁态槽位回收、卸载调度、GC 节流、低内存响应）由 `AssetService.OnInit` / `Tick` 随服务生命周期自动接线，编辑器下的播放模式可通过 EditorPrefs 切换。
 
 ## 核心特性
 
 - **Lease API（推荐）：** `AssetLeaseHandle` / `AssetLease<T>` 提供安全的、作用域化的资源引用。`AssetLease<T>` 实现 `IDisposable`，支持 `using` 语句自动释放。
-- **Binding API（推荐）：** `AssetOwner` MonoBehaviour + `IAssetBindingService` 提供声明式资源-组件绑定（Sprite、Material、PrefabSource、SubSprite），`OnDestroy` 时自动释放所有绑定。
+- **Binding API（推荐）：** `AssetOwner` MonoBehaviour + `IAssetBindingRegistry` 提供声明式资源-组件绑定（Sprite、Material、PrefabSource、SubSprite），`OnDestroy` 时自动释放所有绑定。
 - **扩展方法：** `Image.SetSprite(location)`、`SpriteRenderer.SetSprite(location)`、`Image.SetSubSprite(location, spriteName)`、`Image/SpriteRenderer/MeshRenderer.SetMaterial(location)`、`MeshRenderer.SetSharedMaterial(location)` —— 全部通过绑定系统自动管理生命周期。
 - **异步绑定安全：** 版本校验的绑定请求防止过期异步结果覆盖较新的绑定。
 - 四种播放模式：`EditorSimulateMode`（编辑器模拟）、`OfflinePlayMode`（单机）、`HostPlayMode`（联机热更）、`WebPlayMode`（WebGL，支持微信小游戏文件系统）。玩家构建里若资产仍配成 `EditorSimulate`，`AssetServiceSettings.PlayMode` **只在读取结果上**归一为 `OfflinePlay`（并在首次读取打一条 Error），不回写那份共享设置实例——配置原值留在资产里，Inspector 与工具都还能看见它错在哪。
@@ -48,9 +48,9 @@ Resource 服务（`AssetService`）对 [YooAsset](https://github.com/tuyoogame/Y
 | `AssetRecordStore` | 资源记录内核（`internal sealed partial`，在 `Runtime/Services/Resource/Internal/`，按 `.cs` + `.Records`/`.Leases`/`.Loading`/`.Expiry` 分段 partial 拆文件），由 `AssetRecordHostHandler` 持有：带 generation 校验的资产槽与租约槽、两条 packed key 索引表、在途加载去重、两座过期时间轮与容量淘汰。它看向后端只有 `IAssetRecordHost`：三个原生句柄算子加三个配置读数 |
 | `AssetKeyCodec` | packed key 的位域编解码与 `assetKind` / `assetType` 互推（纯静态、零状态） |
 | `AssetNameRegistry<TValue>` | 单条名称轴的登记、引用计数与 ID 回收；package / location / type 三轴各持一份 |
-| `AssetBindingService` | 绑定服务实现（`internal sealed`），`partial` 按职责拆分：主文件（所有者注册、释放、槽位快照）/ Bindings（绑定注册与组件应用）/ Async（异步绑定安全的预约与代次判定）/ Maintenance（关停、重置与销毁态回收）/ Slots（分页槽位借还） |
+| `AssetBindingRegistry` | 绑定服务实现（`internal sealed`），`partial` 按职责拆分：主文件（所有者注册、释放、槽位快照）/ Bindings（绑定注册与组件应用）/ Async（异步绑定安全的预约与代次判定）/ Maintenance（关停、重置与销毁态回收）/ Slots（分页槽位借还） |
 | `AssetServiceHandler` | 记录宿主链的家族基座（`AssetServiceHandler → AssetRecordHostHandler`，非后端契约）：承载与 `IAssetService` 契约无关的宿主级共享实现；框架内置实现 `YooAssetHandler`（`: ServiceBase, IAssetService`），实验性的 Addressables 后端由 `plugin` 分支的 `addressables` 插件提供 |
-| `IAssetBindingService` | 声明式资源-组件绑定服务接口，经 `AssetService.BindingService` 访问 |
+| `IAssetBindingRegistry` | 声明式资源-组件绑定服务接口，经 `AssetService.Bindings` 访问 |
 | `AssetOwner` | MonoBehaviour 组件（`[DisallowMultipleComponent]`），`OnDestroy` 时自动释放所有绑定。提供 `ReleaseBindings()`、`EnsureFor(target, bindingService)`。单个所有者抛出只记账不截断其余绑定，末尾汇总重抛。 |
 | `AssetBindingExtension` | 静态扩展类：`Image/SpriteRenderer.SetSprite`、`Image/SpriteRenderer.SetSubSprite`、`Image/SpriteRenderer/MeshRenderer.SetMaterial`、`MeshRenderer.SetSharedMaterial` |
 | `AssetBindingTypes` | 绑定相关枚举与接口：`EAssetBindStatus`、`EAssetBindingOption`、`EAssetBindingSlotType` |
@@ -288,7 +288,7 @@ public readonly struct AssetKey
 | `bool TryLoadAsset<T>(string location, out T asset, string packageName = "")` | 取用族：内部取租约、读出对象后即刻归还（归还时保活 `IdleAssetExpireTime` 秒），不向调用方交租约；服务未初始化时在编辑器下直读 `AssetDatabase`。 |
 | `UniTask<T> TryLoadAssetAsync<T>(string location, CancellationToken, string packageName)` | 上条的异步版。异步方法不能带 `out` 参数，以 `null` 表失败。 |
 | `bool TryGetLeaseAsset(AssetLeaseHandle handle, out Object asset)` | 从租约句柄读取 Unity 资产对象。 |
-| `IAssetBindingService BindingService { get; }` | 访问绑定服务。 |
+| `IAssetBindingRegistry Bindings { get; }` | 访问绑定服务。 |
 
 ### 编辑器预览取资产（仅编辑器）
 
@@ -310,13 +310,13 @@ public sealed class AssetOwner : MonoBehaviour
     public EAssetBindStatus ReleaseBindings(); // 释放此所有者上的所有绑定
 
     // 确保目标组件的 GameObject 上存在 AssetOwner
-    public static AssetOwner EnsureFor(Component target, IAssetBindingService bindingService);
+    public static AssetOwner EnsureFor(Component target, IAssetBindingRegistry bindingService);
 
     public static void WarmupReleaseBuffer(int capacity);
 }
 ```
 
-### IAssetBindingService
+### IAssetBindingRegistry
 
 | 方法 | 说明 |
 |--------|------|

@@ -56,7 +56,7 @@ namespace Moirai.Atropos.Audio
             if (cache == null)
             {
                 card.Add(DebuggerUI.CreateHintLabel("Current backend holds no clip leases (middleware plays through the event path)."));
-                card.Add(DebuggerUI.CreateHintLabel(StringUtility.Format("Mix snapshot {0}", AudioMixService.Current)));
+                card.Add(DebuggerUI.CreateHintLabel(StringUtility.Format("Mix snapshot {0}", AudioMixController.Current)));
                 return;
             }
 
@@ -66,7 +66,7 @@ namespace Moirai.Atropos.Audio
                 cache.FailedAddressCount, cache.Ttl, cache.DefaultPolicy)));
             card.Add(DebuggerUI.CreateHintLabel(StringUtility.Format(
                 "Pooled visible {0} · Mix snapshot {1} · Ducking {2}",
-                cache.PoolReadOnly.Count, AudioMixService.Current,
+                cache.PoolReadOnly.Count, AudioMixController.Current,
                 AudioVoiceDucking.IsDucking ? "Dialogue taken" : "Not taken")));
 
             const int MaxEntryRows = 8;

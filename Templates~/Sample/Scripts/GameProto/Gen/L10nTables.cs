@@ -20,9 +20,7 @@ public partial class L10nTables
     private L10n.TbLocalizedAudio _tbLocalizedAudio;
     private L10n.TbLocalizedImages _tbLocalizedImages;
 
-    /// <summary>
-    /// 多语言词条配置
-    /// </summary>
+    /// <summary>多语言词条配置</summary>
     public L10n.TbLocalizedStrings TbLocalizedStrings
     {
         get
@@ -37,9 +35,7 @@ public partial class L10nTables
             return loaded;
         }
     }
-    /// <summary>
-    /// 多语言音频配置
-    /// </summary>
+    /// <summary>多语言音频配置</summary>
     public L10n.TbLocalizedAudio TbLocalizedAudio
     {
         get
@@ -54,9 +50,7 @@ public partial class L10nTables
             return loaded;
         }
     }
-    /// <summary>
-    /// 多语言图片配置
-    /// </summary>
+    /// <summary>多语言图片配置</summary>
     public L10n.TbLocalizedImages TbLocalizedImages
     {
         get

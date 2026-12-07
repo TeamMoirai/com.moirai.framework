@@ -41,7 +41,9 @@ namespace Moirai.Atropos.UI.Contracts
             _state = next;
         }
 
-        /// <summary>判断从当前状态到目标状态的迁移是否在允许边表内。</summary>
+        /// <summary>
+        /// 判断从当前状态到目标状态的迁移是否在允许边表内。
+        /// </summary>
         /// <param name="next">目标状态。</param>
         /// <returns>允许迁移时为真。</returns>
         private bool CanTransition(EUIWindowState next)

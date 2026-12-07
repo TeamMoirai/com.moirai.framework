@@ -22,8 +22,8 @@ namespace Moirai.Atropos.SourceGenerators.Probe;
 internal static class Program
 {
     private const string CacheRef = "AppServiceCache<global::Moirai.Atropos.IAudioService>";
-    private const string RequireHandlerDecl = "private static IAudioService RequireHandler()";
-    private const string LazyAssembleDecl = "private static IAudioService LazyAssemble()";
+    private const string RequireHandlerDecl = "private static global::Moirai.Atropos.IAudioService RequireHandler()";
+    private const string LazyAssembleDecl = "private static global::Moirai.Atropos.IAudioService LazyAssemble()";
     private const string WarmHandlerDecl = "internal static void WarmHandler()";
     private const string AssembleGate = "EnsureFacadeAssemblyAllowed(";
     private const string UseHandlerSeam = "GameServices.SetAppServiceForTests(typeof(global::Moirai.Atropos.IAudioService), next)";
@@ -62,7 +62,9 @@ namespace Moirai.Atropos
     public sealed class ProbeUtilityBackend : FrameworkHandler { }
     public sealed class ProbeServiceSettings { }
 
-    /// <summary>文档引用门面：<see cref=""ProbeServiceSettings"" /> 只出现在文档注释与豁免面（工厂体）。</summary>
+    /// <summary>
+    /// 文档引用门面：<see cref=""ProbeServiceSettings"" /> 只出现在文档注释与豁免面（工厂体）。
+    /// </summary>
     [ProviderHandlerHost(typeof(IProbeService), typeof(ProbeServiceBackend))]
     public static partial class ProbeDocFacadeService
     {
@@ -74,11 +76,21 @@ namespace Moirai.Atropos
         }
     }
 
-    /// <summary>违规门面：普通成员里引用具体 Settings 类型。</summary>
-    public static class ProbeLeakyService
+    /// <summary>
+    /// 违规门面：普通成员里引用具体 Settings 类型。
+    /// </summary>
+    [ProviderHandlerHost(typeof(IProbeService), typeof(ProbeServiceBackend))]
+    public static partial class ProbeLeakyService
     {
         public static object Leak() => new ProbeServiceSettings();
     }
+
+    public interface IProbeBoundService { }
+    public sealed class ProbeBoundService : IProbeBoundService { }
+
+    public sealed class ProbeRogueService { }
+
+    public static class ProbeOrphanService { }
 
     [ProviderHandlerHost(typeof(IProbeService), typeof(ProbeLegacyBackend))]
     public static partial class LegacyHost { }
@@ -155,7 +167,7 @@ namespace Moirai.Atropos
             "Internal_UseHandler 必须委托 GameServices.SetAppServiceForTests（默认世界 App 单契约替换）");
         Record(failures, Count(serviceText, InvalidateSeam) == 1,
             "InvalidateHandler 必须委托 AppServiceCache.InvalidateIf（定点失效）");
-        Record(failures, Count(serviceText, "internal static IAudioService Internal_PeekHandler()") == 1,
+        Record(failures, Count(serviceText, "internal static global::Moirai.Atropos.IAudioService Internal_PeekHandler()") == 1,
             "Internal_PeekHandler 只读缓存入口应发射一份");
 
         // —— 类契约：直驱生命周期保持原样，不进容器也不走缓存 ——
@@ -181,7 +193,7 @@ namespace Moirai.Atropos
         // —— MA1005 复用为静态门面收口 + 接口契约的 FrameworkHandler 派生改判非法 ——
         var analyzerIds = new ProviderHandlerHostAnalyzer().SupportedDiagnostics
             .Select(d => d.Id).OrderBy(id => id, StringComparer.Ordinal).ToList();
-        Record(failures, analyzerIds.Count == 5 && analyzerIds.Contains("MA1005", StringComparer.Ordinal),
+        Record(failures, analyzerIds.Count == 6 && analyzerIds.Contains("MA1005", StringComparer.Ordinal) && analyzerIds.Contains("MA1006", StringComparer.Ordinal),
             "分析器支持集应为 MA1001–MA1005（MA1005 复用为门面收口），实际：" + string.Join(",", analyzerIds));
 
         var stubFailures = new List<string>();
@@ -212,7 +224,7 @@ namespace Moirai.Atropos
         Console.WriteLine("—— 服务契约装配段实发文本（WarmHandler 体）——");
         Console.WriteLine(Between(serviceText, WarmHandlerDecl, "        /// <summary>").TrimEnd());
         Console.WriteLine("—— 服务契约测试接缝实发文本 ——");
-        Console.WriteLine(Between(serviceText, "internal static IAudioService Internal_UseHandler", ");").TrimEnd());
+        Console.WriteLine(Between(serviceText, "internal static global::Moirai.Atropos.IAudioService Internal_UseHandler", ");").TrimEnd());
         return 0;
     }
 
@@ -230,7 +242,9 @@ namespace Moirai.Atropos
             declaredDefaultFqn: "global::Moirai.Atropos.DefaultLogHandler",
             hasGetHandlerFromSettings: true, isStatic: true);
 
-    /// <summary>默认声明的合法性判据：接口契约只认 ServiceBase 派生，类契约只认 FrameworkHandler 派生。</summary>
+    /// <summary>
+    /// 默认声明的合法性判据：接口契约只认 ServiceBase 派生，类契约只认 FrameworkHandler 派生。
+    /// </summary>
     private static void CheckContractRules(List<string> failures, CSharpCompilation compilation)
     {
         var contract = compilation.GetTypeByMetadataName("Moirai.Atropos.IProbeService")!;
@@ -254,7 +268,9 @@ namespace Moirai.Atropos
         Record(failures, utilityAccepted, "类契约 + FrameworkHandler 派生须判合法，理由：" + utilityReasons);
     }
 
-    /// <summary>合法的服务/工具宿主声明不得带出任何诊断；MA1005 只打门面普通成员里的具体类型引用。</summary>
+    /// <summary>
+    /// 合法的服务/工具宿主声明不得带出任何诊断；MA1005 只打门面普通成员里的具体类型引用。
+    /// </summary>
     private static void CheckReportedDiagnostics(List<string> failures, CSharpCompilation compilation)
     {
         var diagnostics = compilation
@@ -265,7 +281,7 @@ namespace Moirai.Atropos
         var reported = string.Join(",", diagnostics.Select(d =>
             d.Id + "@L" + d.Location.GetLineSpan().StartLinePosition.Line));
 
-        Record(failures, diagnostics.Count == 2 && diagnostics.Count(d => d.Id == "MA1003") == 1,
+        Record(failures, diagnostics.Count == 4 && diagnostics.Count(d => d.Id == "MA1003") == 1,
             "只应由 MA1003（过渡形态）与 MA1005（门面代码引用）判红且无其它诊断，实际：" + reported);
 
         // —— MA1005 射程：XML 文档 cref 与工厂体不是代码依赖，不得上报 ——
@@ -308,7 +324,9 @@ namespace Moirai.Atropos
         return compilation;
     }
 
-    /// <summary>取两个标记之间的发射文本片段；起点缺失时返回空串，让调用方的计数断言判红。</summary>
+    /// <summary>
+    /// 取两个标记之间的发射文本片段；起点缺失时返回空串，让调用方的计数断言判红。
+    /// </summary>
     private static string Between(string text, string startMarker, string endMarker)
     {
         var start = text.IndexOf(startMarker, StringComparison.Ordinal);

@@ -9,7 +9,7 @@ using UnityEngine;
 namespace Service.Save
 {
     /// <summary>
-    /// 后端契约套件的实现扫描器（方案 W8.1）：<see cref="TypeCache"/> 遍历框架程序集内的后端实现，逐实现参数化契约用例。
+    /// 后端契约套件的实现扫描器：<see cref="TypeCache"/> 遍历框架程序集内的后端实现，逐实现参数化契约用例。
     /// </summary>
     /// <remarks>
     /// 只收 <c>Moirai.</c> 命名空间的 public 具体类（内建 + 已编译进工程的外置后端）；测试桩命名空间（<c>Service.</c>）与抽象类排除。 <br />
@@ -17,7 +17,9 @@ namespace Service.Save
     /// </remarks>
     internal static class BackendContractScanner
     {
-        /// <summary>扫描 ISaveSerializer 全部内建/插件实现（每实现一实例）。</summary>
+        /// <summary>
+        /// 扫描 ISaveSerializer 全部内建/插件实现（每实现一实例）。
+        /// </summary>
         internal static List<ISaveSerializer> ScanSerializers()
         {
             var result = new List<ISaveSerializer>();
@@ -34,7 +36,9 @@ namespace Service.Save
             return result;
         }
 
-        /// <summary>扫描 SaveStorageBackend 全部派生实现（每实现一实例）。</summary>
+        /// <summary>
+        /// 扫描 SaveStorageBackend 全部派生实现（每实现一实例）。
+        /// </summary>
         internal static List<SaveStorageBackend> ScanStorageBackends()
         {
             var result = new List<SaveStorageBackend>();
@@ -51,7 +55,9 @@ namespace Service.Save
             return result;
         }
 
-        /// <summary>扫描 SaveCompressionProvider 全部派生实现（每实现一实例）。</summary>
+        /// <summary>
+        /// 扫描 SaveCompressionProvider 全部派生实现（每实现一实例）。
+        /// </summary>
         internal static List<SaveCompressionProvider> ScanCompressionProviders()
         {
             var result = new List<SaveCompressionProvider>();
@@ -68,7 +74,9 @@ namespace Service.Save
             return result;
         }
 
-        /// <summary>扫描 UIBackendHandler 全部派生实现（每实现一实例）。</summary>
+        /// <summary>
+        /// 扫描 UIBackendHandler 全部派生实现（每实现一实例）。
+        /// </summary>
         internal static List<UIBackendHandler> ScanUiBackends()
         {
             var result = new List<UIBackendHandler>();

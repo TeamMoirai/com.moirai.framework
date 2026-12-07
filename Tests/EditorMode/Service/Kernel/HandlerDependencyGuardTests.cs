@@ -9,10 +9,10 @@ using UnityEditor.PackageManager;
 namespace Service.Kernel
 {
     /// <summary>
-    /// 门面/Handler 纪律守卫（方案 W7.4.5 / W7.5 / W7.9.3，源码扫描口径）：
+    /// 门面/Handler 纪律守卫（源码扫描口径）：
     /// ① Handler 内不得调用兄弟服务静态门面（白名单：自身门面、编辑器 ForEditor 直读入口）；
     /// ② 门面文件不得声明业务静态字段（白名单：s_Warned* 会话级一次性诊断闩、static readonly）；
-    /// ③ 门面不得经 GameServices.GetService/GetRequiredService 解析（白名单：UIServiceHost 宿主工厂，W7.4.4 特批）。
+    /// ③ 门面不得经 GameServices.GetService/GetRequiredService 解析（装配面归 UIHandlerAssembly，门面只转发）。
     /// </summary>
     /// <remarks>
     /// 「门面文件不得引用具体 Handler 类型或 settings 类型」一条需要方法级作用域（宿主工厂 GetHandlerFromSettings 按设计引用 settings），
@@ -25,7 +25,7 @@ namespace Service.Kernel
         {
             "AudioService", "TimerService", "SceneService", "SaveService", "ProcedureService",
             "InputService", "ObjectPoolService", "LocalizationService", "DebuggerService",
-            "AssetService", "ConfigTableService", "UIServiceHost",
+            "AssetService", "ConfigTableService", "UIService",
         };
 
         private static readonly Dictionary<string, string> s_FolderToOwnFacade = new Dictionary<string, string>
@@ -34,7 +34,7 @@ namespace Service.Kernel
             { "Save", "SaveService" }, { "Procedure", "ProcedureService" }, { "Input", "InputService" },
             { "ObjectPool", "ObjectPoolService" }, { "Localization", "LocalizationService" },
             { "Debugger", "DebuggerService" }, { "Asset", "AssetService" },
-            { "ConfigTable", "ConfigTableService" }, { "UI", "UIServiceHost" },
+            { "ConfigTable", "ConfigTableService" }, { "UI", "UIService" },
         };
 
         [SetUp]
@@ -68,7 +68,7 @@ namespace Service.Kernel
                         {
                             if (fac == own) continue;
 
-                            // 只查成员访问（门面名后跟点）；ForEditor 编辑器直读入口是 W7.5 白名单
+                            // 只查成员访问（门面名后跟点）；ForEditor 编辑器直读入口在白名单内
                             foreach (Match m in Regex.Matches(line, @"\b" + fac + @"\.(\w+)"))
                             {
                                 if (m.Groups[1].Value.Contains("ForEditor")) continue;
@@ -81,7 +81,7 @@ namespace Service.Kernel
 
             Assert.Greater(scanned, 0, "没有扫到任何 Handler 文件，守卫空转");
             Assert.IsEmpty(offenders,
-                "Handler 内不得调用兄弟服务静态门面（方案 W7.5：经 Context 按契约解析；白名单：自身门面、编辑器 ForEditor 入口）："
+                "Handler 内不得调用兄弟服务静态门面（经 Context 按契约解析；白名单：自身门面、编辑器 ForEditor 入口）："
                 + Environment.NewLine + string.Join(Environment.NewLine, offenders));
         }
 
@@ -106,7 +106,8 @@ namespace Service.Kernel
 
                     foreach (var fac in s_FacadeNames)
                     {
-                        if (fac == "UIServiceHost") continue;
+                        // UI 根目录归 UI 门面自身：诊断标签等自引用不算兄弟门面调用
+                        if (fac == "UIService") continue;
 
                         foreach (Match m in Regex.Matches(line, @"\b" + fac + @"\.(\w+)"))
                         {
@@ -119,7 +120,7 @@ namespace Service.Kernel
 
             Assert.Greater(scanned, 0, "没有扫到任何 UI 根目录文件，守卫空转");
             Assert.IsEmpty(offenders,
-                "UIService/UI Host 根目录文件不得调用兄弟服务静态门面（服务间引用范式：经当前上下文按契约解析）："
+                "UI 根目录文件不得调用兄弟服务静态门面（服务间引用范式：经当前上下文按契约解析）："
                 + Environment.NewLine + string.Join(Environment.NewLine, offenders));
         }
 
@@ -152,7 +153,7 @@ namespace Service.Kernel
 
             Assert.Greater(scanned, 0, "没有扫到任何门面文件，守卫空转");
             Assert.IsEmpty(offenders,
-                "静态门面文件不得声明业务静态字段（方案 W7.4.5；白名单：s_Warned* 会话级一次性诊断闩、static readonly）："
+                "静态门面文件不得声明业务静态字段（白名单：s_Warned* 会话级一次性诊断闩、static readonly）："
                 + Environment.NewLine + string.Join(Environment.NewLine, offenders));
         }
 
@@ -163,8 +164,6 @@ namespace Service.Kernel
             int scanned = 0;
             foreach (var file in EnumerateFacadeFiles())
             {
-                // W7.4.4 特批宿主：UIServiceHost 的懒链工厂复用既有绑定（GetService 语义），属于装配面不属于门面 API
-                if (file.EndsWith("UIServiceHost.cs", StringComparison.Ordinal)) continue;
 
                 scanned++;
                 int lineNo = 0;
@@ -185,22 +184,24 @@ namespace Service.Kernel
 
             Assert.Greater(scanned, 0, "没有扫到任何门面文件，守卫空转");
             Assert.IsEmpty(offenders,
-                "静态门面不得经 GameServices.GetService/GetRequiredService 解析（方案 W7.4.5：门面读面只认 AppServiceCache；UIServiceHost 宿主工厂特批）："
+                "静态门面不得经 GameServices.GetService/GetRequiredService 解析（门面读面只认 AppServiceCache；装配面归 UIHandlerAssembly）："
                 + Environment.NewLine + string.Join(Environment.NewLine, offenders));
         }
 
-        /// <summary>门面文件集合：持 [ProviderHandlerHost] 的宿主文件及其同门面 partial 文件（文件名以门面类名开头）。</summary>
+        /// <summary>
+        /// 门面文件集合：持 [ProviderHandlerHost] 的宿主文件及其同门面 partial 文件（文件名以门面类名开头）。
+        /// </summary>
         private static IEnumerable<string> EnumerateFacadeFiles()
         {
             string servicesRoot = Path.Combine(ResolvePackageRoot(), "Runtime", "Services");
             foreach (var fac in s_FacadeNames)
             {
-                string searchPattern = fac == "UIServiceHost" ? fac + ".cs" : fac + "*.cs";
+                string searchPattern = fac + "*.cs";
                 foreach (var file in Directory.GetFiles(servicesRoot, searchPattern, SearchOption.AllDirectories))
                 {
                     // 排除同名前缀的 Handler/Settings 文件：SaveServiceHandler/AssetServiceSettings 不是门面文件
                     var name = Path.GetFileName(file);
-                    if (name.Contains("Handler") || name.Contains("Settings")) continue;
+                    if (name.Contains("Handler") || name.Contains("Settings") || name.Contains("Builder")) continue;
                     yield return file;
                 }
             }

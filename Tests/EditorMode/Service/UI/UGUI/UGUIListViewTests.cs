@@ -287,7 +287,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
             UnityEngine.Object.DestroyImmediate(indicator);
         }
 
-        /// <summary>创建带 RectTransform 的列表节点。</summary>
+        /// <summary>
+        /// 创建带 RectTransform 的列表节点。
+        /// </summary>
         /// <param name="viewportHeight">可见高度覆盖。</param>
         /// <returns>列表组件。</returns>
         private UGUIListView CreateList(float viewportHeight)
@@ -301,7 +303,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
             return list;
         }
 
-        /// <summary>创建模板工厂。</summary>
+        /// <summary>
+        /// 创建模板工厂。
+        /// </summary>
         /// <param name="name">实例名。</param>
         /// <param name="onCreated">创建回调。</param>
         /// <returns>模板工厂。</returns>

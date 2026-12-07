@@ -42,10 +42,14 @@ namespace Tests.EditorMode.Service.Asset
                 "探针只认自己的后端；不认领时桥必须退回空数组而不是拿别人的清单冒名");
         }
 
-        /// <summary>只用来占位的无关后端：不读盘、不装配，仅为证明认领面存在。</summary>
+        /// <summary>
+        /// 只用来占位的无关后端：不读盘、不装配，仅为证明认领面存在。
+        /// </summary>
         private sealed class UnrelatedHandler : FrameworkHandler, IAssetService
         {
-            /// <summary>本夹具的每个后端成员都是不可达路径：走到即说明用例越过了认领面本身。</summary>
+            /// <summary>
+            /// 本夹具的每个后端成员都是不可达路径：走到即说明用例越过了认领面本身。
+            /// </summary>
             private static AssertionException NotReached() =>
                 new AssertionException("UnrelatedHandler 只用于证明探针不认领，不该被调用任何后端成员");
 
@@ -65,7 +69,7 @@ namespace Tests.EditorMode.Service.Asset
             public float IdleAssetExpireTime { get; set; }
             public int IdleAssetCapacity { get; set; }
 
-            public IAssetBindingService BindingService => throw NotReached();
+            public IAssetBindingRegistry Bindings => throw NotReached();
             public string ApplicableGameVersion => throw NotReached();
             public int InternalResourceVersion => throw NotReached();
             public bool UpdatableWhilePlaying => throw NotReached();

@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Service.Save
 {
     /// <summary>
-    /// 存储后端契约套件（方案 W8.1）：以 <see cref="BackendContractScanner"/> 遍历框架内全部 <see cref="SaveStorageBackend"/> 派生，逐实现跑同一组核心契约。
+    /// 存储后端契约套件：以 <see cref="BackendContractScanner"/> 遍历框架内全部 <see cref="SaveStorageBackend"/> 派生，逐实现跑同一组核心契约。
     /// </summary>
     /// <remarks>
     /// 核心契约 = 原子写往返 / 覆盖写 / 删除幂等 / 写时查询 / 备份往返 / 能力位自洽； <br />

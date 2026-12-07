@@ -231,7 +231,9 @@ namespace Moirai.Atropos.UI.SourceGenerators
                 argsType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat));
         }
 
-        /// <summary>生成器诊断集合。</summary>
+        /// <summary>
+        /// 生成器诊断集合。
+        /// </summary>
         private static class RouteDiagnostics
         {
             /// <summary>特性实参不可解析。</summary>

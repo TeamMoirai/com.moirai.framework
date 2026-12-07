@@ -4,7 +4,7 @@ using UnityEngine;
 namespace Moirai.Atropos.Editor
 {
     /// <summary>
-    /// 序列化基线再生成入口（W6.1）：菜单一键采集四源（[SerializeReference] 宿主/派生 + Save 后端 + [SaveData] 类型 + 迁移器）并覆盖入库基线。
+    /// 序列化基线再生成入口：菜单一键采集四源（[SerializeReference] 宿主/派生 + Save 后端 + [SaveData] 类型 + 迁移器）并覆盖入库基线。
     /// </summary>
     /// <remarks>
     /// 基线入库后由 <see cref="SerializationBaselineBuildValidator"/>（Unity 发布构建）与

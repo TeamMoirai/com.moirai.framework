@@ -6,7 +6,9 @@ using Moirai.Atropos;
 
 namespace Moirai.Atropos.Save
 {
-    /// <summary>待同步意图类别。</summary>
+    /// <summary>
+    /// 待同步意图类别。
+    /// </summary>
     internal enum ECloudSyncIntentKind : byte
     {
         /// <summary>推送镜像当前内容到远端。</summary>
@@ -19,7 +21,9 @@ namespace Moirai.Atropos.Save
         DeletePrefix,
     }
 
-    /// <summary>待同步意图（类别 + 云端键/前缀）。</summary>
+    /// <summary>
+    /// 待同步意图（类别 + 云端键/前缀）。
+    /// </summary>
     internal readonly struct CloudSyncIntent
     {
         /// <summary>意图类别。</summary>
@@ -53,7 +57,9 @@ namespace Moirai.Atropos.Save
 
         private static readonly UTF8Encoding s_Utf8NoBom = new UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
-        /// <summary>拼接日志完整路径。</summary>
+        /// <summary>
+        /// 拼接日志完整路径。
+        /// </summary>
         /// <param name="dataRootDirectory">存档数据根目录。</param>
         /// <returns>日志完整路径。</returns>
         internal static string ResolvePath(string dataRootDirectory)
@@ -145,7 +151,9 @@ namespace Moirai.Atropos.Save
             return intents;
         }
 
-        /// <summary>解析行首意图字符（U/D/P；未知字符返回 <c>false</c>）。</summary>
+        /// <summary>
+        /// 解析行首意图字符（U/D/P；未知字符返回 <c>false</c>）。
+        /// </summary>
         private static bool TryParseKind(char kindChar, out ECloudSyncIntentKind kind)
         {
             switch (kindChar)
@@ -222,7 +230,9 @@ namespace Moirai.Atropos.Save
             }
         }
 
-        /// <summary>格式化一行意图（<c>Kind\tKey</c>）。</summary>
+        /// <summary>
+        /// 格式化一行意图（<c>Kind\tKey</c>）。
+        /// </summary>
         private static string Format(in CloudSyncIntent intent)
         {
             char kindChar;

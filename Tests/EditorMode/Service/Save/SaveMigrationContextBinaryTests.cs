@@ -5,7 +5,7 @@ using NUnit.Framework;
 namespace Service.Save
 {
     /// <summary>
-    /// 迁移上下文二进制块字段级操作验收（方案 W6.5）：不再告警跳过，记迁移失败并中止（整块转换走 TransformBlock）。
+    /// 迁移上下文二进制块字段级操作验收：不再告警跳过，记迁移失败并中止（整块转换走 TransformBlock）。
     /// </summary>
     public class SaveMigrationContextBinaryTests
     {
@@ -21,7 +21,7 @@ namespace Service.Save
             bool hit = context.RenameField("bin", "a", "b");
 
             Assert.IsFalse(hit, "二进制块字段级操作不得命中（不支持）");
-            Assert.IsNotNull(context.ErrorDetail, "W6.5：必须记迁移失败（不再告警跳过）");
+            Assert.IsNotNull(context.ErrorDetail, "必须记迁移失败（不再告警跳过）");
             StringAssert.Contains("TransformBlock", context.ErrorDetail, "失败明细应引导整块转换正路");
         }
 

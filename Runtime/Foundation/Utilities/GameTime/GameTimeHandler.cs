@@ -6,7 +6,8 @@ namespace Moirai.Atropos
     /// 游戏时间处理器基类（策略模式抽象策略），框架内置 <see cref="DefaultGameTimeHandler"/> 引擎时钟实现。
     /// </summary>
     /// <remarks>
-    /// 双精度读取点 <see cref="ScaledNow"/>/<see cref="UnscaledNow"/>/<see cref="RealtimeNow"/> 是实时直读而非帧缓存，供计时器等对精度敏感的服务在帧内任意时刻读取。 <br />
+    /// 双精度读取点 <see cref="ScaledNow"/>/<see cref="UnscaledNow"/>/<see cref="RealtimeNow"/> 是实时直读而非帧缓存， <br />
+    /// 供计时器等对精度敏感的服务在帧内任意时刻读取。 <br />
     /// 帧采样快照由 <see cref="GameTime.StartFrame"/> 每帧统一拉取。 <br />
     /// 测试注入自定义实现（覆写 <see cref="ScaledNow"/>/<see cref="UnscaledNow"/>）即可让依赖时间的服务获得与 Unity 主循环无关的确定性推进。
     /// </remarks>

@@ -50,21 +50,21 @@ namespace Service.Audio
             // 状态机只在过渡真的能施加时才推进状态：测试环境的项目 Mixer 未必带 Dialogue/Default 快照，
             // 缺快照时 Ducking 的请求会被正当拒绝、Current 永远停在 Default，端到端断言便无从观测。
             // 这里挂上生产就有的中间件过渡接缝（只记账、不碰真实混音），让切/回落语义可验证。
-            // 必须在 OnInit 之后：OnInit 会经 AudioMixService.Initialize 重建状态机。
-            AudioMixService.SetMiddlewareTransitionHandler((state, blendSeconds) => { });
+            // 必须在 OnInit 之后：OnInit 会经 AudioMixController.Initialize 重建状态机。
+            AudioMixController.SetMiddlewareTransitionHandler((state, blendSeconds) => { });
 
             // 打开自动 Ducking（Settings 可能在测试环境无资产实例——用反射强写）
             _prevDucking = ReadDuckingEnabled();
             ForceDuckingEnabled(true);
             AudioVoiceDucking.Reset();
-            AudioMixService.ResetToDefault(0f);
+            AudioMixController.ResetToDefault(0f);
         }
 
         [TearDown]
         public void TearDown()
         {
             AudioVoiceDucking.Reset();
-            AudioMixService.SetMiddlewareTransitionHandler(null);
+            AudioMixController.SetMiddlewareTransitionHandler(null);
             ForceDuckingEnabled(_prevDucking);
             _handler?.StopAll(0f);
             if (_root != null) UnityEngine.Object.Destroy(_root);
@@ -104,8 +104,8 @@ namespace Service.Audio
             }
 
             // 注册 Dialogue 快照（无真实 AudioMixerSnapshot 时状态机仍会切状态）
-            AudioMixService.Request(EMixSnapshot.Default, 0f, force: true);
-            Assert.AreEqual(EMixSnapshot.Default, AudioMixService.Current);
+            AudioMixController.Request(EMixSnapshot.Default, 0f, force: true);
+            Assert.AreEqual(EMixSnapshot.Default, AudioMixController.Current);
 
             var options = AudioPlayOptions.Create(EAudioTrack.Voice);
             options.ID = 500;
@@ -128,13 +128,13 @@ namespace Service.Audio
                 yield break;
             }
 
-            Assert.AreEqual(EMixSnapshot.Dialogue, AudioMixService.Current,
+            Assert.AreEqual(EMixSnapshot.Dialogue, AudioMixController.Current,
                 "Voice 在播时应切入 Dialogue 快照");
 
             _handler.Stop(handle, 0f);
             _handler.Tick(0f, 0.016f);
 
-            Assert.AreNotEqual(EMixSnapshot.Dialogue, AudioMixService.Current,
+            Assert.AreNotEqual(EMixSnapshot.Dialogue, AudioMixController.Current,
                 "Voice 播完后应回落，不再占用 Dialogue");
         }
 
@@ -148,7 +148,7 @@ namespace Service.Audio
             }
 
             // 先切到更高优先级的 Cinematic
-            bool switched = AudioMixService.Request(EMixSnapshot.Cinematic, 0f, force: true);
+            bool switched = AudioMixController.Request(EMixSnapshot.Cinematic, 0f, force: true);
             if (!switched)
             {
                 Assert.Ignore(CINEMATIC_NOT_APPLIABLE);
@@ -168,7 +168,7 @@ namespace Service.Audio
             }
 
             _handler.Tick(0f, 0.016f);
-            Assert.AreEqual(EMixSnapshot.Cinematic, AudioMixService.Current,
+            Assert.AreEqual(EMixSnapshot.Cinematic, AudioMixController.Current,
                 "更高优先级状态不被自动 Ducking 打断");
 
             _handler.Stop(handle, 0f);
@@ -184,7 +184,7 @@ namespace Service.Audio
                 yield break;
             }
 
-            AudioMixService.Request(EMixSnapshot.Default, 0f, force: true);
+            AudioMixController.Request(EMixSnapshot.Default, 0f, force: true);
 
             var options = AudioPlayOptions.Create(EAudioTrack.Voice);
             options.ID = 502;
@@ -203,7 +203,7 @@ namespace Service.Audio
             ForceDuckingEnabled(false);
             _handler.Tick(0f, 0.016f);
 
-            Assert.AreNotEqual(EMixSnapshot.Dialogue, AudioMixService.Current,
+            Assert.AreNotEqual(EMixSnapshot.Dialogue, AudioMixController.Current,
                 "运行中关闭自动 Ducking 必须回落，不得卡在 Dialogue");
 
             _handler.Stop(handle, 0f);

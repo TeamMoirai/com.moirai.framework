@@ -57,14 +57,16 @@ namespace Moirai.Atropos.Save
         [Tooltip("迁移回写：加载触发版本迁移成功后将迁移结果惰性回写存档（默认开）。关闭时迁移仅作用于当次加载的内存数据，同文件同会话不重复迁移（经会话级缓存），但存档文件保持旧版本。")]
         [SerializeField] private bool m_MigrationWriteBack = true;
 
-        /// <summary>异步关闭协作者：服务级取消令牌与在途跟踪的事实源（W4.1）。</summary>
+        /// <summary>异步关闭协作者：服务级取消令牌与在途跟踪的事实源。</summary>
         /// <remarks>随 <see cref="OnInit"/> 的复活轮换：已关闭实例重新装配时换新实例，滞留的旧在途操作只计入旧协作者。</remarks>
         private AsyncShutdownCoordinator _shutdownCoordinator = new AsyncShutdownCoordinator();
 
         /// <summary>关闭协作者（partial 管线入口登记在途用；测试接缝由此取令牌）。</summary>
         internal AsyncShutdownCoordinator ShutdownCoordinatorForTests => _shutdownCoordinator;
 
-        /// <summary>驱动 <see cref="OnInit"/>（测试接缝：容器编排外直接装配，验证云同步挂接与启动补传）。</summary>
+        /// <summary>
+        /// 驱动 <see cref="OnInit"/>（测试接缝：容器编排外直接装配，验证云同步挂接与启动补传）。
+        /// </summary>
         internal void InitializeForTests() => OnInit();
 
         #region 关闭协调 [ASYNC SHUTDOWN]
@@ -86,14 +88,18 @@ namespace Moirai.Atropos.Save
             return RunTrackedCoreAsync(_shutdownCoordinator.Token, inFlight, cancellationToken, operation);
         }
 
-        /// <summary>带返回值的在途管线收口，语义同无返回值重载。</summary>
+        /// <summary>
+        /// 带返回值的在途管线收口，语义同无返回值重载。
+        /// </summary>
         private UniTask<T> RunTrackedAsync<T>(string operationName, CancellationToken cancellationToken, Func<CancellationToken, UniTask<T>> operation)
         {
             AsyncShutdownCoordinator.InFlightScope inFlight = _shutdownCoordinator.BeginOperation(operationName);
             return RunTrackedCoreAsync(_shutdownCoordinator.Token, inFlight, cancellationToken, operation);
         }
 
-        /// <summary>在途管线的唯一退出路径：链接令牌随管线创建与弃置，在途登记在管线结束（完成/失败/取消）后释放。</summary>
+        /// <summary>
+        /// 在途管线的唯一退出路径：链接令牌随管线创建与弃置，在途登记在管线结束（完成/失败/取消）后释放。
+        /// </summary>
         private static async UniTask RunTrackedCoreAsync(CancellationToken serviceToken, AsyncShutdownCoordinator.InFlightScope inFlight,
             CancellationToken cancellationToken, Func<CancellationToken, UniTask> operation)
         {
@@ -109,7 +115,9 @@ namespace Moirai.Atropos.Save
             }
         }
 
-        /// <summary>带返回值的在途管线退出路径，语义同无返回值重载。</summary>
+        /// <summary>
+        /// 带返回值的在途管线退出路径，语义同无返回值重载。
+        /// </summary>
         private static async UniTask<T> RunTrackedCoreAsync<T>(CancellationToken serviceToken, AsyncShutdownCoordinator.InFlightScope inFlight,
             CancellationToken cancellationToken, Func<CancellationToken, UniTask<T>> operation)
         {
@@ -139,7 +147,9 @@ namespace Moirai.Atropos.Save
             action();
         }
 
-        /// <summary>带返回值的写路径线程池段，语义同无返回值重载。</summary>
+        /// <summary>
+        /// 带返回值的写路径线程池段，语义同无返回值重载。
+        /// </summary>
         private static async UniTask<T> RunWriteOnThreadPool<T>(Func<T> func, CancellationToken linkedToken)
         {
             await UniTask.SwitchToThreadPool();
@@ -222,9 +232,7 @@ namespace Moirai.Atropos.Save
 
         #region 生命周期 [LIFECYCLE]
 
-        /// <summary>
-        /// 初始化存档处理器。由容器在构建期调用（主线程：校验存储后端配置，并后台清扫孤儿临时文件）。
-        /// </summary>
+        /// <summary>初始化存档处理器。由容器在构建期调用（主线程：校验存储后端配置，并后台清扫孤儿临时文件）。</summary>
         /// <inheritdoc />
         public override int Priority => ServicePriorityOrder.MID_TIER;
 
@@ -269,7 +277,9 @@ namespace Moirai.Atropos.Save
             _ = RunMaintenanceAsync(maintenance, backend, rootDirectory);
         }
 
-        /// <summary>后台维护管线：恢复中断写入与清扫孤儿临时文件，随后启动补传上次会话的云同步余项；异常记日志不外抛，避免未观察任务异常。</summary>
+        /// <summary>
+        /// 后台维护管线：恢复中断写入与清扫孤儿临时文件，随后启动补传上次会话的云同步余项；异常记日志不外抛，避免未观察任务异常。
+        /// </summary>
         /// <remarks>维护段不接服务令牌、不因关闭中断：恢复在两步改名中途弃置会留半改名 journal 状态，跑完退出是安全边界；关闭排空对其只有等待语义，预算兜底。</remarks>
         private async UniTask RunMaintenanceAsync(AsyncShutdownCoordinator.InFlightScope inFlight, SaveStorageBackend backend, string rootDirectory)
         {
@@ -307,11 +317,12 @@ namespace Moirai.Atropos.Save
         }
 
         /// <summary>
-        /// 异步关闭：先停止接收新块操作并取消服务令牌，再按宿主配置的单服务预算排空在途；超时记 Fatal 后放行同步兜底（W4.1）。
+        /// 异步关闭：先停止接收新块操作并取消服务令牌，再按宿主配置的单服务预算排空在途；超时记 Fatal 后放行同步兜底。
         /// </summary>
         /// <remarks>
         /// 完成后同步 <see cref="OnShutdown"/> 只负责清槽与调试面板收尾。幂等：重复调用直接返回。 <br />
-        /// 预算不自行约定：读 <see cref="GameAppSettings.ServiceShutdownTimeout"/>（方案 W4.6），容器外围计时同一来源；测试经 <see cref="GameAppSettings.s_ServiceShutdownTimeoutForTests"/> 覆写。
+        /// 预算不自行约定：读 <see cref="GameAppSettings.ServiceShutdownTimeout"/>，容器外围计时同一来源；测试经 <br />
+        /// <see cref="GameAppSettings.s_ServiceShutdownTimeoutForTests"/> 覆写。
         /// </remarks>
         public async UniTask OnShutdownAsync()
         {
@@ -320,7 +331,7 @@ namespace Moirai.Atropos.Save
                 return;
             }
 
-            // 关停收尾（W4.1 + 云同步 D3 裁决）：先启动收尾直通回传（不带合并窗；服务令牌未取消——预算耗尽由下方取消，
+            // 关停收尾：先启动收尾直通回传（不带合并窗；服务令牌未取消——预算耗尽由下方取消，
             // 被取消的回传留下待同步记录下次启动补传，镜像已提交不丢档），再停接收、排空——排空等的正是这次回传。
             CancellationTokenSource flushCts = StartCloudSyncFlush();
             _shutdownCoordinator.RequestShutdown();

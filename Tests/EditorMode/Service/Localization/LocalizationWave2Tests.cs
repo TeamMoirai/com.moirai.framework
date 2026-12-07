@@ -521,7 +521,8 @@ namespace Service.Localization
         /// <summary>
         /// 配置表桥处理器的受保护接缝转成 internal 供用例直调（不经反射）。
         /// </summary>
-        /// <remarks>测试程序集里不建 <c>ConfigTableServiceHandler</c> 子类（见 ConfigTableServiceContractTests 的 [SerializeReference] 污染说明）， <br />
+        /// <remarks>测试程序集里不建 <c>ConfigTableServiceHandler</c> <br />
+        /// 子类（见 ConfigTableServiceContractTests 的 [SerializeReference] 污染说明）， <br />
         /// 所以这里只能验「桥如何转发」，转发目标由外观的降级值给定。</remarks>
         internal sealed class ConfigTableBridgeProbe : ConfigTableLocalizationHandler
         {

@@ -25,16 +25,22 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>获取后端描述符（标识与能力矩阵，供装配与诊断使用，不创建后端实例）。</summary>
         public abstract IUIBackendDescriptor Descriptor { get; }
 
-        /// <summary>构造该后端的工厂。</summary>
+        /// <summary>
+        /// 构造该后端的工厂。
+        /// </summary>
         /// <returns>后端工厂；不得为空。</returns>
         public abstract IUIBackendFactory CreateFactory();
 
-        /// <summary>构造该后端专属的集合绑定增量落地器；默认返回 null，走 SetItemCount 水位回退。</summary>
+        /// <summary>
+        /// 构造该后端专属的集合绑定增量落地器；默认返回 null，走 SetItemCount 水位回退。
+        /// </summary>
         /// <returns>集合落地器；无专属实现时返回 null。</returns>
         public virtual Binding.ICollectionBindDispatcher CreateCollectionDispatcher() => null;
     }
 
-    /// <summary>启用内置 UGUI 后端的配置项。</summary>
+    /// <summary>
+    /// 启用内置 UGUI 后端的配置项。
+    /// </summary>
     [Serializable]
     public sealed class UGUIBackendHandler : UIBackendHandler
     {

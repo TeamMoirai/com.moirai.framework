@@ -172,13 +172,17 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.IsFalse(invalid.IsValid);
         }
 
-        /// <summary>字符串目标探针。</summary>
+        /// <summary>
+        /// 字符串目标探针。
+        /// </summary>
         internal sealed class StringTarget
         {
             public string Value { get; set; }
         }
 
-        /// <summary>整数到字符串转换探针。</summary>
+        /// <summary>
+        /// 整数到字符串转换探针。
+        /// </summary>
         internal sealed class IntToStringConverter : IBindingConverter<int, string>
         {
             public string Convert(int value)
@@ -192,7 +196,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             }
         }
 
-        /// <summary>探针目标：记录写入次数与值。</summary>
+        /// <summary>
+        /// 探针目标：记录写入次数与值。
+        /// </summary>
         internal sealed class ProbeTarget
         {
             public int Value { get; private set; }
@@ -206,7 +212,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             }
         }
 
-        /// <summary>静态访问器夹具。</summary>
+        /// <summary>
+        /// 静态访问器夹具。
+        /// </summary>
         internal static class StaticAccessors
         {
             /// <summary>源访问器：读属性值。</summary>
@@ -222,7 +230,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
                 new BindingAccessor<CacheProbe, int>(probe => probe.Score, (probe, value) => probe.Score = value);
         }
 
-        /// <summary>反射缓存探针类型。</summary>
+        /// <summary>
+        /// 反射缓存探针类型。
+        /// </summary>
         public sealed class CacheProbe
         {
             /// <summary>可读写属性。</summary>

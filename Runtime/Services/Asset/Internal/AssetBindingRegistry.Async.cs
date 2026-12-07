@@ -5,7 +5,7 @@ namespace Moirai.Atropos.Asset
     /// <summary>
     /// 异步绑定安全——预约请求位、取消预约，以及“结果是否仍属于当前绑定”的代次判定。
     /// </summary>
-    partial class AssetBindingService
+    partial class AssetBindingRegistry
     {
         private EAssetBindStatus ReserveBindingRequest(int ownerIndex, Component target,
             EAssetBindingSlotType slotType, out int ownerId, out uint ownerGeneration,
