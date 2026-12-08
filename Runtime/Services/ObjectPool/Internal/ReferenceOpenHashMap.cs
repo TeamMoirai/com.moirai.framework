@@ -12,7 +12,6 @@ namespace Moirai.Atropos.ObjectPool
     /// <see cref="Object.ReferenceEquals(object,object)"/> 判等。 <br />
     /// struct 语义：必须存储于可变字段后调用；Dispose 后归还全部内部数组。
     /// </remarks>
-    [HotPath]
     internal struct ReferenceOpenHashMap
     {
         #region 常量 [CONSTANTS]

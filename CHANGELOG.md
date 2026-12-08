@@ -136,6 +136,7 @@
 - ⚠ `IAsyncShutdownService.OnShutdownAsync()` → `OnShutdownAsync(CancellationToken)`（旧无参重载不保留）：令牌由容器按该服务预算创建，预算耗尽即取消，在途 await 据此协作退出（实现方与自有服务令牌链接）；因它抛出的 `OperationCanceledException` 按预期路径收口、不记错误。迁移：实现者加参数并把令牌传给在途等待。
 - `ServiceWorld` 新增 `PollExceptionHandler`：轮询异常逐次回调宿主（服务、方法名、异常），先记日志与回调、再计数与熔断，回调自身抛出只记日志；未设置时零调用开销。`AsyncShutdownCoordinator.WaitDrainAsync` 增加预算令牌参数（令牌取消即停止等待）。
 - `MemoryPoolSetting` 新增 UniTask 承诺缓存每类型上限（默认 1024，0 = 不干预；UniTask 默认全缓存，随并发峰值单调上涨）与退出 Play 泄漏检查豁免名单；新增编辑器退出 Play 的 `MemoryPoolLeakChecker`（仍有在外对象的内存池汇总告警一次，零运行时足迹）。
+- ⚠ 删除 `HotPathAttribute`（含全部标注）：热路径分析改为**不靠标注**的自动判定——分析范围经 `GameAppSettings` 「静态分析」分组写入项目根 `.editorconfig` 的 `moirai_analyzed_assemblies`（默认 `Moirai.Atropos*`，分号分隔，`*` 结尾按前缀匹配），命中面收敛在服务门面/服务与处理器家族及显式接口实现；MA6000/MA6001 随同不再按标注选面（引擎内部件改由 L3 0-GC 与 L4 基准覆盖）。迁移：删掉残留的 `[HotPath]` 引用即可，无兼容层。
 
 #### Audio
 

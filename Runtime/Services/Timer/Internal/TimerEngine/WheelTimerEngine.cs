@@ -15,7 +15,6 @@ namespace Moirai.Atropos.Timer
     /// <remarks>
     /// 自持分页槽位池、版本化句柄命名空间、完成回调派发、进度回调列表与 Fixed/Late 延后触发列表，完全不感知帧计时。
     /// </remarks>
-    [HotPath]
     internal sealed class WheelTimerEngine : ITimerEngine
     {
         private const double TICKS_PER_SECOND = 1000d;

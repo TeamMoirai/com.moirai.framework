@@ -21,7 +21,6 @@ namespace Moirai.Atropos.Timer
     [UnityEngine.Scripting.Preserve]
     [Il2CppSetOption(Option.NullChecks, false)]
     [Il2CppSetOption(Option.ArrayBoundsChecks, false)]
-    [HotPath]
     [ServiceDependency(typeof(IDebuggerService))]
     [ProviderDisplay(title: "默认计时器", description: "时间轮（按秒）+ 帧计时（按帧）双泳道，槽位容量可配")]
     [MovedFrom(true, "Moirai.Atropos.Timer", "Moirai.Atropos", "DefaultTimerHandler")]

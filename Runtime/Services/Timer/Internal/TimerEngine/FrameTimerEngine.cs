@@ -15,7 +15,6 @@ namespace Moirai.Atropos.Timer
     /// <remarks>
     /// 自持分页槽位池、版本化句柄命名空间与三阶段活跃列表，完全不感知时间轮。
     /// </remarks>
-    [HotPath]
     internal sealed class FrameTimerEngine : ITimerEngine
     {
 #if UNITY_EDITOR

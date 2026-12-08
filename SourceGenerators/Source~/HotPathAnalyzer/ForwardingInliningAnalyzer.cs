@@ -13,7 +13,7 @@ namespace Moirai.Atropos.SourceGenerators
     /// <remarks>
     /// MA6002（Warning）：方法体只有一次转发动作（调用另一成员或读取另一成员，允许一层 <c>?.</c>/<c>??</c>/三元/强转包装），
     /// 且方法本身未标 <c>AggressiveInlining</c>——JIT 对跨方法调用没有内联承诺，薄包装会保留成一次额外栈帧与参数搬运。 <br />
-    /// 分析范围收敛在框架热路径宿主：<c>[HotPath]</c> 类型、<c>HandlerBase</c>/<c>ServiceBase</c>/
+    /// 分析范围收敛在框架热路径宿主（见 <see cref="AnalyzerScope"/>）：<c>HandlerBase</c>/<c>ServiceBase</c>/
     /// <c>ServiceMono&lt;T&gt;</c> 派生类型、<c>IService</c> 实现、<c>*Service</c> 静态门面，以及任意类型里的显式接口实现。 <br />
     /// 属性/事件/索引器与访问器、构造函数、运算符、析构函数、局部函数、lambda、抽象/extern/partial 声明、<c>async</c> 方法、迭代器、
     /// 已标 <c>AggressiveInlining</c> 的方法和接口成员声明均不参与判定；Unity 消息按方法名排除。
@@ -21,15 +21,6 @@ namespace Moirai.Atropos.SourceGenerators
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public class ForwardingInliningAnalyzer : DiagnosticAnalyzer
     {
-        /// <summary>[HotPath] 特性类的完整元数据名。</summary>
-        private const string HotPathAttributeFullyQualifiedName = "Moirai.Atropos.HotPathAttribute";
-
-        /// <summary>框架命名空间前缀（宿主类型必须声明在此命名空间下才按家族判定）。</summary>
-        private const string FrameworkNamespace = "Moirai.Atropos";
-
-        /// <summary>本包程序集名前缀：MA6002 只约束本包自己的代码（插件与下游包各由自己的仓库收口）。</summary>
-        private const string FrameworkAssemblyPrefix = "Moirai.Atropos";
-
         /// <summary>[MethodImpl] 特性类的完整元数据名。</summary>
         private const string MethodImplAttributeFullyQualifiedName = "System.Runtime.CompilerServices.MethodImplAttribute";
 
@@ -78,34 +69,7 @@ namespace Moirai.Atropos.SourceGenerators
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
             context.EnableConcurrentExecution();
 
-            context.RegisterCompilationStartAction(startContext =>
-            {
-                // 测试程序集不参与判定：测试桩不承担热路径的内联承诺
-                if (IsTestAssembly(startContext.Compilation.AssemblyName))
-                    return;
-
-                startContext.RegisterSyntaxNodeAction(AnalyzeMethodDeclaration, SyntaxKind.MethodDeclaration);
-            });
-        }
-
-        /// <summary>程序集名是否以 <c>Moirai.Atropos</c> 开头（本包运行时、编辑器与 UI 后端程序集）。</summary>
-        private static bool IsFrameworkAssembly(IAssemblySymbol? assembly)
-            => assembly?.Name is { } name && name.StartsWith(FrameworkAssemblyPrefix, StringComparison.Ordinal);
-
-        /// <summary>程序集名任一段等于 Test/Tests（序数忽略大小写）即视为测试程序集。</summary>
-        private static bool IsTestAssembly(string? assemblyName)
-        {
-            if (assemblyName is null)
-                return false;
-
-            foreach (var segment in assemblyName.Split('.'))
-            {
-                if (segment.Equals("Test", StringComparison.OrdinalIgnoreCase)
-                    || segment.Equals("Tests", StringComparison.OrdinalIgnoreCase))
-                    return true;
-            }
-
-            return false;
+            context.RegisterSyntaxNodeAction(AnalyzeMethodDeclaration, SyntaxKind.MethodDeclaration);
         }
 
         private static void AnalyzeMethodDeclaration(SyntaxNodeAnalysisContext context)
@@ -125,7 +89,12 @@ namespace Moirai.Atropos.SourceGenerators
             if (!IsCandidateMethod(method))
                 return;
 
-            if (!IsInAnalyzedScope(method))
+            // 被分析程序集由 GameAppSettings 写入 .editorconfig（未配置时默认本框架）
+            if (!AnalyzerScope.IsAnalyzedAssembly(
+                    method.ContainingAssembly, context.Options.AnalyzerConfigOptionsProvider, context.Node.SyntaxTree))
+                return;
+
+            if (!AnalyzerScope.IsHotHost(method))
                 return;
 
             if (HasAggressiveInlining(method))
@@ -167,78 +136,6 @@ namespace Moirai.Atropos.SourceGenerators
             return true;
         }
 
-        /// <summary>
-        /// 分析范围：热路径宿主类型上的方法，或任意类型里的显式接口实现。
-        /// </summary>
-        private static bool IsInAnalyzedScope(IMethodSymbol method)
-        {
-            // 只约束本包程序集：插件与下游包不受本规则影响（它们各自发版、各自收口）
-            if (!IsFrameworkAssembly(method.ContainingAssembly))
-                return false;
-
-            if (method.MethodKind == MethodKind.ExplicitInterfaceImplementation
-                || method.ExplicitInterfaceImplementations.Length > 0)
-                return true;
-
-            var type = method.ContainingType;
-            if (type == null)
-                return false;
-
-            if (HasHotPathAttribute(type))
-                return true;
-
-            if (DerivesFromFrameworkLifecycle(type))
-                return true;
-
-            if (ImplementsIService(type))
-                return true;
-
-            return type.IsStatic && type.Name.EndsWith("Service", StringComparison.Ordinal);
-        }
-
-        private static bool HasHotPathAttribute(ISymbol symbol)
-        {
-            foreach (var attribute in symbol.GetAttributes())
-            {
-                if (attribute.AttributeClass?.ToDisplayString() == HotPathAttributeFullyQualifiedName)
-                    return true;
-            }
-
-            return false;
-        }
-
-        /// <summary>基类链上是否出现 HandlerBase / ServiceBase / ServiceMono&lt;T&gt;。</summary>
-        private static bool DerivesFromFrameworkLifecycle(INamedTypeSymbol type)
-        {
-            for (var baseType = type.BaseType; baseType != null; baseType = baseType.BaseType)
-            {
-                if (IsFrameworkType(baseType, "HandlerBase", 0)
-                    || IsFrameworkType(baseType, "ServiceBase", 0)
-                    || IsFrameworkType(baseType, "ServiceMono", 1))
-                    return true;
-            }
-
-            return false;
-        }
-
-        private static bool ImplementsIService(INamedTypeSymbol type)
-        {
-            foreach (var interfaceType in type.AllInterfaces)
-            {
-                if (IsFrameworkType(interfaceType, "IService", 0))
-                    return true;
-            }
-
-            return false;
-        }
-
-        private static bool IsFrameworkType(INamedTypeSymbol type, string name, int arity)
-        {
-            var definition = type.OriginalDefinition;
-            return definition.Name == name
-                && definition.Arity == arity
-                && definition.ContainingNamespace?.ToDisplayString() == FrameworkNamespace;
-        }
 
         /// <summary>
         /// 是否已显式标注 <c>[MethodImpl(MethodImplOptions.AggressiveInlining)]</c>（含标志位组合与命名参数写法）。

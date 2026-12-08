@@ -23,10 +23,6 @@ using System;
 
 namespace Moirai.Atropos
 {
-    [AttributeUsage(AttributeTargets.Class | AttributeTargets.Struct | AttributeTargets.Interface
-        | AttributeTargets.Method | AttributeTargets.Property)]
-    public sealed class HotPathAttribute : Attribute { }
-
     public interface IService { void OnInit(); }
 
     public abstract class HandlerBase { }
@@ -352,13 +348,12 @@ namespace Game
 }
 ");
 
-        Check(16, "[HotPath] 标注类型", Expect.Hit("Forward"), @"
+        Check(16, "HandlerBase 派生类型（作用域不靠标注）", Expect.Hit("Forward"), @"
 using Moirai.Atropos;
 
 namespace Game
 {
-    [HotPath]
-    public class LoopType
+    public class LoopType : HandlerBase
     {
         private readonly Target _target = new Target();
 

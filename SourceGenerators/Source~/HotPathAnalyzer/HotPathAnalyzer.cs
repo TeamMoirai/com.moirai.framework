@@ -7,19 +7,16 @@ using Microsoft.CodeAnalysis.Operations;
 namespace Moirai.Atropos.SourceGenerators
 {
     /// <summary>
-    /// 诊断分析器：检查 <c>[HotPath]</c> 标注成员的热路径铁律（装箱与匿名函数）。
+    /// 诊断分析器：检查本包热路径宿主的铁律（装箱与匿名函数），作用域见 <see cref="AnalyzerScope"/>。
     /// </summary>
     /// <remarks>
     /// MA6000（Warning）：热路径内值类型装箱进 object/接口/System.ValueType/System.Enum 目标——每次装箱都是一次 GC 堆分配，打破 0-Alloc 契约。 <br />
     /// MA6001（Warning）：热路径方法体出现匿名函数——委托实例与闭包展示类按次分配，且绕过方法组缓存；改用热路径外缓存的静态委托。 <br />
-    /// 类型级标注覆盖该类型声明的全部方法体（构造函数与属性访问器在内）；匿名函数自身的块由外层遍历覆盖，已跳过避免重复报告。
+    /// 匿名函数自身的块由外层遍历覆盖，已跳过避免重复报告；作用域不靠标注——<c>[HotPath]</c> 已退场。
     /// </remarks>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public class HotPathAnalyzer : DiagnosticAnalyzer
     {
-        /// <summary>[HotPath] 特性类的完整元数据名。</summary>
-        private const string HotPathAttributeFullyQualifiedName = "Moirai.Atropos.HotPathAttribute";
-
         public static readonly DiagnosticDescriptor BoxingRule = new DiagnosticDescriptor(
             id: "MA6000",
             title: "热路径内禁止值类型装箱",
@@ -27,7 +24,7 @@ namespace Moirai.Atropos.SourceGenerators
             category: "Performance",
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: true,
-            description: "Boxing in a [HotPath] method allocates a boxed instance on the GC heap per call, defeating the zero-allocation contract. Pass value types through generic or struct-specific overloads; when a boxed value is unavoidable, cache the box outside the hot path.",
+            description: "Boxing in a hot-path method allocates a boxed instance on the GC heap per call, defeating the zero-allocation contract. Pass value types through generic or struct-specific overloads; when a boxed value is unavoidable, cache the box outside the hot path.",
             customTags: new[] { WellKnownDiagnosticTags.NotConfigurable });
 
         public static readonly DiagnosticDescriptor AnonymousFunctionRule = new DiagnosticDescriptor(
@@ -37,7 +34,7 @@ namespace Moirai.Atropos.SourceGenerators
             category: "Performance",
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: true,
-            description: "Anonymous functions inside a [HotPath] method allocate a delegate (and a closure display class when capturing) on each execution. Replace them with cached method groups or static delegates prepared outside the hot path.",
+            description: "Anonymous functions inside a hot-path method allocate a delegate (and a closure display class when capturing) on each execution. Replace them with cached method groups or static delegates prepared outside the hot path.",
             customTags: new[] { WellKnownDiagnosticTags.NotConfigurable });
 
         public override ImmutableArray<DiagnosticDescriptor> SupportedDiagnostics
@@ -60,7 +57,14 @@ namespace Moirai.Atropos.SourceGenerators
             if (method.MethodKind == MethodKind.AnonymousFunction)
                 return;
 
-            if (!IsHotPath(method))
+            // 被分析程序集由 GameAppSettings 写入 .editorconfig（未配置时默认本框架）；
+            // 命中面收在服务门面/服务与处理器家族——全程序集口径会把编辑器工具与冷路径一并报出来
+            var tree = context.OperationBlocks.Length > 0 ? context.OperationBlocks[0].Syntax.SyntaxTree : null;
+            if (!AnalyzerScope.IsAnalyzedAssembly(
+                    method.ContainingAssembly, context.Options.AnalyzerConfigOptionsProvider, tree))
+                return;
+
+            if (!AnalyzerScope.IsHotHost(method))
                 return;
 
             var visitor = new HotPathVisitor(method, context.ReportDiagnostic);
@@ -72,29 +76,6 @@ namespace Moirai.Atropos.SourceGenerators
 
                 visitor.Visit(block);
             }
-        }
-
-        private static bool IsHotPath(IMethodSymbol method)
-        {
-            if (HasHotPathAttribute(method))
-                return true;
-
-            // 属性访问器：属性上的标注同时约束 get 与 set
-            if (method.AssociatedSymbol != null && HasHotPathAttribute(method.AssociatedSymbol))
-                return true;
-
-            return method.ContainingType != null && HasHotPathAttribute(method.ContainingType);
-        }
-
-        private static bool HasHotPathAttribute(ISymbol symbol)
-        {
-            foreach (var attribute in symbol.GetAttributes())
-            {
-                if (attribute.AttributeClass?.ToDisplayString() == HotPathAttributeFullyQualifiedName)
-                    return true;
-            }
-
-            return false;
         }
 
         /// <summary>
