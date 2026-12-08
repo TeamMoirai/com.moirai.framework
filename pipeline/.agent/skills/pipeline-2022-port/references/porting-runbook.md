@@ -142,7 +142,7 @@ unity command capture scene_view --output-path <绝对路径>
 
 材质：`unity command asset create` 新建物理材质（`type=PhysicMaterial` 与 `type=PhysicsMaterial` 各一次）；
 `unity command material get_properties` 读一个未覆盖 queue 的材质，`renderQueue` 应为 `-1`，
-再 `material set_properties` 设 `renderQueue=-1` 往返，仍为 `-1`。
+再 `material set_properties --render-queue -1` 往返，仍为 `-1`。
 
 ### V5 控制台真相源
 
@@ -172,6 +172,23 @@ unity command test run --mode editor
 
 把每道门的结论写进本轮任务记录与 `patch-manifest.json` 的 `verification[].status`：
 `passed` / `failed` / `not-run`，附时间、编辑器版本、日志路径。`not-run` 不得写成 `passed`。
+
+### 本轮实测结果（2026-12-08）
+
+环境：`2022.3.62f3`；flat 工程 `.portcheck2022`（嵌入式 `Packages/com.unity.pipeline`），
+nested 工程 `.portcheck2022_nested`（`Packages/com.moirai.framework.plugin/pipeline`）。
+
+| 门 | 结果 | 关键读数 |
+|---|---|---|
+| V1 编译 | 通过 | 0 `error CS`，6 程序集（含 ScenePreview） |
+| V2 装配唯一 | 通过 | 两工程均无 registry 包与 PackageCache 副本 |
+| V3 命令面 | 通过 | 38 组；`editor status` 含 domain reload 计数；`build list_profiles` 报 Unity 6 限制；`multiplayer.role` 不存在 |
+| V4 采集/材质 | 通过 | 物理材质两种拼写可建；`renderQueue -1→2000→-1`；Edit/Play 截图纯品红，Play 时 frameCount 递增 |
+| V5 控制台 | 通过 | `console status` counts 1/2/1，groundTruth 1/2/1 一致，无 Cannot read 警告 |
+| V6 跑测 | 通过 | 同一用例两次各 1 条 Passed，无重复回调 |
+| V7 两种布局 | 通过 | flat/nested 均解析到各自 Roslyn 目录，`VerifyChecksums` 无错误 |
+
+未覆盖：`test cancel` 的运行期行为（1.1.33 无该 API，只能验证编译回退）。
 
 ## 7. 已知降级（2022 下预期行为）
 

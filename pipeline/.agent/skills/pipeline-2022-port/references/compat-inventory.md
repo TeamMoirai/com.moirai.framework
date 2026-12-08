@@ -183,8 +183,7 @@
 
 - 为什么：`rawRenderQueue` 是 Unity 6 新增；2022 只能读序列化字段。
   未显式覆盖时 `m_CustomRenderQueue` 为 `-1`，与 `rawRenderQueue = -1` 的"继承"契约一致。
-- 复核：读一个未覆盖 queue 的材质，`renderQueue` 应为 `-1`；`material set_properties` 传
-  `renderQueue:-1` 往返后仍为 `-1`。
+- 复核：读一个未覆盖 queue 的材质，`renderQueue` 应为 `-1`；`material set_properties --render-queue -1` 往返后仍为 `-1`。
 - 可删条件：上游自身加门控。
 
 ### P11 Game view 重绘判据

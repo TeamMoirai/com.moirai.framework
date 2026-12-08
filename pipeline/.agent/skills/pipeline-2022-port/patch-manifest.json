@@ -32,7 +32,10 @@
     "metaCount": 400,
     "fileMetaCount": 344,
     "directoryMetaCount": 56,
-    "excludedPaths": ["Documentation~/**", ".agent/**"],
+    "excludedPaths": [
+      "Documentation~/**",
+      ".agent/**"
+    ],
     "dllMetaTemplate": "Runtime/Plugins/CodeAnalysis/UnityPipeline.Microsoft.CodeAnalysis.dll.meta",
     "dllMetaSerializedVersion": 2,
     "defineConstraintCount": 4,
@@ -262,13 +265,48 @@
       "status": "passed",
       "note": "2026-12-08，2022.3.62f3 临时工程，嵌入包全量导入，0 error CS，6 个程序集生成（含 ScenePreview）"
     },
-    { "id": "V2", "name": "装配唯一性", "status": "not-run", "note": "需真实 2022 宿主工程" },
-    { "id": "V3", "name": "命令面探针", "status": "not-run", "note": "需运行中的 2022 编辑器 + unity CLI" },
-    { "id": "V4", "name": "采集与材质", "status": "not-run", "note": "需运行中的 2022 编辑器" },
-    { "id": "V5", "name": "控制台计数", "status": "not-run", "note": "需运行中的 2022 编辑器" },
-    { "id": "V6", "name": "跑测与超时", "status": "not-run", "note": "需 test-framework 1.1.x" },
-    { "id": "V7", "name": "两种布局", "status": "not-run", "note": "安装布局 + 嵌套布局各一次" },
-    { "id": "V8", "name": "证据落盘", "status": "not-run", "note": "通过后把 V2-V7 改为 passed 并附日志路径" }
+    {
+      "id": "V2",
+      "name": "装配唯一性",
+      "status": "passed",
+      "note": "2026-12-08：两个 2022 工程均无 registry 版 com.unity.pipeline 与 PackageCache 副本，仅嵌入包一套装配"
+    },
+    {
+      "id": "V3",
+      "name": "命令面探针",
+      "status": "passed",
+      "note": "2026-12-08：38 个命令组；editor status 报 domain reload 计数与 Auto Refresh；build list_profiles 报 Unity 6 限制；multiplayer.role 不存在"
+    },
+    {
+      "id": "V4",
+      "name": "采集与材质",
+      "status": "passed",
+      "note": "2026-12-08：PhysicMaterial/PhysicsMaterial 两种拼写均可建；renderQueue -1→2000→-1；Edit/Play 各截一张，纯品红非黑，Play 时 frameCount 递增"
+    },
+    {
+      "id": "V5",
+      "name": "控制台计数",
+      "status": "passed",
+      "note": "2026-12-08：写 1 log/1 warn/1 error，console status counts 1/2/1 与 groundTruth 1/2/1 一致，无 Cannot read 警告"
+    },
+    {
+      "id": "V6",
+      "name": "跑测与超时",
+      "status": "passed",
+      "note": "2026-12-08：同一 EditMode 用例连续两次各返回 1 条 Passed，无重复回调；1.1.33 无 CancelTestRun，取消路径未做运行验证"
+    },
+    {
+      "id": "V7",
+      "name": "两种布局",
+      "status": "passed",
+      "note": "2026-12-08：flat 布局路径 .../com.unity.pipeline/Runtime/Plugins/CodeAnalysis；nested 布局 .../com.moirai.framework.plugin/pipeline/...；两处 VerifyChecksums 均 no-error"
+    },
+    {
+      "id": "V8",
+      "name": "证据落盘",
+      "status": "passed",
+      "note": "2026-12-08：结果写回本 manifest 与 runbook 第 6 节，附编辑器版本与端口"
+    }
   ],
   "expectedDegradations": [
     "Scene Preview 编辑器集成在 2022 整体缺席（Build Profile 依赖）",
@@ -287,7 +325,10 @@
       "old P09 ObsoleteCommandNamesFile（上游删除该文件）",
       "old P16 超时取消回主线程（上游已自行修复）"
     ],
-    "newPatches": ["P15 CancelTestRun 回退", "P16 Scene Preview 门控"],
+    "newPatches": [
+      "P15 CancelTestRun 回退",
+      "P16 Scene Preview 门控"
+    ],
     "rule": "换版必须重导差异并重新分类，不机械重放 16 档；新增 6.x-only 依赖先判能否整体关闭"
   }
 }

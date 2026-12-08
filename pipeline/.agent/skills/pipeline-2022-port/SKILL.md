@@ -69,9 +69,13 @@ description: Unity Pipeline（com.unity.pipeline）的 Unity 2022.3 移植基线
 - **已实测（2026-12-08）**：上游 `1.0.1` tarball（780 文件，发布于 2026-11-20T14:21:31Z）
   与本目录的逐文件差异；文件/元数据计数；GUID 与上游无一致。
 - **编译已取证（2026-12-08）**：`2022.3.62f3` 临时工程，嵌入包全量导入，0 `error CS`，
-  6 个程序集（含 `Unity.Pipeline.ScenePreview`）全部生成。
-- **未跑**：命令面探针、Runtime 冒烟、跑测与截图（需可运行编辑器 + `unity` CLI）。
-  manifest 的 V2–V8 为 `not-run`，发布前补齐。
+  6 个程序集（含 `Unity.Pipeline.ScenePreview`）全部生成；提交快照 `0b18b740` 冷编译复验通过。
+- **运行期已取证（2026-12-08）**：`unity` CLI 1.0.0 连 2022 编辑器——38 个命令组；
+  `editor status` 报 domain reload 计数；`build list_profiles` 报 Unity 6 限制、`multiplayer.role` 缺席；
+  物理材质两种拼写可建、`renderQueue -1→2000→-1`；Edit/Play 截图均为纯品红（非黑）；
+  `console status` 计数与 groundTruth 一致；同一 EditMode 用例连续两次各 1 条 Passed；
+  flat 与 nested 布局的 Roslyn 路径与 `VerifyChecksums` 均通过。
+- **未覆盖**：`test cancel` 在 1.1.33 的运行期行为（无该 API，只验证了编译回退）。
 - **已统一**：5 枚 Roslyn DLL meta 全部为 canonical v2（v2 / 4 条 constraints / 无空平台键）；
   analyzer meta 保留 `RoslynAnalyzer` 标签。
 
