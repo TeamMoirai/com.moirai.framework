@@ -45,10 +45,20 @@ namespace Moirai.Atropos.SourceGenerators
             context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
             context.EnableConcurrentExecution();
 
-            context.RegisterSymbolAction(AnalyzeTypeSymbol, SymbolKind.NamedType);
+            // 契约接口白名单按编译实例保存在 compilation start 里（首次遇到接口依赖时才遍历程序集）
+            context.RegisterCompilationStartAction(startContext =>
+            {
+                var contractInterfaces = new System.Lazy<System.Collections.Generic.HashSet<string>>(
+                    () => BuildContractInterfaces(startContext.Compilation));
+
+                startContext.RegisterSymbolAction(
+                    symbolContext => AnalyzeTypeSymbol(symbolContext, contractInterfaces), SymbolKind.NamedType);
+            });
         }
 
-        private static void AnalyzeTypeSymbol(SymbolAnalysisContext context)
+        private static void AnalyzeTypeSymbol(
+            SymbolAnalysisContext context,
+            System.Lazy<System.Collections.Generic.HashSet<string>> contractInterfaces)
         {
             var typeSymbol = (INamedTypeSymbol)context.Symbol;
 
@@ -89,12 +99,12 @@ namespace Moirai.Atropos.SourceGenerators
 
                     foreach (var element in arg.Values)
                     {
-                        CheckType(context, attr, typeSymbol, element, ref iServiceSymbol);
+                        CheckType(context, attr, typeSymbol, element, ref iServiceSymbol, contractInterfaces);
                     }
                 }
                 else if (arg.Kind == TypedConstantKind.Type)
                 {
-                    CheckType(context, attr, typeSymbol, arg, ref iServiceSymbol);
+                    CheckType(context, attr, typeSymbol, arg, ref iServiceSymbol, contractInterfaces);
                 }
             }
         }
@@ -104,7 +114,8 @@ namespace Moirai.Atropos.SourceGenerators
             AttributeData attr,
             INamedTypeSymbol typeSymbol,
             TypedConstant element,
-            ref INamedTypeSymbol? iServiceSymbol)
+            ref INamedTypeSymbol? iServiceSymbol,
+            System.Lazy<System.Collections.Generic.HashSet<string>> contractInterfaces)
         {
             if (element.Value is not INamedTypeSymbol depType)
                 return;
@@ -128,27 +139,20 @@ namespace Moirai.Atropos.SourceGenerators
             if (!implementsIService)
             {
                 // 接口依赖：必须是某服务 [ProviderHandlerHost(typeof(I{Service}), ...)] 自报的契约接口（注册时附加契约绑定）
-                if (!GetContractInterfaces(context.Compilation).Contains(depType.ToDisplayString()))
+                if (!contractInterfaces.Value.Contains(depType.ToDisplayString()))
                 {
                     ReportDiagnostic(context, attr, typeSymbol, DependencyMustImplementIServiceRule, depType.ToDisplayString());
                 }
             }
         }
 
-        // 契约接口缓存（按编译实例）
-        private static readonly System.Collections.Generic.Dictionary<Compilation, System.Collections.Generic.HashSet<string>> s_ContractCache
-            = new System.Collections.Generic.Dictionary<Compilation, System.Collections.Generic.HashSet<string>>();
-
         /// <summary>
         /// 收集编译单元内的合法契约接口全名（Phase 2 注入互调——依赖声明允许指契约接口）： <br />
         /// [ProviderHandlerHost(typeof(I{Service}), ...)] 自报的契约接口。 <br />
         /// 特例注册的服务（如 UIService 双轨）不经本白名单——依赖声明以实现 IService 的具体后端类型为准。
         /// </summary>
-        private static System.Collections.Generic.HashSet<string> GetContractInterfaces(Compilation compilation)
+        private static System.Collections.Generic.HashSet<string> BuildContractInterfaces(Compilation compilation)
         {
-            if (s_ContractCache.TryGetValue(compilation, out var cached))
-                return cached;
-
             var set = new System.Collections.Generic.HashSet<string>(System.StringComparer.Ordinal);
             CollectContractInterfaces(compilation.Assembly.GlobalNamespace, set);
             // 引用程序集（含框架本体）也要收集——依赖声明可能指向其他程序集的服务契约
@@ -157,7 +161,6 @@ namespace Moirai.Atropos.SourceGenerators
                 CollectContractInterfaces(referenced.GlobalNamespace, set);
             }
 
-            s_ContractCache[compilation] = set;
             return set;
         }
 

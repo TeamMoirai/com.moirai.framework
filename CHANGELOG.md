@@ -130,7 +130,12 @@
 - 门面只面向契约：`AssetService` / `SaveService` / `DebuggerService` / `ConfigTableService` / `AudioService` / `LocalizationService` 内残留的设置读取迁入各域 `XxxSettingsPolicy`（新增 `AssetSettingsPolicy` / `SaveSettingsPolicy` / `DebuggerSettingsPolicy` / `ConfigTableSettingsPolicy`），门面不再引用具体 Settings 类型。
 - 门面不再持有业务静态字段：资源卸载 / GC 维护驱动状态归 `AssetMaintenanceState`，本地化编辑器预览状态归 `LocalizationPreviewState`；守卫 `HandlerDependencyGuardTests` 移除存量白名单。
 - 外部 asmdef 可用 `[ProviderHandlerHost]`：生成代码直呼的框架面放宽为 public（`AppServiceCache<T>` 读/失效面、`GameServices.SetAppServiceForTests` / `EnsureFacadeAssemblyAllowed`、`HandlerBase.InitializationLock`、`FrameworkHandler.Internal_Init` / `Internal_Shutdown`；业务代码仍不得直呼，门面 API 是唯一入口），新增无 IVT 样例程序集 `Tests/ExternalHostSample` 常驻编译与行为用例作门禁——游戏侧自定义服务宿主不再报 CS0122。
-- 热路径转发层内联补齐：按《转发层内联（Mandatory）》为 32 个文件的 135 处纯转发薄成员补 `[MethodImpl(MethodImplOptions.AggressiveInlining)]`（门面 one-liner：`AssetService` / `TimerService` / `ObjectPoolService` / `ProcedureService` / `SaveService` / `SceneService` / `LocalizationService` / `AudioService.Mix` / `MemoryPool`；后端查询族：`DefaultTimerBackend` / 输入后端 / 定时器引擎 `IsDone`；内核：`ContractHandleComparer` / `ReferenceComparer` / `UniTaskPool` / `TaskBase` / `MainThreadDispatcher.AwaiterHandle`），行为与公共 API 不变。
+- 转发层内联补齐：按《转发层内联（Mandatory）》为 422 处纯转发薄成员补 `[MethodImpl(MethodImplOptions.AggressiveInlining)]`（服务门面 one-liner、后端与设置存储的显式接口转发、内存池/任务/事件/主线程分发内核转发族），行为与公共 API 不变。
+- 新增分析器 `MA2003`（服务依赖存在循环）：按 `[ServiceDependency]` 声明图在编译期报出初始化顺序死锁（运行期 `ServiceWorld.Initialize` 仍 fail-fast），每环报一次、落点在环上规范成员声明处；只看类型自身声明，与运行期 `inherit: false` 同语义。
+- 新增分析器 `MA6002`（转发方法缺显式内联）：只约束本包程序集（`Moirai.Atropos*`），测试程序集与下游包不参与；两个分析器各带内存编译自检 Probe（`ServiceDependency.Probe` 10 例、`HotPathAnalyzer.Probe` 20 例）。
+- ⚠ `IAsyncShutdownService.OnShutdownAsync()` → `OnShutdownAsync(CancellationToken)`（旧无参重载不保留）：令牌由容器按该服务预算创建，预算耗尽即取消，在途 await 据此协作退出（实现方与自有服务令牌链接）；因它抛出的 `OperationCanceledException` 按预期路径收口、不记错误。迁移：实现者加参数并把令牌传给在途等待。
+- `ServiceWorld` 新增 `PollExceptionHandler`：轮询异常逐次回调宿主（服务、方法名、异常），先记日志与回调、再计数与熔断，回调自身抛出只记日志；未设置时零调用开销。`AsyncShutdownCoordinator.WaitDrainAsync` 增加预算令牌参数（令牌取消即停止等待）。
+- `MemoryPoolSetting` 新增 UniTask 承诺缓存每类型上限（默认 1024，0 = 不干预；UniTask 默认全缓存，随并发峰值单调上涨）与退出 Play 泄漏检查豁免名单；新增编辑器退出 Play 的 `MemoryPoolLeakChecker`（仍有在外对象的内存池汇总告警一次，零运行时足迹）。
 
 #### Audio
 

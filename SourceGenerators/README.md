@@ -21,12 +21,12 @@
 | A | 模块（程序集） | B | 功能 | CD 段占用 |
 | --- | --- | --- | --- | --- |
 | 1 | ProviderHandlerHost | 0 | 宿主契约/默认工厂/门面收口 | 01–06（05 复用为门面收口） |
-| 2 | ServiceDependency | 0 | `[ServiceDependency]` 依赖校验 | 01–02（B=1 段 03–05 已退役，不复用） |
+| 2 | ServiceDependency | 0 | `[ServiceDependency]` 依赖校验与服务图环校验 | 01–03（B=1 段 03–05 已退役，不复用） |
 | 3 | SaveServiceCodegen | 0 | 字段捕获/序列化注册/迁移注册 | 00–12 |
 | | | 1 | 二进制后端键序冻结校验（SaveSchemaAnalyzer） | 00–01 |
 | 4 | _（预留：随 Save 归并释放，后续模块可复用）_ | | | |
 | 5 | UIWindowCodegen | 0 | UI 窗口注册/绑定 | 00–03 |
-| 6 | HotPathAnalyzer | 0 | 热路径纪律（装箱/匿名函数） | 00–01 |
+| 6 | HotPathAnalyzer | 0 | 热路径纪律（装箱/匿名函数/转发方法内联） | 00–02 |
 | 7 | EventBusAnalyzer | 0 | EventBus 订阅规范（纯分析器，无胶水生成） | 00–06 |
 | 8+ | 未分配 | | | |
 
@@ -41,6 +41,7 @@
 - **A=2 ServiceDependency**
   - `MA2001` 依赖类型未实现 IService/契约接口（Error）
   - `MA2002` 未声明任何依赖类型（Error）
+  - `MA2003` 服务依赖存在循环（Warning）：按声明图建边，编译期即报出初始化顺序死锁（运行期 `ServiceWorld.Initialize` 仍 fail-fast）；只看类型自身声明（与 `GetCustomAttributes(inherit: false)` 同语义），每环报一次
   - ~~`MA2103`/`MA2104`/`MA2105`~~ **已退役**：原 `[AutoRegisterService]` 实例自注册的约束诊断。该特性已整体删除（特性类型、生成器采集支路一并移除——框架零标记后项目侧自建服务汇入通道不再保留，改走 `onServicesComposing` 显式注册或 `[ProviderHandlerHost]` 门面）；按本文《诊断 ID 段号方案》该号段不再复用
 - **A=3 SaveServiceCodegen**
   - B=0 生成器：`MA3000` 字段类型不支持 · `MA3001` 存档键重复 · `MA3002` 迁移器无法生成自注册 · `MA3003` 包含类型须 partial class · `MA3004` 须为实例字段 · `MA3005` 场景引用指引 · `MA3006` 引用类型不明 · `MA3007` 嵌套数据类型无效 · `MA3008` 集合元素/键值类型不支持 · `MA3009`–`MA3012` 序列化器编号/撞号（Error）
@@ -50,6 +51,7 @@
 - **A=6 HotPathAnalyzer**
   - `MA6000` 热路径值类型装箱（Warning）
   - `MA6001` 热路径匿名函数（Warning）
+  - `MA6002` 转发方法缺显式内联（Warning）：方法体只有一次转发（调用/成员读，允许一层 `?.`/`??`/三元/强转），且未标 `[MethodImpl(AggressiveInlining)]`；只约束本包程序集（`Moirai.Atropos*`），测试程序集与下游包不参与
 - **A=7 EventBusAnalyzer**（纯分析器，不产出任何生成代码；Subscribe/Unsubscribe 由用户自行编写）
   - `MA7000` 禁止匿名函数订阅/退订 EventBus（Warning）
   - `MA7001` OnXxxEvent 带参回调必须 `in` 修饰（Warning，含 CodeFix）
@@ -73,6 +75,10 @@ dotnet build -c Release
 
 # EventBusAnalyzer 自检
 cd Source~/EventBusAnalyzer.Probe && dotnet run -c Release
+# ServiceDependency 自检（MA2001/MA2002/MA2003）
+cd Source~/ServiceDependency.Probe && dotnet run -c Release
+# HotPathAnalyzer 自检（MA6000/MA6001/MA6002）
+cd Source~/HotPathAnalyzer.Probe && dotnet run -c Release
 
 # ProviderHandlerHost 自检（装配路径发射形状 + 默认声明判据 + MA 支持集）
 cd Source~/ProviderHandlerHost.Probe && dotnet run -c Release
