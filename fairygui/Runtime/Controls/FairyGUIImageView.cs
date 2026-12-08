@@ -4,7 +4,9 @@ using UnityEngine;
 
 namespace Moirai.Plugin.FairyGUI.Controls
 {
-    /// <summary>FairyGUI 图片控件：封装 <see cref="GLoader"/>。</summary>
+    /// <summary>
+    /// FairyGUI 图片控件：封装 <see cref="GLoader"/>。
+    /// </summary>
     public sealed class FairyGUIImageView : IImageView
     {
         /// <summary>目标装载组件。</summary>
@@ -13,7 +15,9 @@ namespace Moirai.Plugin.FairyGUI.Controls
         /// <summary>当前精灵生成的纹理。</summary>
         private NTexture _texture;
 
-        /// <summary>构造图片控件。</summary>
+        /// <summary>
+        /// 构造图片控件。
+        /// </summary>
         /// <param name="loader">目标装载组件。</param>
         public FairyGUIImageView(GLoader loader)
         {

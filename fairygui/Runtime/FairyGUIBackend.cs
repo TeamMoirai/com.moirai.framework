@@ -28,14 +28,18 @@ namespace Moirai.Plugin.FairyGUI
         /// <summary>后端级交互压制位。</summary>
         private bool _interactionBlocked;
 
-        /// <summary>构造 FairyGUI 后端。</summary>
+        /// <summary>
+        /// 构造 FairyGUI 后端。
+        /// </summary>
         /// <param name="descriptor">后端描述符。</param>
         public FairyGUIBackend(FairyGUIBackendDescriptor descriptor)
             : this(descriptor, null)
         {
         }
 
-        /// <summary>构造 FairyGUI 后端，可注入视图装载器。</summary>
+        /// <summary>
+        /// 构造 FairyGUI 后端，可注入视图装载器。
+        /// </summary>
         /// <param name="descriptor">后端描述符。</param>
         /// <param name="viewLoader">视图装载器；空值使用包路径装载。</param>
         public FairyGUIBackend(FairyGUIBackendDescriptor descriptor,
@@ -51,7 +55,9 @@ namespace Moirai.Plugin.FairyGUI
         /// <summary>获取当前宿主；未初始化为 <c>null</c>。</summary>
         public FairyGUIHost Host => _host;
 
-        /// <summary>初始化后端：创建 GRoot/Stage 宿主。</summary>
+        /// <summary>
+        /// 初始化后端：创建 GRoot/Stage 宿主。
+        /// </summary>
         /// <returns>初始化结果错误码。</returns>
         public EUIErrorCode Initialize()
         {
@@ -63,7 +69,9 @@ namespace Moirai.Plugin.FairyGUI
             return _host.Initialize().ErrorCode;
         }
 
-        /// <summary>创建或返回宿主。</summary>
+        /// <summary>
+        /// 创建或返回宿主。
+        /// </summary>
         /// <returns>宿主实例。</returns>
         public IUIHost CreateHost()
         {
@@ -75,7 +83,9 @@ namespace Moirai.Plugin.FairyGUI
             return _host;
         }
 
-        /// <summary>装载视图：按包路径与组件名创建 FairyGUI 对象。</summary>
+        /// <summary>
+        /// 装载视图：按包路径与组件名创建 FairyGUI 对象。
+        /// </summary>
         /// <param name="request">视图装载请求。</param>
         /// <param name="ct">取消令牌。</param>
         /// <returns>装载完成的视图。</returns>
@@ -104,7 +114,9 @@ namespace Moirai.Plugin.FairyGUI
             _interactionBlocked = isBlocked;
         }
 
-        /// <summary>关停后端并释放宿主视图。</summary>
+        /// <summary>
+        /// 关停后端并释放宿主视图。
+        /// </summary>
         public void Shutdown()
         {
             if (_host != null)

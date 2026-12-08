@@ -11,7 +11,9 @@ namespace Moirai.Plugin.FairyGUI
     /// </remarks>
     public static class UIServiceBuilderExtensions
     {
-        /// <summary>把 FairyGUI 后端工厂加入构建器。</summary>
+        /// <summary>
+        /// 把 FairyGUI 后端工厂加入构建器。
+        /// </summary>
         /// <param name="builder">UI 服务构建器。</param>
         /// <returns>构建器本身。</returns>
         public static UIServiceBuilder WithFairyGUI(this UIServiceBuilder builder)

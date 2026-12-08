@@ -47,7 +47,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             _submitButton.AddClickListener(_onClick);
         }
 
-        /// <summary>解除按钮订阅并取消在途认证。</summary>
+        /// <summary>
+        /// 解除按钮订阅并取消在途认证。
+        /// </summary>
         public void Dispose()
         {
             if (_isDisposed)
@@ -61,7 +63,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             _cancellation.Dispose();
         }
 
-        /// <summary>提交入口：本地校验 → 异步认证 → 结果写回视图。</summary>
+        /// <summary>
+        /// 提交入口：本地校验 → 异步认证 → 结果写回视图。
+        /// </summary>
         private void OnSubmitClicked()
         {
             if (_isSubmitting || _isDisposed)
@@ -81,7 +85,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             SubmitAsync(account, password).Forget();
         }
 
-        /// <summary>执行认证并防重入：按钮置灰、提示进行中，结束后恢复。</summary>
+        /// <summary>
+        /// 执行认证并防重入：按钮置灰、提示进行中，结束后恢复。
+        /// </summary>
         /// <param name="account">账号。</param>
         /// <param name="password">密码。</param>
         private async UniTaskVoid SubmitAsync(string account, string password)
@@ -116,7 +122,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             }
         }
 
-        /// <summary>取校验失败的提示文案。</summary>
+        /// <summary>
+        /// 取校验失败的提示文案。
+        /// </summary>
         /// <param name="result">校验结果。</param>
         /// <returns>提示文案。</returns>
         private static string GetValidateMessage(ELoginResult result)

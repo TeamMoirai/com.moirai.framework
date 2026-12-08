@@ -108,7 +108,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             base.OnOpenFailed();
         }
 
-        /// <summary>按模型快照全量重绘。</summary>
+        /// <summary>
+        /// 按模型快照全量重绘。
+        /// </summary>
         /// <param name="model">商店模型。</param>
         /// <param name="lastResult">最近一次购买结果；空表示刚开窗。</param>
         internal void Render(ShopModel model, EShopBuyResult? lastResult = null)
@@ -138,7 +140,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             }
         }
 
-        /// <summary>释放控制器并置空。</summary>
+        /// <summary>
+        /// 释放控制器并置空。
+        /// </summary>
         private void ReleaseController()
         {
             _controller?.Dispose();

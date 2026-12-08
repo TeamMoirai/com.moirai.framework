@@ -69,7 +69,9 @@ namespace Moirai.Plugin.FairyGUI.Controls
         /// <summary>获取当前项数量（GList 虚拟模式为总数）。</summary>
         public int ItemCount => _list != null ? _list.numItems : 0;
 
-        /// <summary>设置项数量：虚拟化模式下按列数应用布局并写入 numItems。</summary>
+        /// <summary>
+        /// 设置项数量：虚拟化模式下按列数应用布局并写入 numItems。
+        /// </summary>
         /// <param name="count">目标项数量。</param>
         public void SetItemCount(int count)
         {
@@ -89,7 +91,9 @@ namespace Moirai.Plugin.FairyGUI.Controls
             _list.numItems = count;
         }
 
-        /// <summary>取指定索引的项容器（虚拟化模式下仅返回当前物化的条目）。</summary>
+        /// <summary>
+        /// 取指定索引的项容器（虚拟化模式下仅返回当前物化的条目）。
+        /// </summary>
         /// <param name="index">项索引。</param>
         /// <returns>条目对象；未物化或越界为 <c>null</c>。</returns>
         public object GetItemRoot(int index)
@@ -107,7 +111,9 @@ namespace Moirai.Plugin.FairyGUI.Controls
             return _list.GetChildAt(index);
         }
 
-        /// <summary>刷新可见项；GList 自行处理滚动，强制时重新绑定当前可见项。</summary>
+        /// <summary>
+        /// 刷新可见项；GList 自行处理滚动，强制时重新绑定当前可见项。
+        /// </summary>
         /// <param name="force">是否强制重绑。</param>
         public void RefreshVisible(bool force = false)
         {
@@ -119,7 +125,9 @@ namespace Moirai.Plugin.FairyGUI.Controls
             _list.RefreshVirtualList();
         }
 
-        /// <summary>按当前列数重建布局并刷新。</summary>
+        /// <summary>
+        /// 按当前列数重建布局并刷新。
+        /// </summary>
         public void Relayout()
         {
             if (!Virtualize)
@@ -132,7 +140,9 @@ namespace Moirai.Plugin.FairyGUI.Controls
             _list.RefreshVirtualList();
         }
 
-        /// <summary>切换列表状态视图。</summary>
+        /// <summary>
+        /// 切换列表状态视图。
+        /// </summary>
         /// <param name="state">目标状态。</param>
         public void SetState(EUIListState state)
         {
@@ -146,7 +156,9 @@ namespace Moirai.Plugin.FairyGUI.Controls
             }
         }
 
-        /// <summary>登记状态视图：切换到对应状态时显示，其余状态隐藏。</summary>
+        /// <summary>
+        /// 登记状态视图：切换到对应状态时显示，其余状态隐藏。
+        /// </summary>
         /// <param name="state">状态。</param>
         /// <param name="view">状态视图。</param>
         public void SetStateView(EUIListState state, GObject view)
@@ -161,7 +173,9 @@ namespace Moirai.Plugin.FairyGUI.Controls
             view.visible = false;
         }
 
-        /// <summary>增量落地一次集合变更。</summary>
+        /// <summary>
+        /// 增量落地一次集合变更。
+        /// </summary>
         /// <param name="changeType">变更类型。</param>
         /// <param name="index">变更索引（当前实现只用于替换/移动后的重绑提示）。</param>
         /// <param name="newCount">变更后项数量。</param>
@@ -175,7 +189,9 @@ namespace Moirai.Plugin.FairyGUI.Controls
             }
         }
 
-        /// <summary>注册模板：模板标识映射到 FairyGUI 资源 URL。</summary>
+        /// <summary>
+        /// 注册模板：模板标识映射到 FairyGUI 资源 URL。
+        /// </summary>
         /// <param name="templateId">模板标识。</param>
         /// <param name="url">资源 URL（如 <c>ui://Package/Component</c>）。</param>
         public void RegisterTemplate(string templateId, string url)
@@ -194,13 +210,17 @@ namespace Moirai.Plugin.FairyGUI.Controls
             _templates[templateId] = url;
         }
 
-        /// <summary>清空模板注册（不销毁已物化条目）。</summary>
+        /// <summary>
+        /// 清空模板注册（不销毁已物化条目）。
+        /// </summary>
         public void ClearTemplates()
         {
             _templates.Clear();
         }
 
-        /// <summary>接管 GList 的虚拟列表回调（幂等）。</summary>
+        /// <summary>
+        /// 接管 GList 的虚拟列表回调（幂等）。
+        /// </summary>
         private void Install()
         {
             if (_installed)
@@ -214,7 +234,9 @@ namespace Moirai.Plugin.FairyGUI.Controls
             _installed = true;
         }
 
-        /// <summary>按列数应用列表布局：单列走 SingleColumn，多列走 FlowHorizontal + columnCount。</summary>
+        /// <summary>
+        /// 按列数应用列表布局：单列走 SingleColumn，多列走 FlowHorizontal + columnCount。
+        /// </summary>
         private void ApplyLayout()
         {
             var columns = Columns < 1 ? 1 : Columns;
@@ -239,7 +261,9 @@ namespace Moirai.Plugin.FairyGUI.Controls
             }
         }
 
-        /// <summary>按索引解析模板 URL；未注册回退列表默认项，两者皆空则抛结构化失败。</summary>
+        /// <summary>
+        /// 按索引解析模板 URL；未注册回退列表默认项，两者皆空则抛结构化失败。
+        /// </summary>
         /// <param name="index">条目索引。</param>
         /// <returns>资源 URL。</returns>
         private string ResolveUrl(int index)
@@ -264,7 +288,9 @@ namespace Moirai.Plugin.FairyGUI.Controls
                 $"FAIRYLIST: 模板未注册 '{templateId}'，列表也没有 defaultItem。");
         }
 
-        /// <summary>条目物化回调：登记索引并转交业务绑定。</summary>
+        /// <summary>
+        /// 条目物化回调：登记索引并转交业务绑定。
+        /// </summary>
         /// <param name="index">条目索引。</param>
         /// <param name="item">条目对象。</param>
         private void BindItem(int index, GObject item)

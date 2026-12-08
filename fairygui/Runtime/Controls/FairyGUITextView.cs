@@ -3,13 +3,17 @@ using Moirai.Atropos.UI.Controls;
 
 namespace Moirai.Plugin.FairyGUI.Controls
 {
-    /// <summary>FairyGUI 文本控件：封装 <see cref="GTextField"/>。</summary>
+    /// <summary>
+    /// FairyGUI 文本控件：封装 <see cref="GTextField"/>。
+    /// </summary>
     public sealed class FairyGUITextView : ITextView
     {
         /// <summary>目标文本组件。</summary>
         private readonly GTextField _text;
 
-        /// <summary>构造文本控件。</summary>
+        /// <summary>
+        /// 构造文本控件。
+        /// </summary>
         /// <param name="text">目标文本组件。</param>
         public FairyGUITextView(GTextField text)
         {

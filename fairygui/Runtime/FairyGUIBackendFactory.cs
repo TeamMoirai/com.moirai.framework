@@ -15,7 +15,9 @@ namespace Moirai.Plugin.FairyGUI
         /// <summary>视图装载器；测试可注入。</summary>
         private readonly Func<UIViewLoadRequest, CancellationToken, UniTask<GObject>> _viewLoader;
 
-        /// <summary>构造 FairyGUI 后端工厂。</summary>
+        /// <summary>
+        /// 构造 FairyGUI 后端工厂。
+        /// </summary>
         /// <param name="viewLoader">视图装载器；空值使用包路径装载。</param>
         public FairyGUIBackendFactory(
             Func<UIViewLoadRequest, CancellationToken, UniTask<GObject>> viewLoader = null)
@@ -23,7 +25,9 @@ namespace Moirai.Plugin.FairyGUI
             _viewLoader = viewLoader;
         }
 
-        /// <summary>创建 FairyGUI 后端实例。</summary>
+        /// <summary>
+        /// 创建 FairyGUI 后端实例。
+        /// </summary>
         /// <returns>新的 FairyGUI 后端。</returns>
         public IUIBackend Create()
         {

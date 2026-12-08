@@ -5,7 +5,9 @@ using Moirai.Atropos.UI.Controls;
 
 namespace Moirai.Plugin.FairyGUI.Controls
 {
-    /// <summary>FairyGUI 输入控件：封装 <see cref="GTextInput"/>。</summary>
+    /// <summary>
+    /// FairyGUI 输入控件：封装 <see cref="GTextInput"/>。
+    /// </summary>
     /// <remarks>视图侧写入不触发值变更回调。</remarks>
     public sealed class FairyGUIInputView : IInputView
     {
@@ -19,7 +21,9 @@ namespace Moirai.Plugin.FairyGUI.Controls
         /// <summary>视图侧写入标记。</summary>
         private bool _isSettingValue;
 
-        /// <summary>构造输入控件。</summary>
+        /// <summary>
+        /// 构造输入控件。
+        /// </summary>
         /// <param name="input">目标输入组件。</param>
         public FairyGUIInputView(GTextInput input)
         {

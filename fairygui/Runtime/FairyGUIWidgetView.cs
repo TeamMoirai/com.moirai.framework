@@ -14,7 +14,9 @@ namespace Moirai.Plugin.FairyGUI
         /// <summary>所属宿主；销毁时回告移出列表。</summary>
         private readonly FairyGUIHost _owner;
 
-        /// <summary>构造 FairyGUI 子视图。</summary>
+        /// <summary>
+        /// 构造 FairyGUI 子视图。
+        /// </summary>
         /// <param name="content">视图根组件。</param>
         /// <param name="owner">所属宿主；独立构造（测试）时可为空。</param>
         internal FairyGUIWidgetView(GObject content, FairyGUIHost owner)

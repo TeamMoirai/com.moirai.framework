@@ -24,7 +24,9 @@ namespace Moirai.Plugin.FairyGUI
         private bool HasLiveContent => _content != null && _content.displayObject != null
             && _content.displayObject.gameObject != null;
 
-        /// <summary>构造视图。</summary>
+        /// <summary>
+        /// 构造视图。
+        /// </summary>
         /// <param name="content">视图根组件。</param>
         /// <param name="host">所属宿主。</param>
         internal FairyGUIView(GObject content, FairyGUIHost host)
@@ -77,7 +79,9 @@ namespace Moirai.Plugin.FairyGUI
             DestroyInternal();
         }
 
-        /// <summary>宿主关停时的内部销毁：不回头修改视图表。</summary>
+        /// <summary>
+        /// 宿主关停时的内部销毁：不回头修改视图表。
+        /// </summary>
         internal void DestroyInternal()
         {
             if (_content == null)

@@ -4,7 +4,9 @@ using Cysharp.Threading.Tasks;
 
 namespace Moirai.Atropos.UI.FairyGUI.Samples
 {
-    /// <summary>登录结果。</summary>
+    /// <summary>
+    /// 登录结果。
+    /// </summary>
     public enum ELoginResult
     {
         /// <summary>登录成功。</summary>
@@ -37,7 +39,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
         /// <summary>模拟服务器判定密码。</summary>
         private const string MOCK_PASSWORD = "123456";
 
-        /// <summary>本地校验：账号与密码格式是否合法。</summary>
+        /// <summary>
+        /// 本地校验：账号与密码格式是否合法。
+        /// </summary>
         /// <param name="account">账号。</param>
         /// <param name="password">密码。</param>
         /// <returns>校验结果；合法为 <see cref="ELoginResult.Success"/>。</returns>
@@ -56,7 +60,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             return ELoginResult.Success;
         }
 
-        /// <summary>模拟远端认证：延迟 800ms 后按 mock 口令判定。</summary>
+        /// <summary>
+        /// 模拟远端认证：延迟 800ms 后按 mock 口令判定。
+        /// </summary>
         /// <param name="account">账号。</param>
         /// <param name="password">密码。</param>
         /// <param name="cancellationToken">取消令牌。</param>

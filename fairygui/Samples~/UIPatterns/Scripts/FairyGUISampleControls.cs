@@ -9,7 +9,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
     /// </summary>
     internal static class FairyGUISampleControls
     {
-        /// <summary>为示例文本补一个可显示中文的默认字体。</summary>
+        /// <summary>
+        /// 为示例文本补一个可显示中文的默认字体。
+        /// </summary>
         public static void EnsureDefaultFont()
         {
             if (string.IsNullOrEmpty(UIConfig.defaultFont))
@@ -18,7 +20,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             }
         }
 
-        /// <summary>添加一个不拦截点击的矩形底板。</summary>
+        /// <summary>
+        /// 添加一个不拦截点击的矩形底板。
+        /// </summary>
         public static GGraph AddBackground(GComponent root, float width, float height)
         {
             var background = new GGraph();
@@ -30,7 +34,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             return background;
         }
 
-        /// <summary>添加一行文本。</summary>
+        /// <summary>
+        /// 添加一行文本。
+        /// </summary>
         public static GTextField AddLabel(GComponent root, string text, float x, float y,
             int fontSize = 14, Color? color = null)
         {
@@ -43,7 +49,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             return label;
         }
 
-        /// <summary>添加一个程序化可点击按钮。</summary>
+        /// <summary>
+        /// 添加一个程序化可点击按钮。
+        /// </summary>
         public static GButton AddButton(GComponent root, string title, float x, float y,
             float width = 96f, float height = 30f, Action onClick = null)
         {

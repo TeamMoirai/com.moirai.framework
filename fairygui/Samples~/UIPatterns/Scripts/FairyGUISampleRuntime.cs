@@ -12,7 +12,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
         /// <summary>获取或设置示例引导器创建的本地 UI 服务。</summary>
         public static IUIService Service { get; internal set; }
 
-        /// <summary>按句柄关闭示例窗口。</summary>
+        /// <summary>
+        /// 按句柄关闭示例窗口。
+        /// </summary>
         /// <param name="handle">窗口句柄。</param>
         public static void Close(UIWindowHandle handle)
         {

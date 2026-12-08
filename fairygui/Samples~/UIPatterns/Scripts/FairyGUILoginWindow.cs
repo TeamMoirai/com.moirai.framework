@@ -87,7 +87,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             base.OnOpenFailed();
         }
 
-        /// <summary>释放 Presenter 并置空。</summary>
+        /// <summary>
+        /// 释放 Presenter 并置空。
+        /// </summary>
         private void ReleasePresenter()
         {
             _presenter?.Dispose();

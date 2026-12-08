@@ -7,7 +7,9 @@ using UnityEngine.Scripting.APIUpdating;
 
 namespace Moirai.Plugin.FairyGUI
 {
-    /// <summary>启用内置 FairyGUI 后端的配置项：供 UIServiceSettings 的 SerializeReference 清单直接引用。</summary>
+    /// <summary>
+    /// 启用内置 FairyGUI 后端的配置项：供 UIServiceSettings 的 SerializeReference 清单直接引用。
+    /// </summary>
     [Serializable]
     [MovedFrom(true, "Moirai.Plugin.FairyGUI", "Moirai.Plugin.FairyGUI", "FairyGUIBackendHandler")]
     public sealed class FairyGUIBackendRegistration : UIBackendRegistration

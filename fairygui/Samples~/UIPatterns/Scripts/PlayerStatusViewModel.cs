@@ -52,28 +52,36 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             Nickname.Subscribe(_ => LevelUp.SetEnabled(!string.IsNullOrWhiteSpace(Nickname.Value)));
         }
 
-        /// <summary>治疗门卫：满血时禁用。</summary>
+        /// <summary>
+        /// 治疗门卫：满血时禁用。
+        /// </summary>
         /// <returns>是否可执行。</returns>
         private bool CanHeal()
         {
             return Hp.Value < MAX_HP;
         }
 
-        /// <summary>治疗执行：回血并写反馈。</summary>
+        /// <summary>
+        /// 治疗执行：回血并写反馈。
+        /// </summary>
         private void DoHeal()
         {
             Hp.Value = Math.Min(MAX_HP, Hp.Value + HEAL_AMOUNT);
             Feedback.Value = $"治疗完成，当前 {Hp.Value}/{MAX_HP}。";
         }
 
-        /// <summary>升级门卫：昵称非空才可升级（与昵称双向输入联动）。</summary>
+        /// <summary>
+        /// 升级门卫：昵称非空才可升级（与昵称双向输入联动）。
+        /// </summary>
         /// <returns>是否可执行。</returns>
         private bool CanLevelUp()
         {
             return !string.IsNullOrWhiteSpace(Nickname.Value);
         }
 
-        /// <summary>升级执行：模拟远端确认后升级并回满。</summary>
+        /// <summary>
+        /// 升级执行：模拟远端确认后升级并回满。
+        /// </summary>
         /// <param name="cancellationToken">取消令牌。</param>
         private async UniTask DoLevelUpAsync(CancellationToken cancellationToken)
         {

@@ -41,14 +41,18 @@ namespace Moirai.Plugin.FairyGUI
         /// <summary>Stage 是否被本宿主挂到场景根。</summary>
         private bool _attachedToSceneRoot;
 
-        /// <summary>构造宿主。</summary>
+        /// <summary>
+        /// 构造宿主。
+        /// </summary>
         /// <param name="descriptor">后端描述符。</param>
         public FairyGUIHost(FairyGUIBackendDescriptor descriptor)
             : this(descriptor, null)
         {
         }
 
-        /// <summary>构造宿主，可注入视图装载器。</summary>
+        /// <summary>
+        /// 构造宿主，可注入视图装载器。
+        /// </summary>
         /// <param name="descriptor">后端描述符。</param>
         /// <param name="viewLoader">视图装载器；空值使用包路径装载。</param>
         public FairyGUIHost(FairyGUIBackendDescriptor descriptor,
@@ -64,7 +68,9 @@ namespace Moirai.Plugin.FairyGUI
         /// <summary>获取全局舞台；未初始化为 <c>null</c>。</summary>
         public Stage Stage => _stage;
 
-        /// <summary>初始化宿主的 GRoot/Stage 并挂到场景 UI 根。</summary>
+        /// <summary>
+        /// 初始化宿主的 GRoot/Stage 并挂到场景 UI 根。
+        /// </summary>
         /// <returns>初始化结果。</returns>
         public UIHostInitializeResult Initialize()
         {
@@ -79,7 +85,9 @@ namespace Moirai.Plugin.FairyGUI
             return new UIHostInitializeResult(EUIErrorCode.None);
         }
 
-        /// <summary>创建视图：装载 FairyGUI 组件并挂到 GRoot。</summary>
+        /// <summary>
+        /// 创建视图：装载 FairyGUI 组件并挂到 GRoot。
+        /// </summary>
         /// <param name="request">视图装载请求。</param>
         /// <param name="ct">取消令牌。</param>
         /// <returns>装载完成的视图。</returns>
@@ -112,7 +120,9 @@ namespace Moirai.Plugin.FairyGUI
             return view;
         }
 
-        /// <summary>创建子视图：装载模板内容并挂到请求指定槽位。</summary>
+        /// <summary>
+        /// 创建子视图：装载模板内容并挂到请求指定槽位。
+        /// </summary>
         /// <param name="request">子视图装载请求。</param>
         /// <param name="ct">取消令牌。</param>
         /// <returns>创建完成的子视图。</returns>
@@ -169,28 +179,36 @@ namespace Moirai.Plugin.FairyGUI
             view?.Destroy();
         }
 
-        /// <summary>获取宿主当前持有的全部子视图快照（诊断与测试用）。</summary>
+        /// <summary>
+        /// 获取宿主当前持有的全部子视图快照（诊断与测试用）。
+        /// </summary>
         /// <returns>子视图列表副本。</returns>
         public List<FairyGUIWidgetView> GetWidgets()
         {
             return new List<FairyGUIWidgetView>(_widgets);
         }
 
-        /// <summary>子视图销毁时从宿主表移除；由 <see cref="FairyGUIWidgetView.Destroy"/> 回调。</summary>
+        /// <summary>
+        /// 子视图销毁时从宿主表移除；由 <see cref="FairyGUIWidgetView.Destroy"/> 回调。
+        /// </summary>
         /// <param name="view">已销毁的子视图。</param>
         internal void OnWidgetDestroyed(FairyGUIWidgetView view)
         {
             _widgets.Remove(view);
         }
 
-        /// <summary>从视图表移除；由视图销毁回调。</summary>
+        /// <summary>
+        /// 从视图表移除；由视图销毁回调。
+        /// </summary>
         /// <param name="view">已销毁视图。</param>
         internal void RemoveView(FairyGUIView view)
         {
             _views.Remove(view);
         }
 
-        /// <summary>按逻辑深度重排 GRoot 子项并写 sortingOrder。</summary>
+        /// <summary>
+        /// 按逻辑深度重排 GRoot 子项并写 sortingOrder。
+        /// </summary>
         internal void ApplyDepthOrder()
         {
             _views.Sort(static (left, right) => left.Depth.CompareTo(right.Depth));
@@ -218,7 +236,9 @@ namespace Moirai.Plugin.FairyGUI
         {
         }
 
-        /// <summary>关停宿主：释放全部视图并从场景根摘除 Stage。</summary>
+        /// <summary>
+        /// 关停宿主：释放全部视图并从场景根摘除 Stage。
+        /// </summary>
         public void Shutdown()
         {
             for (var i = _widgets.Count - 1; i >= 0; i--)
@@ -275,7 +295,9 @@ namespace Moirai.Plugin.FairyGUI
             _attachedToSceneRoot = true;
         }
 
-        /// <summary>按 <c>包路径#组件名</c> 或 <c>包路径</c> + 窗口标识装载组件。</summary>
+        /// <summary>
+        /// 按 <c>包路径#组件名</c> 或 <c>包路径</c> + 窗口标识装载组件。
+        /// </summary>
         private UniTask<GObject> LoadViewContentAsync(UIViewLoadRequest request, CancellationToken ct)
         {
             ct.ThrowIfCancellationRequested();
@@ -320,7 +342,9 @@ namespace Moirai.Plugin.FairyGUI
             return UniTask.FromResult(content);
         }
 
-        /// <summary>把 Unity 资产路径归一成 FairyGUI 的资源路径（Resources 相对、去掉 _fui.bytes）。</summary>
+        /// <summary>
+        /// 把 Unity 资产路径归一成 FairyGUI 的资源路径（Resources 相对、去掉 _fui.bytes）。
+        /// </summary>
         /// <param name="location">资产地址。</param>
         /// <returns>FairyGUI 包路径。</returns>
         private static string NormalizePackagePath(string location)
@@ -339,7 +363,9 @@ namespace Moirai.Plugin.FairyGUI
                 : path;
         }
 
-        /// <summary>按名称创建组件；匹配不到时按不区分大小写回退，兼容配置表小写标识。</summary>
+        /// <summary>
+        /// 按名称创建组件；匹配不到时按不区分大小写回退，兼容配置表小写标识。
+        /// </summary>
         /// <param name="package">已装载的包。</param>
         /// <param name="resourceName">组件名。</param>
         /// <returns>组件实例；不存在为 <c>null</c>。</returns>
@@ -369,7 +395,9 @@ namespace Moirai.Plugin.FairyGUI
             return null;
         }
 
-        /// <summary>把 FairyGUI 创建异常收敛为 <c>null</c>，由调用方统一报结构化缺失。</summary>
+        /// <summary>
+        /// 把 FairyGUI 创建异常收敛为 <c>null</c>，由调用方统一报结构化缺失。
+        /// </summary>
         private static GObject CreateObjectSafe(UIPackage package, string resourceName)
         {
             try

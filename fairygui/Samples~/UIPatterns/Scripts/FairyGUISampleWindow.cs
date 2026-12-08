@@ -53,7 +53,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             BuildContent();
         }
 
-        /// <summary>在画布上搭建示例内容。</summary>
+        /// <summary>
+        /// 在画布上搭建示例内容。
+        /// </summary>
         protected abstract void BuildContent();
 
         /// <inheritdoc />
@@ -88,14 +90,18 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             Root = null;
         }
 
-        /// <summary>添加一行文本；返回文本对象供适配器包装。</summary>
+        /// <summary>
+        /// 添加一行文本；返回文本对象供适配器包装。
+        /// </summary>
         protected GTextField AddLabel(string text, float x, float y, int fontSize = 14,
             Color? color = null)
         {
             return FairyGUISampleControls.AddLabel(Root, text, x, y, fontSize, color);
         }
 
-        /// <summary>添加一个带底板的单行输入框。</summary>
+        /// <summary>
+        /// 添加一个带底板的单行输入框。
+        /// </summary>
         protected GTextInput AddInput(string text, float x, float y, float width = 300f,
             float height = 32f)
         {
@@ -116,13 +122,17 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             return input;
         }
 
-        /// <summary>添加一个程序化可点击按钮。</summary>
+        /// <summary>
+        /// 添加一个程序化可点击按钮。
+        /// </summary>
         protected GButton AddButton(string title, float x, float y)
         {
             return FairyGUISampleControls.AddButton(Root, title, x, y);
         }
 
-        /// <summary>按句柄关闭当前窗口；由示例引导器注入的本地服务承接。</summary>
+        /// <summary>
+        /// 按句柄关闭当前窗口；由示例引导器注入的本地服务承接。
+        /// </summary>
         protected void CloseSelf()
         {
             FairyGUISampleRuntime.Close(Handle);

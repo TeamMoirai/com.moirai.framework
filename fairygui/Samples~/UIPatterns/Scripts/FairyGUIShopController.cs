@@ -35,7 +35,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             }
         }
 
-        /// <summary>订阅视图购买按钮；由视图在控件就绪后调用。</summary>
+        /// <summary>
+        /// 订阅视图购买按钮；由视图在控件就绪后调用。
+        /// </summary>
         /// <param name="buyButtons">购买按钮数组（按商品序号排列）。</param>
         public void Attach(IButtonView[] buyButtons)
         {
@@ -73,7 +75,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             }
         }
 
-        /// <summary>购买入口：模型变更后让视图全量重绘。</summary>
+        /// <summary>
+        /// 购买入口：模型变更后让视图全量重绘。
+        /// </summary>
         /// <param name="index">商品序号。</param>
         private void OnBuyClicked(int index)
         {

@@ -27,7 +27,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
         /// <summary>示例入口菜单。</summary>
         private GComponent _menuRoot;
 
-        /// <summary>创建本地服务并显示屏幕按钮入口。</summary>
+        /// <summary>
+        /// 创建本地服务并显示屏幕按钮入口。
+        /// </summary>
         private void Start()
         {
             _service = new UIServiceBuilder()
@@ -37,7 +39,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             BuildMenu();
         }
 
-        /// <summary>关停本地服务并断开示例运行时桥。</summary>
+        /// <summary>
+        /// 关停本地服务并断开示例运行时桥。
+        /// </summary>
         private void OnDestroy()
         {
             DestroyMenu();
@@ -51,7 +55,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             _service = null;
         }
 
-        /// <summary>构建示例入口菜单。</summary>
+        /// <summary>
+        /// 构建示例入口菜单。
+        /// </summary>
         private void BuildMenu()
         {
             if (_menuRoot != null)
@@ -79,7 +85,9 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
                 () => Open<FairyGUIPlayerStatusWindow>(MVVM_WINDOW_ID));
         }
 
-        /// <summary>移除示例入口菜单。</summary>
+        /// <summary>
+        /// 移除示例入口菜单。
+        /// </summary>
         private void DestroyMenu()
         {
             if (_menuRoot == null)
@@ -96,14 +104,18 @@ namespace Moirai.Atropos.UI.FairyGUI.Samples
             _menuRoot = null;
         }
 
-        /// <summary>把菜单居中到当前 GRoot。</summary>
+        /// <summary>
+        /// 把菜单居中到当前 GRoot。
+        /// </summary>
         private void CenterMenu()
         {
             _menuRoot.SetXY((GRoot.inst.width - MENU_WIDTH) * 0.5f,
                 (GRoot.inst.height - MENU_HEIGHT) * 0.5f);
         }
 
-        /// <summary>按窗口类型与标识打开示例；已在栈内时不重复装载。</summary>
+        /// <summary>
+        /// 按窗口类型与标识打开示例；已在栈内时不重复装载。
+        /// </summary>
         /// <typeparam name="TWindow">示例窗口类型。</typeparam>
         /// <param name="windowId">示例窗口标识。</param>
         private void Open<TWindow>(string windowId) where TWindow : UIWindow, new()
