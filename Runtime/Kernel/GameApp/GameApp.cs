@@ -89,13 +89,14 @@ namespace Moirai.Atropos
 
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.playModeStateChanged += HandlePlayModeStateChanged;
+            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload += HandleBeforeAssemblyReload;
 #endif
 
             // 注意：sceneUnloaded 在场景对象销毁之后触发（Unity 无"卸载前"全局事件），
             // 因此 Scene/Gameplay 服务的 Shutdown() 不得访问场景对象。
             SceneManager.sceneUnloaded += OnSceneUnloaded;
 
-            // 注入 PlayerLoop 并挂接框架 Tick（静态注册表，与场景/宿主无关）
+            // 挂接帧驱动并装配框架 Tick（运行态注入 PlayerLoop，编辑态起编辑器更新泵；静态注册表，与场景/宿主无关）
             PlayerLoopDriver.Initialize();
             RegisterBuiltinDrivers();
 
@@ -109,7 +110,7 @@ namespace Moirai.Atropos
         /// 关闭游戏框架（幂等）：退掉未配对的暂停、清空订阅、释放宿主。
         /// </summary>
         /// <remarks>
-        /// 编辑器退出 Play 与 <c>ApplicationQuit</c> 均走此入口。 <br />
+        /// 编辑器退出 Play、进 Play 前关掉编辑态实例、脚本重载前收尾与 <c>ApplicationQuit</c> 均走此入口。 <br />
         /// 关闭会把 <see cref="PauseGame"/> 计数归零并回放 <see cref="GameSpeed"/>，避免下一次启动从冻结实况播种出速度 0。 <br />
         /// 关闭后运行态属性（<see cref="FrameRate"/> / <see cref="GameSpeed"/> / <see cref="RunInBackground"/> / <br />
         /// <see cref="NeverSleep"/> / <br />
@@ -184,6 +185,7 @@ namespace Moirai.Atropos
 
 #if UNITY_EDITOR
             UnityEditor.EditorApplication.playModeStateChanged -= HandlePlayModeStateChanged;
+            UnityEditor.AssemblyReloadEvents.beforeAssemblyReload -= HandleBeforeAssemblyReload;
 #endif
 
             SceneManager.sceneUnloaded -= OnSceneUnloaded;
@@ -349,13 +351,27 @@ namespace Moirai.Atropos
         }
 
 #if UNITY_EDITOR
-        private static void HandlePlayModeStateChanged(UnityEditor.PlayModeStateChange state)
+        /// <summary>
+        /// 进出 Play 的关停闸：退出 Play 与进 Play 前都关闭框架，不依赖域重载。
+        /// </summary>
+        /// <remarks>
+        /// 兼容 Enter Play Mode Options 跳过域重载的场景；编辑态运行的实例在进 Play 前关掉，Play 会话由启动流程重新拉起。
+        /// </remarks>
+        internal static void HandlePlayModeStateChanged(UnityEditor.PlayModeStateChange state)
         {
-            if (state == UnityEditor.PlayModeStateChange.ExitingPlayMode)
+            if (state == UnityEditor.PlayModeStateChange.ExitingPlayMode
+                || state == UnityEditor.PlayModeStateChange.ExitingEditMode)
             {
-                // 编辑器退出 Play 时清理服务系统：不依赖域重载（兼容 Enter Play Mode Options 跳过域重载的场景）
                 Shutdown();
             }
+        }
+
+        /// <summary>
+        /// 脚本重载前关闭框架：编辑态运行的实例没有退出 Play 这一站，不在此收尾就等不到 Destroy 广播。
+        /// </summary>
+        internal static void HandleBeforeAssemblyReload()
+        {
+            Shutdown();
         }
 #endif
 

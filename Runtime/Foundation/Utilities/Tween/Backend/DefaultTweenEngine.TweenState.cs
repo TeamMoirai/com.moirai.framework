@@ -70,6 +70,9 @@ namespace Moirai.Atropos
             CustomInt,
             CustomLong,
             CustomVector3,
+
+            // Sequence
+            Sequence,
         }
 
         /// <summary>
@@ -77,16 +80,18 @@ namespace Moirai.Atropos
         /// </summary>
         /// <remarks>
         /// 版本号不在本结构内，而存放于 <see cref="TweenTask"/> 的独立 <c>s_Versions</c> 数组，
-        /// 故 <see cref="Reset"/> 可用 <c>this = default</c> 整体覆盖而不破坏 tweenId 的代际唯一性。
+        /// 故 <see cref="Reset"/> 可用 <c>this = default</c> 整体覆盖而不破坏 tweenId 的代际唯一性。 <br />
+        /// 取值是 <see cref="Clock"/> 的纯函数：起止值与循环模式不随播放改写，任意时刻都能按时间重新求值。
         /// </remarks>
         internal struct TweenState
         {
             #region 时间 [TIMING]
 
-            public float ElapsedTime;
+            /// <summary>自创建起累计的时间（秒），含起始延迟；暂停时不走字。</summary>
+            public float Clock;
+
             public float Duration;
             public float StartDelay;
-            public float DelayTimer;
 
             public TweenEase Ease;
 
@@ -95,11 +100,7 @@ namespace Moirai.Atropos
             #region 循环 [CYCLING]
 
             public int Cycles;
-            public int CurrentCycle;
             public TweenUtility.ECycleMode CycleMode;
-
-            /// <summary>Rewind 模式：当前周期是否为倒放周期（ease 作用于 1-t，等价于原轨迹时间反演）。</summary>
-            public bool IsReversed;
 
             #endregion
 
@@ -107,7 +108,7 @@ namespace Moirai.Atropos
 
             public bool IsActive;
 
-            /// <summary>暂停标志：Update 循环冻结时间推进（含起始延迟倒计时）。由 Pause/Resume API 维护。</summary>
+            /// <summary>暂停标志：Update 循环冻结时间推进（含起始延迟）。由 Pause/Resume API 维护。</summary>
             public bool IsPaused;
 
             public bool UseUnscaledTime;
@@ -115,6 +116,12 @@ namespace Moirai.Atropos
 
             /// <summary>目标先于补间销毁时是否记录告警（Delay API 的 warnIfTargetDestroyed）。</summary>
             public bool WarnIfTargetDestroyed;
+
+            /// <summary>序列成员：主循环跳过，由所属序列按序列时间求值。</summary>
+            public bool InSequence;
+
+            /// <summary>序列成员的 OnComplete 已触发；回卷进区间后清零，下一轮可再触发。</summary>
+            public bool HasCompleted;
 
             #endregion
 
@@ -154,6 +161,13 @@ namespace Moirai.Atropos
             // 0GC object 路径：直接持有 object 目标，static lambda / 方法组时无闭包分配
             public Action<object, float> OnUpdateObjectFloat;
             public Action<object, Vector3> OnUpdateObjectVector3;
+
+            #endregion
+
+            #region 序列 [SEQUENCE]
+
+            /// <summary>序列编排数据（仅序列句柄持有，其余为 null）。</summary>
+            public TweenSequenceData Sequence;
 
             #endregion
 

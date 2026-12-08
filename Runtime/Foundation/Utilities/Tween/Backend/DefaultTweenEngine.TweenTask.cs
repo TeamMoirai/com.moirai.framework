@@ -13,11 +13,12 @@ namespace Moirai.Atropos
         /// </summary>
         /// <remarks>
         /// 静态状态由所有 <see cref="DefaultTweenEngine"/> 实例共享。 <br />
+        /// 取值是时间的纯函数：每帧只推进 <see cref="TweenState.Clock"/>，再按时间重新求值，故支持寻址。 <br />
         /// 迭代取 <c>s_Count</c> 快照：回调中新建的 tween 下一帧才开始计时。 <br />
         /// 完成路径先回收再回调：回调内对旧 id 的 Stop/Complete 为 no-op，回调内 Create 复用同槽位安全。 <br />
         /// 用户回调统一 try/catch：单个回调异常不中断整帧更新。
         /// </remarks>
-        internal static class TweenTask
+        internal static partial class TweenTask
         {
             private const int INITIAL_CAPACITY = 256;
 
@@ -106,7 +107,6 @@ namespace Moirai.Atropos
 
                 s_States[index] = state;
                 s_States[index].IsActive = true;
-                s_States[index].DelayTimer = state.HasDelay ? state.StartDelay : 0f;
                 return EncodeId(index, version);
             }
 
@@ -154,11 +154,15 @@ namespace Moirai.Atropos
             /// 回收槽位：重置状态并入空闲索引栈，同时结算该槽位的挂起 awaiter。
             /// </summary>
             /// <remarks>
-            /// 不区分结束原因（完成/Stop/销毁/清理），awaiter 一律正常返回；仅外部 CancellationToken 取消等待路径以 OCE 结束。
-            /// <c>s_InFree</c> 标记防止同一槽位被重复入栈。
+            /// 不区分结束原因（完成/Stop/销毁/清理），awaiter 一律正常返回；仅外部 CancellationToken 取消等待路径以 OCE 结束。 <br />
+            /// <c>s_InFree</c> 标记防止同一槽位被重复入栈。 <br />
+            /// 序列句柄回收时成员一并回收，不触发成员回调。
             /// </remarks>
             private static void Recycle(int index)
             {
+                TweenSequenceData sequence = s_States[index].Sequence;
+                if (sequence != null) RecycleSequenceChildren(sequence);
+
                 s_States[index].Reset();
                 CompleteAwaiters(index);
                 if (s_InFree[index]) return;
@@ -176,7 +180,7 @@ namespace Moirai.Atropos
             /// </summary>
             internal static void Update()
             {
-                Update(Time.deltaTime, Time.unscaledDeltaTime);
+                Update(GameTime.deltaTime, GameTime.unscaledDeltaTime);
             }
 
             /// <summary>
@@ -190,7 +194,7 @@ namespace Moirai.Atropos
                 for (int i = 0; i < count; i++)
                 {
                     ref TweenState state = ref s_States[i];
-                    if (!state.IsActive) continue;
+                    if (!state.IsActive || state.InSequence) continue;
 
                     // 1. 目标已销毁 → 中断（kill），不触发 OnComplete：
                     //    与 DOTween/PrimeTween 语义对齐——回调继续持有已销毁目标只会抛 MissingReferenceException。
@@ -205,77 +209,89 @@ namespace Moirai.Atropos
                         continue;
                     }
 
-                    // 2. 暂停：冻结时间推进（含延迟倒计时）；销毁检测与回收语义不受暂停影响
+                    // 2. 暂停：冻结时间推进（含延迟）；销毁检测与回收语义不受暂停影响
                     if (state.IsPaused) continue;
 
-                    float remainingDt = state.UseUnscaledTime ? unscaledDeltaTime : deltaTime;
+                    // 3. 走字（起始延迟计入 Clock）
+                    state.Clock += state.UseUnscaledTime ? unscaledDeltaTime : deltaTime;
 
-                    // 3. 起始延迟（耗尽当帧的剩余时间结转给进度，无重复计时）
-                    if (state.HasDelay && state.DelayTimer > 0f)
+                    // 4. 延迟期内不写值
+                    if (state.HasDelay && state.Clock < state.StartDelay) continue;
+
+                    double sinceStart = state.Clock - state.StartDelay;
+
+                    // 5. 序列句柄：按序列时间求值全部成员
+                    if (state.OperationType == TweenOperationType.Sequence)
                     {
-                        state.DelayTimer -= remainingDt;
-                        if (state.DelayTimer > 0f)
-                            continue;
-                        remainingDt = -state.DelayTimer; // 跨越延迟边界的剩余时间
-                        state.DelayTimer = 0f;
+                        AdvanceSequence(i);
+                        continue;
                     }
 
-                    // 4. 累积时间
-                    state.ElapsedTime += remainingDt;
-
-                    // 5. 归一化时间（Duration<=0 → 视为立即完成：杜绝 NaN 与负时长永生 tween）
-                    float normalizedTime = state.Duration > 0f ? state.ElapsedTime / state.Duration : 1f;
-
-                    // 6. 循环推进
-                    if (normalizedTime >= 1f)
+                    // 6. 全部循环走完即完成；时长为 0 的补间首帧即完成（杜绝 NaN）
+                    if (IsFinished(in state, sinceStart))
                     {
-                        state.CurrentCycle++;
-
-                        if (state.CurrentCycle >= state.Cycles)
-                        {
-                            // 所有循环完成
-                            CompleteAt(i);
-                            continue;
-                        }
-
-                        // 保留 overshoot 余量进入下一循环（消除每循环固定的时间损耗）
-                        state.ElapsedTime -= state.Duration;
-
-                        switch (state.CycleMode)
-                        {
-                            case TweenUtility.ECycleMode.Restart:
-                                break;
-
-                            case TweenUtility.ECycleMode.Yoyo:
-                                // 交换起止值：回程重新施加同一条缓动曲线（镜像轨迹）
-                                SwapValues(ref state);
-                                break;
-
-                            case TweenUtility.ECycleMode.Incremental:
-                                ShiftByDelta(ref state);
-                                break;
-
-                            case TweenUtility.ECycleMode.Rewind:
-                                // 真时间反转：下一周期沿原轨迹倒放（ease 作用于 1-t）
-                                state.IsReversed = !state.IsReversed;
-                                break;
-                        }
-
-                        normalizedTime = state.Duration > 0f ? state.ElapsedTime / state.Duration : 0f;
+                        CompleteAt(i);
+                        continue;
                     }
 
-                    // 7. 应用缓动并写入目标
-                    ApplyValue(ref state, normalizedTime);
+                    // 7. 按时间重新求值并写入目标
+                    ApplyFrame(in state, sinceStart);
                 }
             }
 
-            private static void SwapValues(ref TweenState state)
+            /// <summary>
+            /// 是否走完全部循环；时长为 0 的补间视为立即完成。
+            /// </summary>
+            private static bool IsFinished(in TweenState state, double sinceStart)
             {
-                (state.StartX, state.EndX) = (state.EndX, state.StartX);
-                (state.StartY, state.EndY) = (state.EndY, state.StartY);
-                (state.StartZ, state.EndZ) = (state.EndZ, state.StartZ);
-                (state.StartExtra, state.EndExtra) = (state.EndExtra, state.StartExtra);
-                (state.StartColor, state.EndColor) = (state.EndColor, state.StartColor);
+                return state.Duration <= 0f || sinceStart >= (double)state.Duration * state.Cycles;
+            }
+
+            /// <summary>
+            /// 按已播放时间写入一帧：定位周期与周期内进度。
+            /// </summary>
+            /// <remarks>调用方须保证时长为正且尚未走完。</remarks>
+            private static void ApplyFrame(in TweenState state, double sinceStart)
+            {
+                double cycles = sinceStart / state.Duration;
+                int cycle = (int)cycles;
+                if (cycle >= state.Cycles) cycle = state.Cycles - 1;
+                ApplyFrame(in state, cycle, (float)(cycles - cycle));
+            }
+
+            /// <summary>
+            /// 写入指定周期的归一化进度；循环模式只改变缓动入参，不改写起止值。
+            /// </summary>
+            /// <remarks>
+            /// Yoyo 回程等价于对调起止值后重放同一缓动；Rewind 回程是原轨迹的时间反演； <br />
+            /// Incremental 每个周期把起止值整体平移一份差值。
+            /// </remarks>
+            private static void ApplyFrame(in TweenState state, int cycle, float normalized)
+            {
+                float eased;
+
+                switch (state.CycleMode)
+                {
+                    case TweenUtility.ECycleMode.Yoyo when (cycle & 1) == 1:
+                        eased = 1f - state.Ease.Evaluate(normalized);
+                        break;
+
+                    case TweenUtility.ECycleMode.Rewind when (cycle & 1) == 1:
+                        eased = state.Ease.Evaluate(1f - normalized);
+                        break;
+
+                    case TweenUtility.ECycleMode.Incremental when cycle > 0:
+                        TweenState shifted = state;
+                        for (int i = 0; i < cycle; i++) ShiftByDelta(ref shifted);
+                        ApplyValue(in shifted, shifted.Ease.Evaluate(normalized));
+                        return;
+
+                    default:
+                        eased = state.Ease.Evaluate(normalized);
+                        break;
+                }
+
+                ApplyValue(in state, eased);
             }
 
             private static void ShiftByDelta(ref TweenState state)
@@ -300,11 +316,11 @@ namespace Moirai.Atropos
                 state.EndColor += dC;
             }
 
-            private static void ApplyValue(ref TweenState state, float normalizedTime)
+            /// <summary>
+            /// 按已缓动的插值参数 <paramref name="t"/>（0 = 起点，1 = 终点）写入目标。
+            /// </summary>
+            private static void ApplyValue(in TweenState state, float t)
             {
-                // Rewind 倒放周期：ease 作用于倒放时间（1-t），等价于原轨迹的时间反演
-                float t = state.Ease.Evaluate(state.IsReversed ? 1f - normalizedTime : normalizedTime);
-
                 switch (state.OperationType)
                 {
                     // === Transform Vector3 ===
@@ -731,14 +747,20 @@ namespace Moirai.Atropos
             }
 
             /// <summary>
-            /// 完成路径统一入口：应用终值 → 回收 → 触发 OnComplete。
+            /// 完成路径统一入口：应用最后一个周期的终帧 → 回收 → 触发 OnComplete。
             /// </summary>
             /// <remarks>
             /// 先回收再回调：回调内对旧 id 的 Stop/Complete 因 IsActive 校验为 no-op，回调内 Create 复用本槽位亦安全。
             /// </remarks>
             private static void CompleteAt(int index)
             {
-                ApplyValue(ref s_States[index], 1f);
+                if (s_States[index].OperationType == TweenOperationType.Sequence)
+                {
+                    CompleteSequence(index);
+                    return;
+                }
+
+                ApplyFrame(in s_States[index], s_States[index].Cycles - 1, 1f);
                 Action onComplete = s_States[index].OnComplete;
                 Recycle(index);
                 InvokeSafe(onComplete);
@@ -809,9 +831,8 @@ namespace Moirai.Atropos
             }
 
             /// <summary>
-            /// 立即完成：应用当前方向的终值并触发 OnComplete（与自然完成同语义）。
+            /// 立即完成：跳到最后一个周期的终帧并触发 OnComplete（与自然完成同语义）。
             /// </summary>
-            /// <remarks>Yoyo/Rewind 中途 Complete 落在交换/倒放后的当前终值上。</remarks>
             internal static void Complete(long tweenId)
             {
                 DecodeId(tweenId, out int index, out int version);
@@ -853,6 +874,62 @@ namespace Moirai.Atropos
                 }
 
                 return count;
+            }
+
+            /// <summary>
+            /// 寻址：把补间拨到创建后第 <paramref name="time"/> 秒并按该时刻重新求值（越界钳到首尾）。
+            /// </summary>
+            /// <remarks>
+            /// 取值是时间的纯函数，前后拨动都得到同一时刻的值。 <br />
+            /// 拨到结尾：运行中即完成（回调一次）；暂停中停在终帧并保持存活，恢复后下一帧完成。 <br />
+            /// 拨进起始延迟期钉在起点值。序列句柄连同成员一起寻址；序列成员的时间由所属序列决定，单独寻址无效。
+            /// </remarks>
+            internal static void Seek(long tweenId, float time)
+            {
+                DecodeId(tweenId, out int index, out int version);
+                if (!IsValid(index, version)) return;
+
+                ref TweenState state = ref s_States[index];
+                if (state.InSequence) return;
+
+                state.Clock = Mathf.Clamp(time, 0f, state.StartDelay + state.Duration * state.Cycles);
+                if (state.HasDelay && state.Clock < state.StartDelay)
+                {
+                    // 寻址进延迟期：钉在起点值，与其他 scrub 语义一致
+                    ApplyFrame(in state, 0, 0f);
+                    return;
+                }
+
+                bool isSequence = state.OperationType == TweenOperationType.Sequence;
+                double sinceStart = state.Clock - state.StartDelay;
+                if (!IsFinished(in state, sinceStart))
+                {
+                    if (isSequence) EvaluateSequenceAt(index, sinceStart, !state.IsPaused);
+                    else ApplyFrame(in state, sinceStart);
+                    return;
+                }
+
+                // 拨到结尾：运行中即完成；暂停中停在终帧，不回收不回调
+                if (!state.IsPaused)
+                {
+                    CompleteAt(index);
+                    return;
+                }
+
+                if (isSequence) EvaluateSequenceAt(index, sinceStart, false);
+                else ApplyFrame(in state, state.Cycles - 1, 1f);
+            }
+
+            /// <summary>
+            /// 补间的总时长（秒）：起始延迟加全部循环；句柄已失效时为 0。
+            /// </summary>
+            internal static float GetTotalDuration(long tweenId)
+            {
+                DecodeId(tweenId, out int index, out int version);
+                if (!IsValid(index, version)) return 0f;
+
+                ref TweenState state = ref s_States[index];
+                return state.StartDelay + state.Duration * state.Cycles;
             }
 
             internal static void ReleaseUnused()

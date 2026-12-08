@@ -60,12 +60,41 @@ namespace Moirai.Atropos
 
 
         /// <summary>
-        /// PlayerLoop Update 阶段入口（由 <see cref="PlayerLoopInjector"/> 调用）。
+        /// PlayerLoop Update 阶段入口（由 <see cref="PlayerLoopInjector"/> 调用）；手动驱动下空转。
         /// </summary>
         public static void DriveUpdate()
         {
-            if (s_IsShutdown) return;
+            if (s_IsShutdown || s_IsManualDrive) return;
 
+            DriveUpdateCore();
+        }
+
+        /// <summary>
+        /// PlayerLoop FixedUpdate 阶段入口；手动驱动下空转。
+        /// </summary>
+        public static void DriveFixedUpdate()
+        {
+            if (s_IsShutdown || s_IsManualDrive) return;
+
+            DriveFixedUpdateCore();
+        }
+
+        /// <summary>
+        /// PlayerLoop LateUpdate（PreLateUpdate 末尾）阶段入口；手动驱动下空转。
+        /// </summary>
+        public static void DriveLateUpdate()
+        {
+            if (s_IsShutdown || s_IsManualDrive) return;
+
+            DriveLateUpdateCore();
+        }
+
+        /// <summary>
+        /// Update 阶段驱动循环。
+        /// </summary>
+        /// <remarks>环境泵与 <see cref="StepFrame"/> 共用，调用方须已判定驱动器在线且不处于手动驱动。</remarks>
+        private static void DriveUpdateCore()
+        {
             s_IsDriving = true;
             try
             {
@@ -90,12 +119,11 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// PlayerLoop FixedUpdate 阶段入口。
+        /// FixedUpdate 阶段驱动循环。
         /// </summary>
-        public static void DriveFixedUpdate()
+        /// <remarks>前置条件同 <see cref="DriveUpdateCore"/>。</remarks>
+        private static void DriveFixedUpdateCore()
         {
-            if (s_IsShutdown) return;
-
             s_IsDriving = true;
             try
             {
@@ -119,12 +147,11 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// PlayerLoop LateUpdate（PreLateUpdate 末尾）阶段入口。
+        /// LateUpdate 阶段驱动循环。
         /// </summary>
-        public static void DriveLateUpdate()
+        /// <remarks>前置条件同 <see cref="DriveUpdateCore"/>。</remarks>
+        private static void DriveLateUpdateCore()
         {
-            if (s_IsShutdown) return;
-
             s_IsDriving = true;
             try
             {

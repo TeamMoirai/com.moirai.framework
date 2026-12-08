@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
@@ -574,6 +575,48 @@ namespace Moirai.Atropos
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
             return Handler.Custom(target, startValue, endValue, duration, onValueChange, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+        }
+
+        #endregion
+
+        #region 序列与寻址 [SEQUENCE & SEEK]
+
+        /// <summary>
+        /// 创建补间序列构建器。
+        /// </summary>
+        /// <example>
+        /// <code lang="csharp">
+        /// var sequence = TweenUtility.Sequence();
+        /// sequence.Append(TweenUtility.Position(panel, target, 0.3f, TweenUtility.EEase.OutQuad));
+        /// sequence.Join(TweenUtility.Alpha(canvasGroup, 1f, 0.3f));
+        /// long sequenceId = sequence.Run();
+        /// </code>
+        /// </example>
+        public static TweenSequenceBuilder Sequence()
+        {
+            return new TweenSequenceBuilder(Handler);
+        }
+
+        /// <summary>
+        /// 把补间（含序列）拨到创建后第 <paramref name="time"/> 秒并重新求值，前后拨动均可。
+        /// </summary>
+        /// <remarks>
+        /// 拨到结尾：运行中即完成，暂停中停在终帧并保持存活。 <br />
+        /// 往回拨动不收回已触发的回调。
+        /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static void Seek(long tweenId, float time)
+        {
+            Handler.Seek(tweenId, time);
+        }
+
+        /// <summary>
+        /// 补间（含序列）的总时长（秒）：起始延迟加全部循环；句柄已失效时为 0。
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static float GetTotalDuration(long tweenId)
+        {
+            return Handler.GetTotalDuration(tweenId);
         }
 
         #endregion

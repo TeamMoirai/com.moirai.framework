@@ -55,7 +55,7 @@ namespace Moirai.Atropos
             private void Update()
             {
                 // 定期清理已失效的 tween 缓存
-                _timer -= Time.deltaTime;
+                _timer -= GameTime.deltaTime;
                 if (_timer <= 0f)
                 {
                     for (int i = 0; i < s_Handlers.Count; i++)
