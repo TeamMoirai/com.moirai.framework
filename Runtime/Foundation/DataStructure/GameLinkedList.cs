@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos
 {
@@ -299,6 +300,7 @@ namespace Moirai.Atropos
         /// 将值添加到 ICollection`1 的结尾处。
         /// </summary>
         /// <param name="value">要添加的值。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void ICollection<T>.Add(T value)
         {
             AddLast(value);
@@ -308,6 +310,7 @@ namespace Moirai.Atropos
         /// 返回循环访问集合的枚举数。
         /// </summary>
         /// <returns>循环访问集合的枚举数。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         IEnumerator<T> IEnumerable<T>.GetEnumerator()
         {
             return GetEnumerator();
@@ -317,6 +320,7 @@ namespace Moirai.Atropos
         /// 返回循环访问集合的枚举数。
         /// </summary>
         /// <returns>循环访问集合的枚举数。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         IEnumerator IEnumerable.GetEnumerator()
         {
             return GetEnumerator();
@@ -366,6 +370,7 @@ namespace Moirai.Atropos
             /// <summary>
             /// 重置枚举数。
             /// </summary>
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             void IEnumerator.Reset()
             {
                 ((IEnumerator<T>)_enumerator).Reset();

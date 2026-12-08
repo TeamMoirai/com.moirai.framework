@@ -4,6 +4,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.UI;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos
 {
@@ -36,6 +37,7 @@ namespace Moirai.Atropos
         /// <summary>
         /// 关闭回调：注销 TweenManager。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected override void OnShutdown()
         {
             TweenManager.Unregister(this);
@@ -422,6 +424,7 @@ namespace Moirai.Atropos
         /// <remarks>
         /// 调用侧使用 static lambda / 方法组时无堆分配；默认实现回退到泛型版本，<see cref="DefaultTweenEngine"/> 覆写为直存回调（0 GC）。
         /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public virtual long Custom(object target, float startValue, float endValue, float duration, Action<object, float> onValueChange, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
@@ -432,6 +435,7 @@ namespace Moirai.Atropos
         /// <summary>
         /// 零分配 Custom（Vector3）重载：回调直接持有 object 目标，避免泛型闭包分配。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public virtual long Custom(object target, Vector3 startValue, Vector3 endValue, float duration, Action<object, Vector3> onValueChange, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {

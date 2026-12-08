@@ -29,6 +29,7 @@ namespace Moirai.Atropos.Asset
         /// </summary>
         /// <remarks>归位口径与 <see cref="OnHandlerShuttingDown"/> 一致，兜底未经正常关停的异常退出。</remarks>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void ResetStatics() => AssetMaintenanceState.Reset();
 #endif
 
@@ -318,6 +319,7 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 预热资源记录。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void WarmupAssetRecords(int assetCapacity, int leaseCapacity) =>
             RequireHandler().WarmupAssetRecords(assetCapacity, leaseCapacity);
 
@@ -765,6 +767,7 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 计算本帧过期处理预算：常态按每帧配额，进入卸载帧时提升至上限且不低于常态值。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static int ResolveExpireProcessCount(bool shouldUnload, int perFrameCount, int whenUnloadingCount)
         {
             return Mathf.Max(shouldUnload ? whenUnloadingCount : 0, perFrameCount);

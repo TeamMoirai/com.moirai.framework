@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Save
 {
@@ -77,6 +78,7 @@ namespace Moirai.Atropos.Save
         /// <param name="paths">已解析的路径集合。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>键 → 块载荷字典；缺档/损坏（已记录日志）返回空字典。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal UniTask<Dictionary<string, byte[]>> ReadRawBlocksAsync(SavePaths paths, CancellationToken cancellationToken)
         {
             return RunTrackedAsync("ReadRawBlocks", cancellationToken, linked => ReadRawBlocksWithGateAsync(paths, linked));
@@ -377,6 +379,7 @@ namespace Moirai.Atropos.Save
         /// <param name="paths">已解析的路径集合。</param>
         /// <param name="writeTimeUtc">成功时的最后写入时间（UTC）。</param>
         /// <returns>文件存在返回 <c>true</c>。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool TryGetSaveWriteTimeUtc(SavePaths paths, out DateTime writeTimeUtc)
         {
             return StorageBackend.TryGetWriteTimeUtc(paths.SaveFilePath, out writeTimeUtc);

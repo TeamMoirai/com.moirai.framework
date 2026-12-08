@@ -4,6 +4,7 @@ using Moirai.Atropos.Debugger;
 using UnityEngine;
 using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Audio.Middleware
 {
@@ -265,6 +266,7 @@ namespace Moirai.Atropos.Audio.Middleware
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void ApplyMasterVolume()
             => _bridge?.SetBusVolume("bus:/Master", _masterMute ? 0f : _masterVolume);
 
@@ -594,23 +596,28 @@ namespace Moirai.Atropos.Audio.Middleware
         #region 播放音频 [PLAY AUDIO]
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public ulong Play(AudioClip clip, in AudioPlayOptions options)
             => PlayWithRequest(clip, options.ToRequest(), AudioPlayColdParams.FromOptions(options));
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public ulong Play(AudioClip clip, in AudioPlayRequest request, AudioPlayColdParams cold)
             => PlayWithRequest(clip, request, cold);
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public ulong Play(string path, in AudioPlayOptions options, bool bAsync)
             => PlayEventPath(path, options.ToRequest(), AudioPlayColdParams.FromOptions(options));
 
         /// <summary>
         /// 按事件路径 + 16B 热请求播放（中间件推荐入口）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public ulong Play(string eventPath, in AudioPlayRequest request, AudioPlayColdParams cold)
             => PlayEventPath(eventPath, request, cold);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private ulong PlayWithRequest(AudioClip clip, in AudioPlayRequest request, AudioPlayColdParams cold)
             => PlayEventPath(ResolveEventPath(clip), request, cold);
 
@@ -905,6 +912,7 @@ namespace Moirai.Atropos.Audio.Middleware
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void ForEachHandleByID(int id, Action<ulong> action)
             => _handles.ForEachHandleByUser(id, action);
 
@@ -1052,6 +1060,7 @@ namespace Moirai.Atropos.Audio.Middleware
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void StopByID(int id, float fadeoutDuration = 0f)
         {
             // 冷路径：设置面板/分层替换，lambda 分配可忽略
@@ -1080,23 +1089,29 @@ namespace Moirai.Atropos.Audio.Middleware
                 // 原基类默认实现落点：共享语义收在 AudioBackendPolicy（this + 自持调度表作参数的组合替代继承）
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void FadeMasterTrack(float duration, float initialVolume = 0f, float finalVolume = 1f, TweenEase tweenEase = default)
             => AudioBackendPolicy.FadeMasterTrack(this, _fades, duration, initialVolume, finalVolume, tweenEase);
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void StopFadeMasterTrack() => AudioBackendPolicy.StopFadeBus(_fades, AudioFadeScheduler.MASTER_FADE_HANDLE);
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void FadeTrack(EAudioTrack track, float duration, float initialVolume = 0f, float finalVolume = 1f, TweenEase tweenEase = default)
             => AudioBackendPolicy.FadeTrack(this, _fades, track, duration, initialVolume, finalVolume, tweenEase);
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void StopFadeTrack(EAudioTrack track) => AudioBackendPolicy.StopFadeBus(_fades, AudioFadeScheduler.TrackFadeHandle((int)track));
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void StopFadeAudio(ulong handle) => AudioBackendPolicy.StopFadeHandle(_fades, handle);
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool SoundIsFadingOut(ulong handle) => AudioBackendPolicy.SoundIsFadingOut(_fades, handle);
 
 public void FadeAudio(ulong handle, float duration, float initialVolume, float finalVolume, TweenEase tweenEase)
@@ -1120,6 +1135,7 @@ public void FadeAudio(ulong handle, float duration, float initialVolume, float f
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void PlayFadeByID(int id, float duration, float finalVolume, TweenEase ease)
         {
             _handles.ForEachHandleByUser(id, handle =>
@@ -1130,6 +1146,7 @@ public void FadeAudio(ulong handle, float duration, float initialVolume, float f
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void StopFadeByID(int id)
             => _handles.ForEachHandleByUser(id, _fades.Stop);
 
@@ -1213,6 +1230,7 @@ public void FadeAudio(ulong handle, float duration, float initialVolume, float f
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void CleanAudioPool() => _assetHandles.Clear();
 
         /// <inheritdoc />
@@ -1238,6 +1256,7 @@ public void FadeAudio(ulong handle, float duration, float initialVolume, float f
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void ClearClipCache(bool force = false) => _assetHandles.Clear();
 
         #endregion 资源池 [ASSET POOL]

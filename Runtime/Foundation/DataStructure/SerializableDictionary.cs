@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.Serialization;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Collections
 {
@@ -143,6 +144,7 @@ namespace Moirai.Atropos.Collections
 			return ((IDictionary<TKey, TValue>)m_dict).GetEnumerator();
 		}
 
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		IEnumerator IEnumerable.GetEnumerator()
 		{
 			return ((IDictionary<TKey, TValue>)m_dict).GetEnumerator();
@@ -174,6 +176,7 @@ namespace Moirai.Atropos.Collections
 			return ((IDictionary)m_dict).Contains(key);
 		}
 
+		[MethodImpl(MethodImplOptions.AggressiveInlining)]
 		IDictionaryEnumerator IDictionary.GetEnumerator()
 		{
 			return ((IDictionary)m_dict).GetEnumerator();

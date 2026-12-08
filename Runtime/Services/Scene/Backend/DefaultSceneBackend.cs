@@ -5,6 +5,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos.Asset;
 using UnityEngine.SceneManagement;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Scene
 {
@@ -42,6 +43,7 @@ namespace Moirai.Atropos.Scene
         /// <summary>
         /// 处理器初始化。由容器在拓扑位驱动：取当前激活场景作为初始主场景。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected override void OnInit()
         {
             _registry.CaptureActiveMainScene(SceneManager.GetActiveScene());
@@ -111,6 +113,7 @@ namespace Moirai.Atropos.Scene
         /// <param name="packageName">资源包名称（空串使用默认包）。</param>
         /// <param name="cancellationToken">取消令牌——放弃等待语义，不中止底层加载。</param>
         /// <returns>加载完成的场景。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public UniTask<UnityEngine.SceneManagement.Scene> LoadSceneAsync(string location, LoadSceneMode sceneMode, bool suspendLoad, uint priority,
             Action<float> progressCallBack, string packageName, CancellationToken cancellationToken)
         {
@@ -131,6 +134,7 @@ namespace Moirai.Atropos.Scene
         /// <param name="priority">加载优先级。</param>
         /// <param name="callBack">加载完成回调。</param>
         /// <param name="progressCallBack">进度回调（成功完成时以 1.0 收尾一次；失败不伪报完成进度）。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void LoadScene(string location, string packageName, LoadSceneMode sceneMode,
             bool suspendLoad, uint priority, Action<UnityEngine.SceneManagement.Scene> callBack, Action<float> progressCallBack)
         {
@@ -479,6 +483,7 @@ namespace Moirai.Atropos.Scene
         /// </summary>
         /// <param name="location">场景资源定位地址或场景短名。</param>
         /// <returns>是否为主场景。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool IsMainScene(string location)
         {
             return _registry.IsMainScene(location);
@@ -643,6 +648,7 @@ namespace Moirai.Atropos.Scene
         /// </summary>
         /// <param name="location">场景资源定位地址或场景短名。</param>
         /// <returns>是否已登记。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool IsContainScene(string location)
         {
             return _registry.IsContainScene(location);

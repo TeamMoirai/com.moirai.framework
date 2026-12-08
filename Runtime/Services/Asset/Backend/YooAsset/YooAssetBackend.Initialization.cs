@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using YooAsset;
@@ -504,6 +505,7 @@ namespace Moirai.Atropos.Asset
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void ClearAllBundleFiles(string customPackageName = "")
         {
             StartClearCache(EAssetClearMode.ClearAllBundleFiles, customPackageName);

@@ -2,6 +2,7 @@ using UnityEngine.Scripting.APIUpdating;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Input
 {
@@ -50,6 +51,7 @@ namespace Moirai.Atropos.Input
             set => _state.PreventInteractionUI = value;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void SetUIModal(bool hasModal)
         {
             _state.SetUIModal(hasModal);

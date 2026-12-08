@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using Moirai.Atropos.UI.Core;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.UI.Contracts
 {
@@ -159,6 +160,7 @@ namespace Moirai.Atropos.UI.Contracts
         // ── IUIWindowLifecycle 显式实现 → protected virtual（Core 经接口派发，顺序唯一） ──
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void IUIWindowLifecycle.OnViewReady(IUIView view) => OnViewReady(view);
 
         /// <summary>
@@ -169,6 +171,7 @@ namespace Moirai.Atropos.UI.Contracts
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void IUIWindowLifecycle.OnOpened() => OnOpened();
 
         /// <summary>
@@ -179,6 +182,7 @@ namespace Moirai.Atropos.UI.Contracts
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void IUIWindowLifecycle.OnClosing() => OnClosing();
 
         /// <summary>
@@ -189,6 +193,7 @@ namespace Moirai.Atropos.UI.Contracts
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void IUIWindowLifecycle.OnParked() => OnParked();
 
         /// <summary>
@@ -199,6 +204,7 @@ namespace Moirai.Atropos.UI.Contracts
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void IUIWindowLifecycle.OnDestroyed() => OnDestroyed();
 
         /// <summary>
@@ -209,6 +215,7 @@ namespace Moirai.Atropos.UI.Contracts
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void IUIWindowLifecycle.OnOpenFailed() => OnOpenFailed();
 
         /// <summary>
@@ -221,6 +228,7 @@ namespace Moirai.Atropos.UI.Contracts
         // ── IUIWindowActivation 显式实现 → protected virtual（激活并入核心，V4.0-01） ──
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void IUIWindowActivation.OnActivated() => OnActivated();
 
         /// <summary>
@@ -231,6 +239,7 @@ namespace Moirai.Atropos.UI.Contracts
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void IUIWindowActivation.OnDeactivated() => OnDeactivated();
 
         /// <summary>
@@ -241,6 +250,7 @@ namespace Moirai.Atropos.UI.Contracts
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void IUIWindowActivation.OnWindowDisposed() => OnWindowDisposed();
 
         /// <summary>

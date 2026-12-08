@@ -6,6 +6,7 @@ using Moirai.Atropos.Debugger;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UObject = UnityEngine.Object;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Asset
 {
@@ -29,6 +30,7 @@ namespace Moirai.Atropos.Asset
         public virtual bool IsInitialized => IsReady;
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Tick(float elapseSeconds, float realElapseSeconds) => AssetService.TickMaintenance(this);
 
         #region 基础属性 [BASE PROPERTIES]

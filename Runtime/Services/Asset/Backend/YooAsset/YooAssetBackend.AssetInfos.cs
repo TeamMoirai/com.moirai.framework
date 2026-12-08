@@ -1,5 +1,6 @@
 using System;
 using YooAsset;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Asset
 {
@@ -18,6 +19,7 @@ namespace Moirai.Atropos.Asset
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long GetDownloadSize(string location, string packageName = "")
         {
             return GetPackageOrThrow(packageName).GetDownloadSize(location);
@@ -52,12 +54,14 @@ namespace Moirai.Atropos.Asset
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override AssetInfoEntry[] GetAssetInfos(string tag, string packageName = "")
         {
             return ConvertAssetInfos(GetPackageOrThrow(packageName).GetAssetInfos(tag));
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override AssetInfoEntry[] GetAssetInfos(string[] tags, string packageName = "")
         {
             return ConvertAssetInfos(GetPackageOrThrow(packageName).GetAssetInfos(tags));
@@ -135,6 +139,7 @@ namespace Moirai.Atropos.Asset
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override bool IsLocationValid(string location, string packageName = "")
         {
             return GetPackageOrThrow(packageName).IsLocationValid(location);

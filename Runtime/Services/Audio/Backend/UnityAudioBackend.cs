@@ -11,6 +11,7 @@ using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 #if UNITY_EDITOR
 using System.Reflection;
+using System.Runtime.CompilerServices;
 #endif
 
 namespace Moirai.Atropos.Audio
@@ -913,6 +914,7 @@ namespace Moirai.Atropos.Audio
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void ForEachHandleByID(int id, Action<ulong> action)
             => _handles.ForEachHandleByUser(id, action);
 
@@ -1014,6 +1016,7 @@ namespace Moirai.Atropos.Audio
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool IsPaused(EAudioTrack track) => AudioBackendPolicy.IsTrackPaused(_pausedTracks, track);
 
         /// <inheritdoc />
@@ -1109,26 +1112,33 @@ namespace Moirai.Atropos.Audio
                 // 原基类默认实现落点：共享语义收在 AudioBackendPolicy（this + 自持调度表作参数的组合替代继承）
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void SetVoicePitch(ulong handle, float pitch) => AudioBackendPolicy.SetVoicePitch(this, handle, pitch);
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void FadeMasterTrack(float duration, float initialVolume = 0f, float finalVolume = 1f, TweenEase tweenEase = default)
             => AudioBackendPolicy.FadeMasterTrack(this, _fades, duration, initialVolume, finalVolume, tweenEase);
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void StopFadeMasterTrack() => AudioBackendPolicy.StopFadeBus(_fades, AudioFadeScheduler.MASTER_FADE_HANDLE);
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void FadeTrack(EAudioTrack track, float duration, float initialVolume = 0f, float finalVolume = 1f, TweenEase tweenEase = default)
             => AudioBackendPolicy.FadeTrack(this, _fades, track, duration, initialVolume, finalVolume, tweenEase);
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void StopFadeTrack(EAudioTrack track) => AudioBackendPolicy.StopFadeBus(_fades, AudioFadeScheduler.TrackFadeHandle((int)track));
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void StopFadeAudio(ulong handle) => AudioBackendPolicy.StopFadeHandle(_fades, handle);
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool SoundIsFadingOut(ulong handle) => AudioBackendPolicy.SoundIsFadingOut(_fades, handle);
 
 public void FadeAudio(ulong handle, float duration, float initialVolume, float finalVolume, TweenEase tweenEase)
@@ -1157,6 +1167,7 @@ public void FadeAudio(ulong handle, float duration, float initialVolume, float f
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void PlayFadeByID(int id, float duration, float finalVolume, TweenEase ease)
         {
             // 冷路径：UI 淡入淡出
@@ -1170,6 +1181,7 @@ public void FadeAudio(ulong handle, float duration, float initialVolume, float f
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void StopFadeByID(int id)
             => _handles.ForEachHandleByUser(id, _fades.Stop);
 

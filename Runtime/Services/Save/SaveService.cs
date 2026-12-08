@@ -151,6 +151,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 容器编排（后端 OnInit 经 Manager 钩子调用）：注册调试面板。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void OnHandlerInitialized(IDebuggerService debugger)
         {
             debugger.RegisterDebuggerWindow("Profiler/Save", new SaveServiceDebuggerWindow());
@@ -159,6 +160,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 容器收尾（后端 OnShutdown 经 Manager 钩子调用）：注销调试面板。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void OnHandlerShuttingDown(IDebuggerService debugger)
         {
             debugger?.UnregisterDebuggerWindow("Profiler/Save");
@@ -232,6 +234,7 @@ namespace Moirai.Atropos.Save
         /// <param name="fileName">文件名（自动追加配置的扩展名）。</param>
         /// <param name="key">数据块键（保留前缀 <c>__</c> 不可用）。</param>
         /// <param name="folderName">文件夹名称。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void SaveBlock<T>(T data, string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME)
         {
             RequireCapability<ISaveBackendSyncBlockWriteCapability>(nameof(SaveBlock))

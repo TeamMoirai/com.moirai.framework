@@ -3,6 +3,7 @@ using System.Collections;
 using System.Collections.Generic;
 using System.Threading;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Audio
 {
@@ -892,6 +893,7 @@ namespace Moirai.Atropos.Audio
                 }
             }
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             IEnumerator IEnumerable.GetEnumerator() => GetEnumerator();
 
             private string[] SnapshotAddresses()

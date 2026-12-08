@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.UI.Binding
 {
@@ -55,6 +56,7 @@ namespace Moirai.Atropos.UI.Binding
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void IUICommand.Execute()
         {
             ExecuteAsync(CancellationToken.None).Forget();

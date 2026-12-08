@@ -3,6 +3,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UObject = UnityEngine.Object;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Asset
 {
@@ -92,6 +93,7 @@ namespace Moirai.Atropos.Asset
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override AssetLease<T> LoadLease<T>(string location, string packageName = "")
         {
             return LoadLease<T>(new AssetKey(location, packageName, typeof(T), AssetKeyCodec.InferAssetKind(typeof(T))));
@@ -126,6 +128,7 @@ namespace Moirai.Atropos.Asset
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override UniTask<AssetLease<T>> LoadLeaseAsync<T>(string location,
             CancellationToken cancellationToken = default, string packageName = "")
         {
@@ -137,6 +140,7 @@ namespace Moirai.Atropos.Asset
 
         #region 内部 Lease 方法 [INTERNAL LEASE METHODS]
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override AssetLeaseHandle AcquireBinding(AssetKey key)
         {
             return AcquireDirect(key);
@@ -163,6 +167,7 @@ namespace Moirai.Atropos.Asset
             return handle.IsValid;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override UniTask<AssetLeaseHandle> AcquireBindingAsync(AssetKey key,
             CancellationToken cancellationToken)
         {

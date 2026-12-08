@@ -1,6 +1,7 @@
 using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Save
 {
@@ -228,6 +229,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 云同步对账能力实现（门面经 <see cref="ISaveBackendCloudSyncCapability"/> 协商取用）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         UniTask ISaveBackendCloudSyncCapability.SynchronizeAsync(CancellationToken cancellationToken)
         {
             return RunTrackedAsync("CloudSyncPull", cancellationToken, SynchronizeCoreAsync);

@@ -2,6 +2,7 @@ using UnityEngine.Scripting.APIUpdating;
 using System;
 using System.Collections.Generic;
 using System.Text;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos
 {
@@ -107,6 +108,7 @@ namespace Moirai.Atropos
         /// </summary>
         /// <param name="adapter">要释放的适配器。</param>
         /// <remarks>委托给 <see cref="DefaultStringBuilder.Dispose"/>，保证 GetString / Format / ToStringAndDispose 所有路径统一走池回收。</remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void Release(IStringBuilder adapter)
         {
             (adapter as DefaultStringBuilder)?.Dispose();

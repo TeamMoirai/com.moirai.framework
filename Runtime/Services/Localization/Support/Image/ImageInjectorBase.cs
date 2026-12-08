@@ -2,6 +2,7 @@ using System;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos.Asset;
 using UObject = UnityEngine.Object;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Localization
 {
@@ -174,8 +175,10 @@ namespace Moirai.Atropos.Localization
         // 预览判据全部转发到加载期那三个判据：一处口径，预览与注入不会分叉。
         string IInjectorAssetPreview.ExpectedTypeName => GetExpectedTypeName();
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         bool IInjectorAssetPreview.Accepts(UObject asset) => IsExpectedType(asset);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         bool IInjectorAssetPreview.Converts(UObject asset) => IsConvertibleType(asset);
 #endif
     }

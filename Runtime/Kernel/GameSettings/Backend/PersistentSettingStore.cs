@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using System.IO;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos
 {
@@ -92,86 +93,103 @@ namespace Moirai.Atropos
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override string[] GetAllSettingNames()
         {
             return _settings.GetAllSettingNames();
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void GetAllSettingNames(List<string> results)
         {
             _settings.GetAllSettingNames(results);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override bool HasSetting(string settingName)
         {
             return _settings.HasSetting(settingName);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override bool RemoveSetting(string settingName)
         {
             return _settings.RemoveSetting(settingName);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void RemoveAllSettings()
         {
             _settings.RemoveAllSettings();
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override bool GetBool(string settingName)
         {
             return _settings.GetBool(settingName);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override bool GetBool(string settingName, bool defaultValue)
         {
             return _settings.GetBool(settingName, defaultValue);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void SetBool(string settingName, bool value)
         {
             _settings.SetBool(settingName, value);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override int GetInt(string settingName)
         {
             return _settings.GetInt(settingName);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override int GetInt(string settingName, int defaultValue)
         {
             return _settings.GetInt(settingName, defaultValue);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void SetInt(string settingName, int value)
         {
             _settings.SetInt(settingName, value);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override float GetFloat(string settingName)
         {
             return _settings.GetFloat(settingName);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override float GetFloat(string settingName, float defaultValue)
         {
             return _settings.GetFloat(settingName, defaultValue);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void SetFloat(string settingName, float value)
         {
             _settings.SetFloat(settingName, value);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override string GetString(string settingName)
         {
             return _settings.GetString(settingName);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override string GetString(string settingName, string defaultValue)
         {
             return _settings.GetString(settingName, defaultValue);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void SetString(string settingName, string value)
         {
             _settings.SetString(settingName, value);

@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Tasks
 {
@@ -105,6 +106,7 @@ namespace Moirai.Atropos.Tasks
             return _tasks.GetEnumerator();
         }
         
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         IEnumerator IEnumerable.GetEnumerator()
         {
             return _tasks.GetEnumerator();

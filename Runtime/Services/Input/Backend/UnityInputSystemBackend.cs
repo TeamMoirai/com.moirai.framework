@@ -82,6 +82,7 @@ namespace Moirai.Atropos.Input
             set => _state.PreventInteractionUI = value;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void SetUIModal(bool hasModal)
         {
             _state.SetUIModal(hasModal);
@@ -279,6 +280,7 @@ namespace Moirai.Atropos.Input
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private InputAction GetInputAction(string actionGroup, string actionName)
         {
             return GetCachedAction(actionGroup, actionName)?.Action;

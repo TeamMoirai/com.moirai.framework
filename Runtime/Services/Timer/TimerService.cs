@@ -45,6 +45,7 @@ namespace Moirai.Atropos.Timer
         /// <summary>
         /// 容器编排（后端 OnInit 经 Manager 钩子调用）：注册调试面板。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void OnHandlerInitialized(IDebuggerService debugger)
         {
             debugger.RegisterDebuggerWindow("Profiler/Timer", new TimerServiceDebuggerWindow());
@@ -53,6 +54,7 @@ namespace Moirai.Atropos.Timer
         /// <summary>
         /// 容器收尾（后端 OnShutdown 经 Manager 钩子调用）：注销调试面板。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void OnHandlerShuttingDown(IDebuggerService debugger)
         {
             debugger?.UnregisterDebuggerWindow("Profiler/Timer");
@@ -87,6 +89,7 @@ namespace Moirai.Atropos.Timer
         /// <summary>
         /// 延迟后带参回调。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static ulong Delay<T>(float delaySeconds, Action<T> onComplete, T arg,
             bool isLooped = false, bool ignoreTimeScale = false, TimerPhase phase = TimerPhase.Update) where T : class =>
             Internal_PeekHandler()?.Delay(delaySeconds, onComplete, arg, isLooped, ignoreTimeScale, phase) ?? 0UL;

@@ -1,5 +1,6 @@
 using UnityEngine;
 using YooAsset;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Asset
 {
@@ -26,6 +27,7 @@ namespace Moirai.Atropos.Asset
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected override Sprite GetSubSprite(object handle, string spriteName)
         {
             return (handle as SubAssetsHandle)?.GetSubAssetObject<Sprite>(spriteName);

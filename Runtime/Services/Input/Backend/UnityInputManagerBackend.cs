@@ -66,6 +66,7 @@ namespace Moirai.Atropos.Input
             set => _state.PreventInteractionUI = value;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void SetUIModal(bool hasModal)
         {
             _state.SetUIModal(hasModal);
@@ -188,6 +189,7 @@ namespace Moirai.Atropos.Input
             return UnityEngine.Input.mouseScrollDelta;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void ResetAllInputStates()
         {
             UnityEngine.Input.ResetInputAxes();

@@ -1,6 +1,7 @@
 using UnityEngine.Scripting.APIUpdating;
 using System;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos
 {
@@ -25,36 +26,43 @@ namespace Moirai.Atropos
             DefaultJson.maxDepth = m_MaxDepth;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override string ToJson(object obj, bool prettyPrint = false)
         {
             return DefaultJson.ToJson(obj, m_RemoveNulls, prettyPrint);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override T ToObject<T>(string json)
         {
             return DefaultJson.FromJson<T>(json);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override object ToObject(Type objectType, string json)
         {
             return DefaultJson.FromJson(json, objectType);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void FromJsonOverwrite(string json, object objectToOverwrite)
         {
             DefaultJson.FromJsonOverwrite(objectToOverwrite, json);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public byte[] ToJsonBytes(object obj)
         {
             return DefaultJson.ToJsonBytes(obj, m_RemoveNulls);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public T ToObject<T>(byte[] json)
         {
             return DefaultJson.FromJson<T>(json);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public object ToObject(Type objectType, byte[] json)
         {
             return DefaultJson.FromJson(json, objectType);

@@ -5,6 +5,7 @@ using Moirai.Atropos.Asset;
 using Moirai.Atropos.Debugger;
 using Moirai.Atropos.Localization;
 using Moirai.Atropos.Timer;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Procedure
 {
@@ -48,9 +49,11 @@ namespace Moirai.Atropos.Procedure
         /// <inheritdoc />
         public IReadOnlyList<ProcedureTransitionRecord> TransitionHistory => TransitionHistoryList;
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void RecordTransition(in ProcedureTransitionRecord record)
             => ProcedureBackendPolicy.RecordTransition(TransitionHistoryList, ref _isBroadcastingTransition, record);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void ClearTransitionHistory() => TransitionHistoryList.Clear();
 
         private bool IsBroadcastingTransition => _isBroadcastingTransition;

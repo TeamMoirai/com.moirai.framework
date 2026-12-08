@@ -5,6 +5,7 @@ using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UObject = UnityEngine.Object;
 using static Moirai.Atropos.LogSink;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Asset
 {
@@ -52,10 +53,13 @@ namespace Moirai.Atropos.Asset
         protected abstract Sprite GetSubSprite(object handle, string spriteName);
 
         // 接口接线转调抽象算子（接口成员隐式实现要求 public，故显式接线）。
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         bool IAssetRecordHost.IsHandleValid(object handle) => IsHandleValid(handle);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void IAssetRecordHost.DisposeHandle(object handle) => DisposeHandle(handle);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         Sprite IAssetRecordHost.GetSubSprite(object handle, string spriteName) => GetSubSprite(handle, spriteName);
 
         #endregion
@@ -71,28 +75,33 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 包名归一：空包名取当前默认包名（活读配置，不捕获旧值）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal string NormalizePackageName(string packageName) => Store.NormalizePackageName(packageName);
 
         /// <summary>
         /// 资源种类归一：<see cref="EAssetKind.Unknown"/> 时按类型推断。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal EAssetKind NormalizeAssetKind(Type assetType, EAssetKind assetKind) =>
             AssetKeyCodec.NormalizeAssetKind(assetType, assetKind);
 
         /// <summary>
         /// 资源类型归一：按种类收成内核登记用的实际类型。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal Type NormalizeAssetType(Type assetType, EAssetKind assetKind) =>
             AssetKeyCodec.NormalizeAssetType(assetType, assetKind);
 
         /// <summary>
         /// 由资源类型推断种类。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal EAssetKind InferAssetKind(Type assetType) => AssetKeyCodec.InferAssetKind(assetType);
 
         /// <summary>
         /// 单资产记录的 packed key（句柄轴固定为单资产）。三条名称轴当场登记，与 <see cref="GetSubAssetsRecordKey"/> 不同轴不可混用。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal ulong GetAssetRecordKey(string packageName, string location, Type assetType,
             EAssetKind assetKind) =>
             Store.GetAssetRecordKey(packageName, location, assetType, assetKind, EAssetHandleKind.AssetHandle);
@@ -100,6 +109,7 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 图集子资源记录的 packed key（类型 / 种类 / 句柄三轴都固定为图集形态）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal ulong GetSubAssetsRecordKey(string packageName, string location) =>
             Store.GetAssetRecordKey(packageName, location, typeof(Sprite), EAssetKind.SubAssets,
                 EAssetHandleKind.SubAssetsHandle);
@@ -107,17 +117,20 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 在途加载去重键（与记录键是两条轴位，不可互换）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal ulong GetLoadingOperationKey(string location, string packageName, Type assetType,
             EAssetKind assetKind) => Store.GetLoadingOperationKey(location, packageName, assetType, assetKind);
 
         /// <summary>
         /// 按 packed key 查记录槽号；不新增登记，查不到就是没有。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal bool TryGetRecordId(ulong key, out int assetId) => Store.TryGetRecordId(key, out assetId);
 
         /// <summary>
         /// 只读缓存取单资产记录（句柄轴固定为单资产）；命中时同时给出槽号与资产。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal bool TryGetCachedAssetRecord(string packageName, string location, Type assetType,
             EAssetKind assetKind, out int assetId, out UObject asset) =>
             Store.TryGetCachedAssetRecord(packageName, location, assetType, assetKind, EAssetHandleKind.AssetHandle,
@@ -126,6 +139,7 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 按已打包的图集 key 直查缓存记录（热路径专用，跳过三条名称轴的字典往返）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal bool TryGetCachedSubAssetsRecordByKey(ulong key, out int assetId) =>
             Store.TryGetCachedSubAssetsRecordByKey(key, out assetId);
 
@@ -133,6 +147,7 @@ namespace Moirai.Atropos.Asset
         /// 建/并单资产记录并把后端原生句柄挂上去（句柄轴固定为单资产）。
         /// </summary>
         /// <remarks><paramref name="assetHandle"/> 由内核转交 <see cref="IAssetRecordHost"/> 的三个句柄算子解释，内核不认识后端类型。</remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal int GetOrCreateAssetRecord(string packageName, string location, Type assetType,
             EAssetKind assetKind, UObject asset, object assetHandle) =>
             Store.GetOrCreateAssetRecord(packageName, location, assetType, assetKind, EAssetHandleKind.AssetHandle,
@@ -141,6 +156,7 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 按已打包的图集 key 建/并子资源记录。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal int GetOrCreateSubAssetsRecordByKey(ulong key, object subAssetsHandle) =>
             Store.GetOrCreateSubAssetsRecordByKey(key, subAssetsHandle);
 
@@ -148,39 +164,46 @@ namespace Moirai.Atropos.Asset
         /// 抢占在途去重槽：返回真值即本次调用是赢家，必须自己收尾（<see cref="CompleteLoading"/> 或 <see cref="FailLoading(ulong, Exception)"/>），
         /// 否则同 key 的等待者再也醒不过来。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal bool TryBeginLoading(ulong loadingKey) => Store.TryBeginLoading(loadingKey);
 
         /// <summary>
         /// 等赢家的加载结果；等待者计数与去重槽回收都在内核里闭环。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal UniTask<bool> WaitForLoadingAsync(ulong loadingKey, CancellationToken cancellationToken) =>
             Store.WaitForLoadingAsync(loadingKey, cancellationToken);
 
         /// <summary>
         /// 赢家成功收尾：完成去重槽并唤醒等待者。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal void CompleteLoading(ulong loadingKey) => Store.CompleteLoading(loadingKey);
 
         /// <summary>
         /// 赢家失败收尾（意外异常档：以 Error 留痕）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal void FailLoading(ulong loadingKey, Exception exception) =>
             Store.FailLoading(loadingKey, exception);
 
         /// <summary>
         /// 赢家失败收尾（可预期的加载失败档：降为 Warning，对齐 RETHROW 分级约定）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal void FailLoadingAsWarning(ulong loadingKey, Exception exception) =>
             Store.FailLoading(loadingKey, exception, ELogLevel.Warning);
 
         /// <summary>
         /// 在途状态是否仍然作数（没被强卸载或关停换掉世代）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal bool IsLoadingStateCurrent(int loadGeneration) => Store.IsLoadingStateCurrent(loadGeneration);
 
         /// <summary>
         /// 调用方取消后是否放弃这次赢家收尾：只有确认没有别的等待者才真放弃。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal bool ShouldAbortLoadingAfterCallerCancellation(ulong loadingKey,
             CancellationToken cancellationToken, ref bool callerCancellationRequested) =>
             Store.ShouldAbortLoadingAfterCallerCancellation(loadingKey, cancellationToken,
@@ -189,12 +212,14 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 取一条直接引用租约（内核的直接引用计数轴）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal AssetLeaseHandle AcquireDirectLease(int assetId, EAssetLeaseOption options) =>
             Store.AcquireLease(assetId, EAssetLeaseKind.Direct, options);
 
         /// <summary>
         /// 取一条绑定引用租约（内核的绑定引用计数轴）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal AssetLeaseHandle AcquireBindingLease(int assetId, EAssetLeaseOption options) =>
             Store.AcquireLease(assetId, EAssetLeaseKind.Binding, options);
 
@@ -212,11 +237,13 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 关停绑定服务：此后注册与绑定一律以 <see cref="EAssetBindStatus.ServiceShutdown"/> 拒绝。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal void ShutdownBindings() => _bindings?.Shutdown();
 
         /// <summary>
         /// 把预制体源登记给该所有者；登记失败时调用方须自己销毁实例并归还租约。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected internal EAssetBindStatus RegisterPrefabSource(AssetOwner owner, AssetLeaseHandle lease,
             UObject prefabSource) => _bindings.RegisterPrefabSource(owner, lease, prefabSource);
 
@@ -342,21 +369,26 @@ namespace Moirai.Atropos.Asset
         #region 租约转发 [LEASE FORWARDS]
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public sealed override void Release(AssetLeaseHandle handle) => Store.Release(handle);
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public sealed override bool TryGetLeaseAsset(AssetLeaseHandle handle, out UObject asset) =>
             Store.TryGetLeaseAsset(handle, out asset);
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public sealed override bool TryGetSubSpriteAsset(AssetLeaseHandle handle, string spriteName,
             out Sprite sprite) => Store.TryGetSubSpriteAsset(handle, spriteName, out sprite);
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public sealed override bool TryGetLeaseAssetId(AssetLeaseHandle handle, out int assetId) =>
             Store.TryGetLeaseAssetId(handle, out assetId);
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public sealed override void SetLeaseOptions(AssetLeaseHandle handle, EAssetLeaseOption options) =>
             Store.SetLeaseOptions(handle, options);
 
@@ -374,22 +406,27 @@ namespace Moirai.Atropos.Asset
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public sealed override int ReleaseAllUnusedAssetRecords() => Store.ReleaseAllUnusedAssetRecords();
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public sealed override void ForceReleaseAllAssetRecords() => Store.ForceReleaseAllAssetRecords();
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public sealed override int GetAssetInfos(AssetInfo[] results, int startIndex, int maxCount) =>
             Store.GetAssetInfos(results, startIndex, maxCount);
 
 #if UNITY_EDITOR
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal sealed override int GetLeaseSourceInfos(AssetLeaseSourceInfo[] results, int startIndex, int maxCount,
             out int outstandingCount, out int sourcedCount) =>
             Store.GetLeaseSourceInfos(results, startIndex, maxCount, out outstandingCount, out sourcedCount);
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         int IAssetLeaseDiagnostics.GetLeaseSourceInfos(AssetLeaseSourceInfo[] results, int startIndex, int maxCount,
             out int outstandingCount, out int sourcedCount) =>
             GetLeaseSourceInfos(results, startIndex, maxCount, out outstandingCount, out sourcedCount);
@@ -422,6 +459,7 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 资源回收（卸载引用计数为零的资源）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public sealed override void UnloadUnusedAssets()
         {
             UnloadUnusedAssets(false);

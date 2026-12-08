@@ -3,6 +3,7 @@ using System;
 using System.Collections.Generic;
 using UnityEngine;
 using UObject = UnityEngine.Object;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Debugger
 {
@@ -265,12 +266,14 @@ namespace Moirai.Atropos.Debugger
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public IDebuggerWindow GetDebuggerWindow(string path)
         {
             return _windowRegistry.GetWindow(path);
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool SelectDebuggerWindow(string path)
         {
             return _windowRegistry.SelectWindow(path);

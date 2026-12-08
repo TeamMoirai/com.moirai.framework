@@ -254,6 +254,7 @@ namespace Moirai.Atropos.Input
         /// 供 UI 服务在模态位翻转时同步输入处理器（替代旧 UI 门面静态开合事件）。
         /// </summary>
         /// <param name="hasModal">当前是否存在模态窗。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void RefreshUIModal(bool hasModal)
         {
             Internal_PeekHandler()?.SetUIModal(hasModal);
@@ -264,6 +265,7 @@ namespace Moirai.Atropos.Input
         /// 编辑器禁用 Domain Reload 的 Enter Play Mode 设置下重置静态字段——失焦记录不得跨 Play 会话残留。
         /// </summary>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void ResetStaticsForDomainReloadDisabled()
         {
             s_FocusGuard.Reset();

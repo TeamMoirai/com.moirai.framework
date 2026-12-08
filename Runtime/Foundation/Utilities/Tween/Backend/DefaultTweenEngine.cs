@@ -6,6 +6,7 @@ using UnityEngine;
 using UnityEngine.UI;
 using UObject = UnityEngine.Object;
 using Moirai.Atropos;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos
 {
@@ -39,56 +40,67 @@ namespace Moirai.Atropos
             TweenTask.StopAll(null);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void ReleaseUnusedTween()
         {
             TweenTask.ReleaseUnused();
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override bool IsTweening(object onTarget)
         {
             return TweenTask.IsTweening(onTarget);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override int GetTweenCount(object onTarget)
         {
             return TweenTask.GetTweenCount(onTarget);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override bool IsAlive(long tweenId)
         {
             return TweenTask.IsAlive(tweenId);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void Stop(long tweenId)
         {
             TweenTask.Stop(tweenId);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void Complete(long tweenId)
         {
             TweenTask.Complete(tweenId);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override int StopAll(object onTarget = null)
         {
             return TweenTask.StopAll(onTarget);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override int CompleteAll(object onTarget = null)
         {
             return TweenTask.CompleteAll(onTarget);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void Pause(long tweenId)
         {
             TweenTask.Pause(tweenId);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void Resume(long tweenId)
         {
             TweenTask.Resume(tweenId);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override UniTask WaitAsync(long tweenId, CancellationToken cancellationToken)
         {
             return TweenTask.WaitAsync(tweenId, cancellationToken);
@@ -128,12 +140,14 @@ namespace Moirai.Atropos
 
         #region 延迟 [DELAY]
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long Delay(float duration, Action onComplete = null, bool useUnscaledTime = false,
             bool warnIfTargetDestroyed = true)
         {
             return CreateDelay(null, duration, onComplete, useUnscaledTime, warnIfTargetDestroyed);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long Delay(object target, float duration, Action onComplete = null, bool useUnscaledTime = false,
             bool warnIfTargetDestroyed = true)
         {
@@ -153,6 +167,7 @@ namespace Moirai.Atropos
 
         #region Transform 补间 — Position [TRANSFORM — POSITION]
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long Position(Transform target, Vector3 endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -174,6 +189,7 @@ namespace Moirai.Atropos
 
         #region Transform 补间 — PositionX / Y / Z [TRANSFORM — POSITION AXIS]
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long PositionX(Transform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -191,6 +207,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long PositionY(Transform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -208,6 +225,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long PositionZ(Transform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -229,6 +247,7 @@ namespace Moirai.Atropos
 
         #region Transform 补间 — LocalPosition [TRANSFORM — LOCAL POSITION]
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long LocalPosition(Transform target, Vector3 endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -250,6 +269,7 @@ namespace Moirai.Atropos
 
         #region Transform 补间 — LocalPositionX / Y / Z [TRANSFORM — LOCAL POSITION AXIS]
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long LocalPositionX(Transform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -267,6 +287,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long LocalPositionY(Transform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -284,6 +305,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long LocalPositionZ(Transform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -305,6 +327,7 @@ namespace Moirai.Atropos
 
         #region Transform 补间 — Rotation (Vector3) [TRANSFORM — ROTATION V3]
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long Rotation(Transform target, Vector3 endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -326,6 +349,7 @@ namespace Moirai.Atropos
 
         #region Transform 补间 — LocalRotation (Vector3) [TRANSFORM — LOCAL ROTATION V3]
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long LocalRotation(Transform target, Vector3 endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -347,6 +371,7 @@ namespace Moirai.Atropos
 
         #region Transform 补间 — Rotation (Quaternion) [TRANSFORM — ROTATION QUAT]
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long Rotation(Transform target, Quaternion endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -368,6 +393,7 @@ namespace Moirai.Atropos
 
         #region Transform 补间 — LocalRotation (Quaternion) [TRANSFORM — LOCAL ROTATION QUAT]
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long LocalRotation(Transform target, Quaternion endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -389,6 +415,7 @@ namespace Moirai.Atropos
 
         #region Transform 补间 — Scale (float) [TRANSFORM — SCALE FLOAT]
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long Scale(Transform target, float endValue, float duration, TweenEase ease = default, int cycles = 1,
             TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false,
             Action onComplete = null)
@@ -410,6 +437,7 @@ namespace Moirai.Atropos
 
         #region Transform 补间 — Scale (Vector3) [TRANSFORM — SCALE V3]
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long Scale(Transform target, Vector3 endValue, float duration, TweenEase ease = default, int cycles = 1,
             TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false,
             Action onComplete = null)
@@ -431,6 +459,7 @@ namespace Moirai.Atropos
 
         #region Transform 补间 — ScaleX / Y / Z [TRANSFORM — SCALE AXIS]
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long ScaleX(Transform target, float endValue, float duration, TweenEase ease = default, int cycles = 1,
             TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false,
             Action onComplete = null)
@@ -448,6 +477,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long ScaleY(Transform target, float endValue, float duration, TweenEase ease = default, int cycles = 1,
             TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false,
             Action onComplete = null)
@@ -465,6 +495,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long ScaleZ(Transform target, float endValue, float duration, TweenEase ease = default, int cycles = 1,
             TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false,
             Action onComplete = null)
@@ -486,6 +517,7 @@ namespace Moirai.Atropos
 
         #region SpriteRenderer / Material 补间 [SPRITE & MATERIAL]
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long Color(SpriteRenderer target, Color endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -503,6 +535,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long Alpha(SpriteRenderer target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -534,6 +567,7 @@ namespace Moirai.Atropos
 
         #region UI 补间 [UI]
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long UISliderValue(Slider target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -551,6 +585,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long UINormalizedPosition(ScrollRect target, Vector2 endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -568,6 +603,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long UIHorizontalNormalizedPosition(ScrollRect target, float endValue, float duration,
             TweenEase ease = default, int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart,
             float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
@@ -585,6 +621,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long UIAnchoredPosition(RectTransform target, Vector2 endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -602,6 +639,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long UIAnchoredPositionX(RectTransform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -619,6 +657,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long UIAnchoredPositionY(RectTransform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -636,6 +675,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long UIVerticalNormalizedPosition(ScrollRect target, float endValue, float duration,
             TweenEase ease = default, int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart,
             float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
@@ -653,6 +693,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long UIAnchoredPosition3D(RectTransform target, Vector3 endValue, float duration,
             TweenEase ease = default, int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart,
             float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
@@ -670,6 +711,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long UISizeDelta(RectTransform target, Vector2 endValue, float duration, TweenEase ease = default,
             int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0,
             bool useUnscaledTime = false, Action onComplete = null)
@@ -687,6 +729,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long Color(Graphic target, Color endValue, float duration, TweenEase ease = default, int cycles = 1,
             TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false,
             Action onComplete = null)
@@ -704,6 +747,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long Alpha(CanvasGroup target, float endValue, float duration, TweenEase ease = default, int cycles = 1,
             TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false,
             Action onComplete = null)
@@ -721,6 +765,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long Alpha(Graphic target, float endValue, float duration, TweenEase ease = default, int cycles = 1,
             TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false,
             Action onComplete = null)
@@ -738,6 +783,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override long UIFillAmount(Image target, float endValue, float duration, TweenEase ease = default, int cycles = 1,
             TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false,
             Action onComplete = null)

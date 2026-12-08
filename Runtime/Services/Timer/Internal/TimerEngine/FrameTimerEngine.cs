@@ -620,6 +620,7 @@ namespace Moirai.Atropos.Timer
         /// 调度失败诊断：整条调用（含实参求值）在非编辑器构建下被编译器摘除。
         /// </summary>
         [System.Diagnostics.Conditional("UNITY_EDITOR")]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void WarnScheduleFailed(string reason)
         {
             LogUtility.Warning("[Timer] Schedule failed: {0}", reason);

@@ -1,5 +1,6 @@
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Input
 {
@@ -37,6 +38,7 @@ namespace Moirai.Atropos.Input
         /// <param name="cancelToken">取消令牌：触发即结束监听并取消本次重绑。</param>
         /// <returns>终态快照（成功/取消/冲突/不可重绑）。</returns>
         /// <exception cref="GameException">当前后端不支持运行期重绑定时抛出。</exception>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<InputRebindResult> RebindAsync(string actionName, string actionGroup = "",
             InputRebindOptions options = default, CancellationToken cancelToken = default) =>
             Rebinding.RebindAsync(actionName, actionGroup, options, cancelToken);

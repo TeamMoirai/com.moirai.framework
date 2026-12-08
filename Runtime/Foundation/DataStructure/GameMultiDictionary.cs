@@ -1,6 +1,7 @@
 using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos
 {
@@ -189,6 +190,7 @@ namespace Moirai.Atropos
         /// 返回循环访问集合的枚举数。
         /// </summary>
         /// <returns>循环访问集合的枚举数。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         IEnumerator<KeyValuePair<TKey, GameLinkedListRange<TValue>>> IEnumerable<KeyValuePair<TKey, GameLinkedListRange<TValue>>>.GetEnumerator()
         {
             return GetEnumerator();
@@ -198,6 +200,7 @@ namespace Moirai.Atropos
         /// 返回循环访问集合的枚举数。
         /// </summary>
         /// <returns>循环访问集合的枚举数。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         IEnumerator IEnumerable.GetEnumerator()
         {
             return GetEnumerator();
@@ -247,6 +250,7 @@ namespace Moirai.Atropos
             /// <summary>
             /// 重置枚举数。
             /// </summary>
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             void IEnumerator.Reset()
             {
                 ((IEnumerator<KeyValuePair<TKey, GameLinkedListRange<TValue>>>)_enumerator).Reset();

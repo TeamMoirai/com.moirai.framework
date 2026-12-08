@@ -7,6 +7,7 @@ using Moirai.Atropos.UI.Dialogs;
 using Moirai.Atropos.UI.Loading;
 using Moirai.Atropos.UI.Toast;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.UI
 {
@@ -28,6 +29,7 @@ namespace Moirai.Atropos.UI
         /// 懒链 settings 来源：复用已登记的 UI 服务实例，否则按设置构建。
         /// </summary>
         /// <returns>待注册的 UI 服务实例；不为 <c>null</c>。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static IUIService GetHandlerFromSettings() => UIBackendAssembly.Resolve();
 
         #endregion
@@ -60,6 +62,7 @@ namespace Moirai.Atropos.UI
         /// </summary>
         /// <param name="windowId">窗口标识。</param>
         /// <returns>命中的窗口；未命中或未就绪为 <c>null</c>。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UIWindow GetWindow(string windowId) => Internal_PeekHandler()?.GetWindow(windowId);
 
         /// <summary>
@@ -67,12 +70,14 @@ namespace Moirai.Atropos.UI
         /// </summary>
         /// <param name="windowId">窗口标识。</param>
         /// <returns>在栈内为真；未就绪为 <c>false</c>。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool HasWindow(string windowId) => Internal_PeekHandler()?.HasWindow(windowId) ?? false;
 
         /// <summary>
         /// 取栈顶窗口。
         /// </summary>
         /// <returns>栈顶窗口；空栈或未就绪为 <c>null</c>。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UIWindow GetTopWindow() => Internal_PeekHandler()?.GetTopWindow();
 
         /// <summary>
@@ -81,6 +86,7 @@ namespace Moirai.Atropos.UI
         /// <param name="uiObject">目标 UI 对象。</param>
         /// <param name="ignoreModal">忽略模态遮挡判定。</param>
         /// <returns>可交互为真；未就绪为 <c>false</c>。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsUIObjectInteractable(GameObject uiObject, bool ignoreModal = false) =>
             Internal_PeekHandler()?.IsUIObjectInteractable(uiObject, ignoreModal) ?? false;
 
@@ -89,6 +95,7 @@ namespace Moirai.Atropos.UI
         /// </summary>
         /// <param name="uiObject">目标 UI 对象。</param>
         /// <returns>被遮挡为真；未就绪为 <c>false</c>。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsBlockedByModal(GameObject uiObject) =>
             Internal_PeekHandler()?.IsBlockedByModal(uiObject) ?? false;
 
@@ -96,6 +103,7 @@ namespace Moirai.Atropos.UI
         /// 捕获 UI 诊断快照（只读；调试与自动化使用）。
         /// </summary>
         /// <returns>窗口/导航/Loading/Toast 与计数的快照；未就绪为 <c>null</c>。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UISnapshot CaptureSnapshot() => Internal_PeekHandler()?.CaptureSnapshot();
 
         #endregion
@@ -147,6 +155,7 @@ namespace Moirai.Atropos.UI
         /// <param name="handle">窗口句柄。</param>
         /// <param name="options">关窗选项。</param>
         /// <param name="ct">取消令牌。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask CloseAsync(UIWindowHandle handle, UICloseOptions options = default,
             CancellationToken ct = default) =>
             Internal_PeekHandler()?.CloseAsync(handle, options, ct) ?? UniTask.CompletedTask;
@@ -155,18 +164,22 @@ namespace Moirai.Atropos.UI
         /// 按窗口标识异步关闭；未命中或未就绪为空操作。
         /// </summary>
         /// <param name="windowId">窗口标识。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Close(string windowId) => Internal_PeekHandler()?.Close(windowId);
 
         /// <summary>关闭全部窗口（含停放；逐窗异步，不等待终止）；未就绪为空操作。</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void CloseAll() => Internal_PeekHandler()?.CloseAll();
 
         /// <summary>
         /// 处理系统返回：优先关闭非路由模态窗，其次回退页面。
         /// </summary>
         /// <returns>已处理为真；未就绪为 <c>false</c>。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool HandleSystemBack() => Internal_PeekHandler()?.HandleSystemBack() ?? false;
 
         /// <summary>清空停放缓存（常驻窗口豁免）；未就绪为空操作。</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void TrimCache() => Internal_PeekHandler()?.TrimCache();
 
         #endregion

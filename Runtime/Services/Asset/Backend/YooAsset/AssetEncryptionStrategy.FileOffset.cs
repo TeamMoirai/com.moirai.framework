@@ -2,6 +2,7 @@ using UnityEngine.Scripting.APIUpdating;
 using System;
 using System.IO;
 using YooAsset;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Asset
 {
@@ -49,6 +50,7 @@ namespace Moirai.Atropos.Asset
             /// <summary>
             /// 同步方式获取解密的资源包对象（加载流随资源包对象释放自动释放）。
             /// </summary>
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             long IBundleOffsetDecryptor.GetFileOffset(BundleDecryptArgs args)
             {
                 return (long)GetFileOffset();

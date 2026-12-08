@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Save
 {
@@ -51,6 +52,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称；空串表示存档数据根目录。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>迁移结果（错误码）。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public UniTask<SaveError> MigrateSaveAsync(string fileName, string folderName = DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
             return RunTrackedAsync("MigrateSave", cancellationToken,
@@ -217,6 +219,7 @@ namespace Moirai.Atropos.Save
         /// </summary>
         /// <param name="paths">存档路径集合。</param>
         /// <param name="pngBytes">PNG 编码字节。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void WriteScreenshot(SavePaths paths, byte[] pngBytes)
         {
             StorageBackend.WriteAtomic(ResolveScreenshotPath(paths), pngBytes, CancellationToken.None);
@@ -239,6 +242,7 @@ namespace Moirai.Atropos.Save
         /// 删除截图 sidecar（幂等——不存在视为成功；存档删除时级联调用，防止同名新档复活陈旧缩略图）。
         /// </summary>
         /// <param name="paths">存档路径集合。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void DeleteScreenshot(SavePaths paths)
         {
             StorageBackend.DeleteFile(ResolveScreenshotPath(paths));

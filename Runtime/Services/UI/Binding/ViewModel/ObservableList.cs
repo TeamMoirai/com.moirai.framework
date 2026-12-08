@@ -1,6 +1,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.UI.Binding
 {
@@ -186,6 +187,7 @@ namespace Moirai.Atropos.UI.Binding
         /// 取非泛型枚举器。
         /// </summary>
         /// <returns>枚举器。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         IEnumerator IEnumerable.GetEnumerator()
         {
             return _items.GetEnumerator();

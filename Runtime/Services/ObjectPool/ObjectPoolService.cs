@@ -36,6 +36,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <summary>
         /// 容器编排（后端 OnInit 经 Manager 钩子调用）：注册调试面板。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void OnHandlerInitialized(IDebuggerService debugger)
         {
             debugger.RegisterDebuggerWindow("Profiler/GameObject Pool", new ObjectPoolServiceDebuggerWindow());
@@ -44,6 +45,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <summary>
         /// 容器收尾（后端 OnShutdown 经 Manager 钩子调用）：注销调试面板。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void OnHandlerShuttingDown(IDebuggerService debugger)
         {
             debugger?.UnregisterDebuggerWindow("Profiler/GameObject Pool");
@@ -179,6 +181,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <param name="parent">父级 Transform。</param>
         /// <param name="useLocalPosition">是否使用本地位置而不是世界位置。</param>
         /// <returns>池化租约。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledGameObject SpawnPooled(
             ObjectPoolSource source,
             Vector3 position,
@@ -219,6 +222,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <param name="parent">父级 Transform。</param>
         /// <param name="useLocalPosition">是否使用本地位置而不是世界位置。</param>
         /// <returns>组件池化租约。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Pooled<TComponent> SpawnPooled<TComponent>(
             ObjectPoolSource source,
             Vector3 position,

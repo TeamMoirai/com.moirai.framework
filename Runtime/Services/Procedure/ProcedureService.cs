@@ -60,6 +60,7 @@ namespace Moirai.Atropos.Procedure
         /// <summary>
         /// 容器编排（后端 OnInit 经 Manager 钩子调用）：注册调试面板。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void OnHandlerInitialized(IDebuggerService debugger)
         {
             debugger.RegisterDebuggerWindow("Profiler/Procedure", new ProcedureServiceDebuggerWindow());
@@ -68,6 +69,7 @@ namespace Moirai.Atropos.Procedure
         /// <summary>
         /// 容器收尾（后端 OnShutdown 经 Manager 钩子调用）：注销调试面板。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void OnHandlerShuttingDown(IDebuggerService debugger)
         {
             debugger?.UnregisterDebuggerWindow("Profiler/Procedure");

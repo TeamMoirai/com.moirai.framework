@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Save
 {
@@ -180,6 +181,7 @@ namespace Moirai.Atropos.Save
         /// </summary>
         /// <param name="saveFilePath">存档路径。</param>
         /// <param name="error">错误码。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void LogLoadFailure(string saveFilePath, SaveError error)
         {
             LogUtility.Error("[SaveService] Load failed({0}), path: {1}.", error, saveFilePath);

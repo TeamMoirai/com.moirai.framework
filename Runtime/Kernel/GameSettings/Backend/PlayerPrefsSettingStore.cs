@@ -2,6 +2,7 @@ using UnityEngine.Scripting.APIUpdating;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos
 {
@@ -43,6 +44,7 @@ namespace Moirai.Atropos
             LogUtility.Warning("GetAllSettingNames is not supported.");
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override bool HasSetting(string settingName)
         {
             return PlayerPrefs.HasKey(settingName);
@@ -59,6 +61,7 @@ namespace Moirai.Atropos
             return true;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void RemoveAllSettings()
         {
             PlayerPrefs.DeleteAll();
@@ -74,51 +77,61 @@ namespace Moirai.Atropos
             return PlayerPrefs.GetInt(settingName, defaultValue ? 1 : 0) != 0;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void SetBool(string settingName, bool value)
         {
             PlayerPrefs.SetInt(settingName, value ? 1 : 0);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override int GetInt(string settingName)
         {
             return PlayerPrefs.GetInt(settingName);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override int GetInt(string settingName, int defaultValue)
         {
             return PlayerPrefs.GetInt(settingName, defaultValue);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void SetInt(string settingName, int value)
         {
             PlayerPrefs.SetInt(settingName, value);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override float GetFloat(string settingName)
         {
             return PlayerPrefs.GetFloat(settingName);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override float GetFloat(string settingName, float defaultValue)
         {
             return PlayerPrefs.GetFloat(settingName, defaultValue);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void SetFloat(string settingName, float value)
         {
             PlayerPrefs.SetFloat(settingName, value);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override string GetString(string settingName)
         {
             return PlayerPrefs.GetString(settingName);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override string GetString(string settingName, string defaultValue)
         {
             return PlayerPrefs.GetString(settingName, defaultValue);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void SetString(string settingName, string value)
         {
             PlayerPrefs.SetString(settingName, value);

@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Save
 {
@@ -176,6 +177,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>删除完成的异步任务。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public UniTask DeleteSaveAsync(string fileName, string folderName = DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
             return TryDeleteSaveAsync(fileName, folderName, cancellationToken);
@@ -191,6 +193,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>目标先前存在并已删除返回 <c>true</c>；本不存在返回 <c>false</c>。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public UniTask<bool> TryDeleteSaveAsync(string fileName, string folderName = DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
             return RunTrackedAsync("TryDeleteSave", cancellationToken, linked => TryDeleteSaveCoreAsync(fileName, folderName, linked));
@@ -244,6 +247,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称；不允许为空（清空全部请用 <see cref="DeleteAllSaveFilesAsync"/>）。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>删除完成的异步任务；失败抛出 <see cref="GameException"/>。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public UniTask DeleteSaveFolderAsync(string folderName = DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
             return TryDeleteSaveFolderAsync(folderName, cancellationToken);
@@ -259,6 +263,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称；不允许为空（清空全部请用 <see cref="TryDeleteAllSaveFilesAsync"/>）。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>目录先前存在并已删除返回 <c>true</c>；本不存在返回 <c>false</c>。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public UniTask<bool> TryDeleteSaveFolderAsync(string folderName = DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
             return RunTrackedAsync("TryDeleteSaveFolder", cancellationToken, linked => TryDeleteSaveFolderCoreAsync(folderName, linked));
@@ -311,6 +316,7 @@ namespace Moirai.Atropos.Save
         /// </remarks>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>删除完成的异步任务。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public UniTask DeleteAllSaveFilesAsync(CancellationToken cancellationToken = default)
         {
             return TryDeleteAllSaveFilesAsync(cancellationToken);
@@ -324,6 +330,7 @@ namespace Moirai.Atropos.Save
         /// </remarks>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>目录先前存在并已删除返回 <c>true</c>；本不存在返回 <c>false</c>。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public UniTask<bool> TryDeleteAllSaveFilesAsync(CancellationToken cancellationToken = default)
         {
             return RunTrackedAsync("TryDeleteAllSaveFiles", cancellationToken, linked => TryDeleteAllSaveFilesCoreAsync(linked));

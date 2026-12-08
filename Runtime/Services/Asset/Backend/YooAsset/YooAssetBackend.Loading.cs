@@ -5,6 +5,7 @@ using UnityEngine;
 using YooAsset;
 using UObject = UnityEngine.Object;
 using static Moirai.Atropos.LogSink;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Asset
 {
@@ -409,16 +410,19 @@ namespace Moirai.Atropos.Asset
                 operation, location, packageName, status.ToString(), error ?? string.Empty));
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private SubAssetsHandle GetSubAssetsHandleAsync(string location, string packageName)
         {
             return GetPackageOrThrow(packageName).LoadSubAssetsAsync<Sprite>(location);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private AssetHandle GetHandleSync(string location, Type assetType, string packageName = "")
         {
             return GetPackageOrThrow(packageName).LoadAssetSync(location, assetType);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private AssetHandle GetHandleAsync(string location, Type assetType, string packageName = "",
             uint priority = 0)
         {

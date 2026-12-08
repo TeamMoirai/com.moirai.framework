@@ -1,5 +1,6 @@
 using UnityEngine.Scripting.APIUpdating;
 using System;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos
 {
@@ -16,6 +17,7 @@ namespace Moirai.Atropos
         /// <summary>
         /// 关闭回调，清空缓存。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected override void OnShutdown()
         {
             Clear();
