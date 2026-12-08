@@ -173,5 +173,34 @@ namespace Moirai.Atropos
         {
             PlayerLoopDriver.UnregisterAll(handler);
         }
+
+        #region 驱动模式 [DRIVE MODE]
+
+        /// <summary>帧驱动的推进方式；框架关闭时复位为 <see cref="EDriveMode.Auto"/>。</summary>
+        public static EDriveMode DriveMode
+        {
+            get => PlayerLoopDriver.IsManualDrive ? EDriveMode.Manual : EDriveMode.Auto;
+            set => PlayerLoopDriver.SetManualDrive(value == EDriveMode.Manual);
+        }
+
+        /// <summary>
+        /// 手动驱动下推进一帧：Fixed → Update → Late 三阶段依次读同一份时间快照。
+        /// </summary>
+        /// <remarks>
+        /// 仅 <see cref="EDriveMode.Manual"/> 下可用。 <br />
+        /// 时间走可控时钟，换入那一刻从引擎时间源对齐；每步 FixedUpdate 恰好一次。 <br />
+        /// 帧订户是累积式状态，只能向前推进；驱动器离线时空转。
+        /// </remarks>
+        /// <param name="deltaTime">本步的非缩放步长（秒），缩放增量按 <c>Time.timeScale</c> 派生。</param>
+        /// <exception cref="GameException">当前不是手动驱动。</exception>
+        public static void StepFrame(float deltaTime)
+        {
+            if (!PlayerLoopDriver.IsManualDrive)
+                throw new GameException("GameApp.StepFrame 需要先切换到手动驱动：GameApp.DriveMode = EDriveMode.Manual。");
+
+            PlayerLoopDriver.StepFrame(deltaTime);
+        }
+
+        #endregion
     }
 }

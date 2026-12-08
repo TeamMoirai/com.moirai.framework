@@ -41,6 +41,7 @@
 
 #### Kernel
 
+- 帧驱动新增手动模式：`GameApp.DriveMode` 切 `EDriveMode.Manual` 后环境泵空转，`GameApp.StepFrame(deltaTime)` 按可控时钟逐帧推进 Fixed → Update → Late。
 - 服务诊断信息与拦截器接入熔断状态（见 Fixed）。
 - 新增遥测接缝 `ITelemetrySink`（`GameServices.SetTelemetrySink`）：服务初始化失败、异步关闭超预算、存档迁移结果三类必须上报事件，未注册通道时空操作、通道异常就地隔离；`GameServices.GetDiagnosticsSnapshot()` 公开服务诊断快照（含各类轮询连续失败计数）。
 - 新增契约用例 `GameServicesThreadAffinityTests`：后台线程直接调用门面在编辑器与开发构建下断言失败。

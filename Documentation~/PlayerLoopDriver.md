@@ -69,6 +69,27 @@ GameApp.RemoveUpdateListener(OnUpdate);
 - **线程契约**：注册表无锁，注册/注销仅允许主线程（越线程 fail-fast 断言，而非静默丢订阅）；后台线程先经 `MainThreadDispatcher.Post/Send` 回主线程
 - Profiler Marker：`PlayerLoopDriver.Update` 等
 
+## 驱动模式
+
+帧驱动有两种推进方式，由 `GameApp.DriveMode` 切换：
+
+| 模式 | 谁推进 | 时间源 |
+|------|--------|--------|
+| `EDriveMode.Auto`（默认） | 运行态按 Unity PlayerLoop 时机推进；编辑态由编辑器更新泵推进 | 运行态为引擎时间源（`Time.*`），编辑态为可控时钟 |
+| `EDriveMode.Manual` | 环境泵空转，只由 `GameApp.StepFrame(deltaTime)` 推进 | 可控时钟：换入时从引擎时间源对齐，之后只在被推进时走字 |
+
+```csharp
+GameApp.DriveMode = EDriveMode.Manual;
+GameApp.StepFrame(1f / 60f);           // Fixed → Update → Late 各一次
+GameApp.DriveMode = EDriveMode.Auto;   // 换回原时间源，环境泵恢复
+```
+
+- 单步内三阶段读**同一份时间快照**，FixedUpdate 恰好一次，不按步长累积补步；缩放增量 = 步长 × `Time.timeScale`，`PauseGame` / `GameSpeed` 照常生效
+- `StepFrame` 在非手动模式下抛 `GameException`；框架关闭时空转。驱动器离线时切手动只记模式、不动时间源，换钟推迟到下一次启动
+- 手动驱动期间换入的是可控时钟，原先的时间源在切回时原样归还；`Time.*` 仍读引擎实况，只有 `GameTime.*` 走可控时钟
+- **编辑器更新泵**：编辑态没有 PlayerLoop 可挂，`GameApp.Initialize` 改为订阅 `EditorApplication.update` 逐拍推进，单步增量取编辑器时钟并钳到 `Time.maximumDeltaTime`；手动驱动下泵只对时、不推进，切回自动时首帧增量仍是一拍之长
+- 帧订户多是**累积式状态**（位置 += 速度 × 增量），只能向前推进；倒放与寻址要走时间纯函数求值或快照加重演，不能靠倒着调 `StepFrame`
+
 ## 异常处置
 
 订户异常按**编译期分级**处置，与内核 `ServiceScope` 同一约定（驱动侧常量为 `PlayerLoopDriver.RETHROW_SUBSCRIBER_EXCEPTIONS`，内核侧为 `RETHROW_TICK_EXCEPTIONS`，两处独立声明、需同步修改）：
@@ -94,9 +115,9 @@ GameApp.RemoveUpdateListener(OnUpdate);
 | 时机 | 行为 |
 |------|------|
 | `SubsystemRegistration` | 复位注入标志、缓存 Drive 委托；Driver 标记 Shutdown；`GameAppHost` 复位退出标记 |
-| `GameApp.Initialize`（`BeforeSceneLoad`） | `PlayerLoopDriver.Initialize()` 注入并装配内置核心钩子，随后物化 `GameAppHost`；注入后按循环实况校验三标记，缺失则不置注入标志并告警 |
+| `GameApp.Initialize`（`BeforeSceneLoad`） | `PlayerLoopDriver.Initialize()` 注入（编辑态改为启动编辑器更新泵，不触碰 PlayerLoop）并装配内置核心钩子，随后物化 `GameAppHost`；注入后按循环实况校验三标记，缺失则不置注入标志并告警 |
 | `AfterSceneLoad` | 自愈校验：第三方（`BeforeSceneLoad` 及其之前，含同阶段晚于本框架者）基于默认循环重建导致标记丢失时，按循环实况自动补插并告警。**相位不可提前到 `BeforeSceneLoad` 或更早**——注入发生在 `BeforeSceneLoad`，早于它时 `s_Injected` 恒为 false，首行判定即返回，校验永不执行 |
-| `GameApp.Shutdown` / 退出 Play | 广播 Destroy → 清空注册表 → `RestoreDefault()` 逐项摘掉本框架三个标记（第三方注入原样保留）→ 销毁宿主（应用退出流程除外：退出期引擎随场景 teardown 自行销毁，跳过主动 Destroy） |
+| `GameApp.Shutdown` / 退出 Play | 广播 Destroy → 清空注册表 → `RestoreDefault()` 逐项摘掉本框架三个标记（第三方注入原样保留）→ 销毁宿主（应用退出流程除外：退出期引擎随场景 teardown 自行销毁，跳过主动 Destroy）；编辑态停编辑器更新泵。两条路径都把驱动模式与时间源归位 |
 | ECS 重置 PlayerLoop 后 | 发生于 `AfterSceneLoad` 之前的重建由自愈校验补插；更晚的重建（如自定义 bootstrap 末尾）需在那之后调用 `PlayerLoopInjector.Reinject()` |
 
 ## DI（VContainer 等）
