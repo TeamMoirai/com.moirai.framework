@@ -16,15 +16,22 @@ namespace Foundation.Utility
     [TestFixture]
     public class TweenSeekSequenceTests
     {
+        private TweenEngine _originalHandler;
+
         [SetUp]
         public void SetUp()
         {
             DefaultTweenEngine.TweenTask.ResetStatics();
+            // 工程设置装配的可能是插件后端（如 LitMotion），契约允许其不支持序列与寻址；
+            // 本套件验证内置引擎本身，显式换入 DefaultTweenEngine，用例结束换回
+            _originalHandler = TweenUtility.Handler;
+            TweenUtility.Handler = new DefaultTweenEngine();
         }
 
         [TearDown]
         public void TearDown()
         {
+            TweenUtility.Handler = _originalHandler;
             DefaultTweenEngine.TweenTask.ResetStatics();
         }
 
@@ -39,10 +46,13 @@ namespace Foundation.Utility
             TweenUtility.Seek(id, 0.25f);
             Assert.AreEqual(2.5f, box.Value, 0.0001f, "寻址到 1/4 处写 1/4 值");
 
-            // 对照：自然播放到同一时刻取同一值（纯函数）
+            // 对照：另一条同参补间自然播放 0.25s 取同一值（取值是时间的纯函数）
+            var twin = new Box();
+            long twinId = CreateFloatTween(twin, 0f, 10f, 1f);
             DefaultTweenEngine.TweenTask.Update(0.25f, 0.25f);
-            Assert.AreEqual(2.5f, box.Value, 0.0001f);
+            Assert.AreEqual(2.5f, twin.Value, 0.0001f);
             DefaultTweenEngine.TweenTask.Stop(id);
+            DefaultTweenEngine.TweenTask.Stop(twinId);
         }
 
         [Test]
@@ -124,7 +134,7 @@ namespace Foundation.Utility
             long id = CreateFloatTween(box, 0f, 10f, 1f, startDelay: 1f);
 
             TweenUtility.Seek(id, 0.5f);
-            Assert.AreEqual(-1f, box.Value, "延迟期内不写值");
+            Assert.AreEqual(0f, box.Value, "拨进延迟期钉在起点值");
             Assert.IsTrue(TweenUtility.IsAlive(id));
             DefaultTweenEngine.TweenTask.Stop(id);
         }
@@ -180,7 +190,7 @@ namespace Foundation.Utility
 
             DefaultTweenEngine.TweenTask.Update(0.5f, 0.5f);
             Assert.AreEqual(5f, first.Value, 0.0001f, "前半段播放第一个成员");
-            Assert.AreEqual(-1f, second.Value, "第二个成员未开始不写值");
+            Assert.AreEqual(0f, second.Value, "未开始的成员钉在起点值");
 
             DefaultTweenEngine.TweenTask.Update(0.75f, 0.75f);
             Assert.AreEqual(10f, first.Value, 0.0001f, "第一个成员走完停在终值");
@@ -232,7 +242,7 @@ namespace Foundation.Utility
 
             DefaultTweenEngine.TweenTask.Update(1.2f, 1.2f);
             Assert.AreEqual(10f, first.Value, 0.0001f, "第一个成员已走完");
-            Assert.AreEqual(-1f, second.Value, "空等期内第二个成员未开始");
+            Assert.AreEqual(0f, second.Value, "空等期内第二个成员钉在起点值");
 
             DefaultTweenEngine.TweenTask.Update(0.5f, 0.5f);
             Assert.AreEqual(2f, second.Value, 0.0001f, "第二个成员从 1.5s 起播（此时本地时间 0.2s）");
@@ -267,10 +277,11 @@ namespace Foundation.Utility
         [Test]
         public void Sequence_Stop_StopsMembers_WithoutMemberCallbacks()
         {
-            var box = new Box();
+            var first = new Box();
+            var second = new Box();
             int memberCallbacks = 0;
-            long a = CreateFloatTween(box, 0f, 10f, 1f, onComplete: () => memberCallbacks++);
-            long b = CreateFloatTween(box, 0f, 10f, 1f, onComplete: () => memberCallbacks++);
+            long a = CreateFloatTween(first, 0f, 10f, 1f, onComplete: () => memberCallbacks++);
+            long b = CreateFloatTween(second, 0f, 10f, 1f, onComplete: () => memberCallbacks++);
 
             long sequenceId = TweenUtility.Sequence().Append(a).Append(b).Run();
             DefaultTweenEngine.TweenTask.Update(0.5f, 0.5f);
@@ -281,7 +292,7 @@ namespace Foundation.Utility
             Assert.IsFalse(TweenUtility.IsAlive(a), "成员随序列停止一并回收");
             Assert.IsFalse(TweenUtility.IsAlive(b));
             Assert.AreEqual(0, memberCallbacks, "停止不触发成员回调");
-            Assert.AreEqual(5f, box.Value, 0.0001f, "停在当前值");
+            Assert.AreEqual(5f, first.Value, 0.0001f, "停在当前值");
         }
 
         [Test]
@@ -316,7 +327,7 @@ namespace Foundation.Utility
 
             TweenUtility.Seek(sequenceId, 0.25f);
             Assert.AreEqual(2.5f, first.Value, 0.0001f, "回拨后第一个成员回到 0.25s");
-            Assert.AreEqual(-1f, second.Value, "回拨后第二个成员退回未开始（不写值）");
+            Assert.AreEqual(0f, second.Value, "回拨后第二个成员退回起点值");
 
             DefaultTweenEngine.TweenTask.Stop(sequenceId);
         }

@@ -50,7 +50,7 @@
 
 #### Foundation
 
-- 内置补间改绝对时间求值，新增序列与寻址：`TweenUtility.Sequence()` 构建器（Append/Join/Insert/AppendInterval）、`Seek`（任意时刻前后拨动，暂停中拨到结尾停在终帧）、`GetTotalDuration`；推进改读 `GameTime`，随手动驱动走字；`TweenEngine` 基类补三个 `virtual`，第三方后端未覆写时抛 `GameException`。
+- 内置补间改绝对时间求值，新增序列与寻址：`TweenUtility.Sequence()` 构建器（Append/Join/Insert/AppendInterval）、`Seek`（任意时刻前后拨动，拨进延迟期或序列成员未开始段钉在起点值，暂停中拨到结尾停在终帧）、`GetTotalDuration`；推进改读 `GameTime`，随手动驱动走字；`TweenEngine` 基类补三个 `virtual`，第三方后端未覆写时抛 `GameException`。
 - `LogUtility.onFatalLogged` 公共遥测接缝：Fatal 级日志通过过滤后触发，供宿主接崩溃/异常上报；订阅方异常就地隔离不影响日志管线。
 
 #### Asset

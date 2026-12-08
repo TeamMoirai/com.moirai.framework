@@ -165,8 +165,13 @@ namespace Moirai.Atropos
                 }
 
                 ref TweenState member = ref s_States[index];
-                if (localTime < 0d) return;
-                if (member.HasDelay && localTime < member.StartDelay) return;
+                if (localTime < 0d || (member.HasDelay && localTime < member.StartDelay))
+                {
+                    // 未开始的成员钉在起点值：回卷 scrub 时不得残留上一轮的终值
+                    member.HasCompleted = false;
+                    ApplyFrame(in member, 0, 0f);
+                    return;
+                }
 
                 double sinceStart = localTime - member.StartDelay;
                 if (!IsFinished(in member, sinceStart))

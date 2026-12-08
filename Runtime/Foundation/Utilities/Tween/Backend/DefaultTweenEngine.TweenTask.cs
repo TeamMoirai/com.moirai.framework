@@ -882,7 +882,7 @@ namespace Moirai.Atropos
             /// <remarks>
             /// 取值是时间的纯函数，前后拨动都得到同一时刻的值。 <br />
             /// 拨到结尾：运行中即完成（回调一次）；暂停中停在终帧并保持存活，恢复后下一帧完成。 <br />
-            /// 序列句柄连同成员一起寻址；序列成员的时间由所属序列决定，单独寻址无效。
+            /// 拨进起始延迟期钉在起点值。序列句柄连同成员一起寻址；序列成员的时间由所属序列决定，单独寻址无效。
             /// </remarks>
             internal static void Seek(long tweenId, float time)
             {
@@ -893,7 +893,12 @@ namespace Moirai.Atropos
                 if (state.InSequence) return;
 
                 state.Clock = Mathf.Clamp(time, 0f, state.StartDelay + state.Duration * state.Cycles);
-                if (state.HasDelay && state.Clock < state.StartDelay) return;
+                if (state.HasDelay && state.Clock < state.StartDelay)
+                {
+                    // 寻址进延迟期：钉在起点值，与其他 scrub 语义一致
+                    ApplyFrame(in state, 0, 0f);
+                    return;
+                }
 
                 bool isSequence = state.OperationType == TweenOperationType.Sequence;
                 double sinceStart = state.Clock - state.StartDelay;
