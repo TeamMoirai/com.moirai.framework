@@ -5,12 +5,12 @@ namespace Moirai.Atropos
     /// <summary>
     /// JSON 相关的实用函数。
     /// </summary>
-    [ProviderHandlerHost(typeof(JsonHandler), typeof(DefaultJsonHandler))]
+    [ProviderHandlerHost(typeof(JsonSerializer), typeof(DefaultJsonSerializer))]
     public static partial class JsonUtility
     {
         #region 处理器 [HANDLER]
 
-        private static JsonHandler GetHandlerFromSettings() => GameAppSettings.JsonHandler;
+        private static JsonSerializer GetHandlerFromSettings() => GameAppSettings.JsonSerializer;
 
         #endregion
 
@@ -96,14 +96,14 @@ namespace Moirai.Atropos
         /// <param name="obj">要序列化的对象。</param>
         /// <returns>UTF8 JSON 字节（调用方持有所有权）。</returns>
         /// <remarks>
-        /// 当前 Handler 实现 <see cref="IBufferJsonHandler"/> 时走字节快速通路（无 string 中间态）； <br />
+        /// 当前 Handler 实现 <see cref="IJsonBufferCapability"/> 时走字节快速通路（无 string 中间态）； <br />
         /// 否则自动回退 string 路径后 UTF8 编码，调用方无感。
         /// </remarks>
         public static byte[] ToJsonBytes(object obj)
         {
             try
             {
-                return Handler is IBufferJsonHandler buffer
+                return Handler is IJsonBufferCapability buffer
                     ? buffer.ToJsonBytes(obj)
                     : System.Text.Encoding.UTF8.GetBytes(Handler.ToJson(obj));
             }
@@ -128,7 +128,7 @@ namespace Moirai.Atropos
         {
             try
             {
-                return Handler is IBufferJsonHandler buffer
+                return Handler is IJsonBufferCapability buffer
                     ? buffer.ToObject<T>(json)
                     : Handler.ToObject<T>(System.Text.Encoding.UTF8.GetString(json));
             }
@@ -158,7 +158,7 @@ namespace Moirai.Atropos
 
             try
             {
-                return Handler is IBufferJsonHandler buffer
+                return Handler is IJsonBufferCapability buffer
                     ? buffer.ToObject(objectType, json)
                     : Handler.ToObject(objectType, System.Text.Encoding.UTF8.GetString(json));
             }

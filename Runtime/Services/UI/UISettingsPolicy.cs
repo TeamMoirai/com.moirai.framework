@@ -12,7 +12,7 @@ namespace Moirai.Atropos.UI
         internal static UIServiceSettings Settings => UIServiceSettings.Instance;
 
         /// <summary>启用的后端清单（首项即默认后端）。</summary>
-        internal static IReadOnlyList<UIBackendHandler> EnabledHandlers => Settings.EnabledHandlers;
+        internal static IReadOnlyList<UIBackendRegistration> EnabledHandlers => Settings.EnabledHandlers;
 
         /// <summary>内置资源窗在 Resources 下的父目录。</summary>
         internal static string ResourcesFolder => Settings.ResourcesFolder;

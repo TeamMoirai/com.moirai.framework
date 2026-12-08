@@ -37,17 +37,17 @@ namespace Service.Asset
                 return;
             }
 
-            IAssetService handler = AssetServiceSettings.AssetServiceHandler;
+            IAssetService handler = AssetServiceSettings.AssetBackend;
             Assert.IsNotNull(handler,
                 "后端引用读成了 null——[SerializeReference] 记录的类型名在当前程序集里已经找不到，" +
                 "而 Unity 不会为这件事报任何错");
-            Assert.IsInstanceOf<YooAssetHandler>(handler,
+            Assert.IsInstanceOf<YooAssetBackend>(handler,
                 "入库资产配的是 YooAsset 后端；换后端要连这份断言一起改，不要让它替改动放行");
             Assert.False(string.IsNullOrEmpty(handler.DefaultPackageName),
                 "默认包名为空：取用会全部落到一个不存在的包上");
 
             // 未配置的可选引用必须读回 null，而不是"非 null 的零值对象"——后者会让所有判空守卫失效。
-            Assert.IsNull(((YooAssetHandler)handler).EncryptorHandler);
+            Assert.IsNull(((YooAssetBackend)handler).EncryptorHandler);
         }
 
         /// <summary>

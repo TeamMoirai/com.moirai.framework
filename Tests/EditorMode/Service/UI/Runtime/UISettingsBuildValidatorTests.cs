@@ -36,7 +36,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         [Test]
         public void 收集问题_空清单_报装配失败()
         {
-            _settings.OverrideEnabledHandlersForTests(Array.Empty<UIBackendHandler>());
+            _settings.OverrideEnabledHandlersForTests(Array.Empty<UIBackendRegistration>());
 
             var problems = UISettingsBuildValidator.CollectProblems(_settings);
 
@@ -47,11 +47,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         [Test]
         public void 收集问题_空槽位与重复标识_逐项报出()
         {
-            _settings.OverrideEnabledHandlersForTests(new UIBackendHandler[]
+            _settings.OverrideEnabledHandlersForTests(new UIBackendRegistration[]
             {
                 null,
-                new UGUIBackendHandler(),
-                new UGUIBackendHandler()
+                new UGUIBackendRegistration(),
+                new UGUIBackendRegistration()
             });
 
             var problems = UISettingsBuildValidator.CollectProblems(_settings);
@@ -64,7 +64,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         [Test]
         public void 收集问题_合法清单_无问题()
         {
-            _settings.OverrideEnabledHandlersForTests(new UIBackendHandler[] { new UGUIBackendHandler() });
+            _settings.OverrideEnabledHandlersForTests(new UIBackendRegistration[] { new UGUIBackendRegistration() });
 
             var problems = UISettingsBuildValidator.CollectProblems(_settings);
 

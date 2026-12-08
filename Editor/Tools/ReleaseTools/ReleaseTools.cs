@@ -504,13 +504,13 @@ namespace Moirai.Atropos
         /// 读取资源服务配置中的默认包名。
         /// </summary>
         /// <remarks>
-        /// 必须与运行期同源（<see cref="AssetServiceHandler.DefaultPackageName"/>）。
+        /// 必须与运行期同源（<see cref="AssetBackend.DefaultPackageName"/>）。
         /// 此处曾经硬编码 "DefaultPackage"，而运行期默认是 "Default"：采集配置里没有该包时，
         /// YooAsset 会在 <c>BundleCollectorSetting.GetPackage</c> 抛 <c>Package not found</c>，构建直接失败。
         /// </remarks>
         private static string GetDefaultPackageName()
         {
-            IAssetService handler = AssetServiceSettings.AssetServiceHandler;
+            IAssetService handler = AssetServiceSettings.AssetBackend;
             string packageName = handler != null ? handler.DefaultPackageName : null;
             if (string.IsNullOrEmpty(packageName))
             {
@@ -530,12 +530,12 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 从 AssetServiceHandler 获取对应的加密服务。
+        /// 从 AssetBackend 获取对应的加密服务。
         /// </summary>
         private static IBundleEncryptor GetBundleEncryptorFromAssetServiceDriver()
         {
-            var handler = AssetServiceSettings.AssetServiceHandler;
-            var encryptorHandler = handler is YooAssetHandler yooHandler ? yooHandler.EncryptorHandler : null;
+            var handler = AssetServiceSettings.AssetBackend;
+            var encryptorHandler = handler is YooAssetBackend yooHandler ? yooHandler.EncryptorHandler : null;
             if (encryptorHandler == null)
             {
                 Debug.LogWarning("[BuildInternal] EncryptorHandler not configured in AssetServiceSettings");

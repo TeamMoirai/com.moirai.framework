@@ -18,7 +18,7 @@ namespace Service.Save
     /// 三条判据：
     /// ① 非家族后端（实现契约但不实现能力契约）调用门面写路径能力 API 时 fail-fast 抛异常（写不得静默丢档），读路径按未就绪同款降级，
     ///    且均不得触发契约成员分发（BareSaveBackend 28 个成员全部 throw 桩，误分发即炸——护栏保持）；
-    /// ② 家族后端（派生 SaveServiceHandler）同 API 正常往返——能力协商绿路回归护栏；
+    /// ② 家族后端（派生 SaveBackend）同 API 正常往返——能力协商绿路回归护栏；
     /// ③ 读路径 peek 站点（实体/组件恢复）对能力缺失后端降级不抛，语义等价于未就绪降级。
     /// 判据经生成器发射的静态槽接缝 <c>SaveService.Internal_UseHandler</c> 注入，不触容器。
     /// 执行模型遵循 RestCloudSaveKvStoreTests 契约：EditMode 无 SyncContext，UniTask 经 AsTask + WaitForTask 协程。
@@ -32,14 +32,14 @@ namespace Service.Save
         {
             _rootPath = Path.Combine(Path.GetTempPath(), "moirai-save-facade-capability-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_rootPath);
-            SaveServiceHandler.s_OverrideBasePath = _rootPath;
+            SaveBackend.s_OverrideBasePath = _rootPath;
         }
 
         [TearDown]
         public void TearDown()
         {
             SaveService.Internal_UseHandler(null);
-            SaveServiceHandler.s_OverrideBasePath = null;
+            SaveBackend.s_OverrideBasePath = null;
             try
             {
                 if (Directory.Exists(_rootPath))
@@ -110,7 +110,7 @@ namespace Service.Save
                 SaveService.SaveBlock(new SaveData { Gold = 1, PlayerName = "cap" }, "slot", SaveService.MAIN_BLOCK_KEY));
 
             StringAssert.Contains("SaveService.SaveBlock", rejection.Message);
-            StringAssert.Contains("SaveServiceHandler", rejection.Message, "错误须给接入指引");
+            StringAssert.Contains("SaveBackend", rejection.Message, "错误须给接入指引");
         }
 
         [UnityTest]
@@ -134,8 +134,8 @@ namespace Service.Save
         [Test]
         public void Facade_WhenBackendImplementsCapability_ResolvesInternalCapability()
         {
-            // PlainSaveHandler 为 internal，测试程序集经 IVT（AssemblyInfo.cs:10）可见
-            var handler = new PlainSaveHandler();
+            // PlainSaveBackend 为 internal，测试程序集经 IVT（AssemblyInfo.cs:10）可见
+            var handler = new PlainSaveBackend();
             SaveService.Internal_UseHandler(handler);
 
             var data = new SaveData { Gold = 4321, PlayerName = "Moirai" };

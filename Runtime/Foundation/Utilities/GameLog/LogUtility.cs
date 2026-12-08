@@ -1,7 +1,7 @@
-﻿using System;
+using System;
 using UnityEngine;
 using UObject = UnityEngine.Object;
-using static Moirai.Atropos.LogHandler;
+using static Moirai.Atropos.LogSink;
 
 namespace Moirai.Atropos
 {
@@ -9,24 +9,24 @@ namespace Moirai.Atropos
     /// 游戏框架日志外观：统一的静态日志入口，后端由 <see cref="Handler"/> 替换。
     /// </summary>
     /// <remarks>
-    /// 等级过滤在各 <see cref="LogHandler"/> 的 <see cref="LogHandler.Log"/> 入口按 <see cref="LogHandler.MinimumLevel"/> <br />
+    /// 等级过滤在各 <see cref="LogSink"/> 的 <see cref="LogSink.Log"/> 入口按 <see cref="LogSink.MinimumLevel"/> <br />
     /// 执行（含全局拦截器转发的三方日志）；
     /// <see cref="onMessageLogged"/> 仅在日志通过过滤后触发。
-    /// 未显式设置处理器且 GameAppSettings 未配置时回退默认后端（DefaultLogHandler）；切换后端在 GameAppSettings 配置。 <br />
+    /// 未显式设置处理器且 GameAppSettings 未配置时回退默认后端（DefaultLogSink）；切换后端在 GameAppSettings 配置。 <br />
     /// 日志方法由 T4 模板生成，见 <c>LogUtility.LogMethods.tt</c>。
     /// </remarks>
-    [ProviderHandlerHost(typeof(LogHandler), typeof(DefaultLogHandler))]
+    [ProviderHandlerHost(typeof(LogSink), typeof(DefaultLogSink))]
     public static partial class LogUtility
     {
         #region 处理器 [HANDLER]
 
-        private static LogHandler GetHandlerFromSettings() => GameAppSettings.LogHandler;
+        private static LogSink GetHandlerFromSettings() => GameAppSettings.LogSink;
 
         /// <summary>
         /// 判定指定日志等级当前是否会被实际记录（含 <see cref="onMessageLogged"/> 事件）。
         /// </summary>
         /// <remarks>
-        /// T4 生成的日志入口以它做前置短路——被 <see cref="LogHandler.MinimumLevel"/> 过滤的调用在字符串构造前即返回， <br />
+        /// T4 生成的日志入口以它做前置短路——被 <see cref="LogSink.MinimumLevel"/> 过滤的调用在字符串构造前即返回， <br />
         /// 消除"日志已过滤、参数仍格式化"的分配；判定与 <see cref="RaiseMessageLogged"/> 同源，不改变事件契约。 <br />
         /// 业务侧亦可用它守护昂贵参数求值或高频调试输出。
         /// </remarks>
@@ -41,9 +41,9 @@ namespace Moirai.Atropos
 
         #region 事件回调 [EVENTS]
 
-        /// <summary>日志事件回调，每次日志经 <see cref="LogHandler.Log"/> 记录后触发。</summary>
+        /// <summary>日志事件回调，每次日志经 <see cref="LogSink.Log"/> 记录后触发。</summary>
         /// <remarks>
-        /// 仅在日志通过 <see cref="LogHandler.MinimumLevel"/> 过滤后触发，被过滤的日志不触发。 <br />
+        /// 仅在日志通过 <see cref="LogSink.MinimumLevel"/> 过滤后触发，被过滤的日志不触发。 <br />
         /// 可用于调试器内嵌控制台、测试断言等场景。
         /// </remarks>
         internal static event Action<ELogLevel, string, Exception> onMessageLogged;
@@ -51,11 +51,11 @@ namespace Moirai.Atropos
         /// <summary>公开遥测接缝：Fatal 级日志（灾难性故障）通过过滤后触发，供宿主接崩溃/异常上报（Sentry、Bugly 一类）。</summary>
         /// <remarks>
         /// 触发点与 <see cref="onMessageLogged"/> 同源同判定：由 <see cref="RaiseMessageLogged"/> 在 Fatal 级触发一次—— <br />
-        /// 事件本身只承载 Fatal 一级，故载荷不带级别枚举（级别枚举嵌在 <see cref="LogHandler"/> 内、不对非派生方开放，
+        /// 事件本身只承载 Fatal 一级，故载荷不带级别枚举（级别枚举嵌在 <see cref="LogSink"/> 内、不对非派生方开放，
         /// 公共事件签名引用它会报 CS7025）。message 为已格式化的日志正文、exception 为关联异常（可能为 null）。 <br />
         /// 订阅方异常由框架就地记录并隔离——上报通道故障不得打断日志管线与游戏线程； <br />
         /// 订阅方须自行保证线程安全：日志可能来自非主线程（如 <c>Application.logMessageReceivedThreaded</c> 转发链）。 <br />
-        /// 生产排查建议配套 <see cref="LogHandler.MinimumLevel"/> ≥ Info（发布构建默认已抬到 Info）。
+        /// 生产排查建议配套 <see cref="LogSink.MinimumLevel"/> ≥ Info（发布构建默认已抬到 Info）。
         /// </remarks>
         public static event Action<string, Exception> onFatalLogged;
 
@@ -205,7 +205,7 @@ namespace Moirai.Atropos
         /// 获取可直写 Unity 控制台、绕过全局拦截器的 logHandler。
         /// </summary>
         /// <remarks>
-        /// 各 <see cref="LogHandler"/> 的后端输出必须经由本方法获取通道： 直接使用 <c>Debug.unityLogger</c> 会被 <see cref="UnityLogInterceptor"/> <br />
+        /// 各 <see cref="LogSink"/> 的后端输出必须经由本方法获取通道： 直接使用 <c>Debug.unityLogger</c> 会被 <see cref="UnityLogInterceptor"/> <br />
         /// 当作第三方日志重捕，造成级别前缀叠加。 <br />
         /// 与初始化顺序无关：拦截未启用时返回当前 handler，启用后返回拦截器锁定的原始 handler。
         /// </remarks>

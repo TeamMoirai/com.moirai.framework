@@ -4,7 +4,7 @@ namespace Moirai.Atropos.Debugger
     /// 调试器服务契约（策略模式契约接口）：调试器后端的唯一实现契约，也是服务互调与单测的注入契约。
     /// </summary>
     /// <remarks>
-    /// 默认实现为 <see cref="DefaultDebuggerHandler"/>（UI Toolkit 运行时调试器），可在 <see cref="DebuggerServiceSettings"/> 中替换。 <br />
+    /// 默认实现为 <see cref="DefaultDebuggerBackend"/>（UI Toolkit 运行时调试器），可在 <see cref="DebuggerServiceSettings"/> 中替换。 <br />
     /// 实现约束：实现类须继承 <see cref="Moirai.Atropos.ServiceBase"/>（绑定即注册进容器，生命周期由容器拓扑驱动）。
     /// </remarks>
     public interface IDebuggerService

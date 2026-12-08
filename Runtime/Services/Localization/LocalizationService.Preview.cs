@@ -70,7 +70,7 @@ namespace Moirai.Atropos.Localization
                 if (!IsValid) return EPreviewResolveStatus.Unavailable;
 
                 language = CurrentLanguage;
-                text = Internal_PeekHandler() is LocalizationServiceHandler engine ? engine.PeekText(id, language) : null;
+                text = Internal_PeekHandler() is LocalizationBackend engine ? engine.PeekText(id, language) : null;
                 if (text != null) return EPreviewResolveStatus.Resolved;
 
                 // PeekText 不计缺译；Has 只断言词条存在，用来拆开「没这条」与「这格没翻」

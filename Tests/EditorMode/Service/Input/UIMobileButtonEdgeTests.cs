@@ -16,13 +16,13 @@ namespace Service.Input
     public sealed class UIMobileButtonEdgeTests
     {
         private readonly List<GameObject> _objects = new List<GameObject>();
-        private UIMobileInputHandler _handler;
+        private UIMobileInputBackend _handler;
 
         [SetUp]
         public void SetUp()
         {
             ClearRegistry();
-            _handler = new UIMobileInputHandler();
+            _handler = new UIMobileInputBackend();
             ((Moirai.Atropos.IServiceLifecycle)_handler).Initialize();
         }
 

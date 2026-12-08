@@ -9,7 +9,7 @@ namespace Moirai.Atropos.Debugger
     /// 调试器运行时宿主（MonoBehaviour）。
     /// </summary>
     /// <remarks>
-    /// 由 <see cref="DefaultDebuggerHandler"/> 在首个 Tick 懒建（<c>DontDestroyOnLoad</c>）， <br />
+    /// 由 <see cref="DefaultDebuggerBackend"/> 在首个 Tick 懒建（<c>DontDestroyOnLoad</c>）， <br />
     /// 运行时构建 <c>PanelSettings</c> / <c>UIDocument</c>，零资产依赖。 <br />
     /// 承载悬浮 FPS 入口、主窗口 chrome（侧边栏树 + 搜索过滤 + 内容区 + 拖动 / 缩放）、布局持久化与参考分辨率自适应缩放。 <br />
     /// 面板尺寸 = 屏幕尺寸 / (分辨率比例 × 用户缩放)，控件统一按 1920×1080 参考坐标编写。
@@ -54,7 +54,7 @@ namespace Moirai.Atropos.Debugger
             private set;
         }
 
-        private DefaultDebuggerHandler _handler;
+        private DefaultDebuggerBackend _handler;
         private DebuggerWindowRegistry _registry;
         private FpsCounter _fpsCounter;
         private DebuggerStatsOverlay _statsOverlay;
@@ -176,7 +176,7 @@ namespace Moirai.Atropos.Debugger
         /// 由默认处理器接线（创建即构建全部运行时 UI）。
         /// </summary>
         /// <param name="handler">宿主所属处理器。</param>
-        internal void Initialize(DefaultDebuggerHandler handler)
+        internal void Initialize(DefaultDebuggerBackend handler)
         {
             _handler = handler;
             _registry = handler.WindowRegistry;

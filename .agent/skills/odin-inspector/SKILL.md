@@ -81,7 +81,7 @@ namespace Sirenix.OdinInspector.Editor.Drawers
 
 ### 3. ProviderDropdown + SerializeReference（HandlerHost 核心，勿另造机制）
 
-所有可拔插 Handler/后端字段 = `[SerializeReference] + [ProviderDropdown] + m_ 前缀私有字段`（`AudioServiceHandler`、`SaveServiceHandler`、`SaveStorageBackend` 等）。
+所有可拔插 Handler/后端字段 = `[SerializeReference] + [ProviderDropdown] + m_ 前缀私有字段`（`AudioServiceHandler`、`SaveBackend`、`SaveStorageBackend` 等）。
 
 - `ProviderDropdownAttributeDrawer`（Editor/Attributes/Drawers/ProviderDropdownAttributeDrawer.cs）：**Odin 唯一实现**（Odin 为框架必备组件，无 Unity 原生 PropertyDrawer 路径）。两条驱动：SerializedProperty 主路径（SerializedObject 场景）+ ValueEntry 回退（4.0.x UnityPropertyPath 解析失败时）；子属性优先交 Odin PropertyTree，Odin 未解析出子属性时回退 Unity 序列化绘制。纯 UITK 宿主窗口内嵌 Odin 绘制时：`OdinEditorWindow` + `PropertyTree.Create(serializedObject)` 经 `IMGUIContainer` 托管 `tree.Draw()`（`BuildPipelineWindow.DrawConfigTree` 模式；`OdinEditor.CreateInspectorGUI()` 返回 null，不能直接嵌入 UITK），勿为其复活 Unity drawer。
 - 候选类型来自 `TypeCache.GetTypesDerivedFrom`，按 `TypeMenuCache` 按基类全局缓存（`beforeAssemblyReload` 失效）。

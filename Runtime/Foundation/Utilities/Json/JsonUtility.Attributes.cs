@@ -5,8 +5,8 @@ using UnityEngine.Events;
 
 namespace Moirai.Atropos
 {
-    // 本文件是全部 JsonHandler 的通用属性标识契约：
-    // • DefaultJsonHandler 完整支持：名称解析（JsonSerializeAs 重命名、FormerlySerializedAs 旧名兼容）、
+    // 本文件是全部 JsonSerializer 的通用属性标识契约：
+    // • DefaultJsonSerializer 完整支持：名称解析（JsonSerializeAs 重命名、FormerlySerializedAs 旧名兼容）、
     //   Include/Exclude、序列化前/反序列化后回调，语义见 DefaultJson.ReflectionCache。
     // • NewtonsoftJsonHandler 仅经 CustomContractResolver 支持 JsonPropertyAttribute（重命名/读写开关）；
     //   回调特性不生效（走 Newtonsoft 自带的 OnSerializing/OnDeserialized）。

@@ -128,9 +128,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             var challengerBinding = challenger.AddComponent<UIRootBinding>();
 
             var warnings = new List<string>();
-            void OnMessage(LogHandler.ELogLevel level, string message, Exception _)
+            void OnMessage(LogSink.ELogLevel level, string message, Exception _)
             {
-                if (level == LogHandler.ELogLevel.Warning)
+                if (level == LogSink.ELogLevel.Warning)
                 {
                     warnings.Add(message);
                 }

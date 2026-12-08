@@ -11,7 +11,7 @@ namespace Moirai.Atropos.Save
     /// 单次存档操作的解析路径集合（调用线程解析完成后传入工作线程核心）。
     /// </summary>
     /// <remarks>
-    /// 自 <see cref="SaveServiceHandler"/> 嵌套迁出为顶层 internal 类型（同命名空间零语义变化）—— <br />
+    /// 自 <see cref="SaveBackend"/> 嵌套迁出为顶层 internal 类型（同命名空间零语义变化）—— <br />
     /// 契约与门面经中立路径基建协作，不再反向依赖实现基座。
     /// </remarks>
     internal readonly struct SavePaths
@@ -60,7 +60,7 @@ namespace Moirai.Atropos.Save
     /// <remarks>
     /// 取门顺序全局一致（防死锁）；根门为全局串行点，跨文件夹的存档 IO 互相排队。 <br />
     /// 各层级计数登记在 <see cref="SaveFileGate"/> 表上，<see cref="Leave"/> 幂等归还（只释放已持层级）。 <br />
-    /// 自 <see cref="SaveServiceHandler"/> 嵌套迁出为顶层 internal 类型（同命名空间零语义变化）。
+    /// 自 <see cref="SaveBackend"/> 嵌套迁出为顶层 internal 类型（同命名空间零语义变化）。
     /// </remarks>
     internal sealed class GateScope
     {
@@ -175,7 +175,7 @@ namespace Moirai.Atropos.Save
     /// 存档路径解析与校验基座：目录/文件路径拼装、文件名与块键校验、根路径缓存。
     /// </summary>
     /// <remarks>
-    /// 自 <see cref="SaveServiceHandler"/> partial 迁出为中立基建（基座与门面共用）—— <br />
+    /// 自 <see cref="SaveBackend"/> partial 迁出为中立基建（基座与门面共用）—— <br />
     /// 家族基座经转发调用保持既有 API 形态；门面/契约/内部协作面直接消费本类，不再触达基座。
     /// </remarks>
     internal static class SavePathResolver

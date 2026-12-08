@@ -8,7 +8,7 @@ namespace Moirai.Atropos.Timer
     /// 计时器服务契约（策略模式契约接口）：计时器后端的唯一实现契约，也是服务互调与单测的注入契约。
     /// </summary>
     /// <remarks>
-    /// 默认实现 <see cref="DefaultTimerHandler"/>，可在 <see cref="TimerServiceSettings"/> 中替换。 <br />
+    /// 默认实现 <see cref="DefaultTimerBackend"/>，可在 <see cref="TimerServiceSettings"/> 中替换。 <br />
     /// 实现类须继承 <see cref="Moirai.Atropos.ServiceBase"/>：绑定即注册进容器，生命周期由容器拓扑驱动。 <br />
     /// 跨后端语义：句柄 0 一律无效；<c>GetLeftFrames</c> 对时间计时器返回 0、<c>GetLeftTime</c> 对帧计时器返回 0。
     /// </remarks>
@@ -137,7 +137,7 @@ namespace Moirai.Atropos.Timer
         /// 等待计时器完成。
         /// </summary>
         /// <remarks>
-        /// 默认实现每帧轮询 <see cref="IsDone"/>；<see cref="DefaultTimerHandler"/> 覆写为按槽位完成信号驱动。 <br />
+        /// 默认实现每帧轮询 <see cref="IsDone"/>；<see cref="DefaultTimerBackend"/> 覆写为按槽位完成信号驱动。 <br />
         /// 完成 / 取消在引擎本阶段 Tick 末尾统一唤醒；Shutdown 时同步排空，避免 await 方永久挂起。
         /// </remarks>
         UniTask WaitAsync(ulong timerHandle, CancellationToken cancellationToken = default)

@@ -533,7 +533,7 @@ namespace Moirai.Atropos
         public void Dispose()
         {
             if (inPool) return; // 防止重复归还
-            DefaultStringHandler.Return(this);
+            DefaultStringPolicy.Return(this);
         }
     }
 }

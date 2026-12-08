@@ -50,7 +50,7 @@
 
 - 测试树**镜像到模块档为止**：`Runtime/Services/<Module>/…` 的用例落 `Tests/EditorMode/Service/<Module>/`，`Runtime/Kernel/<功能>/…` 落 `Tests/EditorMode/Kernel/<功能>/`、`Runtime/Foundation/<功能>/…` 落 `Tests/EditorMode/Foundation/<功能>/`（测试树目录与命名空间已随生产侧同步改名，如 `Core.MemoryPool` → `Kernel.MemoryPool`、`Utility` → `Foundation.Utility`）。服务层内部的**角色档（`Handler/`、`Models/`、`Objects/`、`Internal/`、`Support/`）不在测试树里复刻**——两侧同形只到模块/功能档，别按生产侧档名去测试树找目录。按 R3 分过服务档的模块连**模块档名**也不镜像：`Runtime/Services/Pooling/**` 的用例在 `Tests/EditorMode/Service/ObjectPool/`（测试树里没有 `Service/Pooling/` 这一目），池的用例按池找，不按模块名找。一个文件一个公开测试类；测试专用类型一律 `internal`。
 
-- **禁止在测试里创建 `[Serializable]` 框架基类的子类**（`LogHandler`/`JsonHandler`/`TweenHandler`/`XxxServiceHandler` 等）——`[SerializeReference]` 类型扫描会把它们塞进生产资产的 Inspector 下拉框。捕获日志用内置实现 + `LogUtility.onMessageLogged`。
+- **禁止在测试里创建 `[Serializable]` 框架基类的子类**（`LogSink`/`JsonSerializer`/`TweenEngine`/`XxxServiceHandler` 等）——`[SerializeReference]` 类型扫描会把它们塞进生产资产的 Inspector 下拉框。捕获日志用内置实现 + `LogUtility.onMessageLogged`。
 
 - 测试/Editor/非运行时脚本的日志用 `Debug.LogXX`，不用 `LogUtility`。
 
@@ -96,7 +96,7 @@
 
 
 
-1. 行为契约守卫——断成员标注、经反射触达条件编译成员（`YooAssetHandlerSmokeTests.RuntimeArrayFields_AreNonSerialized`、`AddressableHandlerFailFastTests`）；
+1. 行为契约守卫——断成员标注、经反射触达条件编译成员（`YooAssetBackendSmokeTests.RuntimeArrayFields_AreNonSerialized`、`AddressableHandlerFailFastTests`）；
 
 2. 唤起 Unity 生命周期回调（`Awake`/`OnEnable`/`OnInit`）；
 
@@ -108,7 +108,7 @@
 
 
 
-`LogUtility` 的 Handler 可插拔：`DefaultLogHandler` 对 UTF 可见（须 `LogAssert.Expect`），`UnityLoggingHandler` **不可见**（声明 Expect 反报 "Expected log did not appear"）。
+`LogUtility` 的 Handler 可插拔：`DefaultLogSink` 对 UTF 可见（须 `LogAssert.Expect`），`UnityLoggingHandler` **不可见**（声明 Expect 反报 "Expected log did not appear"）。
 
 
 

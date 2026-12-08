@@ -50,12 +50,12 @@ namespace Moirai.Atropos.Localization
         }
 
         /// <summary>编辑器里未注册处理器时设置中配置的处理器（仅编辑器有值；供语言导出读数）。</summary>
-        internal static LocalizationServiceHandler ExportedLanguageHandler
+        internal static LocalizationBackend ExportedLanguageHandler
         {
             get
             {
 #if UNITY_EDITOR
-                return LocalizationServiceSettings.LocalizationServiceHandler as LocalizationServiceHandler;
+                return LocalizationServiceSettings.LocalizationBackend as LocalizationBackend;
 #else
                 return null;
 #endif

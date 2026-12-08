@@ -8,7 +8,7 @@ using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
-using static Moirai.Atropos.LogHandler;
+using static Moirai.Atropos.LogSink;
 
 namespace Service.Save
 {
@@ -17,7 +17,7 @@ namespace Service.Save
     /// </summary>
     /// <remarks>
     /// 错误日志断言经 <see cref="LogUtility.onMessageLogged"/> 事件捕获（Handler 无关）； <br />
-    /// DefaultLogHandler 同步链路下另补 <c>LogAssert.Expect</c> 消除 UTF 的未预期日志拦截。
+    /// DefaultLogSink 同步链路下另补 <c>LogAssert.Expect</c> 消除 UTF 的未预期日志拦截。
     /// </remarks>
     public class SaveContainerV2Tests
     {
@@ -30,17 +30,17 @@ namespace Service.Save
 
         private const string TestFolder = "Slots";
 
-        private PlainSaveHandler _handler;
+        private PlainSaveBackend _handler;
         private string _rootPath;
         private List<(ELogLevel Level, string Message)> _capturedLogs;
 
         [SetUp]
         public void SetUp()
         {
-            _handler = new PlainSaveHandler();
+            _handler = new PlainSaveBackend();
             _rootPath = Path.Combine(Path.GetTempPath(), "moirai-save-container-v2-tests-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_rootPath);
-            SaveServiceHandler.s_OverrideBasePath = _rootPath;
+            SaveBackend.s_OverrideBasePath = _rootPath;
 
             _capturedLogs = new List<(ELogLevel, string)>();
             LogUtility.onMessageLogged += CaptureLog;
@@ -50,7 +50,7 @@ namespace Service.Save
         public void TearDown()
         {
             LogUtility.onMessageLogged -= CaptureLog;
-            SaveServiceHandler.s_OverrideBasePath = null;
+            SaveBackend.s_OverrideBasePath = null;
             try
             {
                 if (Directory.Exists(_rootPath))
@@ -88,7 +88,7 @@ namespace Service.Save
         }
 
         /// <summary>
-        /// 为随后一条 Error 日志声明 UTF 预期（仅 DefaultLogHandler 同步链路下 UTF 可见）。
+        /// 为随后一条 Error 日志声明 UTF 预期（仅 DefaultLogSink 同步链路下 UTF 可见）。
         /// </summary>
         private static void ExpectErrorLogForUtf()
         {
@@ -96,7 +96,7 @@ namespace Service.Save
         }
 
         /// <summary>
-        /// 为随后一条 Warning 日志声明 UTF 预期（仅 DefaultLogHandler 同步链路下 UTF 可见）。
+        /// 为随后一条 Warning 日志声明 UTF 预期（仅 DefaultLogSink 同步链路下 UTF 可见）。
         /// </summary>
         private static void ExpectWarningLogForUtf()
         {

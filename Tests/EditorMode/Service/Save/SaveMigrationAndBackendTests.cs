@@ -1,5 +1,5 @@
 using System;
-using static Moirai.Atropos.LogHandler;
+using static Moirai.Atropos.LogSink;
 using Moirai.Atropos;
 using Moirai.Atropos.Save;
 using Moirai.Atropos.Tests.EditorMode;
@@ -65,17 +65,17 @@ namespace Service.Save
             public int X;
         }
 
-        private PlainSaveHandler _handler;
+        private PlainSaveBackend _handler;
         private string _rootPath;
         private System.Collections.Generic.List<(ELogLevel Level, string Message)> _capturedLogs;
 
         [SetUp]
         public void SetUp()
         {
-            _handler = new PlainSaveHandler();
+            _handler = new PlainSaveBackend();
             _rootPath = Path.Combine(Path.GetTempPath(), "moirai-save-migration-tests-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_rootPath);
-            SaveServiceHandler.s_OverrideBasePath = _rootPath;
+            SaveBackend.s_OverrideBasePath = _rootPath;
 
             _capturedLogs = new System.Collections.Generic.List<(ELogLevel, string)>();
             LogUtility.onMessageLogged += CaptureLog;
@@ -85,7 +85,7 @@ namespace Service.Save
         public void TearDown()
         {
             LogUtility.onMessageLogged -= CaptureLog;
-            SaveServiceHandler.s_OverrideBasePath = null;
+            SaveBackend.s_OverrideBasePath = null;
             try
             {
                 if (Directory.Exists(_rootPath))
@@ -114,7 +114,7 @@ namespace Service.Save
         }
 
         /// <summary>
-        /// 为随后一条 Error 日志声明 UTF 预期（仅 DefaultLogHandler 同步链路下 UTF 可见）。
+        /// 为随后一条 Error 日志声明 UTF 预期（仅 DefaultLogSink 同步链路下 UTF 可见）。
         /// </summary>
         private static void ExpectErrorLogForUtf()
         {
@@ -235,7 +235,7 @@ namespace Service.Save
         /// <summary>
         /// 经生成的 <c>Internal_UseHandler</c> 直设外观处理器（Handler 属性 setter 拒绝 null）。
         /// </summary>
-        private static void SetHandler(SaveServiceHandler value) => SaveService.Internal_UseHandler(value);
+        private static void SetHandler(SaveBackend value) => SaveService.Internal_UseHandler(value);
 
         [Test]
         public void Descriptor_AttributeOverridesSettingsBackend()

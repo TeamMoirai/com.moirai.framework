@@ -27,7 +27,7 @@ Debugger 服务由 `DebuggerService` 静态外观负责窗口注册表与轮询�
 |---------|------|
 | `DebuggerService` | 静态门面（`[ProviderHandlerHost]`）：`ActiveWindow` / `ShowFullWindow` / `ActiveWindowType` / `WindowRegistry` / `LogCapture`；`RegisterDebuggerWindow` / `UnregisterDebuggerWindow` / `GetDebuggerWindow` / `SelectDebuggerWindow` / `RegisterPanel` / `RegisterDebugView` / `GetRecentLogs`。经 `Internal_PeekHandler()?.` 转发（未注册时静默降级——仅主动注册方可使用服务） |
 | `IDebuggerService` | 调试器服务契约：`ActiveWindow` / `ShowFullWindow` / `WindowRegistry` / `LogCapture` / 注册族四方法；轮询由后端的 `IServiceTickable` 承接（`Tick` 不在契约上） |
-| `DefaultDebuggerHandler` | 内置后端：持有窗口注册表与日志捕获器，按激活策略解析可见性，首个 Tick 懒建运行时宿主；序列化字段 `ConsoleCapacity`（环形缓冲容量，默认 256）/ `FpsUpdateInterval` / `StatsOverlayVisible` / `WindowOpacity` |
+| `DefaultDebuggerBackend` | 内置后端：持有窗口注册表与日志捕获器，按激活策略解析可见性，首个 Tick 懒建运行时宿主；序列化字段 `ConsoleCapacity`（环形缓冲容量，默认 256）/ `FpsUpdateInterval` / `StatsOverlayVisible` / `WindowOpacity` |
 | `DebuggerServiceSettings` | 设置资产（`[FrameworkSetting]`）：`ActiveWindowType` 激活策略 + `m_DebuggerServiceHandler` 处理器 |
 | `IDebuggerWindow` | 窗口接口：`Initialize(params object[])` / `Shutdown()` / `OnEnter()` / `OnLeave()` / `OnUpdate(float, float)` / **`CreateView()` → `VisualElement`** |
 | `DebuggerWindowRegistry` | 窗口注册表（纯数据）：扁平字典 O(1) 检索 + 路径树导航模型（`DebuggerWindowNode`），结构版本号驱动侧边栏重建 |
@@ -185,7 +185,7 @@ DebuggerService.RegisterDebugView("My/IMGUI View", new MyIMGUIDebugView());
   - `OnlyOpenInEditor`：`Application.isEditor` 时打开
   - `AlwaysClose`：默认关闭
   - 非 `AlwaysOpen` 策略均可用启动参数 `-show-debugger` 强制开启
-- **后端序列化字段**（`DefaultDebuggerHandler`）：`ConsoleCapacity` / `FpsUpdateInterval` / `StatsOverlayVisible` / `WindowOpacity`
+- **后端序列化字段**（`DefaultDebuggerBackend`）：`ConsoleCapacity` / `FpsUpdateInterval` / `StatsOverlayVisible` / `WindowOpacity`
 - **扩展信息窗口**：继承 `PollingDebuggerWindowBase`（节流重建）或 `ScrollableDebuggerWindowBase`，注册到 `"Information/..."` 路径
 - **自定义后端**：实现 `IDebuggerService`（`: ServiceBase`，以 `[SerializeField]` 字段承载配置），在设置资产中替换
 - `DebuggerService.Tick` 仅在 `ShowFullWindow` 展开时轮询可见窗口；日志捕获的排空始终执行（捕获不依赖 UI 状态）

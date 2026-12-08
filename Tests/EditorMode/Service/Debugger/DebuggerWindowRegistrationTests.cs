@@ -18,7 +18,7 @@ namespace Service.Debugger
         [Test]
         public void InternalInit_AlwaysClose_RegistersNoBuiltInWindows()
         {
-            var handler = new Dbg.DefaultDebuggerHandler();
+            var handler = new Dbg.DefaultDebuggerBackend();
             handler.Internal_ActiveWindowTypeOverride = Dbg.DebuggerActiveWindowType.AlwaysClose;
             try
             {
@@ -37,7 +37,7 @@ namespace Service.Debugger
         [Test]
         public void InternalInit_AlwaysOpen_RegistersBuiltInWindows()
         {
-            var handler = new Dbg.DefaultDebuggerHandler();
+            var handler = new Dbg.DefaultDebuggerBackend();
             handler.Internal_ActiveWindowTypeOverride = Dbg.DebuggerActiveWindowType.AlwaysOpen;
             try
             {
@@ -55,7 +55,7 @@ namespace Service.Debugger
         [Test]
         public void ActiveWindow_TurningOnRegistersBuiltInWindowsOnce()
         {
-            var handler = new Dbg.DefaultDebuggerHandler();
+            var handler = new Dbg.DefaultDebuggerBackend();
             handler.Internal_ActiveWindowTypeOverride = Dbg.DebuggerActiveWindowType.AlwaysClose;
             try
             {

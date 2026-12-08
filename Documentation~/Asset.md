@@ -15,7 +15,7 @@ Resource 服务（`AssetService`）对 [YooAsset](https://github.com/tuyoogame/Y
 - 四种播放模式：`EditorSimulateMode`（编辑器模拟）、`OfflinePlayMode`（单机）、`HostPlayMode`（联机热更）、`WebPlayMode`（WebGL，支持微信小游戏文件系统）。玩家构建里若资产仍配成 `EditorSimulate`，`AssetServiceSettings.PlayMode` **只在读取结果上**归一为 `OfflinePlay`（并在首次读取打一条 Error），不回写那份共享设置实例——配置原值留在资产里，Inspector 与工具都还能看见它错在哪。
 - **时间轮过期：** 空闲资源（引用计数 = 0）在 `IdleAssetExpireTime` 秒后被释放；`IdleAssetCapacity` 超容时按每帧限量淘汰最长空闲者。Keep-alive 租约可临时延长生命周期。`ProcessAssetMaintenance` 每帧以 O(1) 复杂度处理两座轮盘，并轮转回收销毁态所有者/绑定槽位。
 - **加载去重：** 同地址并发加载共享同一个 `LoadingOperationState`（池化 `MemoryObject`），支持等待者计数与取消。
-- 资源加密：`YooAssetEncryptorHandler` 的 `FileOffsetEncryptorHandler`（32 字节偏移）与 `FileStreamEncryptorHandler`（XOR 流加密），附带 Web 端解密实现
+- 资源加密：`AssetEncryptionStrategy` 的 `FileOffsetEncryptionStrategy`（32 字节偏移）与 `FileStreamEncryptionStrategy`（XOR 流加密），附带 Web 端解密实现
 - 热更下载：请求远端清单版本、更新 Manifest、创建下载器、清理缓存文件一应俱全
 
 ## 核心类型
@@ -43,19 +43,19 @@ Resource 服务（`AssetService`）对 [YooAsset](https://github.com/tuyoogame/Y
 | 类/接口 | 说明 |
 |---------|------|
 | `AssetService` | 静态外观（`[ProviderHandlerHost]`），定义加载、租约、绑定、卸载、包操作全部 API；全部静态方法/属性经 `Handler` 属性转发（fail-fast：未就绪时按需初始化，工厂缺失时抛异常，不静默降级）。配置注入在 `OnInit` 接线，每帧驱动（时间轮推进 / 卸载调度 / GC 节流 / 销毁态回收）在 `Tick` 推进 |
-| `YooAssetHandler` | 默认后端，`partial` 按职责拆分：主文件（基础属性、卸载调度、资产信息查询、预制体实例化）/ Records（三个原生句柄算子）/ Leases（接缝上 Lease 取还的转发）/ Loading（向 YooAsset 要句柄、挂载与失败文案）/ Initialization（包与清单初始化）/ Scene（场景句柄）/ Attributes（检视器标注）。**记账不在此**，见下面三件内核类型 |
-| `AssetRecordHostHandler` | 记录内核宿主基类（`public abstract`，框架内 YooAsset 后端与插件派生后端的共同父类）：内核懒建、容量与预热、绑定服务、租约与每帧维护转发、回收模板（bundle 级卸载走 `UnloadUnusedBundles` 钩子由后端覆写）；后端只补三个原生句柄算子。内核能力经这层的一组 `protected internal` 派生接缝取用，签名里不出现内核类型 |
-| `AssetRecordStore` | 资源记录内核（`internal sealed partial`，在 `Runtime/Services/Resource/Internal/`，按 `.cs` + `.Records`/`.Leases`/`.Loading`/`.Expiry` 分段 partial 拆文件），由 `AssetRecordHostHandler` 持有：带 generation 校验的资产槽与租约槽、两条 packed key 索引表、在途加载去重、两座过期时间轮与容量淘汰。它看向后端只有 `IAssetRecordHost`：三个原生句柄算子加三个配置读数 |
+| `YooAssetBackend` | 默认后端，`partial` 按职责拆分：主文件（基础属性、卸载调度、资产信息查询、预制体实例化）/ Records（三个原生句柄算子）/ Leases（接缝上 Lease 取还的转发）/ Loading（向 YooAsset 要句柄、挂载与失败文案）/ Initialization（包与清单初始化）/ Scene（场景句柄）/ Attributes（检视器标注）。**记账不在此**，见下面三件内核类型 |
+| `AssetBackendBase` | 记录内核宿主基类（`public abstract`，框架内 YooAsset 后端与插件派生后端的共同父类）：内核懒建、容量与预热、绑定服务、租约与每帧维护转发、回收模板（bundle 级卸载走 `UnloadUnusedBundles` 钩子由后端覆写）；后端只补三个原生句柄算子。内核能力经这层的一组 `protected internal` 派生接缝取用，签名里不出现内核类型 |
+| `AssetRecordStore` | 资源记录内核（`internal sealed partial`，在 `Runtime/Services/Resource/Internal/`，按 `.cs` + `.Records`/`.Leases`/`.Loading`/`.Expiry` 分段 partial 拆文件），由 `AssetBackendBase` 持有：带 generation 校验的资产槽与租约槽、两条 packed key 索引表、在途加载去重、两座过期时间轮与容量淘汰。它看向后端只有 `IAssetRecordHost`：三个原生句柄算子加三个配置读数 |
 | `AssetKeyCodec` | packed key 的位域编解码与 `assetKind` / `assetType` 互推（纯静态、零状态） |
 | `AssetNameRegistry<TValue>` | 单条名称轴的登记、引用计数与 ID 回收；package / location / type 三轴各持一份 |
 | `AssetBindingRegistry` | 绑定服务实现（`internal sealed`），`partial` 按职责拆分：主文件（所有者注册、释放、槽位快照）/ Bindings（绑定注册与组件应用）/ Async（异步绑定安全的预约与代次判定）/ Maintenance（关停、重置与销毁态回收）/ Slots（分页槽位借还） |
-| `AssetServiceHandler` | 记录宿主链的家族基座（`AssetServiceHandler → AssetRecordHostHandler`，非后端契约）：承载与 `IAssetService` 契约无关的宿主级共享实现；框架内置实现 `YooAssetHandler`（`: ServiceBase, IAssetService`），实验性的 Addressables 后端由 `plugin` 分支的 `addressables` 插件提供 |
+| `AssetBackend` | 记录宿主链的家族基座（`AssetBackend → AssetBackendBase`，非后端契约）：承载与 `IAssetService` 契约无关的宿主级共享实现；框架内置实现 `YooAssetBackend`（`: ServiceBase, IAssetService`），实验性的 Addressables 后端由 `plugin` 分支的 `addressables` 插件提供 |
 | `IAssetBindingRegistry` | 声明式资源-组件绑定服务接口，经 `AssetService.Bindings` 访问 |
 | `AssetOwner` | MonoBehaviour 组件（`[DisallowMultipleComponent]`），`OnDestroy` 时自动释放所有绑定。提供 `ReleaseBindings()`、`EnsureFor(target, bindingService)`。单个所有者抛出只记账不截断其余绑定，末尾汇总重抛。 |
 | `AssetBindingExtension` | 静态扩展类：`Image/SpriteRenderer.SetSprite`、`Image/SpriteRenderer.SetSubSprite`、`Image/SpriteRenderer/MeshRenderer.SetMaterial`、`MeshRenderer.SetSharedMaterial` |
 | `AssetBindingTypes` | 绑定相关枚举与接口：`EAssetBindStatus`、`EAssetBindingOption`、`EAssetBindingSlotType` |
 | `EAssetHasResult` | 资源存在性检查结果（三值语义）：`NotExist`（不存在）/ `AssetOnline`（存在但需从远端下载）/ `AssetOnDisk`（存在且已在磁盘） |
-| `YooAssetEncryptorHandler` | 加密配置的抽象基类（`[SerializeReference]` 挂在 `YooAssetHandler` 上）：`CreateEncryptor()` 供打包侧、`CreateDecryptor()` 供运行侧；内置 `FileOffset*` 与 `FileStream*` 两套实现，打包侧与运行侧必须选同一套 |
+| `AssetEncryptionStrategy` | 加密配置的抽象基类（`[SerializeReference]` 挂在 `YooAssetBackend` 上）：`CreateEncryptor()` 供打包侧、`CreateDecryptor()` 供运行侧；内置 `FileOffset*` 与 `FileStream*` 两套实现，打包侧与运行侧必须选同一套 |
 | `FileStreamEncryptor` / `FileOffsetEncryptor` | 打包侧加密服务（实现 YooAsset `IEncryptionServices`） |
 | `FileStreamDecryptor` / `FileOffsetDecryptor` 及 Web 变体 | 运行时解密服务（实现 `IDecryptionServices` / `IWebDecryptionServices`） |
 | `RemoteService` | 远端资源地址查询服务（internal），拼接主/备 URL |
@@ -96,7 +96,7 @@ AudioClip clip = await m_Bgm.LoadAssetAsync(this.GetCancellationTokenOnDestroy()
 m_Bgm.ReleaseAsset(); // OnDestroy 等生命周期点释放；未加载时为空操作
 ```
 
-检视器由 `AssetReferenceDrawer` 绘制：包名行走下拉，选项经编辑器桥 `AssetPackageBridge.GetPackageNames()`（无参——它自己从 `AssetServiceSettings` 取当前后端，仅编辑器可用，不落 Runtime 接缝；YooAsset 读收集器设置，首项为默认资源包，当前值不在清单中时置顶），无清单退回自由文本，留空使用默认资源包。「这一后端要不要接管包名行」由被判定方自报：`AssetServiceHandler.ConsumesPackageNames`（`protected internal virtual`，Editor 侧以友元身份读取），住插件装配的后端自己声明，编辑器装配既不引用插件装配也不用 `is` 具体后端类型判定。Addressables 后端只有一张隐式目录、自报不消费包名，因此不绘制包名行。对象字段选中即写回 GUID，并显示路径与打包归属提示。解析接缝 `AssetServiceHandler.TryGetLocationByGuid` 为 abstract，由各后端显式实现：YooAsset 走清单 GUID 映射，Addressables 插件那份走目录 GUID key（定位地址即 GUID 本身）。
+检视器由 `AssetReferenceDrawer` 绘制：包名行走下拉，选项经编辑器桥 `AssetPackageBridge.GetPackageNames()`（无参——它自己从 `AssetServiceSettings` 取当前后端，仅编辑器可用，不落 Runtime 接缝；YooAsset 读收集器设置，首项为默认资源包，当前值不在清单中时置顶），无清单退回自由文本，留空使用默认资源包。「这一后端要不要接管包名行」由被判定方自报：`AssetBackend.ConsumesPackageNames`（`protected internal virtual`，Editor 侧以友元身份读取），住插件装配的后端自己声明，编辑器装配既不引用插件装配也不用 `is` 具体后端类型判定。Addressables 后端只有一张隐式目录、自报不消费包名，因此不绘制包名行。对象字段选中即写回 GUID，并显示路径与打包归属提示。解析接缝 `AssetBackend.TryGetLocationByGuid` 为 abstract，由各后端显式实现：YooAsset 走清单 GUID 映射，Addressables 插件那份走目录 GUID key（定位地址即 GUID 本身）。
 
 ### SpriteReference 精灵引用门面（直接引用 / 配置表 ID 双模式）
 
@@ -415,7 +415,7 @@ int GetAssetInfos(AssetInfo[] results, int startIndex, int maxCount);
 编辑器中在 `AssetServiceSettings` 资产的 `PlayMode` 字段上配置（`Tools/Framework Settings` → `[服务]资源设置`；真机下 `EditorSimulate` 静默降级为 `OfflinePlay`，归一不回写资产原值也不打日志，远程热更随之整体关闭——发行前该字段必须是 `HostPlay`/`WebPlay`）：
 
 - `PlayMode`：四种播放模式，决定 `InitializePackageAsync` 走模拟构建、内置文件系统、缓存文件系统还是 Web 文件系统
-- 加密方式由 `YooAssetHandler.EncryptorHandler` 这个 `[SerializeReference]` 配置决定（不配即为无加密），运行时据此创建对应解密服务
+- 加密方式由 `YooAssetBackend.EncryptorHandler` 这个 `[SerializeReference]` 配置决定（不配即为无加密），运行时据此创建对应解密服务
 - `PackageName`：默认资源包名（默认 `DefaultPackage`），多包项目通过各 API 的 `packageName` 参数指定其它包
 
 以下运行时配置属性已上移至抽象契约，外观与 Handler 均可读写（Handler 序列化字段为默认值来源）：
@@ -493,9 +493,9 @@ using var lease = AssetService.LoadLeaseAsync<GameObject>("path").GetAwaiter().G
 
 ## 注意事项
 
-- **Addressables 后端是插件，不在框架里：** 实验性的 Addressables 后端由 `plugin` 分支的 `addressables` 插件发行（程序集 `Moirai.Plugin.Addressables`，目录 `addressables/`），经 `Tools/Moirai/Framework Package Manager` 装上后才会出现在 `AssetServiceSettings` 的 Provider 下拉里；没装时框架只有内置的 `YooAssetHandler`。它住在装配外，却与 `YooAssetHandler` 经共同基类 `AssetRecordHostHandler` 共用同一套记录内核（`AssetRecordStore`），异步租约 / 绑定 / 预制体实例化 / 图集子精灵 / 场景加载 / 缓存维护与低内存回收均已对齐。内核类型保持 `Moirai.Atropos` 的 `internal`：宿主基类开出一组 `protected internal` 派生接缝供装配外的派生后端取用内核能力，因此独立程序集既不要求 `InternalsVisibleTo`，也不把内核或宿主基类扩成 `public`；门控宏 `ADDRESSABLES_INSTALLED` 由插件自己 asmdef 的 versionDefines 定义（框架 asmdef 已不再持有该条），插件不在场时整支后端根本不存在。
+- **Addressables 后端是插件，不在框架里：** 实验性的 Addressables 后端由 `plugin` 分支的 `addressables` 插件发行（程序集 `Moirai.Plugin.Addressables`，目录 `addressables/`），经 `Tools/Moirai/Framework Package Manager` 装上后才会出现在 `AssetServiceSettings` 的 Provider 下拉里；没装时框架只有内置的 `YooAssetBackend`。它住在装配外，却与 `YooAssetBackend` 经共同基类 `AssetBackendBase` 共用同一套记录内核（`AssetRecordStore`），异步租约 / 绑定 / 预制体实例化 / 图集子精灵 / 场景加载 / 缓存维护与低内存回收均已对齐。内核类型保持 `Moirai.Atropos` 的 `internal`：宿主基类开出一组 `protected internal` 派生接缝供装配外的派生后端取用内核能力，因此独立程序集既不要求 `InternalsVisibleTo`，也不把内核或宿主基类扩成 `public`；门控宏 `ADDRESSABLES_INSTALLED` 由插件自己 asmdef 的 versionDefines 定义（框架 asmdef 已不再持有该条），插件不在场时整支后端根本不存在。
 - **Addressables 的同步族与下载族抛错：** `LoadLease<T>` / `AcquireDirect` / `AcquireBinding` / `AcquirePrefabSourceLease` / 同步 `LoadGameObject` 一律抛 `GameException`——Addressables 没有同步加载 API，返回 `null` 只会把错误推到后面的空引用上。`RequestPackageVersion` / `LoadPackageManifestAsync` / `CreateAssetDownloader` / `GetDownloadSize` 同理：它的更新流程是 Check→Update 两步式，`DownloadStatus` 也没有 `TotalDownloadCount` 与 `FailedFiles` 的对应项。
-- **Addressables 的降级查询：** `IsNeedDownloadFromRemote` 恒为 `false`、`GetPackageVersion` 恒为空串、`GetAssetInfo` 恒为 `default`、按标签的 `GetAssetInfos` 恒为空数组（对应能力只有异步版本，或 `IResourceLocation` 根本不带标签与体积）。`HasAsset` 只要地址可定位就报 `AssetOnDisk`，区分不出"需远端下载"（`AssetOnline` 永不出现）；图集子精灵仅支持 `SpriteAtlas` 形态的地址。非强制档的 `UnloadUnusedAssets()` 在这一后端不做任何事（YooAsset 那一档推进的是 bundle 卸载操作，没有对应物），强制档与低内存回收走的是记录释放。生产环境请使用 `YooAssetHandler`。
+- **Addressables 的降级查询：** `IsNeedDownloadFromRemote` 恒为 `false`、`GetPackageVersion` 恒为空串、`GetAssetInfo` 恒为 `default`、按标签的 `GetAssetInfos` 恒为空数组（对应能力只有异步版本，或 `IResourceLocation` 根本不带标签与体积）。`HasAsset` 只要地址可定位就报 `AssetOnDisk`，区分不出"需远端下载"（`AssetOnline` 永不出现）；图集子精灵仅支持 `SpriteAtlas` 形态的地址。非强制档的 `UnloadUnusedAssets()` 在这一后端不做任何事（YooAsset 那一档推进的是 bundle 卸载操作，没有对应物），强制档与低内存回收走的是记录释放。生产环境请使用 `YooAssetBackend`。
 - **Lease API：** `AssetLease<T>` 是 `struct` —— 务必调用 `Dispose`（使用 `using` 语句）。Dispose 后 `IsValid` 返回 `false`，`Asset` 为 `null`。
 - **Binding API：** `SetSprite`/`SetMaterial` 扩展方法在目标 GameObject 上不存在 `AssetOwner` 时自动添加。GameObject 销毁时所有绑定自动释放。
 - **预制体实例化：** `LoadGameObject` / `LoadGameObjectAsync` 返回的是实例化副本，预制体源租约挂在实例的 `AssetOwner` 上；`Destroy` 实例即归还租约，不要销毁源预制体对象本身，也不要把实例当成自己持有的共享资源。

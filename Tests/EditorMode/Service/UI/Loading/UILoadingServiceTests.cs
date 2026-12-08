@@ -16,7 +16,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Loading
     public sealed class UILoadingServiceTests
     {
         private ProbePresenter _presenter;
-        private DefaultUIHandler _service;
+        private DefaultUIBackend _service;
 
         [SetUp]
         public void SetUp()

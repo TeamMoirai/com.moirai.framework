@@ -41,7 +41,7 @@ namespace Service.Audio
         /// <summary>
         /// 中间件后端的本地替身：只提供抽象的默认桥工厂，混音与分层语义全在框架契约基类里。
         /// </summary>
-        private sealed class MixHandler : MiddlewareAudioHandler
+        private sealed class MixHandler : MiddlewareAudioBackend
         {
             protected override IAudioMiddlewareBridge CreateDefaultBridge() => new MixBridge();
         }
@@ -50,11 +50,11 @@ namespace Service.Audio
         /// 按名取插件装配里的后端 Handler；插件没装时返回 null。
         /// </summary>
         /// <remarks>框架测试装配不能引用插件装配（那会让框架反向依赖可选插件），两支共享契约这条只能按名探；探不到就跳过而不是判过。</remarks>
-        private static MiddlewareAudioHandler CreatePluginHandler(string typeFullName, string assemblyName)
+        private static MiddlewareAudioBackend CreatePluginHandler(string typeFullName, string assemblyName)
         {
             System.Type handlerType = System.Type.GetType(typeFullName + ", " + assemblyName, throwOnError: false);
             if (handlerType == null) return null;
-            return (MiddlewareAudioHandler)System.Activator.CreateInstance(handlerType, true);
+            return (MiddlewareAudioBackend)System.Activator.CreateInstance(handlerType, true);
         }
 
         /// <summary>

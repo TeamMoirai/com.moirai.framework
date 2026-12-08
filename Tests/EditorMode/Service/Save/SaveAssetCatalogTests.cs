@@ -6,7 +6,7 @@ using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
-using static Moirai.Atropos.LogHandler;
+using static Moirai.Atropos.LogSink;
 
 namespace Service.Save
 {
@@ -56,7 +56,7 @@ namespace Service.Save
         }
 
         /// <summary>
-        /// 为随后一条 Warning 日志声明 UTF 预期（仅 DefaultLogHandler 同步链路下 UTF 可见）。
+        /// 为随后一条 Warning 日志声明 UTF 预期（仅 DefaultLogSink 同步链路下 UTF 可见）。
         /// </summary>
         private static void ExpectWarningLogForUtf()
         {

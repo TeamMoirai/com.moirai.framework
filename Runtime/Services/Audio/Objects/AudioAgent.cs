@@ -34,7 +34,7 @@ namespace Moirai.Atropos.Audio
         // ===== 加载世代 — 防止复用后串 clip =====
         // 取消语义契约：异步加载的取消不走路由 CancellationToken，而以世代计数实现——每次新加载递增，
         // 旧续体完成时世代不匹配即自弃（clip 丢弃、句柄不绑定）。语义等价一次性令牌取消，无注册开销；
-        // 配合 GameTimeHandler 虚拟时钟接缝即可在测试冻结推进。改动时保持「代系即取消」口径。
+        // 配合 GameTimeSource 虚拟时钟接缝即可在测试冻结推进。改动时保持「代系即取消」口径。
         private int _loadGeneration;
 
         // ===== 句柄绑定 =====
@@ -285,7 +285,7 @@ namespace Moirai.Atropos.Audio
         {
             // 必须绑定创建它的 Handler，不能读全局 AudioService.Handler（隔离实例/测试会串）
             _audioHandler = audioCategory.Handler;
-            _clipCache = (_audioHandler as UnityAudioHandler)?.ClipCache;
+            _clipCache = (_audioHandler as UnityAudioBackend)?.ClipCache;
 
             string groupName = audioCategory.AudioMixerGroup != null
                 ? audioCategory.AudioMixerGroup.name

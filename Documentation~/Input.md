@@ -23,9 +23,9 @@
 |---------|------|
 | `Moirai.Atropos.Input.InputService` | 输入服务静态门面（`[ProviderHandlerHost]`），全部轮询 API 为静态方法，经 `Handler` 属性转发；降级契约——未注册/未初始化时返回安全默认值（false/0/zero），不抛异常 |
 | `Moirai.Atropos.Input.IInputService` | 输入服务契约（`[Serializable]` 实现类经 `[SerializeReference]` 在输入设置中配置），定义全部输入查询方法 |
-| `Moirai.Atropos.Input.UnityInputSystemHandler` | 基于 Unity Input System 的处理器（`: ServiceBase, IInputService`，宏 `ENABLE_INPUT_SYSTEM`） |
-| `Moirai.Atropos.Input.UnityInputManagerHandler` | 基于旧版 Input Manager 的处理器（`: ServiceBase, IInputService`，宏 `ENABLE_LEGACY_INPUT_MANAGER`） |
-| `Moirai.Atropos.Input.UIMobileInputHandler` | 移动端处理器（`: ServiceBase, IInputService`），读取场景中 `InputButton` / `InputAxes` 组件状态 |
+| `Moirai.Atropos.Input.UnityInputSystemBackend` | 基于 Unity Input System 的处理器（`: ServiceBase, IInputService`，宏 `ENABLE_INPUT_SYSTEM`） |
+| `Moirai.Atropos.Input.UnityInputManagerBackend` | 基于旧版 Input Manager 的处理器（`: ServiceBase, IInputService`，宏 `ENABLE_LEGACY_INPUT_MANAGER`） |
+| `Moirai.Atropos.Input.UIMobileInputBackend` | 移动端处理器（`: ServiceBase, IInputService`），读取场景中 `InputButton` / `InputAxes` 组件状态 |
 | `Moirai.Atropos.Input.InputServiceSettings` | 框架设置（"输入设置"），通过 `[SerializeReference]` 配置输入处理器并懒加载初始化 |
 | `Moirai.Atropos.Input.InputActionsConfiguration` | 输入动作配置资产，按分组登记 bool/float/Vector2 动作名，用于生成代码 |
 | `Moirai.Atropos.Input.EMouseButton` | 鼠标键枚举：`Left = 0`、`Right = 1`、`Middle = 2` |
@@ -74,13 +74,13 @@ InputService.Enabled = false;                // 全局禁用（重置所有输�
 
 | 处理器 | 动作解析方式 | 备注 |
 |--------|-------------|------|
-| `UnityInputSystemHandler` | `$"{actionGroup}/{actionName}"` 查找 `InputSystem.actions` 中的 `InputAction` | 需在 Project Settings → Input System Package 配置 Action Asset（自定义资产由处理器自动接管启用）；滚轮值除以 120 与旧系统对齐；支持上下文压制——玩家/UI Map 随压制态整体启停（Map 名可在处理器上配置，默认 `Player`/`UI`） |
-| `UnityInputManagerHandler` | `actionName` 即 Input Manager 轴名；Vector2 按 `"{name} X"` / `"{name} Y"` 组合两轴 | 使用 `GetAxisRaw`，未注册轴惰性探测一次并告警；仅支持 `Enabled` 全局硬门控（无 Action Map 概念，上下文压制为 Input System 后端专属能力） |
-| `UIMobileInputHandler` | 按 `ActionName` 查找场景中的 `InputButton`（bool）与 `InputAxes`（Vector2），组件经 `UIMobileInputRegistry` 自注册 | 鼠标相关接口恒为默认值；仅支持 `Enabled` 全局硬门控 |
+| `UnityInputSystemBackend` | `$"{actionGroup}/{actionName}"` 查找 `InputSystem.actions` 中的 `InputAction` | 需在 Project Settings → Input System Package 配置 Action Asset（自定义资产由处理器自动接管启用）；滚轮值除以 120 与旧系统对齐；支持上下文压制——玩家/UI Map 随压制态整体启停（Map 名可在处理器上配置，默认 `Player`/`UI`） |
+| `UnityInputManagerBackend` | `actionName` 即 Input Manager 轴名；Vector2 按 `"{name} X"` / `"{name} Y"` 组合两轴 | 使用 `GetAxisRaw`，未注册轴惰性探测一次并告警；仅支持 `Enabled` 全局硬门控（无 Action Map 概念，上下文压制为 Input System 后端专属能力） |
+| `UIMobileInputBackend` | 按 `ActionName` 查找场景中的 `InputButton`（bool）与 `InputAxes`（Vector2），组件经 `UIMobileInputRegistry` 自注册 | 鼠标相关接口恒为默认值；仅支持 `Enabled` 全局硬门控 |
 
 ### 移动端 UI 输入组件
 
-`UIMobileInputHandler` 依赖场景中的 UI 组件产生输入，二者的动作名需与角色动作一致：
+`UIMobileInputBackend` 依赖场景中的 UI 组件产生输入，二者的动作名需与角色动作一致：
 
 - `InputButton`：实现 `IPointerDownHandler` / `IPointerUpHandler`，按住时 `BoolValue == true`
 - `InputAxes`：虚拟摇杆，支持圆形（Radial）/按轴（PerAxis）两种死区模式、`m_BoundsRadius` 摇杆半径、`m_ReturnLerpSpeed` 回弹速度、水平/垂直反转
@@ -175,10 +175,10 @@ InputService.Rebinding.ResetBinding("Jump", "Player");
 ## 注意事项
 
 - 处理器类型在框架设置"输入设置"中通过 `[SerializeReference]` 配置，运行时通过 `InputServiceSettings.InputServiceHandler` 懒加载；切换处理器需重启生效
-- `UnityInputSystemHandler` / `UnityInputManagerHandler` 分别受 `ENABLE_INPUT_SYSTEM` / `ENABLE_LEGACY_INPUT_MANAGER` 宏控制编译
+- `UnityInputSystemBackend` / `UnityInputManagerBackend` 分别受 `ENABLE_INPUT_SYSTEM` / `ENABLE_LEGACY_INPUT_MANAGER` 宏控制编译
 - 存在 UI 模态窗口时 `LockPlayerController` 恒为 true（由 `UIService.onWindowShown` / `onWindowClosed` 驱动），属预期行为；Input System 后端此时玩家 Map 整体禁用而 UI Map 保持可用，模态自身热键不受影响
 - 压制门控仅作用于动作类查询（按钮/轴/向量）；鼠标查询不参与门控。未列入玩家/UI Map 配置的动作不受上下文压制（仅受 `Enabled` 全局门控）
-- `UIMobileInputHandler` 的 `GetButtonDown` / `GetButtonUp` 读取组件帧闩锁边沿（语义对齐 `WasPressedThisFrame`）
+- `UIMobileInputBackend` 的 `GetButtonDown` / `GetButtonUp` 读取组件帧闩锁边沿（语义对齐 `WasPressedThisFrame`）
 - 输入查询应每帧轮询调用，服务本身不做事件推送
 
 ---

@@ -23,7 +23,7 @@
 |---------|------|
 | `LocalizationService` | 静态外观（`[ProviderHandlerHost]`），负责加载配表文本、语言切换与 Localizer 管理，并给出导出语言自报面（`ExportedLanguages` / `ExportedLanguageCodes`）；`onLanguageChanged` 事件由外观直接暴露；`ToLanguage` / `Localize` / `ResolveLanguages` 与编辑器预览 API 住在同一类的分部实现（`LocalizationService.Helper`）中 |
 | `Language` | 语言类（`IEquatable<Language>`，按 `Code` 比较）：`Name`、`Code`、`DisplayName`、`BuiltinLanguages`，支持与 `SystemLanguage` 互转；内置条目为共享只读实例 |
-| `LocalizationServiceHandler` | 处理器抽象基类：按语言取值解析、语言切换、运行时覆盖与文本查询；数据源有哪几门语言由本类的 `ExportedLanguageCodes`（virtual）自报，基类据此给出 `ExportedLanguages` |
+| `LocalizationBackend` | 处理器抽象基类：按语言取值解析、语言切换、运行时覆盖与文本查询；数据源有哪几门语言由本类的 `ExportedLanguageCodes`（virtual）自报，基类据此给出 `ExportedLanguages` |
 | `LocalizerBase` | 本地化器抽象基类（MonoBehaviour）：`Prepare` 获取目标组件引用，`Localize` 执行注入 |
 | `ILocalizationInjector` | 注入器接口：`Inject<T1, T2>(localizedData, localizer)` |
 | `TextLocalizer` | 文本本地化器，自动发现 TextMesh / Text / TMP_Text 并注入文本 |
@@ -170,7 +170,7 @@ await LocalizationService.PreloadAsync();
 整批常驻对绝大多数项目够用。词条量级到了按列常驻更合理时（`ResidentChars` 量化判据），自定义处理器声明三件套即启用；配置表这条默认数据源不需要你动处理器——它按语言分份导出后由游戏侧配置表处理器（`IConfigTableService` 实现）自报开关，桥处理器自动转列模式：
 
 ```csharp
-public sealed class RemoteLocalizationHandler : LocalizationServiceHandler
+public sealed class RemoteLocalizationHandler : LocalizationBackend
 {
     protected override bool SupportsPerLanguageLoad => true;
     protected override IReadOnlyList<Language> LoadLanguageHeader() => ...;          // 语言头（可用语言与列序）
@@ -215,7 +215,7 @@ string detail = LocalizationService.GetPluralTextFromId("quest.items", count, pl
 `TextLocalizer` / `ImageLocalizer` / `AudioLocalizer` 的 Inspector 在 ID 字段下方显示一行「译文预览 [Preview]」，解析路径与运行期同源，只是数据源按状态分两条：
 
 - **播放态**读已注册的服务：语言、译文与注入器已经取到的资产都是真值
-- **非播放态**向 Inspector 里选定的本地化数据源要预览批次（`LocalizationServiceHandler.LoadEditorPreviewBatch`，由**包内**后端实现——该钩子是 internal virtual，程序集外的自定义数据源不给预览，这是刻意的边界）；默认的配置表数据源内部走 `ConfigTableService.GetAllLocalizedStringsForEditor`，运行期没注册处理器时经 Settings 里配置的那份实例取数。资源模式那条地址再经 `AssetService.TryLoadAsset` 的编辑态分支解析成资产，不需要进 Play
+- **非播放态**向 Inspector 里选定的本地化数据源要预览批次（`LocalizationBackend.LoadEditorPreviewBatch`，由**包内**后端实现——该钩子是 internal virtual，程序集外的自定义数据源不给预览，这是刻意的边界）；默认的配置表数据源内部走 `ConfigTableService.GetAllLocalizedStringsForEditor`，运行期没注册处理器时经 Settings 里配置的那份实例取数。资源模式那条地址再经 `AssetService.TryLoadAsset` 的编辑态分支解析成资产，不需要进 Play
 - 文本类显示译文；取不到时按 `EPreviewResolveStatus` 分档点明「表内无此 ID」或「该语言留空」，不拿 key 冒充译文。解析入口是 `LocalizationService.ResolvePreviewText`（唯一）
 - 图/音的资源模式显示 `ID → 地址 → 资产类型 '名字'`，并点名三种在编辑器里就能看出来的错：地址指向的资产取不到、类型不符（注入器会拒绝）、类型可自动转换（运行期会为此告警一次）
 - 图/音的索引模式显示预览语言、将要取用的数组下标以及该下标上的元素（`缺项` / `空引用` / 资源名）——「新增语言后数组没补齐」这类错位在这里当场能看见，不必等运行时
@@ -252,7 +252,7 @@ private void OnDisable() => _subscription?.Dispose();
 
 - 本地化数据来自 Luban 配置表：必须先在 `Tools/Framework Settings` 的 `LubanSettings`（「[框架]Luban 配置」）中生成并转表，否则加载失败并提示 "Failed to load localized text, generate config first!"（该错误只打一次，未就绪期间每次查询都返回 ID 原文）
 - 本地化数据为懒式初始化：服务注册期（`OnInit`）不加载任何资源，首次访问多语言 API（查询/切换）时才从配置表加载——届时 `Resource` 服务必然已就绪
-- 可用语言由数据源自报：多语言按语言分份导出后，语言取自转表期生成的 `L10nLanguages.Codes`，经 `ConfigTableServiceHandler.GetLocalizationLanguageCodes()` 交给 `ConfigTableLocalizationHandler.SelfReportedLanguageCodes()`（覆写点是 `LocalizationServiceHandler.SelfReportedLanguageCodes`，protected virtual，换自定义数据源的后端各自实现这一个方法）。基类只在解析那趟问后端一次，把原样序列缓存成 `ExportedLanguageCodes`，再经 `LocalizationService.ResolveLanguages` 去空码去重码得出 `ExportedLanguages`；外观侧 `LocalizationService.ExportedLanguages` / `ExportedLanguageCodes` 转发到当前数据源，不触发装载、非播放态也读得到。**要列语言选项目标取 `ExportedLanguages`**（`ExportedLanguageCodes` 是后端原样序列，可能含空码与重码，下标不保证与解析结果互指）。语言真相源只有「数据源自报」这一条，不存在可回落的全局注册表；`Unspecified` 由编辑器下拉自己补在首格，不由后端报出。自报集合发生变化时调 `InvalidateExportedLanguages()`（换批与整批重载已自动作废）。`ChangeLanguage` 传入未收录语言时保持原语言不变并告警（每种语言只警告一次），不抛异常
+- 可用语言由数据源自报：多语言按语言分份导出后，语言取自转表期生成的 `L10nLanguages.Codes`，经 `ConfigTableServiceHandler.GetLocalizationLanguageCodes()` 交给 `ConfigTableLocalizationBackend.SelfReportedLanguageCodes()`（覆写点是 `LocalizationBackend.SelfReportedLanguageCodes`，protected virtual，换自定义数据源的后端各自实现这一个方法）。基类只在解析那趟问后端一次，把原样序列缓存成 `ExportedLanguageCodes`，再经 `LocalizationService.ResolveLanguages` 去空码去重码得出 `ExportedLanguages`；外观侧 `LocalizationService.ExportedLanguages` / `ExportedLanguageCodes` 转发到当前数据源，不触发装载、非播放态也读得到。**要列语言选项目标取 `ExportedLanguages`**（`ExportedLanguageCodes` 是后端原样序列，可能含空码与重码，下标不保证与解析结果互指）。语言真相源只有「数据源自报」这一条，不存在可回落的全局注册表；`Unspecified` 由编辑器下拉自己补在首格，不由后端报出。自报集合发生变化时调 `InvalidateExportedLanguages()`（换批与整批重载已自动作废）。`ChangeLanguage` 传入未收录语言时保持原语言不变并告警（每种语言只警告一次），不抛异常
 - 词条的语言列数与自报语言数不一致会被判为数据损坏：**整批数据拒载**并报错（下标错位只会表现为「显示了别的语言」，不会报错，所以宁可不加载）
 - `ToLanguage(str, onlySupported)` 中 `onlySupported` 为 `true` 时，未收录进当前批的语言会回落到默认语言 English（`LocalizationService.DefaultLanguage`）；需要区分「写错了」与「就是要默认语言」时用 `TryGetBuiltInLanguage`
 - 编辑器非运行模式下 `TextLocalizer.ChangeID` / `ImageLocalizer.ChangeID` 直接返回 `false`（编辑态没有后端可取资产，写进组件还会把场景标脏）；要看效果用组件 Inspector 的预览行，`LocalizationService.Localize` 在非运行模式也走同一条预览直读，取不到时才原样返回

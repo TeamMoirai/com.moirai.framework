@@ -17,12 +17,12 @@ namespace Moirai.Atropos
     /// TweenUtility.Position(t, end, 0.3f, myAnimationCurve);            // 曲线缓动
     /// </code>
     /// </example>
-    [ProviderHandlerHost(typeof(TweenHandler), typeof(DefaultTweenHandler))]
+    [ProviderHandlerHost(typeof(TweenEngine), typeof(DefaultTweenEngine))]
     public static partial class TweenUtility
     {
         #region 处理器 [HANDLER]
 
-        private static TweenHandler GetHandlerFromSettings() => GameAppSettings.TweenHandler;
+        private static TweenEngine GetHandlerFromSettings() => GameAppSettings.TweenEngine;
 
         #endregion
 

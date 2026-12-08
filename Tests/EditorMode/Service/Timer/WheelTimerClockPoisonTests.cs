@@ -6,7 +6,7 @@ using Moirai.Atropos.Tests.EditorMode;
 using Testing;
 using NUnit.Framework;
 using UnityEngine;
-using static Moirai.Atropos.LogHandler;
+using static Moirai.Atropos.LogSink;
 
 namespace Service.Timer
 {
@@ -20,8 +20,8 @@ namespace Service.Timer
         private const double START_SCALED = 100.0;
         private const double START_UNSCALED = 50.0;
 
-        private DefaultTimerHandler _handler;
-        private GameTimeHandler _originalGameTimeHandler;
+        private DefaultTimerBackend _handler;
+        private GameTimeSource _originalGameTimeHandler;
         private double _now;
         private double _unscaledNow;
         private int _fired;
@@ -36,7 +36,7 @@ namespace Service.Timer
             _fired = 0;
             _originalGameTimeHandler = GameTime.Handler;
             GameTime.Handler = new VirtualClockHandler(() => _now, () => _unscaledNow);
-            _handler = new DefaultTimerHandler();
+            _handler = new DefaultTimerBackend();
             ((Moirai.Atropos.IServiceLifecycle)_handler).Initialize();
 
             _logs = new List<(ELogLevel, string)>();

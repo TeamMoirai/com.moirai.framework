@@ -33,7 +33,7 @@ namespace Moirai.Atropos.Asset.YooAsset
         }
 
         /// <inheritdoc />
-        public bool AppliesTo(IAssetService handler) => handler is YooAssetHandler;
+        public bool AppliesTo(IAssetService handler) => handler is YooAssetBackend;
 
         /// <inheritdoc />
         public string[] PackageNames()

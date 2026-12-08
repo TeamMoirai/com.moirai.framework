@@ -33,7 +33,7 @@ namespace Moirai.Atropos.Audio.Middleware
         /// 停止实例（一律立即，后端不自带淡出分支）。
         /// </summary>
         /// <remarks>
-        /// 带尾音的停止在 <c>MiddlewareAudioHandler</c> 侧排程：先把音量 Fade 到 0 并记入待停时刻表，
+        /// 带尾音的停止在 <c>MiddlewareAudioBackend</c> 侧排程：先把音量 Fade 到 0 并记入待停时刻表，
         /// 到点才调本方法。实现侧因此不得再插第二段淡出——那会与框架的淡出叠成双份时长；
         /// 也不得把「停」与「回收发射体」拆成两步异步收尾，待停表已经保证调用发生时尾音走完了。
         /// </remarks>

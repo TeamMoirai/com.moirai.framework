@@ -9,7 +9,7 @@ using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
-using static Moirai.Atropos.LogHandler;
+using static Moirai.Atropos.LogSink;
 
 namespace Foundation.Utility
 {

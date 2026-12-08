@@ -97,7 +97,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         /// <summary>
         /// 打开一个带可控关窗转场的记录窗口。
         /// </summary>
-        private static async UniTask<(DefaultUIHandler, UIConcurrencyTestSupport.RecordingWindow,
+        private static async UniTask<(DefaultUIBackend, UIConcurrencyTestSupport.RecordingWindow,
             UIConcurrencyTestSupport.ProbeTransition)> OpenWithTransitionAsync()
         {
             var service = UIConcurrencyTestSupport.Build(new UIFakeBackend(null));

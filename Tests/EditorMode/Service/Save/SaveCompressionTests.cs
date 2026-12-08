@@ -8,7 +8,7 @@ using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
-using static Moirai.Atropos.LogHandler;
+using static Moirai.Atropos.LogSink;
 
 namespace Service.Save
 {
@@ -18,7 +18,7 @@ namespace Service.Save
     /// <remarks>
     /// 压缩注入经 internal 属性 <c>CompressionProvider</c>（测试程序集在 <c>InternalsVisibleTo</c> 白名单内），不触达全局配置。 <br />
     /// 错误日志断言经 <see cref="LogUtility.onMessageLogged"/> 事件捕获（Handler 无关）； <br />
-    /// DefaultLogHandler 同步链路下另补 <c>LogAssert.Expect</c> 消除 UTF 的未预期日志拦截。
+    /// DefaultLogSink 同步链路下另补 <c>LogAssert.Expect</c> 消除 UTF 的未预期日志拦截。
     /// </remarks>
     public class SaveCompressionTests
     {
@@ -32,7 +32,7 @@ namespace Service.Save
         /// <summary>
         /// 测试用伪造压缩提供方（仅实现接口——禁止派生 [SerializeReference] 持有的框架基类，避免污染 Inspector 下拉框）。
         /// </summary>
-        private sealed class FakeCompressionProvider : ICompressionProvider
+        private sealed class FakeCompressionProvider : ICompressionStrategy
         {
             private readonly byte _id;
 
@@ -56,24 +56,24 @@ namespace Service.Save
 
         private const string TestFolder = "Slots";
 
-        private PlainSaveHandler _handler;
+        private PlainSaveBackend _handler;
         private string _rootPath;
         private List<(ELogLevel Level, string Message)> _capturedLogs;
 
-        private static AESEncryptedSaveHandler CreateHandler(string passphrase)
+        private static AESEncryptedSaveBackend CreateHandler(string passphrase)
         {
-            var provider = new StaticSaveKeyProvider();
+            var provider = new StaticKeyDerivationStrategy();
             provider.SetDerivationParameters(passphrase, SaveEncryptor.DEFAULT_SALT, SaveEncryptor.DEFAULT_ITERATIONS);
-            return new AESEncryptedSaveHandler { KeyProvider = provider };
+            return new AESEncryptedSaveBackend { KeyProvider = provider };
         }
 
         [SetUp]
         public void SetUp()
         {
-            _handler = new PlainSaveHandler();
+            _handler = new PlainSaveBackend();
             _rootPath = Path.Combine(Path.GetTempPath(), "moirai-save-compression-tests-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_rootPath);
-            SaveServiceHandler.s_OverrideBasePath = _rootPath;
+            SaveBackend.s_OverrideBasePath = _rootPath;
 
             _capturedLogs = new List<(ELogLevel, string)>();
             LogUtility.onMessageLogged += CaptureLog;
@@ -83,7 +83,7 @@ namespace Service.Save
         public void TearDown()
         {
             LogUtility.onMessageLogged -= CaptureLog;
-            SaveServiceHandler.s_OverrideBasePath = null;
+            SaveBackend.s_OverrideBasePath = null;
             try
             {
                 if (Directory.Exists(_rootPath))
@@ -112,7 +112,7 @@ namespace Service.Save
         }
 
         /// <summary>
-        /// 为随后一条 Error 日志声明 UTF 预期（仅 DefaultLogHandler 同步链路下 UTF 可见）。
+        /// 为随后一条 Error 日志声明 UTF 预期（仅 DefaultLogSink 同步链路下 UTF 可见）。
         /// </summary>
         private static void ExpectErrorLogForUtf()
         {
@@ -141,7 +141,7 @@ namespace Service.Save
             byte[] packed;
             using (var output = new MemoryStream())
             {
-                using (Stream gzip = GZipCompressionProvider.Shared.OpenCompressStream(output))
+                using (Stream gzip = GZipCompressionStrategy.Shared.OpenCompressStream(output))
                 {
                     gzip.Write(raw, 0, raw.Length);
                 }
@@ -153,7 +153,7 @@ namespace Service.Save
 
             byte[] restored;
             using (var input = new MemoryStream(packed, writable: false))
-            using (Stream gunzip = GZipCompressionProvider.Shared.OpenDecompressStream(input))
+            using (Stream gunzip = GZipCompressionStrategy.Shared.OpenDecompressStream(input))
             using (var restoredOutput = new MemoryStream())
             {
                 gunzip.CopyTo(restoredOutput);
@@ -166,14 +166,14 @@ namespace Service.Save
         [Test]
         public void Registry_GZip_BuiltIn()
         {
-            Assert.IsTrue(SaveCompressionRegistry.TryGet(GZipCompressionProvider.PROVIDER_ID, out ICompressionProvider provider));
-            Assert.IsInstanceOf<GZipCompressionProvider>(provider);
+            Assert.IsTrue(SaveCompressionRegistry.TryGet(GZipCompressionStrategy.PROVIDER_ID, out ICompressionStrategy provider));
+            Assert.IsInstanceOf<GZipCompressionStrategy>(provider);
         }
 
         [Test]
         public void Registry_DuplicateId_Throws()
         {
-            Assert.Throws<GameException>(() => SaveCompressionRegistry.Register(new FakeCompressionProvider(GZipCompressionProvider.PROVIDER_ID)),
+            Assert.Throws<GameException>(() => SaveCompressionRegistry.Register(new FakeCompressionProvider(GZipCompressionStrategy.PROVIDER_ID)),
                 "重复 ID 登记应 fail-fast（撞 ID = 静默写坏档）");
         }
 
@@ -191,7 +191,7 @@ namespace Service.Save
             SaveCompressionRegistry.Register(fake);
             try
             {
-                Assert.IsTrue(SaveCompressionRegistry.TryGet(77, out ICompressionProvider provider));
+                Assert.IsTrue(SaveCompressionRegistry.TryGet(77, out ICompressionStrategy provider));
                 Assert.AreSame(fake, provider);
             }
             finally
@@ -207,7 +207,7 @@ namespace Service.Save
         [Test]
         public void Compressed_SaveBlock_RoundTrips()
         {
-            _handler.CompressionProvider = GZipCompressionProvider.Shared;
+            _handler.CompressionProvider = GZipCompressionStrategy.Shared;
             var paths = Paths("slot");
             var data = new SaveData { Gold = 1234, PlayerName = new string('M', 512) };
 
@@ -217,7 +217,7 @@ namespace Service.Save
             SaveError headerError = SaveFileHeader.Read(fileBytes, out SaveFileHeader header);
             Assert.AreEqual(SaveError.None, headerError);
             Assert.AreEqual(SaveFileHeader.FlagCompressed, header.Flags & SaveFileHeader.FlagCompressed, "压缩档应置压缩标志位");
-            Assert.AreEqual(GZipCompressionProvider.PROVIDER_ID, header.CompressionProviderId, "文件头应记录压缩提供方 ID");
+            Assert.AreEqual(GZipCompressionStrategy.PROVIDER_ID, header.CompressionProviderId, "文件头应记录压缩提供方 ID");
 
             SaveError error = _handler.TryLoadBlockCore<SaveData>(paths, SaveServiceDefaults.MAIN_BLOCK_KEY, out SaveData loaded);
             Assert.AreEqual(SaveError.None, error);
@@ -233,7 +233,7 @@ namespace Service.Save
             var compressedPaths = Paths("compressed");
 
             _handler.SaveBlockCore(plainPaths, SaveServiceDefaults.MAIN_BLOCK_KEY, data, SaveBackendIds.JSON, 1, CancellationToken.None);
-            _handler.CompressionProvider = GZipCompressionProvider.Shared;
+            _handler.CompressionProvider = GZipCompressionStrategy.Shared;
             _handler.SaveBlockCore(compressedPaths, SaveServiceDefaults.MAIN_BLOCK_KEY, data, SaveBackendIds.JSON, 1, CancellationToken.None);
 
             long plainSize = new FileInfo(plainPaths.SaveFilePath).Length;
@@ -253,7 +253,7 @@ namespace Service.Save
             Assert.AreEqual(0u, header.Flags & SaveFileHeader.FlagCompressed, "旧档不应置压缩标志位");
             Assert.AreEqual(0u, header.CompressionProviderId);
 
-            _handler.CompressionProvider = GZipCompressionProvider.Shared;
+            _handler.CompressionProvider = GZipCompressionStrategy.Shared;
             SaveError error = _handler.TryLoadBlockCore<SaveData>(paths, SaveServiceDefaults.MAIN_BLOCK_KEY, out SaveData loaded);
             Assert.AreEqual(SaveError.None, error, "未压缩旧档在开启压缩后必须可读");
             Assert.AreEqual(42, loaded.Gold);
@@ -264,7 +264,7 @@ namespace Service.Save
         {
             // 压 + 加组合：压缩在加密前、解压在解密后（顺序固定）
             var handler = CreateHandler("compress-then-encrypt");
-            handler.CompressionProvider = GZipCompressionProvider.Shared;
+            handler.CompressionProvider = GZipCompressionStrategy.Shared;
             var paths = Paths("combo");
             var data = new SaveData { Gold = 7, PlayerName = new string('E', 256) };
 
@@ -301,7 +301,7 @@ namespace Service.Save
         [Test]
         public void TryLoad_UnknownCompressionProviderId_ReturnsUnsupportedVersion()
         {
-            _handler.CompressionProvider = GZipCompressionProvider.Shared;
+            _handler.CompressionProvider = GZipCompressionStrategy.Shared;
             var paths = Paths("slot");
             _handler.SaveBlockCore(paths, SaveServiceDefaults.MAIN_BLOCK_KEY, new SaveData { Gold = 1, PlayerName = "x" }, SaveBackendIds.JSON, 1, CancellationToken.None);
 
@@ -318,7 +318,7 @@ namespace Service.Save
         [Test]
         public void TryLoad_FlagSetButIdZero_ReturnsCorrupted()
         {
-            _handler.CompressionProvider = GZipCompressionProvider.Shared;
+            _handler.CompressionProvider = GZipCompressionStrategy.Shared;
             var paths = Paths("slot");
             _handler.SaveBlockCore(paths, SaveServiceDefaults.MAIN_BLOCK_KEY, new SaveData { Gold = 1, PlayerName = "x" }, SaveBackendIds.JSON, 1, CancellationToken.None);
 
@@ -347,7 +347,7 @@ namespace Service.Save
         [Test]
         public void TryLoad_CorruptedGzipPayload_ReturnsCorrupted()
         {
-            _handler.CompressionProvider = GZipCompressionProvider.Shared;
+            _handler.CompressionProvider = GZipCompressionStrategy.Shared;
             var paths = Paths("slot");
             _handler.SaveBlockCore(paths, SaveServiceDefaults.MAIN_BLOCK_KEY, new SaveData { Gold = 1, PlayerName = "x" }, SaveBackendIds.JSON, 1, CancellationToken.None);
 

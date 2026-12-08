@@ -25,7 +25,7 @@ namespace Service.Audio
             var previousSetting = GameSettings.Internal_PeekHandler();
             var previousAudio = AudioService.Internal_PeekHandler();
             var recording = new RecordingSettingHandler();
-            var handler = new UnityAudioHandler();
+            var handler = new UnityAudioBackend();
             GameSettings.Internal_UseHandler(recording);
             AudioService.Internal_UseHandler(handler);
             try
@@ -53,7 +53,7 @@ namespace Service.Audio
             var previousSetting = GameSettings.Internal_PeekHandler();
             var previousAudio = AudioService.Internal_PeekHandler();
             var recording = new RecordingSettingHandler();
-            var handler = new UnityAudioHandler();
+            var handler = new UnityAudioBackend();
             GameSettings.Internal_UseHandler(recording);
             AudioService.Internal_UseHandler(handler);
             try

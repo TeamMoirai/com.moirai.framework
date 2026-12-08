@@ -2,11 +2,11 @@
 
 > 框架的对象实例化/销毁外观，提供可插拔的 Handler 架构，支持单机与联网两种模式。
 
-`ObjectUtility` 是框架的 Unity 对象创建与销毁的静态外观。框架内置 `UnityObjectHandler`（封装 `Object.Instantiate` / `Object.Destroy`）。Photon Fusion 的联网后端不在框架里，由 `plugin` 分支的 `photon-fusion` 插件提供——装上后实例化/销毁才会走网络同步流程。
+`ObjectUtility` 是框架的 Unity 对象创建与销毁的静态外观。框架内置 `UnityObjectPolicy`（封装 `Object.Instantiate` / `Object.Destroy`）。Photon Fusion 的联网后端不在框架里，由 `plugin` 分支的 `photon-fusion` 插件提供——装上后实例化/销毁才会走网络同步流程。
 
 ## 核心特性
 
-- 可插拔 Handler：框架内置 `UnityObjectHandler`；Fusion 网络同步后端由 `photon-fusion` 插件提供
+- 可插拔 Handler：框架内置 `UnityObjectPolicy`；Fusion 网络同步后端由 `photon-fusion` 插件提供
 - 四种 `InstantiateObject` 重载：仅原始对象、指定父级、指定位置旋转、位置旋转与父级全量
 - 网络感知：`playerOwned` / `allowNetworked` 参数控制网络注册行为
 - `DestroyObject` 统一销毁，支持网络感知
@@ -19,8 +19,8 @@
 | 类/接口 | 说明 |
 |---------|------|
 | `ObjectUtility` | 静态外观，提供 `InstantiateObject<T>` / `DestroyObject` 方法 |
-| `ObjectHandler` | 抽象基类，定义 `InstantiateObject` 4 重载 + `DestroyObject` |
-| `UnityObjectHandler` | 框架内置默认实现，封装 `Object.Instantiate` / `Object.Destroy`（单机模式） |
+| `ObjectPolicy` | 抽象基类，定义 `InstantiateObject` 4 重载 + `DestroyObject` |
+| `UnityObjectPolicy` | 框架内置默认实现，封装 `Object.Instantiate` / `Object.Destroy`（单机模式） |
 
 ## 快速上手
 
@@ -56,13 +56,13 @@ ObjectUtility.InstantiateObject(prefab, playerOwned: true, allowNetworked: true)
 ObjectUtility.DestroyObject(go, allowNetworked: true);
 ```
 
-未装插件时 `allowNetworked` / `playerOwned` 不产生网络语义，调用落到框架内置的 `UnityObjectHandler`。
+未装插件时 `allowNetworked` / `playerOwned` 不产生网络语义，调用落到框架内置的 `UnityObjectPolicy`。
 
 ## 注意事项
 
 - `Handler` 赋 null 抛出 `ArgumentNullException`；赋新值时自动调用旧 handler 的 `Internal_Shutdown()` 和新 handler 的 `Internal_Init()`
 - 泛型约束 `where T : UnityEngine.Object`，支持 `GameObject`、`Component` 派生等类型
-- 默认 `UnityObjectHandler` 中 `playerOwned` / `allowNetworked` 参数不影响行为（仅在网络 Handler 中生效）
+- 默认 `UnityObjectPolicy` 中 `playerOwned` / `allowNetworked` 参数不影响行为（仅在网络 Handler 中生效）
 
 ---
 [« 返回文档索引](Index.md) · [主 README](../README.md) · [ObjectPool](ObjectPool.md) · [Asset](Asset.md)

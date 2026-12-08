@@ -7,18 +7,18 @@ namespace Moirai.Atropos
     /// </summary>
     /// <remarks>
     /// <see cref="Handler"/> 由 <c>ProviderHandlerHostGenerator</c> 源生成器生成（线程安全懒加载），未显式设置时使用 <br />
-    /// <see cref="DefaultGameTimeHandler"/>。
+    /// <see cref="DefaultGameTimeSource"/>。
     /// 帧内高频读取走 <see cref="StartFrame"/> 每帧采样的静态字段（零虚调用开销）； <br />
-    /// 对精度敏感的服务经 <see cref="GameTimeHandler.ScaledNow"/>/<see cref="GameTimeHandler.UnscaledNow"/> 实时直读双精度时钟。 <br />
-    /// 测试注入自定义 <see cref="GameTimeHandler"/> 即可让依赖时间的服务获得与 Unity 主循环无关的确定性推进，调用方代码无需改动。
+    /// 对精度敏感的服务经 <see cref="GameTimeSource.ScaledNow"/>/<see cref="GameTimeSource.UnscaledNow"/> 实时直读双精度时钟。 <br />
+    /// 测试注入自定义 <see cref="GameTimeSource"/> 即可让依赖时间的服务获得与 Unity 主循环无关的确定性推进，调用方代码无需改动。
     /// </remarks>
-    [ProviderHandlerHost(typeof(GameTimeHandler), typeof(DefaultGameTimeHandler))]
+    [ProviderHandlerHost(typeof(GameTimeSource), typeof(DefaultGameTimeSource))]
     [HotPath]
     public static partial class GameTime
     {
         #region 处理器 [HANDLER]
 
-        // private static GameTimeHandler GetHandlerFromSettings() => GameAppSettings.GameTimeHandler;
+        // private static GameTimeSource GetHandlerFromSettings() => GameAppSettings.GameTimeSource;
 
         #endregion
 
@@ -55,7 +55,7 @@ namespace Moirai.Atropos
         /// </summary>
         public static void StartFrame()
         {
-            GameTimeHandler handler = Handler;
+            GameTimeSource handler = Handler;
             time = handler.ScaledTime;
             deltaTime = handler.DeltaTime;
             unscaledDeltaTime = handler.UnscaledDeltaTime;

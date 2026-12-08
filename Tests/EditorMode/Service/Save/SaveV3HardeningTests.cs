@@ -14,7 +14,7 @@ using EditorSceneManager = UnityEditor.SceneManagement.EditorSceneManager;
 using NewSceneMode = UnityEditor.SceneManagement.NewSceneMode;
 using NewSceneSetup = UnityEditor.SceneManagement.NewSceneSetup;
 using OpenSceneMode = UnityEditor.SceneManagement.OpenSceneMode;
-using static Moirai.Atropos.LogHandler;
+using static Moirai.Atropos.LogSink;
 
 namespace Service.Save
 {
@@ -32,7 +32,7 @@ namespace Service.Save
 
         private const string TestFolder = "Slots";
 
-        private PlainSaveHandler _handler;
+        private PlainSaveBackend _handler;
         private string _rootPath;
         private List<(ELogLevel Level, string Message)> _capturedLogs;
         private readonly List<GameObject> _objects = new List<GameObject>();
@@ -40,10 +40,10 @@ namespace Service.Save
         [SetUp]
         public void SetUp()
         {
-            _handler = new PlainSaveHandler();
+            _handler = new PlainSaveBackend();
             _rootPath = Path.Combine(Path.GetTempPath(), "moirai-save-v3-hardening-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_rootPath);
-            SaveServiceHandler.s_OverrideBasePath = _rootPath;
+            SaveBackend.s_OverrideBasePath = _rootPath;
 
             _capturedLogs = new List<(ELogLevel, string)>();
             LogUtility.onMessageLogged += CaptureLog;
@@ -62,7 +62,7 @@ namespace Service.Save
             }
 
             _objects.Clear();
-            SaveServiceHandler.s_OverrideBasePath = null;
+            SaveBackend.s_OverrideBasePath = null;
             try
             {
                 if (Directory.Exists(_rootPath))
@@ -178,7 +178,7 @@ namespace Service.Save
         }
 
         /// <summary>
-        /// 为随后一条 Error 日志声明 UTF 预期（仅 DefaultLogHandler 同步链路下 UTF 可见）。
+        /// 为随后一条 Error 日志声明 UTF 预期（仅 DefaultLogSink 同步链路下 UTF 可见）。
         /// </summary>
         private static void ExpectErrorLogForUtf()
         {

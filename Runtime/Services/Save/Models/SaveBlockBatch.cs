@@ -10,7 +10,7 @@ namespace Moirai.Atropos.Save
     /// </summary>
     /// <remarks>
     /// 框架公开的 <c>SaveService.SaveBlockAsync</c> 是逐块读-改-写，每块都要重读整个容器并原子重写一遍；
-    /// 单趟合并的 <c>SaveServiceHandler.UpsertRawBlocksAsync</c> 是 internal，只挂在组件块与实体块路径上。
+    /// 单趟合并的 <c>SaveBackend.UpsertRawBlocksAsync</c> 是 internal，只挂在组件块与实体块路径上。
     /// 串行门、写入自愈迁移、块保存与槽位变化事件都走框架原实现。
     /// 与逐块公开 API 的差异：不触发 <c>SaveServiceSettings.CaptureScreenshotOnSave</c> 的每块截图联动（该设置当前为关，且保留块本就跳过）。
     /// </remarks>
@@ -47,8 +47,8 @@ namespace Moirai.Atropos.Save
         {
             if (_pending.Count == 0) return;
 
-            ISaveServiceBackend handler = SaveService.Internal_PeekHandler() as ISaveServiceBackend;
-            if (handler == null) throw new GameException("SaveBlockBatch: SaveService handler is not ready or lacks ISaveServiceBackend capability.");
+            ISaveBackend handler = SaveService.Internal_PeekHandler() as ISaveBackend;
+            if (handler == null) throw new GameException("SaveBlockBatch: SaveService handler is not ready or lacks ISaveBackend capability.");
 
             List<SaveBlockEntry> entries = await UniTask.RunOnThreadPool(BuildEntries, cancellationToken: cancellationToken);
             await handler.UpsertRawBlocksAsync(SavePathResolver.ResolveSavePaths(fileName, folderName), entries, cancellationToken);

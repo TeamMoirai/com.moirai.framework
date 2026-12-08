@@ -129,9 +129,9 @@ GameServices.ShutdownContainer(EServiceScopeKind.Gameplay);
 
 读写路径分级容错：读路径 `Internal_PeekHandler()?.` 优雅降级（未就绪返回默认值，不抛，不告警）；写路径 `RequireHandler` 先读缓存、落空才走懒装配，世界未就绪或关闭中即抛 `GameException`（fail-fast）。工具处理器宿主（类契约）仍读 `s_Handler` 静态槽：`RequireHandler` 不触发懒加载，未就绪读在编辑器/开发构建一次性告警。
 
-默认处理器经 `[ProviderHandlerHost]` 第二构造参数声明，由 `ProviderHandlerHostGenerator` 生成 `CreateDefaultHandler` 兜底工厂（非法声明编译期报 MA1003：接口契约的后端须继承 `ServiceBase`，`FrameworkHandler` 派生**不再放行**——服务侧只有一条经容器的装配路径，生成代码不再按实例类型运行期分派）；懒加载优先读 settings，未配置回退声明默认——**不按已安装包自动优选**，切换后端一律在 settings 里显式选择（引擎宏分派的宿主如 `InputService` 保留手写工厂）。自定义后端：继承家族基座覆写 → 在 `XxxSettings` 的 Provider 下拉框中切换。空壳基座（无共享实现的 `XxxServiceHandler`）已删除；有真实共享实现或被插件继承的家族基座保留（`AssetRecordHostHandler` 链、`SaveServiceHandler`、`MiddlewareAudioHandler`、`LocalizationServiceHandler`）。
+默认处理器经 `[ProviderHandlerHost]` 第二构造参数声明，由 `ProviderHandlerHostGenerator` 生成 `CreateDefaultHandler` 兜底工厂（非法声明编译期报 MA1003：接口契约的后端须继承 `ServiceBase`，`FrameworkHandler` 派生**不再放行**——服务侧只有一条经容器的装配路径，生成代码不再按实例类型运行期分派）；懒加载优先读 settings，未配置回退声明默认——**不按已安装包自动优选**，切换后端一律在 settings 里显式选择（引擎宏分派的宿主如 `InputService` 保留手写工厂）。自定义后端：继承家族基座覆写 → 在 `XxxSettings` 的 Provider 下拉框中切换。空壳基座（无共享实现的 `XxxServiceHandler`）已删除；有真实共享实现或被插件继承的家族基座保留（`AssetBackendBase` 链、`SaveBackend`、`MiddlewareAudioBackend`、`LocalizationBackend`）。
 
-**UI 服务同形态**：静态入口为 `static partial class UIService`（`Moirai.Atropos.UI`，`[ProviderHandlerHost(typeof(IUIService))]`），实例后端为 `DefaultUIHandler : ServiceBase, IUIService, IServiceTickable, IAsyncShutdownService`；`UIHandlerAssembly` 负责「复用已登记实例 → 否则按 `UIServiceSettings` 构建」的装配决策，注册由生成宿主的 `WarmHandler` 完成并自动纳入 `BuiltinServiceRegistration`，未命中的首次访问走同一条懒装配链。`UIServiceBuilder` 保留为实例构造 API（测试与插件组合）。详见 `Documentation~/UI.md`。
+**UI 服务同形态**：静态入口为 `static partial class UIService`（`Moirai.Atropos.UI`，`[ProviderHandlerHost(typeof(IUIService))]`），实例后端为 `DefaultUIBackend : ServiceBase, IUIService, IServiceTickable, IAsyncShutdownService`；`UIHandlerAssembly` 负责「复用已登记实例 → 否则按 `UIServiceSettings` 构建」的装配决策，注册由生成宿主的 `WarmHandler` 完成并自动纳入 `BuiltinServiceRegistration`，未命中的首次访问走同一条懒装配链。`UIServiceBuilder` 保留为实例构造 API（测试与插件组合）。详见 `Documentation~/UI.md`。
 
 ### 生命周期状态机
 
@@ -251,7 +251,7 @@ await GameServices.Default.InitializeAsync();                    // 按 [Service
 
 ### 后端异步生命周期
 
-服务后端（`XxxHandler : ServiceBase`）的异步生命周期由容器承接：实现 `IServiceInitializableAsync` 的后端在世界 `InitializeAsync()` 中按拓扑序驱动 `OnInitAsync()`（禁止运行时注册）；实现 `IAsyncShutdownService` 的后端在异步关闭中按逆激活序先执行 `OnShutdownAsync()`。工具处理器（`FrameworkHandler` 派生，如 `LogHandler`/`JsonHandler`）生命周期全部同步（`Internal_Init`/`Internal_Shutdown` 直驱），不挂异步钩子。
+服务后端（`XxxHandler : ServiceBase`）的异步生命周期由容器承接：实现 `IServiceInitializableAsync` 的后端在世界 `InitializeAsync()` 中按拓扑序驱动 `OnInitAsync()`（禁止运行时注册）；实现 `IAsyncShutdownService` 的后端在异步关闭中按逆激活序先执行 `OnShutdownAsync()`。工具处理器（`FrameworkHandler` 派生，如 `LogSink`/`JsonSerializer`）生命周期全部同步（`Internal_Init`/`Internal_Shutdown` 直驱），不挂异步钩子。
 
 ### 服务事件
 

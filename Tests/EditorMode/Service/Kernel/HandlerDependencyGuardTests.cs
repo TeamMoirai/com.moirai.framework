@@ -199,7 +199,7 @@ namespace Service.Kernel
                 string searchPattern = fac + "*.cs";
                 foreach (var file in Directory.GetFiles(servicesRoot, searchPattern, SearchOption.AllDirectories))
                 {
-                    // 排除同名前缀的 Handler/Settings 文件：SaveServiceHandler/AssetServiceSettings 不是门面文件
+                    // 排除同名前缀的 Handler/Settings 文件：SaveBackend/AssetServiceSettings 不是门面文件
                     var name = Path.GetFileName(file);
                     if (name.Contains("Handler") || name.Contains("Settings") || name.Contains("Builder")) continue;
                     yield return file;

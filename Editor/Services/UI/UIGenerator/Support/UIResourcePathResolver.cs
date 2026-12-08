@@ -92,7 +92,7 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
         private static string GetAssetBundlePath(string assetPath, UIScriptGenerateData scriptGenerateData, string defaultPath)
         {
             // 默认包的寻址位由跟着后端走的探针自报（读不到即没开），框架侧只留这条判定
-            IAssetService handler = AssetServiceSettings.AssetServiceHandler;
+            IAssetService handler = AssetServiceSettings.AssetBackend;
             if (AssetPackageBridge.DefaultPackageIsAddressable(handler))
             {
                 return defaultPath;

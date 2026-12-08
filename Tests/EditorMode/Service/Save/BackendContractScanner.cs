@@ -56,38 +56,38 @@ namespace Service.Save
         }
 
         /// <summary>
-        /// 扫描 SaveCompressionProvider 全部派生实现（每实现一实例）。
+        /// 扫描 CompressionStrategy 全部派生实现（每实现一实例）。
         /// </summary>
-        internal static List<SaveCompressionProvider> ScanCompressionProviders()
+        internal static List<CompressionStrategy> ScanCompressionProviders()
         {
-            var result = new List<SaveCompressionProvider>();
-            foreach (Type type in TypeCache.GetTypesDerivedFrom<SaveCompressionProvider>())
+            var result = new List<CompressionStrategy>();
+            foreach (Type type in TypeCache.GetTypesDerivedFrom<CompressionStrategy>())
             {
                 if (!Include(type))
                 {
                     continue;
                 }
 
-                result.Add((SaveCompressionProvider)Activator.CreateInstance(type));
+                result.Add((CompressionStrategy)Activator.CreateInstance(type));
             }
 
             return result;
         }
 
         /// <summary>
-        /// 扫描 UIBackendHandler 全部派生实现（每实现一实例）。
+        /// 扫描 UIBackendRegistration 全部派生实现（每实现一实例）。
         /// </summary>
-        internal static List<UIBackendHandler> ScanUiBackends()
+        internal static List<UIBackendRegistration> ScanUiBackends()
         {
-            var result = new List<UIBackendHandler>();
-            foreach (Type type in TypeCache.GetTypesDerivedFrom<UIBackendHandler>())
+            var result = new List<UIBackendRegistration>();
+            foreach (Type type in TypeCache.GetTypesDerivedFrom<UIBackendRegistration>())
             {
                 if (!Include(type))
                 {
                     continue;
                 }
 
-                result.Add((UIBackendHandler)Activator.CreateInstance(type));
+                result.Add((UIBackendRegistration)Activator.CreateInstance(type));
             }
 
             return result;

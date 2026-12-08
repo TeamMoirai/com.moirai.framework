@@ -12,7 +12,7 @@ namespace Service.Audio
     /// 暂停与音轨门控的 PlayMode 集成测试（真实 AudioSource + 真实斜坡计时）。
     /// </summary>
     /// <remarks>
-    /// 沿用 <see cref="AudioServicePlayModeTests"/> 的自建隔离：直接构造 <see cref="UnityAudioHandler"/> 并反射唤起其初始化， <br />
+    /// 沿用 <see cref="AudioServicePlayModeTests"/> 的自建隔离：直接构造 <see cref="UnityAudioBackend"/> 并反射唤起其初始化， <br />
     /// 不依赖完整 GameEntry 启动链。 <br />
     /// 斜坡计时走 <c>GameTime.unscaledTime</c>，因此等待一律用真实秒数。
     /// </remarks>
@@ -20,7 +20,7 @@ namespace Service.Audio
     public sealed class AudioPausePlayModeTests
     {
         private GameObject _root;
-        private UnityAudioHandler _handler;
+        private UnityAudioBackend _handler;
         private AudioClip _clip;
 
         [SetUp]
@@ -40,7 +40,7 @@ namespace Service.Audio
 
             _clip.SetData(data, 0);
 
-            _handler = new UnityAudioHandler();
+            _handler = new UnityAudioBackend();
             ((Moirai.Atropos.IServiceLifecycle)_handler).Initialize();
         }
 
@@ -249,9 +249,9 @@ namespace Service.Audio
             // 本格只取释放回调本身：OnShutdown 由生命期状态机驱动、对外没有公开调用面，
             // 故反射直调，把它从整条关停链路里单独隔离出来。
             AudioListener.pause = true;
-            var shutdown = typeof(UnityAudioHandler)
+            var shutdown = typeof(UnityAudioBackend)
                 .GetMethod("OnShutdown", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
-            Assert.IsNotNull(shutdown, "UnityAudioHandler.OnShutdown 应存在");
+            Assert.IsNotNull(shutdown, "UnityAudioBackend.OnShutdown 应存在");
             shutdown.Invoke(_handler, null);
             Assert.IsFalse(AudioListener.pause, "外部置位的 AudioListener.pause 也必须在 OnShutdown 复位");
 

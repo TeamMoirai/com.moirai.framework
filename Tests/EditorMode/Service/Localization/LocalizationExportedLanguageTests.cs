@@ -9,7 +9,7 @@ namespace Service.Localization
     /// 导出语言自报的门禁：语言选择面由数据源决定，编辑器候选与渠道烘焙候选同源。
     /// </summary>
     /// <remarks>
-    /// 「未自报即只剩哨兵」那一格用包内兜底后端 <c>DefaultConfigTableHandler</c> 造：本装配不建
+    /// 「未自报即只剩哨兵」那一格用包内兜底后端 <c>DefaultConfigTableBackend</c> 造：本装配不建
     /// <see cref="IConfigTableService"/> 实现类，那类经 [SerializeReference] 进生产资产的 Inspector 下拉。
     /// </remarks>
     [TestFixture]
@@ -155,7 +155,7 @@ namespace Service.Localization
         public void LanguageCandidateCodes_KeepOnlyTheSentinelWhileNothingIsReported()
         {
             UtfLogExpect.Error();
-            ConfigTableService.Internal_UseHandler(new DefaultConfigTableHandler());
+            ConfigTableService.Internal_UseHandler(new DefaultConfigTableBackend());
 
             Assert.AreEqual(0, LocalizationService.ExportedLanguageCodes.Count, "兜底后端不自报语言");
             Assert.AreEqual(0, LocalizationService.ExportedLanguages.Count);

@@ -104,7 +104,7 @@ namespace Moirai.Atropos.Audio
         }
 
         /// <summary>
-        /// 应用租约来源与容量/TTL/默认策略，并注册 lowMemory 回调。<see cref="UnityAudioHandler"/> 每次 Initialize 调用。
+        /// 应用租约来源与容量/TTL/默认策略，并注册 lowMemory 回调。<see cref="UnityAudioBackend"/> 每次 Initialize 调用。
         /// </summary>
         /// <param name="failureCooldownSeconds">失败地址的冷却秒数；<c>0</c> 关闭负缓存（每次都真去试）。</param>
         public void Configure(IAudioClipLeaseSource source, int capacity, float ttl, EAudioCachePolicy defaultPolicy,

@@ -2,7 +2,7 @@
 
 > 基于资源系统（AssetService）场景加载管线的主/子场景管理服务，经资源系统适配 YooAsset（内置）与 Addressables（插件）等资源后端，提供异步加载、挂起激活、进度回调与子场景卸载能力。
 
-场景服务（`Moirai.Atropos.Scene`）的默认后端 `DefaultSceneHandler` 通过 `AssetService.LoadSceneAsync` 加载场景，资源系统按当前配置的后端（YooAsset 内置；Addressables 由 `addressables` 插件提供）自动应用对应适配器，产出统一的 `AssetSceneHandle` 句柄。场景服务区分主场景（`LoadSceneMode.Single`，同时只能存在一个）与子场景（`LoadSceneMode.Additive`，可叠加多个）。支持加载到 90% 时挂起、就绪后统一激活的平滑切换模式，并在主场景加载完成后可选触发资源回收。通过 `SceneService` 静态访问器使用。
+场景服务（`Moirai.Atropos.Scene`）的默认后端 `DefaultSceneBackend` 通过 `AssetService.LoadSceneAsync` 加载场景，资源系统按当前配置的后端（YooAsset 内置；Addressables 由 `addressables` 插件提供）自动应用对应适配器，产出统一的 `AssetSceneHandle` 句柄。场景服务区分主场景（`LoadSceneMode.Single`，同时只能存在一个）与子场景（`LoadSceneMode.Additive`，可叠加多个）。支持加载到 90% 时挂起、就绪后统一激活的平滑切换模式，并在主场景加载完成后可选触发资源回收。通过 `SceneService` 静态访问器使用。
 
 ## 核心特性
 
@@ -23,8 +23,8 @@
 
 | 类/接口 | 说明 |
 |---------|------|
-| `Moirai.Atropos.Scene.SceneService` | 场景服务静态外观（`[ProviderHandlerHost]`）。未注册时外观调用静默降级（查询返回默认值、加载返回无效场景）；`Handler` 属性懒加载从 `SceneServiceSettings` 创建处理器，配置为空时回退默认实现 `DefaultSceneHandler` |
-| `Moirai.Atropos.Scene.ISceneService` | 场景服务契约：后端唯一实现契约（实现类 `: ServiceBase`）；默认实现 `DefaultSceneHandler` 经 `AssetService` 加载并管理主/子场景 |
+| `Moirai.Atropos.Scene.SceneService` | 场景服务静态外观（`[ProviderHandlerHost]`）。未注册时外观调用静默降级（查询返回默认值、加载返回无效场景）；`Handler` 属性懒加载从 `SceneServiceSettings` 创建处理器，配置为空时回退默认实现 `DefaultSceneBackend` |
+| `Moirai.Atropos.Scene.ISceneService` | 场景服务契约：后端唯一实现契约（实现类 `: ServiceBase`）；默认实现 `DefaultSceneBackend` 经 `AssetService` 加载并管理主/子场景 |
 | `Moirai.Atropos.Asset.AssetSceneHandle` | 资源系统场景句柄抽象，由资源后端（内置 YooAsset，或插件提供的 Addressables）适配实现，承载加载进度、激活、解除挂起与卸载 |
 
 ## 快速上手

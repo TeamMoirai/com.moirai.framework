@@ -4,7 +4,7 @@ namespace Moirai.Atropos.Save
     /// 存档公共常量中立宿主：保留块键与目录名约定（契约、门面与家族基座三方共用的单一来源）。
     /// </summary>
     /// <remarks>
-    /// 自 <see cref="SaveServiceHandler"/> 迁出——契约接口（<see cref="ISaveService"/>）的默认参数此前反向引用实现基座， <br />
+    /// 自 <see cref="SaveBackend"/> 迁出——契约接口（<see cref="ISaveService"/>）的默认参数此前反向引用实现基座， <br />
     /// 依赖箭头倒置；常量落中立宿主后契约自立，基座经转发别名保持源码兼容。 <br />
     /// 数值即落盘约定（块键写入容器条目、目录名拼 persistentDataPath 路径），一经发行不得变更。
     /// </remarks>

@@ -11,7 +11,7 @@ namespace Service.Timer
     /// <remarks>
     /// 定时器是每帧驱动的核心服务，一次几十字节的抖动在真机上就是 GC 峰值与掉帧。 <br />
     /// 分配观测走 <c>GC.Alloc</c> 采样事件数（见 <see cref="AllocationCapture"/>）；采样探不到的运行时整组 Ignore，验收以 L3 玩家运行收到的采样为准。 <br />
-    /// 经 <c>DefaultTimerHandler</c> 直驱（绕过外观的懒加载链路）；延迟取 3600s 保证测量窗内不触发。 <br />
+    /// 经 <c>DefaultTimerBackend</c> 直驱（绕过外观的懒加载链路）；延迟取 3600s 保证测量窗内不触发。 <br />
     /// 回调为缓存的方法组字段——C# 9 不缓存方法组转换，裸写每次都会分配一个委托。
     /// </remarks>
     [TestFixture]
@@ -25,12 +25,12 @@ namespace Service.Timer
         {
         }
 
-        private DefaultTimerHandler _handler;
+        private DefaultTimerBackend _handler;
 
         [SetUp]
         public void SetUp()
         {
-            _handler = new DefaultTimerHandler();
+            _handler = new DefaultTimerBackend();
             ((Moirai.Atropos.IServiceLifecycle)_handler).Initialize();
         }
 
@@ -76,7 +76,7 @@ namespace Service.Timer
             // 起点取当前引擎时刻（轮游标由构造时时钟锚定，绝对值跳变会让游标永远追不上）；
             // 步长 52 tick（TICKS_PER_SECOND=1000）≤ 单 Tick 64 tick 的追赶预算——1.0s 步长=1000 tick，
             // 游标每轮落后 936 tick，测量窗内一火不发（0 触发缺陷的机制）。
-            Moirai.Atropos.GameTimeHandler original = Moirai.Atropos.GameTime.Handler;
+            Moirai.Atropos.GameTimeSource original = Moirai.Atropos.GameTime.Handler;
             double now = Moirai.Atropos.GameTime.Handler.ScaledNow;
             Moirai.Atropos.GameTime.Handler = new VirtualClockHandler(() => now, () => now);
             int fired = 0;

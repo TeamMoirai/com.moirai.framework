@@ -9,10 +9,10 @@ namespace Moirai.Atropos.Save
     /// <remarks>
     /// 契约分层三层口径（能力协商架构）： <br />
     /// ① 本接口 = 消费契约——门面公共 API 的抽象面，供服务互调与单测注入；常量出自 <see cref="SaveServiceDefaults"/>，零基座引用。 <br />
-    /// ② <see cref="ISaveServiceBackend"/> = internal 能力契约——门面内部能力面（原始块读写/存储后端/写时查询/截图写入）， <br />
+    /// ② <see cref="ISaveBackend"/> = internal 能力契约——门面内部能力面（原始块读写/存储后端/写时查询/截图写入）， <br />
     ///    门面经 <c>is</c> 能力协商取用，不经家族基座强转。 <br />
-    /// ③ <see cref="SaveServiceHandler"/> = 家族基座——今日唯一内建实现路径（容器/序列化/加密/迁移/云同步等共享实现）； <br />
-    ///    实现本契约的后端可派生基座（自动获得能力契约），或经框架友元程序集（IVT 放行面）直接实现 <see cref="ISaveServiceBackend"/> 接入。 <br />
+    /// ③ <see cref="SaveBackend"/> = 家族基座——今日唯一内建实现路径（容器/序列化/加密/迁移/云同步等共享实现）； <br />
+    ///    实现本契约的后端可派生基座（自动获得能力契约），或经框架友元程序集（IVT 放行面）直接实现 <see cref="ISaveBackend"/> 接入。 <br />
     /// 语义文档逐方法自足（含同步 API 主线程限定），不再回指门面。
     /// </remarks>
     public interface ISaveService

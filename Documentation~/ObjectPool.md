@@ -2,7 +2,7 @@
 
 > GameObject 实例池：分页槽位 + 代系句柄校验 + 最小堆维护调度，PoolCatalog 数据驱动，支持 glob 通配规则与三种回收策略。
 
-`ObjectPool` 服务按配置条目（`PoolEntry`）把 prefab 按池管理：借出 `Spawn` / 归还 `Despawn`、异步预热 `WarmupAsync`（帧预算化让帧）、`Flush` 整池清退与 prefab 卸载。地址匹配走 `PoolCatalog` 编译目录——字面路径 O(1) exact 命中，通配规则（`PoolGlobMatcher` 段级 glob）按 priority 降序逐段匹配，解析结果 memoize 回 exact 表；未命中配置的地址落 `DefaultPoolRules` 兜底档并告警一次。对外经 `ObjectPoolService.Xxx()` 静态门面访问（ProviderHandlerHost 模式：门面 + `IObjectPoolService` 契约 + `DefaultObjectPoolHandler` 后端（`: ServiceBase, IServiceTickable`）+ `ObjectPoolServiceSettings` 配置）。
+`ObjectPool` 服务按配置条目（`PoolEntry`）把 prefab 按池管理：借出 `Spawn` / 归还 `Despawn`、异步预热 `WarmupAsync`（帧预算化让帧）、`Flush` 整池清退与 prefab 卸载。地址匹配走 `PoolCatalog` 编译目录——字面路径 O(1) exact 命中，通配规则（`PoolGlobMatcher` 段级 glob）按 priority 降序逐段匹配，解析结果 memoize 回 exact 表；未命中配置的地址落 `DefaultPoolRules` 兜底档并告警一次。对外经 `ObjectPoolService.Xxx()` 静态门面访问（ProviderHandlerHost 模式：门面 + `IObjectPoolService` 契约 + `DefaultObjectPoolBackend` 后端（`: ServiceBase, IServiceTickable`）+ `ObjectPoolServiceSettings` 配置）。
 
 ## 核心特性
 
@@ -24,7 +24,7 @@
 |------|------|
 | `ObjectPoolService` | 静态门面（`[ProviderHandlerHost]`）：`Spawn`（同步/异步/泛型组件）、`Despawn`（实例/租约）、`WarmupAsync`、`Flush` / `FlushAll` / `FlushGroup`、`LoadPrefab`；查询未就绪时静默降级 |
 | `IObjectPoolService` | 对象池服务契约（实现类 `: ServiceBase`）；internal `IObjectPoolInternals` 为调试器与测试接缝 |
-| `DefaultObjectPoolHandler` | 默认实现（`: ServiceBase, IServiceTickable, IObjectPoolService`）：池登记簿 + 调度器 + 组根管理 |
+| `DefaultObjectPoolBackend` | 默认实现（`: ServiceBase, IServiceTickable, IObjectPoolService`）：池登记簿 + 调度器 + 组根管理 |
 | `RuntimeObjectPool` | 单池运行时（internal）：槽位存储、活跃/闲置双向链、代系租约、维护排程 |
 | `PoolEntry` | 序列化配置条目：entryName / group / pattern / policy / minIdle / softCapacity / hardCapacity / idleSeconds / unloadPrefab / priority |
 | `PoolCatalog` | 编译后的规则目录：literal exact 字典 + glob 规则优先级匹配 + 解析 memoize |

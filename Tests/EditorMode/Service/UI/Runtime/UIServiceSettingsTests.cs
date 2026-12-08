@@ -24,7 +24,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         [Test]
         public void WithEnabledHandlers_UGUI配置_装配后端并提供默认标识()
         {
-            var settings = CreateSettings(new UGUIBackendHandler());
+            var settings = CreateSettings(new UGUIBackendRegistration());
 
             var service = new UIServiceBuilder().WithSettings(settings).Build();
 
@@ -59,7 +59,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         [Test]
         public void WithEnabledHandlers_重复后端_只装配一次()
         {
-            var settings = CreateSettings(new UGUIBackendHandler(), new UGUIBackendHandler());
+            var settings = CreateSettings(new UGUIBackendRegistration(), new UGUIBackendRegistration());
 
             var service = new UIServiceBuilder().WithSettings(settings).Build();
 
@@ -68,10 +68,10 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         }
 
         [Test]
-        public void UGUIBackendHandler_配置自带集合落地器()
+        public void UGUIBackendRegistration_配置自带集合落地器()
         {
             Assert.IsInstanceOf<UGUICollectionBindDispatcher>(
-                new UGUIBackendHandler().CreateCollectionDispatcher());
+                new UGUIBackendRegistration().CreateCollectionDispatcher());
         }
 
         [Test]
@@ -105,7 +105,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreEqual(-470, attribute.Order);
         }
 
-        private static Moirai.Atropos.UI.Runtime.UIServiceSettings CreateSettings(params UIBackendHandler[] handlers)
+        private static Moirai.Atropos.UI.Runtime.UIServiceSettings CreateSettings(params UIBackendRegistration[] handlers)
         {
             var settings = ScriptableObject.CreateInstance<Moirai.Atropos.UI.Runtime.UIServiceSettings>();
             settings.OverrideEnabledHandlersForTests(handlers);

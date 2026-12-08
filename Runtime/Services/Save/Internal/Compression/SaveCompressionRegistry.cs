@@ -3,7 +3,7 @@ using System.Collections.Generic;
 namespace Moirai.Atropos.Save
 {
     /// <summary>
-    /// 压缩提供方注册表：文件头 <c>CompressionProviderId</c> → <see cref="ICompressionProvider"/> 实例。
+    /// 压缩提供方注册表：文件头 <c>CompressionProviderId</c> → <see cref="ICompressionStrategy"/> 实例。
     /// </summary>
     /// <remarks>
     /// 内建注册 GZip（ID 1）；自定义提供方经 <see cref="Register"/> 登记后才能读回其写出的旧档。ID 0 保留为「未压缩」，重复 ID 登记 fail-fast。 <br />
@@ -12,21 +12,21 @@ namespace Moirai.Atropos.Save
     public static class SaveCompressionRegistry
     {
         /// <summary>提供方表（ID → 实例；受 <see cref="s_Lock"/> 保护）。</summary>
-        private static readonly Dictionary<byte, ICompressionProvider> s_Providers = new Dictionary<byte, ICompressionProvider>();
+        private static readonly Dictionary<byte, ICompressionStrategy> s_Providers = new Dictionary<byte, ICompressionStrategy>();
 
         /// <summary>注册表锁（注册/注销极快，非热路径，遵守并发安全 lock 方案）。</summary>
         private static readonly object s_Lock = new object();
 
         static SaveCompressionRegistry()
         {
-            Register(GZipCompressionProvider.Shared);
+            Register(GZipCompressionStrategy.Shared);
         }
 
         /// <summary>
         /// 注册压缩提供方（ID 0 或重复 ID 登记 fail-fast）。
         /// </summary>
         /// <param name="provider">提供方实例。</param>
-        public static void Register(ICompressionProvider provider)
+        public static void Register(ICompressionStrategy provider)
         {
             if (provider == null)
             {
@@ -40,7 +40,7 @@ namespace Moirai.Atropos.Save
 
             lock (s_Lock)
             {
-                if (s_Providers.TryGetValue(provider.ProviderId, out ICompressionProvider existing))
+                if (s_Providers.TryGetValue(provider.ProviderId, out ICompressionStrategy existing))
                 {
                     throw new GameException(StringUtility.Format("Compression provider id {0} is already registered to '{1}', cannot register '{2}'.",
                         provider.ProviderId, existing.GetType().FullName, provider.GetType().FullName));
@@ -56,7 +56,7 @@ namespace Moirai.Atropos.Save
         /// <param name="providerId">提供方标识（文件头读取）。</param>
         /// <param name="provider">命中时的提供方实例。</param>
         /// <returns>已注册返回 <c>true</c>。</returns>
-        public static bool TryGet(byte providerId, out ICompressionProvider provider)
+        public static bool TryGet(byte providerId, out ICompressionStrategy provider)
         {
             lock (s_Lock)
             {

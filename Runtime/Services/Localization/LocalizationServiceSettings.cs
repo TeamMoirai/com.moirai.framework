@@ -86,7 +86,7 @@ namespace Moirai.Atropos.Localization
         [ProviderDropdown]
         [SerializeReference] private ILocalizationService m_LocalizationServiceHandler = LocalizationService.CreateDefaultHandler();
         /// <summary>本地化处理器实例（由 Inspector 序列化配置，可替换数据源策略）。</summary>
-        public static ILocalizationService LocalizationServiceHandler
+        public static ILocalizationService LocalizationBackend
         {
             // 资产导入完成前 Instance 取不到（见 FrameworkSettings.Loader）：返回 null 即「暂无数据源」
             get

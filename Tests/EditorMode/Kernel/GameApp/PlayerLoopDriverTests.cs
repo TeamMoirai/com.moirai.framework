@@ -20,7 +20,7 @@ namespace Kernel.GameApp
     {
         #region 测试替身 [DOUBLES]
 
-        private sealed class VirtualClock : GameTimeHandler
+        private sealed class VirtualClock : GameTimeSource
         {
             public float Delta;
             public float UnscaledDelta;
@@ -106,7 +106,7 @@ namespace Kernel.GameApp
         #endregion
 
         private VirtualClock _clock;
-        private GameTimeHandler _originalClock;
+        private GameTimeSource _originalClock;
         private int _originalTripThreshold;
 
         [SetUp]
@@ -125,7 +125,7 @@ namespace Kernel.GameApp
         {
             PlayerLoopDriver.FailureTripThreshold = _originalTripThreshold;
             PlayerLoopDriver.ResetForTests(false);
-            GameTime.Handler = _originalClock ?? new DefaultGameTimeHandler();
+            GameTime.Handler = _originalClock ?? new DefaultGameTimeSource();
         }
 
         #region 帧时钟 [FRAME CLOCK]

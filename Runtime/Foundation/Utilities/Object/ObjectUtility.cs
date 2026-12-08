@@ -1,13 +1,13 @@
-﻿using UnityEngine;
+using UnityEngine;
 
 namespace Moirai.Atropos
 {
-    [ProviderHandlerHost(typeof(ObjectHandler), typeof(UnityObjectHandler))]
+    [ProviderHandlerHost(typeof(ObjectPolicy), typeof(UnityObjectPolicy))]
     public static partial class ObjectUtility
     {
         #region 处理器 [HANDLER]
 
-        private static ObjectHandler GetHandlerFromSettings() => GameAppSettings.ObjectHandler;
+        private static ObjectPolicy GetHandlerFromSettings() => GameAppSettings.ObjectPolicy;
 
         #endregion
 

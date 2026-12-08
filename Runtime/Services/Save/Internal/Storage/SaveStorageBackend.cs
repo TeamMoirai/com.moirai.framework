@@ -15,7 +15,7 @@ namespace Moirai.Atropos.Save
     /// 实现必须为纯 .NET 逻辑（可在任意线程调用），禁止触达 Unity 主线程 API。
     /// </remarks>
     [Serializable]
-    public abstract class SaveStorageBackend : ISaveStorage, ISaveIdempotentBackend
+    public abstract class SaveStorageBackend : ISaveStorage, ISaveIdempotentCapability
     {
         /// <summary>后端能力自描述（原子改名/真异步/尺寸上限/易失性）。</summary>
         public abstract SaveStorageCapabilities Capabilities { get; }

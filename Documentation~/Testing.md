@@ -51,7 +51,7 @@
 | 对象池暖池往返 0-GC | **未覆盖**：L1 的 `HotPath_ZeroGcAlloc_WarmPoolRoundtrip` 用恒 0 的字节尺，2026-12-05 删除；补测须把池夹具搬进 L3 | L3（待补） |
 | UI 命令执行 0-GC | **未覆盖**：`UICommandAllocationTests` 用恒 0 的字节尺，2026-12-05 删除 | L3（待补） |
 | 加密与路径工具契约（AES 往返/防篡改、XOR 自逆、路径规范化/远程前缀） | **已补** EncryptionUtilityTests / PathUtilityTests（2026-10-06） | L1 |
-| 云存档管线级同步（意图登记/日志往返/撕裂容错/泵推送与退避/关停收尾/拉取对账） | **已补** SaveCloudStorageBackendTests 扩 + SaveServiceHandlerCloudSyncTests（2026-12-06，feat/save-cloud-sync；变异红绿：登记/日志/关停收尾三点变哑均致红；合并窗与退避等待的真实帧循环路径归 L2 待补） | L1（等待路径 L2） |
+| 云存档管线级同步（意图登记/日志往返/撕裂容错/泵推送与退避/关停收尾/拉取对账） | **已补** SaveCloudStorageBackendTests 扩 + SaveBackendCloudSyncTests（2026-12-06，feat/save-cloud-sync；变异红绿：登记/日志/关停收尾三点变哑均致红；合并窗与退避等待的真实帧循环路径归 L2 待补） | L1（等待路径 L2） |
 | 入库序列化基线 × 当前工程全量对账（发布出口） | **已补** Audit_CommittedBaseline_MatchesCurrentDeclaration（判据同玩家构建预处理器 Audit，随 L1 全量执行；假类型变异致红实证） | L1 |
 | 存档序列化后端取用与往返（源生成注册、IL2CPP 下生效） | **已补** SaveBackendRoundtripTests（按产品程序集 ISaveSerializer 扫描逐后端往返；编辑器 PlayMode 亦执行，IL2CPP 结论以 L3 玩家报告为准） | L3 |
 | `CommandLineUtility` / `VersionUtility` / `FileUtility` 等其余无直接用例的工具 | 待补（按用例价值判据滚动，不追数字） | L1 |
@@ -108,7 +108,7 @@ Tests/
 
 ### 测试专用类型的三条禁令
 
-1. **不得创建 `[Serializable]` 框架基类的自定义子类**——`LogHandler`、`JsonHandler`、`TweenHandler`、各 `XxxServiceHandler` 等基类都以 `[SerializeReference]` 字段使用，Unity 会扫描**所有程序集**查找派生类并填入 Inspector 下拉框，测试里的假实现会污染生产资产的下拉列表。要捕获日志用框架内置实现 + 事件回调（`LogUtility.onMessageLogged`）。确需派生框架基类的行为替身（Handler 探针、云存档假件）：派生类**不带 `[Serializable]`** 且一律 `internal`——`[Serializable]` 不被继承，SerializeReference 的 Inspector 下拉只收录带该特性的派生，替身因此不进生产资产（Save / Localization 两侧同口径）。
+1. **不得创建 `[Serializable]` 框架基类的自定义子类**——`LogSink`、`JsonSerializer`、`TweenEngine`、各 `XxxServiceHandler` 等基类都以 `[SerializeReference]` 字段使用，Unity 会扫描**所有程序集**查找派生类并填入 Inspector 下拉框，测试里的假实现会污染生产资产的下拉列表。要捕获日志用框架内置实现 + 事件回调（`LogUtility.onMessageLogged`）。确需派生框架基类的行为替身（Handler 探针、云存档假件）：派生类**不带 `[Serializable]`** 且一律 `internal`——`[Serializable]` 不被继承，SerializeReference 的 Inspector 下拉只收录带该特性的派生，替身因此不进生产资产（Save / Localization 两侧同口径）。
 2. **测试专用类型一律 `internal`**，且只放在测试程序集内。
 3. **`Test` / `Editor` / 非运行时脚本中的日志一律用 `Debug.LogXX`**，不用 `LogUtility`（`LogUtility` 是带分类过滤与 Handler 管道的运行时基础设施，测试不需要，且会让"这条日志算不算测试失败"变得不可控）。
 
@@ -178,7 +178,7 @@ public abstract class XxxFixture
 
 **反射白名单**（仅这三类正当用途，且必须在文件头写明理由）：
 
-1. **行为契约守卫**——断成员标注、经反射触达条件编译成员（`YooAssetHandlerSmokeTests.RuntimeArrayFields_AreNonSerialized`：序列化边界；`AddressableHandlerFailFastTests`：条件编译后端的 fail-fast 面）。这类**只能**反射，别当违例删掉。
+1. **行为契约守卫**——断成员标注、经反射触达条件编译成员（`YooAssetBackendSmokeTests.RuntimeArrayFields_AreNonSerialized`：序列化边界；`AddressableHandlerFailFastTests`：条件编译后端的 fail-fast 面）。这类**只能**反射，别当违例删掉。
 2. **唤起 Unity 生命周期回调**——`Awake` / `OnEnable` / `OnInit`。
 3. **产码字段探针**——读取代码生成器产出的字段（`MemoryPoolFixture.StaticField`）。
 
@@ -210,7 +210,7 @@ public abstract class XxxFixture
 
 | Handler | Unity Test Framework 是否可见 | 后果 |
 |---|---|---|
-| `DefaultLogHandler` | 可见 | 必须 `LogAssert.Expect` |
+| `DefaultLogSink` | 可见 | 必须 `LogAssert.Expect` |
 | `UnityLoggingHandler`（`plugin` 分支的 `unity-logging` 插件） | **不可见**（`ConsoleWindow.AddMessage` 直写） | 声明 `Expect` 反而报 "Expected log did not appear" |
 
 因此：
@@ -219,7 +219,7 @@ public abstract class XxxFixture
 - **`LogAssert.Expect` 只承担"消除未处理日志"的职责，正则一律用 `".*"`**，不要在正则里耦合 Handler 的渲染前缀（`[ERR]`/`[FAT]` 三字符前缀与文档里的 `[ERROR]`/`FATAL` 不一致，会成批假红）。
 - **消除未处理日志一律经 `UtfLogExpect`**（`Tests/EditorMode/Support/UtfLogExpect.cs`；PlayMode 侧有同名本地副本）：处理器可见性判定收在那一处，用例侧不写 `#if`、不提处理器类型。**不要**在用例里自己写 `LogAssert.Expect` 加处理器判定——那会把「未装 com.unity.logging 的工程里 `UnityLoggingHandler` 根本不存在」扩散成每处一个 `#if`。API 面：
   - `Error()` / `Warning()` / `Exception()`：三条基础级别各一个声明，正则固定 `.*`；
-  - `ErrorWithException(fragment)`：带异常对象的 Error 重载——级别随处理器自述（`ErrorWithExceptionUsesExceptionChannel`），内置 `DefaultLogHandler` 恒为 Error 通道；`plugin` 分支的 `zlogger` 插件自述为 true，该后端的条目带异常即转 Exception 通道；
+  - `ErrorWithException(fragment)`：带异常对象的 Error 重载——级别随处理器自述（`ErrorWithExceptionUsesExceptionChannel`），内置 `DefaultLogSink` 恒为 Error 通道；`plugin` 分支的 `zlogger` 插件自述为 true，该后端的条目带异常即转 Exception 通道；
   - `ScopedIgnore()`：`ignoreFailingMessages` 的 using 形态窗口（构造快照、Dispose 还原），供**错误集不可枚举的故障注入夹具**使用。取舍：窗口内所有未处理日志（含真缺陷的）都不判红，相当于放弃「意外错误也要红」这层信号——只在夹具确实不需要该信号时选用；错误集可枚举的用例逐条声明。它是唯一允许触碰该全局开关的入口。
   - 该处理器已随 `unity-logging` 插件离开框架装配，`UtfLogExpect` 里不再有按它类型判定的分支，测试程序集的 `com.unity.logging` → `UNITY_LOGGING_INSTALLED` 那条 `versionDefines` 也随之摘掉——别为它再加回来。插件在场时它对 UTF 恒不可见，这条差异由插件自带的用例负责。
 - **被测走 `Debug.Log*` 直发、不经 LogUtility 的场景，`LogAssert` 是唯一正确通道**——该链路对 UTF 恒可见，声明预期不涉及处理器判定，用 `UtfLogExpect` 反而会在 UnityLoggingHandler 下漏声明而假红（范例：`DebuggerLogCaptureTests` 测的就是 Unity 控制台捕获器）。除此之外的直用一律按上一条走 `UtfLogExpect`。

@@ -3,7 +3,7 @@ using System;
 namespace Moirai.Atropos
 {
     /// <summary>
-    /// 字符串工具静态外观：提供格式化、连接、构建和操作功能，底层池化策略由可插拔的 <see cref="StringHandler"/> 实现。
+    /// 字符串工具静态外观：提供格式化、连接、构建和操作功能，底层池化策略由可插拔的 <see cref="StringPolicy"/> 实现。
     /// </summary>
     /// <example>
     /// <code lang="csharp">
@@ -21,12 +21,12 @@ namespace Moirai.Atropos
     /// });
     /// </code>
     /// </example>
-    [ProviderHandlerHost(typeof(StringHandler), typeof(DefaultStringHandler))]
+    [ProviderHandlerHost(typeof(StringPolicy), typeof(DefaultStringPolicy))]
     public static partial class StringUtility
     {
         #region 处理器 [HANDLER]
 
-        private static StringHandler GetHandlerFromSettings() => GameAppSettings.StringHandler;
+        private static StringPolicy GetHandlerFromSettings() => GameAppSettings.StringPolicy;
 
         #endregion
 
@@ -36,14 +36,14 @@ namespace Moirai.Atropos
         /// 获取一个池化字符串构建器适配器。
         /// </summary>
         /// <param name="capacity">初始容量（字符数）。</param>
-        /// <returns>可复用的 <see cref="StringHandler.IStringBuilder"/>， <br />
-        /// 使用后须调用 <see cref="IDisposable.Dispose"/> 或 <see cref="StringHandler.IStringBuilder.ToStringAndDispose"/> 归还池。</returns>
+        /// <returns>可复用的 <see cref="StringPolicy.IStringBuilder"/>， <br />
+        /// 使用后须调用 <see cref="IDisposable.Dispose"/> 或 <see cref="StringPolicy.IStringBuilder.ToStringAndDispose"/> 归还池。</returns>
         public static IStringBuilder CreateStringBuilder(int capacity = 256) => Handler.CreateStringBuilder(capacity);
 
         /// <summary>
         /// 使用适配器构建字符串（简化模式），自动管理构建器生命周期。
         /// </summary>
-        /// <param name="action">构建字符串的操作；接收一个池化 <see cref="StringHandler.IStringBuilder"/>，方法返回后自动归还池。</param>
+        /// <param name="action">构建字符串的操作；接收一个池化 <see cref="StringPolicy.IStringBuilder"/>，方法返回后自动归还池。</param>
         /// <returns>构建的字符串。</returns>
         public static string GetString(Action<IStringBuilder> action) => Handler.GetString(action);
 

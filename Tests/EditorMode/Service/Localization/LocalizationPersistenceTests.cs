@@ -19,7 +19,7 @@ namespace Service.Localization
     public sealed class LocalizationPersistenceTests
     {
         private string _savedEditorLanguage;
-        private GameSettingHandler _savedSettingHandler;
+        private GameSettingStore _savedSettingHandler;
         private ILocalizationService _savedL10nHandler;
         private RecordingSettingHandler _recording;
 

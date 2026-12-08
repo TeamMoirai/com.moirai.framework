@@ -15,7 +15,7 @@ namespace Moirai.Atropos
     /// <example>
     /// <code>
     /// [ProviderDisplay(title: "AES 加密", description: "档体加密 + 密钥经 KeyProvider 注入\n上线推荐")]
-    /// internal class AESEncryptedSaveHandler : SaveServiceHandler { }
+    /// internal class AESEncryptedSaveBackend : SaveBackend { }
     /// </code>
     /// </example>
     [Conditional("UNITY_EDITOR")]

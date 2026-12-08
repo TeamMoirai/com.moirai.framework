@@ -62,7 +62,7 @@ namespace Moirai.Atropos.Save
             if (settings.UsesPlaceholderSaveKey)
             {
                 problems.Add("存档密钥仍是出厂占位值（SECURITY: 发布前替换为项目专属口令与盐），当前加密等价于不加密；" +
-                             "详见 SaveServiceSettings → AESEncryptedSaveHandler → StaticSaveKeyProvider。");
+                             "详见 SaveServiceSettings → AESEncryptedSaveBackend → StaticKeyDerivationStrategy。");
             }
 
             if (!settings.DefaultBackendResolves(out string configuredName))

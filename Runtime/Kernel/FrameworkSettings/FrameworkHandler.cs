@@ -4,7 +4,7 @@ using System.Runtime.CompilerServices;
 namespace Moirai.Atropos
 {
     /// <summary>
-    /// 框架处理器基类：策略模式处理器（<see cref="LogHandler"/>、JsonHandler 等）的公共父类。
+    /// 框架处理器基类：策略模式处理器（<see cref="LogSink"/>、JsonSerializer 等）的公共父类。
     /// </summary>
     /// <remarks>
     /// 状态、就绪判据与钩子来自 <see cref="HandlerBase"/>，本类只留直驱入口，全程同步。 <br />

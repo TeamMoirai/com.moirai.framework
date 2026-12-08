@@ -60,9 +60,9 @@ namespace Service.Audio
         }
 
         /// <summary>
-        /// 中间件后端的本地替身：音高的存档与推播语义全在框架的 <see cref="MiddlewareAudioHandler"/> 里。
+        /// 中间件后端的本地替身：音高的存档与推播语义全在框架的 <see cref="MiddlewareAudioBackend"/> 里。
         /// </summary>
-        private sealed class ContractHandler : MiddlewareAudioHandler
+        private sealed class ContractHandler : MiddlewareAudioBackend
         {
             protected override IAudioMiddlewareBridge CreateDefaultBridge() => new RecordingPitchBridge();
         }
@@ -70,7 +70,7 @@ namespace Service.Audio
         /// <summary>
         /// 起播一条 Sfx 声部（音量 1、基础音高 <paramref name="pitch"/>），返回句柄。
         /// </summary>
-        private static ulong PlaySfx(MiddlewareAudioHandler handler, float pitch)
+        private static ulong PlaySfx(MiddlewareAudioBackend handler, float pitch)
         {
             var request = new AudioPlayRequest(7, 1f, pitch, EAudioTrack.Sfx, 128, EAudioPlayFlags.None);
             return handler.Play("event:/Sfx/Hit", request, null);

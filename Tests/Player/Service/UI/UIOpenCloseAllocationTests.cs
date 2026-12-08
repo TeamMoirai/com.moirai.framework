@@ -16,7 +16,7 @@ namespace Moirai.Atropos.UI.Tests.Player
     public sealed class UIOpenCloseAllocationTests
     {
         /// <summary>被测服务（测量窗外构造）。</summary>
-        private DefaultUIHandler _service;
+        private DefaultUIBackend _service;
 
         [OneTimeSetUp]
         public void OneTimeSetUp()

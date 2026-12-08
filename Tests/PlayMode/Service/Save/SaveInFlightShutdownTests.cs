@@ -77,7 +77,7 @@ namespace Service.Save
         }
 
         private ServiceWorld _world;
-        private PlainSaveHandler _handler;
+        private PlainSaveBackend _handler;
         private GatedStorageBackend _backend;
         private SavePaths _paths;
         private string _rootPath;
@@ -88,10 +88,10 @@ namespace Service.Save
         {
             _rootPath = Path.Combine(Path.GetTempPath(), "moirai-save-inflight-shutdown-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_rootPath);
-            SaveServiceHandler.s_OverrideBasePath = _rootPath;
+            SaveBackend.s_OverrideBasePath = _rootPath;
             _paths = SavePathResolver.ResolveSavePaths(FILE_NAME, FOLDER_NAME);
 
-            _handler = new PlainSaveHandler();
+            _handler = new PlainSaveBackend();
             _backend = new GatedStorageBackend();
             _handler.StorageBackend = _backend;
             _world = new ServiceWorld { ShutdownBudget = new ShutdownBudget(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10)) };
@@ -112,7 +112,7 @@ namespace Service.Save
             _backend.Released.Set();
             _world?.Dispose();
             GameAppSettings.s_ServiceShutdownTimeoutForTests = null;
-            SaveServiceHandler.s_OverrideBasePath = null;
+            SaveBackend.s_OverrideBasePath = null;
             try
             {
                 if (Directory.Exists(_rootPath))
@@ -144,7 +144,7 @@ namespace Service.Save
                 _backend.Released.Set();
                 await UniTask.WaitUntil(() => dispose.IsCompleted && save.IsCompleted);
 
-                Assert.AreEqual(2, new PlainSaveHandler().LoadBlock<ProbeData>(FILE_NAME, KEY, FOLDER_NAME).Value,
+                Assert.AreEqual(2, new PlainSaveBackend().LoadBlock<ProbeData>(FILE_NAME, KEY, FOLDER_NAME).Value,
                     "排空放行的写入必须完整落盘");
                 AssertSaveDirectoryClean();
                 CollectionAssert.AreEqual(new[] { "BlockChanged", "SlotChanged" }, _callbacks,

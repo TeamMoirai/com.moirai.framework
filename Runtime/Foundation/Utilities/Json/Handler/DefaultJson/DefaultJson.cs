@@ -20,7 +20,7 @@ namespace Moirai.Atropos
     /// </remarks>
     public static partial class DefaultJson
     {
-        /// <summary>序列化/反序列化的最大嵌套深度（由 <see cref="DefaultJsonHandler"/> 配置）。超限成员软截断（跳过+警告），不抛错。</summary>
+        /// <summary>序列化/反序列化的最大嵌套深度（由 <see cref="DefaultJsonSerializer"/> 配置）。超限成员软截断（跳过+警告），不抛错。</summary>
         internal static int maxDepth = 64;
 
         #region 公共 API [PUBLIC API]

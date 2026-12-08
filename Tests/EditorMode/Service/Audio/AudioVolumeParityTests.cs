@@ -52,7 +52,7 @@ namespace Service.Audio
         /// <summary>
         /// 中间件后端的本地替身：只提供抽象的默认桥工厂，音量语义全在框架契约基类里。
         /// </summary>
-        private sealed class ParityHandler : MiddlewareAudioHandler
+        private sealed class ParityHandler : MiddlewareAudioBackend
         {
             protected override IAudioMiddlewareBridge CreateDefaultBridge() => new ParityBridge();
         }
@@ -93,7 +93,7 @@ namespace Service.Audio
                 float input = Inputs[i];
                 float want = Expected(input);
 
-                var unity = new UnityAudioHandler();
+                var unity = new UnityAudioBackend();
                 unity.MasterVolume = input;
                 Assert.AreEqual(want, unity.MasterVolume, 1e-4f,
                     $"Unity 侧 MasterVolume 没落在契约值域（输入 {input}）");

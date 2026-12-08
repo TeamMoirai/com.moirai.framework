@@ -65,7 +65,7 @@ namespace Service.Kernel
 
             var tickable = (IServiceTickable)Activator.CreateInstance(handlerType, true);
             // 调试器激活后首帧会建 IMGUI 宿主对象，关窗只量日志捕获排空
-            if (tickable is DefaultDebuggerHandler debugger)
+            if (tickable is DefaultDebuggerBackend debugger)
             {
                 debugger.Internal_ActiveWindowTypeOverride = DebuggerActiveWindowType.AlwaysClose;
             }

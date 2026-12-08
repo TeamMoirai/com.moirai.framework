@@ -8,7 +8,7 @@ using Moirai.Atropos.Asset;
 using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
 using UnityEngine;
-using static Moirai.Atropos.LogHandler;
+using static Moirai.Atropos.LogSink;
 
 namespace Service.ConfigTable
 {
@@ -18,7 +18,7 @@ namespace Service.ConfigTable
     /// <remarks>
     /// 钉三件事：外观在无后端时的降级值、默认后端的兜底语义、服务依赖声明的存在性。 <br />
     /// 本组不建自定义 Handler 子类：<see cref="IConfigTableService"/> 契约实现经 [SerializeReference] 用在设置资产里，经 [SerializeReference] 用在设置资产里，
-    /// 测试程序集里的派生类会污染生产资产的 Inspector 下拉框；需要「已安装后端」的场景直接用包内默认实现 <c>DefaultConfigTableHandler</c>（internal）。
+    /// 测试程序集里的派生类会污染生产资产的 Inspector 下拉框；需要「已安装后端」的场景直接用包内默认实现 <c>DefaultConfigTableBackend</c>（internal）。
     /// </remarks>
     [TestFixture]
     public sealed class ConfigTableServiceContractTests
@@ -163,7 +163,7 @@ namespace Service.ConfigTable
         [Test]
         public void DefaultHandler_GetLocalizedStringsByLanguage_ReturnsNullAndStaysInBatchMode()
         {
-            var defaultHandler = new DefaultConfigTableHandler();
+            var defaultHandler = new DefaultConfigTableBackend();
 
             // DIM 成员只能经接口访问：经契约面验证默认实现
             IConfigTableService contract = defaultHandler;
@@ -183,7 +183,7 @@ namespace Service.ConfigTable
             InstallDefaultHandler();
 
             // 回摆后后端即注册实体：容器销毁路径（OnShutdown 失效钩子）承担「关闭后摘引用」契约
-            var handler = (DefaultConfigTableHandler)ConfigTableService.Internal_PeekHandler();
+            var handler = (DefaultConfigTableBackend)ConfigTableService.Internal_PeekHandler();
             ((Moirai.Atropos.IServiceLifecycle)handler).Initialize();
             ((Moirai.Atropos.IServiceLifecycle)handler).Destroy();
 
@@ -196,7 +196,7 @@ namespace Service.ConfigTable
         public void OnShutdown_WithoutHandler_IsNoOp()
         {
             // 未初始化状态重复销毁幂等（状态机守卫）
-            var handler = new DefaultConfigTableHandler();
+            var handler = new DefaultConfigTableBackend();
 
             Assert.DoesNotThrow(() => ((Moirai.Atropos.IServiceLifecycle)handler).Destroy());
             Assert.IsNull(ConfigTableService.Internal_PeekHandler());
@@ -214,12 +214,12 @@ namespace Service.ConfigTable
         public void Service_DeclaresAssetDependency()
         {
             // 回摆后依赖声明随后端走
-            ServiceDependencyAttribute[] declared = typeof(DefaultConfigTableHandler)
+            ServiceDependencyAttribute[] declared = typeof(DefaultConfigTableBackend)
                 .GetCustomAttributes(typeof(ServiceDependencyAttribute), false)
                 .Cast<ServiceDependencyAttribute>()
                 .ToArray();
 
-            Assert.IsNotEmpty(declared, "DefaultConfigTableHandler 必须声明服务依赖（首读表依赖资源系统就绪）。");
+            Assert.IsNotEmpty(declared, "DefaultConfigTableBackend 必须声明服务依赖（首读表依赖资源系统就绪）。");
 
             Type[] dependencies = declared.SelectMany(attribute => attribute.DependencyTypes).ToArray();
             CollectionAssert.Contains(dependencies, typeof(IAssetService),
@@ -232,7 +232,7 @@ namespace Service.ConfigTable
             // 注册路径 = [ProviderHandlerHost] 契约绑定（WarmHandler 预热 + 懒链注册）
             var host = typeof(ConfigTableService).GetCustomAttribute<ProviderHandlerHostAttribute>();
             Assert.IsNotNull(host, "门面必须保留 [ProviderHandlerHost]（契约绑定即注册的声明源）");
-            Assert.IsTrue(typeof(Moirai.Atropos.IService).IsAssignableFrom(typeof(DefaultConfigTableHandler)),
+            Assert.IsTrue(typeof(Moirai.Atropos.IService).IsAssignableFrom(typeof(DefaultConfigTableBackend)),
                 "后端必须是 ServiceBase 注册实体");
         }
 
@@ -240,7 +240,7 @@ namespace Service.ConfigTable
         public void Service_Priority_IsMidTier()
         {
             // 回摆后 Priority 随后端声明
-            Assert.AreEqual(ServicePriorityOrder.MID_TIER, new DefaultConfigTableHandler().Priority);
+            Assert.AreEqual(ServicePriorityOrder.MID_TIER, new DefaultConfigTableBackend().Priority);
         }
 
         #endregion
@@ -249,7 +249,7 @@ namespace Service.ConfigTable
 
         private static void InstallDefaultHandler()
         {
-            ConfigTableService.Internal_UseHandler(new DefaultConfigTableHandler());
+            ConfigTableService.Internal_UseHandler(new DefaultConfigTableBackend());
         }
 
         /// <summary>

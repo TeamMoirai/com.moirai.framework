@@ -4,14 +4,14 @@
 
 UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos`（无独立 asmdef，层界由目录约定与源码级守卫承接）。分层约束保留为代码评审口径：Contracts/Core 不引入 Unity 渲染类型，开/关窗主干、窗口栈、导航不依赖呈现层，可在 IL2CPP 玩家域裸跑。
 
-服务形态为**静态门面 + 实例后端**：`UIService`（静态门面，按设置预热/懒装配）→ `IUIService`（契约）→ `DefaultUIHandler`（`ServiceBase` 后端）。组合根只做装配，开/关窗主干在 `UIOpenCoordinator`/`UICloseCoordinator`，栈与模态在 `UIWindowLedger`，导航在 `UINavigationService`。
+服务形态为**静态门面 + 实例后端**：`UIService`（静态门面，按设置预热/懒装配）→ `IUIService`（契约）→ `DefaultUIBackend`（`ServiceBase` 后端）。组合根只做装配，开/关窗主干在 `UIOpenCoordinator`/`UICloseCoordinator`，栈与模态在 `UIWindowLedger`，导航在 `UINavigationService`。
 
 | 命名空间 | 职责 |
 |---|---|
 | `Moirai.Atropos.UI` | 静态门面 `UIService`、装配面 `UIHandlerAssembly`、UI 设置政策 |
 | `Moirai.Atropos.UI.Contracts` | 公开接口、值类型、错误码、能力标记、`[Window]`/`[Route]` 特性 |
 | `Moirai.Atropos.UI.Core` | `IUIService` 契约、窗口状态机、共享栈、模态租约、导航、开/关窗协调器、后端目录与解析器 |
-| `Moirai.Atropos.UI.Runtime` | 服务后端（`DefaultUIHandler`）、构建器、假后端测试替身 |
+| `Moirai.Atropos.UI.Runtime` | 服务后端（`DefaultUIBackend`）、构建器、假后端测试替身 |
 | `Moirai.Atropos.UI.UGUI` | 内置 UGUI Host（自建 Canvas/Camera/Raycaster）、视图状态落地、控件适配与一键生成 |
 | `Moirai.Atropos.UI.UITK` | 内置 UIToolkit 后端：独立 Host、视图状态落地、控件桥与 UXML 收集 |
 | `Moirai.Atropos.UI.Binding` | MVVM 绑定：ViewModel、可观察属性/集合、命令、`BindingContext` |
@@ -79,10 +79,10 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 
 | 类型 | 说明 |
 |---------|------|
-| `DefaultUIHandler` | 服务后端（`ServiceBase` + `IUIService` + `IServiceTickable`）：开/关窗、查询、系统返回、导航、诊断、后端生命周期 |
+| `DefaultUIBackend` | 服务后端（`ServiceBase` + `IUIService` + `IServiceTickable`）：开/关窗、查询、系统返回、导航、诊断、后端生命周期 |
 | `UIService` | 静态门面（`static partial class`，`Moirai.Atropos.UI`）：业务代码的唯一 UI 入口，读面未就绪静默降级 |
 | `UIServiceBuilder` | 组装构建器：`WithUGUI()`/`WithUITK()`/`WithBackend(factory)`/`WithFakeBackend(capabilities)`/`WithSettings(settings)`/`WithEnabledHandlers(handlers)`/`WithDefaultBackendId(id)`/`WithBindingScopeFactory(factory)`/`WithCollectionDispatcher(dispatcher)` → `Build()` |
-| `UIBackendHandler` | 可序列化的「启用哪支后端」配置项（内置 `UGUIBackendHandler`（含 `HostMode`）/`UITKBackendHandler`，插件各自提供具体子类）：封装 `BackendId` / `Descriptor` / `CreateFactory()` / `CreateCollectionDispatcher()`；由 `UIServiceSettings.EnabledHandlers` 消费，**首项即默认后端** |
+| `UIBackendRegistration` | 可序列化的「启用哪支后端」配置项（内置 `UGUIBackendRegistration`（含 `HostMode`）/`UITKBackendRegistration`，插件各自提供具体子类）：封装 `BackendId` / `Descriptor` / `CreateFactory()` / `CreateCollectionDispatcher()`；由 `UIServiceSettings.EnabledHandlers` 消费，**首项即默认后端** |
 | `UIServiceSettings` | 框架配置资产（`FrameworkSettings<UIServiceSettings>`，统一由 `Assets/Settings/Framework/Resources/UIServiceSettings.asset` 加载）：启用清单、内置资源窗父目录、统一 UI 层（`UILayer`，默认 UI(5)）；不另设默认后端字段 |
 | `UIFakeBackend` / `UIFakeBackendFactory` / `UIFakeView` | 假后端测试替身：可注入能力矩阵与装载失败 |
 
@@ -110,7 +110,7 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 
 | 类型 | 说明 |
 |---------|------|
-| `UITKBackend` / `UITKBackendDescriptor` / `UITKBackendFactory` / `UITKBackendHandler` | 内置 UIToolkit 后端（标识 `uitk`；窗口/文本/图片/按钮/输入/列表/安全区）；共享 `PanelSettings` 由 handler 配置，层由服务级 `UILayer` 统一下发 |
+| `UITKBackend` / `UITKBackendDescriptor` / `UITKBackendFactory` / `UITKBackendRegistration` | 内置 UIToolkit 后端（标识 `uitk`；窗口/文本/图片/按钮/输入/列表/安全区）；共享 `PanelSettings` 由 handler 配置，层由服务级 `UILayer` 统一下发 |
 | `UITKHost` | 独立宿主：自建 `UIDocument` + `PanelSettings`；UXML 经 `Resources` 或 `AssetService` 装载 |
 | `UITKView` | 视图状态落地：显隐、深度（`sortingOrder`）、交互拾取、停放与销毁 |
 | `UITKTextView` / `UITKImageView` / `UITKButtonView` / `UITKInputView` | UITK 元素到控件契约的桥接 |
@@ -163,7 +163,7 @@ var service = new UIServiceBuilder()
 - `WithBackend(IUIBackendFactory)`：登记任意后端（含第三方）。
 - `WithFakeBackend(EUIBackendCapability)`：登记测试替身后端，可注入能力矩阵与装载失败。
 - `WithDefaultBackendId(string)`：仅供隔离测试/代码装配显式覆盖默认后端；配置路径不设该字段，默认后端取 `m_EnabledHandlers` 首项。
-- `WithCollectionDispatcher(dispatcher)`：仅供隔离测试/代码装配显式覆盖集合落地器；配置路径的落地器由启用清单中的 `UIBackendHandler.CreateCollectionDispatcher()` 提供，宿主不再关心具体后端。
+- `WithCollectionDispatcher(dispatcher)`：仅供隔离测试/代码装配显式覆盖集合落地器；配置路径的落地器由启用清单中的 `UIBackendRegistration.CreateCollectionDispatcher()` 提供，宿主不再关心具体后端。
 - 后端启用清单为空、含空项或重复标识时构建当场抬错；后端初始化失败返回 `BackendUnavailable` 并关停失败实例。
 
 ### 2. 定义窗口
@@ -298,7 +298,7 @@ Loading -> Ready -> Opening -> Opened -> Closing -> Parked / Destroyed
 - 解析失败不创建实例：空 Id → `InvalidRequest`、未注册 → `BackendUnavailable`、能力缺失 → `BackendCapabilityMissing`。
 - 每后端独立拥有 Host/Camera/Stage/输入拾取/安全区/关停；Core 只消费统一命中结果。多后端共存时必须只有一支 `OwnRoot`（自动升格为合成根），其余 `SharedRoot`（挂合成根）或 `Overlay`（只叠渲染，不受模态压制）。
 - UI 根解析三档（`UIRootBinding`）：已挂绑定组件的根 → 已加载场景里名为 `UIRoot` 的**激活**根物体（就地补挂组件并登记） → 自建兜底根。胜出者整物体 `DontDestroyOnLoad`（含场景里放的根），其下宿主/安全区/文档壳随根跨场景存活；第二个根只报警不认领、也不销毁——宿主视图靠显式销毁摘账。按名档只在播放态参与，编辑模式不把场景同名物体当运行期依赖。
-- UGUI 默认 `Auto`：认领 UI 根**向下找**到的 `Canvas` 与相机（3D UI/统一缩放/拾取配置随场景走，无需连线），根下无画布时在根之下自建；`OwnRoot` 完全不碰 UI 根。EventSystem 同样先取 UI 根下的实例再回退场景全局。`UGUIBackendHandler` 的 `HostMode` 可显式覆盖。
+- UGUI 默认 `Auto`：认领 UI 根**向下找**到的 `Canvas` 与相机（3D UI/统一缩放/拾取配置随场景走，无需连线），根下无画布时在根之下自建；`OwnRoot` 完全不碰 UI 根。EventSystem 同样先取 UI 根下的实例再回退场景全局。`UGUIBackendRegistration` 的 `HostMode` 可显式覆盖。
 - 所有 UI 对象统一使用 `UIServiceSettings.UILayer`（默认 `UI(5)`，须被 UI 相机 `cullingMask` 包含）：UGUI 视图加载时递归设置宿主画布/安全区/视图预制体到该层，UITK 宿主根与文档壳同样使用；后端实现 `IUILayerAware` 即可接收服务级层下发。UI 根物体自身的层不参与渲染判定，不参与统一。
 - FairyGUI 后端经 Framework Package Manager 从 `com.moirai.framework.plugin` 插件仓库安装（`ui-fairygui`）：以全局 `GRoot`/`Stage` 为宿主，`Auto` 下把 Stage 挂到解析出的 UI 根下统一编组（`OwnRoot` 保持全局根不挂）；视图按 `包路径#组件名` 从 `UIPackage` 装载；UIToolkit 已随框架内置，其宿主根同样挂 UI 根。
 
@@ -553,7 +553,7 @@ dispatcher.Reset(list, controller.Items);
 
 - `[Window]` 窗口类必标，未标注的窗口类不可开；面板地址不进 `[Window]`——由开窗标识换算（`ConfigTableService.GetUIWindowLocation`，`fromResources` 档按 `UIServiceSettings.ResourcesFolder` 拼接）。
 - 开/关窗只走异步路径（同步方法已下线）：预期失败返回结构化错误码，不抛异常。
-- 停放档延时销毁计时由 `DefaultUIHandler.Tick(realElapseSeconds)` 驱动（`CacheTimeToDestroy > 0` 到期销毁，< 0 永久停放，= 0 关闭即销毁）。
+- 停放档延时销毁计时由 `DefaultUIBackend.Tick(realElapseSeconds)` 驱动（`CacheTimeToDestroy > 0` 到期销毁，< 0 永久停放，= 0 关闭即销毁）。
 - 绑定处理器只在集合增量通知同步窗口内读取批量快照（池化 List 复用）。
 - 绑定与适配器泛型入口带引用类型约束；动态访问器只接受显式登记，不做运行期反射。
 - 层界为评审口径：Contracts/Core 不出现 Unity 渲染类型；后端互不引用；目录约定 → 脚本守卫的源码级层界守卫属后续待办。

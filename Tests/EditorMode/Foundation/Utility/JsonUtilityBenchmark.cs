@@ -1,3 +1,4 @@
+using MoiraiJsonSerializer = Moirai.Atropos.JsonSerializer;
 using System;
 using System.Collections.Generic;
 using System.Diagnostics;
@@ -13,13 +14,13 @@ using Random = System.Random;
 namespace Foundation.Utility
 {
     /// <summary>
-    /// JSON 序列化基准（<c>[Explicit]</c>，按名手动执行）：对比序列化器核心、<see cref="JsonHandler"/> 中间件层与 <see cref="IBufferJsonHandler"/> 能力矩阵。
+    /// JSON 序列化基准（<c>[Explicit]</c>，按名手动执行）：对比序列化器核心、<see cref="MoiraiJsonSerializer"/> 中间件层与 <see cref="IJsonBufferCapability"/> 能力矩阵。
     /// </summary>
     /// <remarks>
     /// ① 序列化器核心对比（DefaultJson string/bytes vs Newtonsoft vs Unity JsonUtility 参考）； <br />
-    /// ② <see cref="JsonHandler"/> 中间件层经 <see cref="AssemblyUtility.GetRuntimeTypes"/> 自动发现全部实现， <br />
+    /// ② <see cref="MoiraiJsonSerializer"/> 中间件层经 <see cref="AssemblyUtility.GetRuntimeTypes"/> 自动发现全部实现， <br />
     /// 按与 GameAppSettings 配置流同链路实例化， <br />
-    /// 新增实现无需改本基准；③ <see cref="IBufferJsonHandler"/> 能力矩阵。 <br />
+    /// 新增实现无需改本基准；③ <see cref="IJsonBufferCapability"/> 能力矩阵。 <br />
     /// 数据全程序化构建（零外部文件依赖），结束恢复外观并清理临时状态；逐场景自适应迭代（每测量段约 150ms），结果经 <see cref="BenchmarkReport"/> 落 <c>&lt;工程根&gt;/Benchmarks/jsonutility-benchmark.xml</c>。
     /// </remarks>
     [TestFixture]
@@ -162,7 +163,7 @@ namespace Foundation.Utility
             _report.SetMetadata("measureMs", MEASURE_MS.ToString());
 
             var results = new List<string> { $"{TAG} ===== Json 序列化基准（µs/次，越小越快；UJ=Unity JsonUtility 参考）=====" };
-            JsonHandler originalHandler = null;
+            MoiraiJsonSerializer originalHandler = null;
             long wallStart = Stopwatch.GetTimestamp();
             try
             {
@@ -191,7 +192,7 @@ namespace Foundation.Utility
         /// <summary>
         /// 结束后清理：恢复外观 handler（触发其 OnInit 重置静态状态）、释放无用资产。
         /// </summary>
-        private void Cleanup(JsonHandler originalHandler)
+        private void Cleanup(MoiraiJsonSerializer originalHandler)
         {
             if (originalHandler != null && !ReferenceEquals(JsonUtility.Handler, originalHandler))
             {
@@ -250,19 +251,19 @@ namespace Foundation.Utility
         #region Handler 自动发现 [HANDLER DISCOVERY]
 
         /// <summary>
-        /// 发现全部 <see cref="JsonHandler"/> 实现（排除抽象与测试程序集）， <br />
+        /// 发现全部 <see cref="MoiraiJsonSerializer"/> 实现（排除抽象与测试程序集）， <br />
         /// 经 <see cref="ReflectionUtility.ResolveImplType{T}"/> 实例化（与 GameAppSettings 配置流同链路）。
         /// </summary>
         /// <remarks>
         /// 单个 handler 实例化失败仅记录，不中断整体。
         /// </remarks>
-        private static List<(string name, JsonHandler handler)> DiscoverHandlers(List<string> results)
+        private static List<(string name, MoiraiJsonSerializer handler)> DiscoverHandlers(List<string> results)
         {
-            var discovered = new List<(string, JsonHandler)>();
+            var discovered = new List<(string, MoiraiJsonSerializer)>();
             List<Type> handlerTypes;
             try
             {
-                handlerTypes = AssemblyUtility.GetRuntimeTypes(typeof(JsonHandler));
+                handlerTypes = AssemblyUtility.GetRuntimeTypes(typeof(MoiraiJsonSerializer));
             }
             catch (Exception e)
             {
@@ -275,8 +276,8 @@ namespace Foundation.Utility
                 try
                 {
                     // ResolveImplType 走 AssemblyUtility.GetType + Activator（GameAppSettings 同款解析链路）
-                    JsonHandler handler = null;
-                    ReflectionUtility.ResolveImplType(ref handler, type.FullName, typeof(DefaultJsonHandler));
+                    MoiraiJsonSerializer handler = null;
+                    ReflectionUtility.ResolveImplType(ref handler, type.FullName, typeof(DefaultJsonSerializer));
                     discovered.Add((type.Name, handler));
                 }
                 catch (Exception e)
@@ -291,16 +292,16 @@ namespace Foundation.Utility
         #endregion
 
         /// <summary>
-        /// JsonHandler 中间件层：外观挂各实现（自动发现）的端到端开销（含抽象层与异常包装成本）。
+        /// MoiraiJsonSerializer 中间件层：外观挂各实现（自动发现）的端到端开销（含抽象层与异常包装成本）。
         /// </summary>
         private void RunHandlerMiddleware(List<string> results)
         {
-            results.Add($"{TAG} ----- JsonHandler 中间件层（外观 JsonUtility 端到端，handler 自动发现）-----");
+            results.Add($"{TAG} ----- MoiraiJsonSerializer 中间件层（外观 JsonUtility 端到端，handler 自动发现）-----");
 
             var handlers = DiscoverHandlers(results);
             if (handlers.Count == 0)
             {
-                results.Add($"{TAG} 未发现任何 JsonHandler 实现");
+                results.Add($"{TAG} 未发现任何 MoiraiJsonSerializer 实现");
                 return;
             }
 
@@ -330,7 +331,7 @@ namespace Foundation.Utility
                     double serBytes = Measure(() => JsonUtility.ToJsonBytes(payload));
                     double deserBytes = Measure(() => JsonUtility.ToObject(payloadType, JsonUtility.ToJsonBytes(payload)));
 
-                    bool isBuffer = handler is IBufferJsonHandler;
+                    bool isBuffer = handler is IJsonBufferCapability;
                     caseResult.Metric("IBuffer", isBuffer ? "native" : "fallback")
                         .Metric("serStrUs", serStr.ToString("F1"))
                         .Metric("deserStrUs", deserStr.ToString("F1"))
@@ -352,7 +353,7 @@ namespace Foundation.Utility
         /// </summary>
         private static void RunCapabilityMatrix(List<string> results)
         {
-            results.Add($"{TAG} ----- IBufferJsonHandler 能力矩阵（自动发现）-----");
+            results.Add($"{TAG} ----- IJsonBufferCapability 能力矩阵（自动发现）-----");
 
             var handlers = DiscoverHandlers(results);
             var payload = new Vec3Holder { values = BuildVec3s(100) };
@@ -364,7 +365,7 @@ namespace Foundation.Utility
                     JsonUtility.Handler = handler;
                     byte[] bytesOut = JsonUtility.ToJsonBytes(payload);
                     var back = (Vec3Holder)JsonUtility.ToObject(typeof(Vec3Holder), bytesOut);
-                    bool isBuffer = handler is IBufferJsonHandler;
+                    bool isBuffer = handler is IJsonBufferCapability;
                     string verdict = back.values != null && back.values.Length == 100 && back.values[0].x.Equals(payload.values[0].x) ? "OK" : "FAIL";
                     results.Add($"{TAG} {name}: IBuffer={(isBuffer ? "是(原生字节)" : "否(外观回退)")} | bytes往返={verdict}");
                 }

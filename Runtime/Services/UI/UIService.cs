@@ -11,7 +11,7 @@ using UnityEngine;
 namespace Moirai.Atropos.UI
 {
     /// <summary>
-    /// UI 服务静态门面：业务代码的唯一 UI 入口；后端经 <see cref="UIServiceSettings"/> 选择，默认实现 <see cref="Runtime.DefaultUIHandler"/>。
+    /// UI 服务静态门面：业务代码的唯一 UI 入口；后端经 <see cref="UIServiceSettings"/> 选择，默认实现 <see cref="Runtime.DefaultUIBackend"/>。
     /// </summary>
     /// <remarks>
     /// 与其余内置服务门面同形态：<c>[ProviderHandlerHost]</c> 生成 <c>Handler</c> / <c>IsValid</c> / <c>WarmHandler</c> / 测试接缝， <br />

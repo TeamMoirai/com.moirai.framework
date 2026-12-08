@@ -6,12 +6,12 @@ namespace Moirai.Atropos
     /// 游戏配置服务：读写按用户隔离的键值配置，键由用户 ID 自动组合。
     /// </summary>
     /// <remarks>仅用于游戏配置，禁止用于游戏内容保存。</remarks>
-    [ProviderHandlerHost(typeof(GameSettingHandler), typeof(PersistentSettingHandler))]
+    [ProviderHandlerHost(typeof(GameSettingStore), typeof(PersistentSettingStore))]
     public static partial class GameSettings
     {
         #region 处理器 [HANDLER]
 
-        private static GameSettingHandler GetHandlerFromSettings() => GameAppSettings.SettingHandler;
+        private static GameSettingStore GetHandlerFromSettings() => GameAppSettings.SettingHandler;
 
         #endregion
 

@@ -20,13 +20,13 @@ namespace Service.Save
         /// <summary>
         /// 仅实现核心契约的桩（模拟缺席可选能力的外部后端）。
         /// </summary>
-        private class CoreOnlyBackendStub : ISaveServiceBackend
+        private class CoreOnlyBackendStub : ISaveBackend
         {
-            SaveStorageBackend ISaveServiceBackend.StorageBackend => null;
-            UniTask ISaveServiceBackend.UpsertRawBlocksAsync(SavePaths paths, List<SaveBlockEntry> additions, CancellationToken cancellationToken) => UniTask.CompletedTask;
-            UniTask<Dictionary<string, byte[]>> ISaveServiceBackend.ReadRawBlocksAsync(SavePaths paths, CancellationToken cancellationToken) => UniTask.FromResult<Dictionary<string, byte[]>>(new Dictionary<string, byte[]>());
-            UniTask ISaveServiceBackend.MergeRawBlocksAsync(SavePaths paths, List<SaveBlockEntry> additions, List<string> removals, Func<Dictionary<string, byte[]>, List<string>> removalResolver, CancellationToken cancellationToken) => UniTask.CompletedTask;
-            bool ISaveServiceBackend.TryGetSaveWriteTimeUtc(SavePaths paths, out DateTime writeTimeUtc)
+            SaveStorageBackend ISaveBackend.StorageBackend => null;
+            UniTask ISaveBackend.UpsertRawBlocksAsync(SavePaths paths, List<SaveBlockEntry> additions, CancellationToken cancellationToken) => UniTask.CompletedTask;
+            UniTask<Dictionary<string, byte[]>> ISaveBackend.ReadRawBlocksAsync(SavePaths paths, CancellationToken cancellationToken) => UniTask.FromResult<Dictionary<string, byte[]>>(new Dictionary<string, byte[]>());
+            UniTask ISaveBackend.MergeRawBlocksAsync(SavePaths paths, List<SaveBlockEntry> additions, List<string> removals, Func<Dictionary<string, byte[]>, List<string>> removalResolver, CancellationToken cancellationToken) => UniTask.CompletedTask;
+            bool ISaveBackend.TryGetSaveWriteTimeUtc(SavePaths paths, out DateTime writeTimeUtc)
             {
                 writeTimeUtc = default;
                 return false;
@@ -47,7 +47,7 @@ namespace Service.Save
         [Test]
         public void TryGetCapability_核心契约桩_协商成功()
         {
-            bool available = SaveService.TryGetCapability(new CoreOnlyBackendStub(), out ISaveServiceBackend capability);
+            bool available = SaveService.TryGetCapability(new CoreOnlyBackendStub(), out ISaveBackend capability);
 
             Assert.IsTrue(available, "实现核心契约的桩协商核心能力必须成功（编译期化主面）");
             Assert.IsNotNull(capability);
@@ -82,9 +82,9 @@ namespace Service.Save
         [Test]
         public void 内建Handler_派生即全能力_三类契约全部实现()
         {
-            Type[] interfaces = typeof(SaveServiceHandler).GetInterfaces();
+            Type[] interfaces = typeof(SaveBackend).GetInterfaces();
 
-            Assert.IsTrue(Array.IndexOf(interfaces, typeof(ISaveServiceBackend)) >= 0, "内建 Handler 必须实现核心能力契约");
+            Assert.IsTrue(Array.IndexOf(interfaces, typeof(ISaveBackend)) >= 0, "内建 Handler 必须实现核心能力契约");
             Assert.IsTrue(Array.IndexOf(interfaces, typeof(ISaveBackendScreenshotCapability)) >= 0, "内建 Handler 必须实现截图可选能力");
             Assert.IsTrue(Array.IndexOf(interfaces, typeof(ISaveBackendSyncBlockWriteCapability)) >= 0, "内建 Handler 必须实现同步块写可选能力");
         }

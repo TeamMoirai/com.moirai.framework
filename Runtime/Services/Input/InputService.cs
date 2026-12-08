@@ -31,9 +31,9 @@ namespace Moirai.Atropos.Input
         internal static IInputService CreateDefaultHandler()
         {
 #if ENABLE_INPUT_SYSTEM
-            return new UnityInputSystemHandler();
+            return new UnityInputSystemBackend();
 #elif ENABLE_LEGACY_INPUT_MANAGER
-            return new UnityInputManagerHandler();
+            return new UnityInputManagerBackend();
 #else
             return null;
 #endif

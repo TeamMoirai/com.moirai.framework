@@ -140,6 +140,15 @@
 
 - 门面静态债务迁入域内容器：构建期渠道语言缓存归 `LocalizationSettingsPolicy`，挂起本地化器队列归 `LocalizerBase`，`LocalizationService` 不再持有业务静态字段。
 
+#### 命名（可替换后端）
+
+- ⚠ 可替换后端按功能角色重命名，统一口径：主契约 `IXxxBackend`、具体实现 `XxxBackend`、声明项 `XxxBackendDescriptor`/`XxxBackendRegistration`、可选能力 `IXxxCapability`、内部算法 `XxxStrategy`、外部 SDK `IXxxBridge`；`Handler` 只保留给真正的请求/事件处理链（`FrameworkHandler` / `*UpdateHandler` / `IUIListReorderHandler` 等豁免）。规范见 `.agent/skills/moirai-conventions/references/backend-naming.md`，迁移映射见 `Documentation~/BackendNamingInventory.md`。
+- ⚠ 默认服务后端 `DefaultXxxHandler` → `DefaultXxxBackend`（ConfigTable / Debugger / ObjectPool / Procedure / Scene / Timer / UI）；存档 `SaveServiceHandler` → `SaveBackend`、`ISaveServiceBackend` → `ISaveBackend`、`PlainSaveHandler`/`AESEncryptedSaveHandler` → `PlainSaveBackend`/`AESEncryptedSaveBackend`，压缩与密钥 Provider 归 `XxxStrategy`，`ISaveIdempotentBackend` → `ISaveIdempotentCapability`。
+- ⚠ 工具处理器 `LogHandler`/`JsonHandler`/`StringHandler`/`ObjectHandler`/`GameTimeHandler`/`VersionHandler`/`TweenHandler` 及各自默认实现 → `LogSink`/`JsonSerializer`/`StringPolicy`/`ObjectPolicy`/`GameTimeSource`/`GameVersionProvider`/`TweenEngine`（`IBufferJsonHandler` → `IJsonBufferCapability`）；`LogHandler.ELogLevel` 随宿主改为 `LogSink.ELogLevel`。
+- ⚠ 资源与设备后端 `AssetServiceHandler` → `AssetBackend`、`AssetRecordHostHandler` → `AssetBackendBase`、`YooAssetHandler` → `YooAssetBackend`、加密 Provider 归 `AssetEncryptionStrategy`/`File*EncryptionStrategy`；三支 Input Handler、两支 Localization Handler → 对应 `*Backend`；`GameSettingHandler` → `GameSettingStore`（`Persistent`/`PlayerPrefs` 同改 `*SettingStore`）。
+- ⚠ UI 后端声明项 `UIBackendHandler`/`UGUIBackendHandler`/`UITKBackendHandler`/`FairyGUIBackendHandler` → `*BackendRegistration`；Audio 后端 `UnityAudioHandler`/`MiddlewareAudioHandler` → `*AudioBackend`。所有改名类型均加 `[MovedFrom]`（`autoUpmigration: true`），既有 `[SerializeReference]` 设置资产与存档经自动升级迁移；外部 `using static` 与反射按类型全名引用处（插件包、Assets 样例、序列化基线）已同步。
+- 命名守卫 `check_backend_naming.py`（A1–A10）已接入 CI `convention-guards`，基线清零后按 error 级全量执行。
+
 ### Fixed
 
 #### UI

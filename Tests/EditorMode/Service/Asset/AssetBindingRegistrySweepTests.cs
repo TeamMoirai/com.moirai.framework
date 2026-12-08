@@ -13,7 +13,7 @@ namespace Service.Asset
     /// 前者要在"引擎已销毁但托管引用仍在"的组件上读原生属性，会抛 <c>MissingReferenceException</c>； <br />
     /// 两件事同居一个 <c>try</c> 时该抛出会把无条件项一并截断——槽位永不回收、租约永不归还，
     /// 而游标在判定之前已推进，下一圈仍撞回同一槽位。 <br />
-    /// 全部只走槽位层：未初始化的裸 <see cref="YooAssetHandler"/> 加手工构造的租约句柄，
+    /// 全部只走槽位层：未初始化的裸 <see cref="YooAssetBackend"/> 加手工构造的租约句柄，
     /// 不触达 YooAssets 静态初始化，也不改真实计数；裸后端无真实引用计数，故此处不直接断言"租约已归还"。
     /// </remarks>
     public sealed class AssetBindingRegistrySweepTests
@@ -30,7 +30,7 @@ namespace Service.Asset
         [SetUp]
         public void SetUp()
         {
-            _bindings = new AssetBindingRegistry(new YooAssetHandler());
+            _bindings = new AssetBindingRegistry(new YooAssetBackend());
             _bindingInfos = new AssetBindingInfo[32];
         }
 

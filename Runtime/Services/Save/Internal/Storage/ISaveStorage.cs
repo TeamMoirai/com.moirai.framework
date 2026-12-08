@@ -6,7 +6,7 @@ using Cysharp.Threading.Tasks;
 namespace Moirai.Atropos.Save
 {
     /// <summary>
-    /// 存档存储层契约（字节搬运抽象）：存档编排层 <see cref="SaveServiceHandler"/> 的所有持久化 IO 均经此接口下沉。
+    /// 存档存储层契约（字节搬运抽象）：存档编排层 <see cref="SaveBackend"/> 的所有持久化 IO 均经此接口下沉。
     /// </summary>
     /// <remarks>
     /// 存储后端（本地文件 / 云 KV / 平台存储）与格式管线两轴正交可插拔。<br />

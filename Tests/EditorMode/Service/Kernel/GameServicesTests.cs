@@ -5,7 +5,7 @@ using Moirai.Atropos;
 using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
 using UnityEngine;
-using static Moirai.Atropos.LogHandler;
+using static Moirai.Atropos.LogSink;
 using Dbg = Moirai.Atropos.Debugger;
 
 namespace Service.Kernel

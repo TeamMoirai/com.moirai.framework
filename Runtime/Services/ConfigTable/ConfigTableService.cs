@@ -17,7 +17,7 @@ namespace Moirai.Atropos.ConfigTable
     /// 懒装配优先从设置解析（取数走 <c>ConfigTableSettingsPolicy</c>），未配置则回退 <see cref="CreateDefaultHandler"/>。
     /// <see cref="Handler"/> 由 <c>ProviderHandlerHostGenerator</c> 源生成，懒加载 + 绑定即注册。
     /// </remarks>
-    [ProviderHandlerHost(typeof(IConfigTableService), typeof(DefaultConfigTableHandler))]
+    [ProviderHandlerHost(typeof(IConfigTableService), typeof(DefaultConfigTableBackend))]
     public static partial class ConfigTableService
     {
         /// <summary>

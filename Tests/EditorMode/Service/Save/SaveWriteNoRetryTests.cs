@@ -50,7 +50,7 @@ namespace Service.Save
             public int Value;
         }
 
-        private PlainSaveHandler _handler;
+        private PlainSaveBackend _handler;
         private string _rootPath;
 
         [SetUp]
@@ -58,14 +58,14 @@ namespace Service.Save
         {
             _rootPath = Path.Combine(Path.GetTempPath(), "moirai-save-no-retry-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_rootPath);
-            SaveServiceHandler.s_OverrideBasePath = _rootPath;
-            _handler = new PlainSaveHandler();
+            SaveBackend.s_OverrideBasePath = _rootPath;
+            _handler = new PlainSaveBackend();
         }
 
         [TearDown]
         public void TearDown()
         {
-            SaveServiceHandler.s_OverrideBasePath = null;
+            SaveBackend.s_OverrideBasePath = null;
             try
             {
                 if (Directory.Exists(_rootPath))

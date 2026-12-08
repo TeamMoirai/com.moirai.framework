@@ -21,10 +21,10 @@ namespace Moirai.Atropos
     /// </remarks>
     /// <example>
     /// <code>
-    /// [ProviderHandlerHost(typeof(LogHandler), typeof(DefaultLogHandler))]
+    /// [ProviderHandlerHost(typeof(LogSink), typeof(DefaultLogSink))]
     /// public static partial class LogUtility
     /// {
-    ///     private static LogHandler GetHandlerFromSettings() => ...; // 可选：settings 优先，返回 null 回退声明的默认处理器
+    ///     private static LogSink GetHandlerFromSettings() => ...; // 可选：settings 优先，返回 null 回退声明的默认处理器
     /// }
     /// </code>
     /// </example>

@@ -613,7 +613,7 @@ namespace Moirai.Atropos.Save
             "排序：大小 ↑",
         };
 
-        private SaveServiceHandler _handler;
+        private SaveBackend _handler;
         private readonly List<FolderData> _folders = new List<FolderData>();
         private SlotSortMode _sortMode = SlotSortMode.TimeDesc;
         private bool _autoRefresh;
@@ -652,7 +652,7 @@ namespace Moirai.Atropos.Save
         {
             base.OnEnable();
             // 读取走设置配置的处理器（含解密链/存储后端/压缩配置，与运行时一致）——明文回退仅在未配置时兜底；加密档须用同一密钥材料方能预览
-            _handler = (SaveServiceSettings.SaveServiceHandler ?? SaveService.CreateDefaultHandler()) as SaveServiceHandler;
+            _handler = (SaveServiceSettings.SaveBackend ?? SaveService.CreateDefaultHandler()) as SaveBackend;
             _autoRefresh = SessionState.GetBool(SESSION_AUTO_REFRESH, false);
             _sortMode = (SlotSortMode)SessionState.GetInt(SESSION_SORT_MODE, (int)SlotSortMode.TimeDesc);
             _prettyJson = SessionState.GetBool(SESSION_PRETTY_JSON, true);
@@ -1701,8 +1701,8 @@ namespace Moirai.Atropos.Save
 
         private void UpdatePipelineText()
         {
-            var handler = SaveServiceSettings.SaveServiceHandler as SaveServiceHandler;
-            string handlerName = handler?.GetType().Name ?? "PlainSaveHandler";
+            var handler = SaveServiceSettings.SaveBackend as SaveBackend;
+            string handlerName = handler?.GetType().Name ?? "PlainSaveBackend";
             string compression = handler != null && handler.CompressionProvider != null ? handler.CompressionProvider.GetType().Name : "不压缩";
             string backend = ShortBackendName(SaveServiceSettings.DefaultBackend);
             string extension = SaveServiceSettings.SaveFileExtension;

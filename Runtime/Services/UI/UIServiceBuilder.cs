@@ -8,7 +8,7 @@ using Moirai.Atropos.UI.UITK;
 namespace Moirai.Atropos.UI.Runtime
 {
     /// <summary>
-    /// UI 服务构建器：收集后端工厂并构造实例化 <see cref="DefaultUIHandler"/>。
+    /// UI 服务构建器：收集后端工厂并构造实例化 <see cref="DefaultUIBackend"/>。
     /// </summary>
     /// <remarks>
     /// 支持 App 作用域装配与隔离测试实例（<see cref="UIFakeBackend"/>）；不触碰全局静态门面。
@@ -190,7 +190,7 @@ namespace Moirai.Atropos.UI.Runtime
         /// </summary>
         /// <param name="handlers">后端驱动者清单。</param>
         /// <returns>构建器本身。</returns>
-        public UIServiceBuilder WithEnabledHandlers(IEnumerable<UIBackendHandler> handlers)
+        public UIServiceBuilder WithEnabledHandlers(IEnumerable<UIBackendRegistration> handlers)
         {
             if (handlers == null)
             {
@@ -321,9 +321,9 @@ namespace Moirai.Atropos.UI.Runtime
         /// 构造 UI 服务实例。
         /// </summary>
         /// <returns>新的 UI 服务。</returns>
-        public DefaultUIHandler Build()
+        public DefaultUIBackend Build()
         {
-            return new DefaultUIHandler(_factories, _bindingScopeFactory, _defaultBackendId, _collectionDispatcher,
+            return new DefaultUIBackend(_factories, _bindingScopeFactory, _defaultBackendId, _collectionDispatcher,
                 _uiLayer, _transitionTimeoutSeconds, _dialogPresenter, _toastPresenter,
                 _toastMaxOnScreen, _toastDefaultDuration, _loadingPresenter,
                 _loadingMinDisplaySeconds);

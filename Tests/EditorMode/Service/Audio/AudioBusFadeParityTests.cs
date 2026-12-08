@@ -55,7 +55,7 @@ namespace Service.Audio
         /// <summary>
         /// 中间件后端的本地替身：契约基类的过渡与总线语义全在框架，这里只补上抽象的默认桥工厂。
         /// </summary>
-        private sealed class ParityHandler : MiddlewareAudioHandler
+        private sealed class ParityHandler : MiddlewareAudioBackend
         {
             protected override IAudioMiddlewareBridge CreateDefaultBridge() => new ParityBridge();
         }
@@ -77,7 +77,7 @@ namespace Service.Audio
         [Test]
         public void ZeroDurationFade_AppliesAtOnce_AndSchedulesNothing_OnBothBackends()
         {
-            var unity = new UnityAudioHandler();
+            var unity = new UnityAudioBackend();
             unity.FadeMasterTrack(0f, 0f, 0.7f);
 
             Assert.AreEqual(0.7f, unity.MasterVolume, 1e-4f, "时长 0 必须当场赋值，不排过渡");
@@ -99,7 +99,7 @@ namespace Service.Audio
         {
             float start = GameTime.unscaledTime;
 
-            var unity = new UnityAudioHandler();
+            var unity = new UnityAudioBackend();
             unity.FadeMasterTrack(Duration, 0f, 1f);
             Assert.IsTrue(unity._fades.IsFading(AudioFadeScheduler.MASTER_FADE_HANDLE), "过渡没排上");
 
@@ -129,7 +129,7 @@ namespace Service.Audio
         {
             float start = GameTime.unscaledTime;
 
-            var unity = new UnityAudioHandler();
+            var unity = new UnityAudioBackend();
             unity.FadeMasterTrack(Duration, 1f, 0f);
             unity._fades.Update(start + Duration * 0.25f, unity);
             float stoppedAt = unity.MasterVolume;
@@ -155,7 +155,7 @@ namespace Service.Audio
         {
             float start = GameTime.unscaledTime;
 
-            var unity = new UnityAudioHandler();
+            var unity = new UnityAudioBackend();
             unity.FadeMasterTrack(Duration, 0f, 1f);
             unity.FadeMasterTrack(Duration, 0.2f, 0.6f);
             Assert.AreEqual(1, unity._fades.Count, "同一条总线排了两条过渡——后一次没顶掉前一次");

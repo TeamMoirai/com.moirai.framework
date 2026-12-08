@@ -9,7 +9,7 @@ namespace Moirai.Atropos.UI.Core
     /// </summary>
     /// <remarks>
     /// UniTask 签名要求本接口与实现同处 Core（Contracts 边界守卫只允许系统程序集）；
-    /// 真实组合根为 <c>Moirai.Atropos.UI.Runtime.DefaultUIHandler</c>，静态门面为 <c>Moirai.Atropos.UI.UIService</c>。
+    /// 真实组合根为 <c>Moirai.Atropos.UI.Runtime.DefaultUIBackend</c>，静态门面为 <c>Moirai.Atropos.UI.UIService</c>。
     /// </remarks>
     public interface IUIService
     {

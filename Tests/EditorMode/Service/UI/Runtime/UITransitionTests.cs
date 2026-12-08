@@ -87,7 +87,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         /// <summary>
         /// 构造带超时设置与挂接转场的服务。
         /// </summary>
-        private static DefaultUIHandler NewService(float timeoutSeconds, IUITransition openTransition)
+        private static DefaultUIBackend NewService(float timeoutSeconds, IUITransition openTransition)
         {
             UIWindowRegistry.Register(typeof(TransitionWindow),
                 new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0, 0f),

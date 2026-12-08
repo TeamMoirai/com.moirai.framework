@@ -8,7 +8,7 @@ using Moirai.Atropos;
 using Moirai.Atropos.Save;
 using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
-using static Moirai.Atropos.LogHandler;
+using static Moirai.Atropos.LogSink;
 
 namespace Service.Save
 {
@@ -17,17 +17,17 @@ namespace Service.Save
     /// </summary>
     public class SaveHandlerAsyncShutdownTests
     {
-        private PlainSaveHandler _handler;
+        private PlainSaveBackend _handler;
         private string _rootPath;
         private List<(ELogLevel Level, string Message)> _capturedLogs;
 
         [SetUp]
         public void SetUp()
         {
-            _handler = new PlainSaveHandler();
+            _handler = new PlainSaveBackend();
             _rootPath = Path.Combine(Path.GetTempPath(), "moirai-save-shutdown-tests-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_rootPath);
-            SaveServiceHandler.s_OverrideBasePath = _rootPath;
+            SaveBackend.s_OverrideBasePath = _rootPath;
 
             _capturedLogs = new List<(ELogLevel, string)>();
             LogUtility.onMessageLogged += CaptureLog;
@@ -37,7 +37,7 @@ namespace Service.Save
         public void TearDown()
         {
             LogUtility.onMessageLogged -= CaptureLog;
-            SaveServiceHandler.s_OverrideBasePath = null;
+            SaveBackend.s_OverrideBasePath = null;
             GameAppSettings.s_ServiceShutdownTimeoutForTests = null;
             try
             {

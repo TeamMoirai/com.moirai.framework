@@ -4,28 +4,28 @@ using Moirai.Atropos;
 using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
 using UnityEngine;
-using static Moirai.Atropos.LogHandler;
+using static Moirai.Atropos.LogSink;
 
 namespace Foundation.Utility
 {
     /// <summary>
-    /// <c>LogUtility</c> 外观与 <c>LogHandler</c> 抽象的单元测试。
+    /// <c>LogUtility</c> 外观与 <c>LogSink</c> 抽象的单元测试。
     /// </summary>
     /// <remarks>
-    /// 不创建 <c>LogHandler</c> 子类（避免 <c>[SerializeReference]</c> Inspector 下拉污染）， <br />
-    /// 用 <c>DefaultLogHandler</c> + <see cref="LogUtility.onMessageLogged"/> 事件捕获日志条目；UTF 消噪经 <c>UtfLogExpect</c> 统一声明。
+    /// 不创建 <c>LogSink</c> 子类（避免 <c>[SerializeReference]</c> Inspector 下拉污染）， <br />
+    /// 用 <c>DefaultLogSink</c> + <see cref="LogUtility.onMessageLogged"/> 事件捕获日志条目；UTF 消噪经 <c>UtfLogExpect</c> 统一声明。
     /// </remarks>
     public class LogUtilityTests
     {
         private List<(ELogLevel Level, string Message, Exception Exception)> _entries;
-        private DefaultLogHandler _handler;
+        private DefaultLogSink _handler;
         private Action<ELogLevel, string, Exception> _callback;
 
         [SetUp]
         public void SetUp()
         {
             _entries = new();
-            _handler = new DefaultLogHandler { MinimumLevel = ELogLevel.Debug };
+            _handler = new DefaultLogSink { MinimumLevel = ELogLevel.Debug };
             LogUtility.Handler = _handler;
 
             _callback = (level, msg, ex) => _entries.Add((level, msg, ex));
@@ -37,7 +37,7 @@ namespace Foundation.Utility
         {
             LogUtility.onMessageLogged -= _callback;
             LogUtility.ResetStatics();
-            LogUtility.Handler = new DefaultLogHandler();
+            LogUtility.Handler = new DefaultLogSink();
         }
 
         #region 处理器 [HANDLER]
@@ -58,7 +58,7 @@ namespace Foundation.Utility
         [Test]
         public void Handler_Replace_DoesNotThrow()
         {
-            Assert.DoesNotThrow(() => LogUtility.Handler = new DefaultLogHandler());
+            Assert.DoesNotThrow(() => LogUtility.Handler = new DefaultLogSink());
         }
 
         #endregion
@@ -178,7 +178,7 @@ namespace Foundation.Utility
         [Test]
         public void DefaultLogHandler_MinimumLevel_FiltersEntries()
         {
-            var handler = new DefaultLogHandler { MinimumLevel = ELogLevel.Error };
+            var handler = new DefaultLogSink { MinimumLevel = ELogLevel.Error };
 
             // ELogLevel 升序（Verbose=0 → Fatal=5）：低于最小等级应被过滤，达到最小等级应被保留
             Assert.IsTrue(ELogLevel.Verbose < handler.MinimumLevel);
@@ -291,7 +291,7 @@ namespace Foundation.Utility
             LogUtility.onFatalLogged += (_, _) => calls++;
             LogUtility.ResetStatics();
 
-            // 无异常对象的 Fatal 走 Error 通道（DefaultLogHandler 的 Fatal 分支按异常对象有无分流）
+            // 无异常对象的 Fatal 走 Error 通道（DefaultLogSink 的 Fatal 分支按异常对象有无分流）
             UtfLogExpect.Error();
             LogUtility.Fatal("after reset");
 

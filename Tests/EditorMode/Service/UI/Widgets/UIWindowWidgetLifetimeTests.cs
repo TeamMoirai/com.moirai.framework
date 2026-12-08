@@ -14,7 +14,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Widgets
     /// </summary>
     public sealed class UIWindowWidgetLifetimeTests
     {
-        private DefaultUIHandler _service;
+        private DefaultUIBackend _service;
 
         [SetUp]
         public void SetUp()

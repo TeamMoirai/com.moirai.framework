@@ -12,7 +12,7 @@ namespace Moirai.Atropos.Scene
     /// 场景服务外观（Facade）：统一静态访问入口 + 后端实例公共缓存。
     /// </summary>
     /// <remarks>
-    /// 容器是唯一事实源：settings 选出的后端 handler（<see cref="DefaultSceneHandler"/>）作为 <see cref="ISceneService"/> <br />
+    /// 容器是唯一事实源：settings 选出的后端 handler（<see cref="DefaultSceneBackend"/>）作为 <see cref="ISceneService"/> <br />
     /// 契约服务注册进 <see cref="GameServices"/>， <br />
     /// 本类缓存该实例（懒链注册结果回填）并把后端基础 API 组合成常用功能；服务互调经 <c>GameServices.GetRequiredService&lt;ISceneService&gt;()</c> 解析。 <br />
     /// 未显式设置处理器时，懒加载优先经 <c>GetHandlerFromSettings</c> 从 <see cref="SceneServiceSettings"/> 解析， <br />
@@ -23,7 +23,7 @@ namespace Moirai.Atropos.Scene
     /// 生命周期事件（<see cref="onMainSceneChanged"/> 等）在主线程同步触发，订阅者异常被隔离记录，不影响其他订阅者；服务关闭时静态事件会被清空。 <br />
     /// 场景短名须尽量全局唯一：碰撞时按名查询/激活/卸载可能解析到错误对象（后注册者覆盖，详见处理器日志）。
     /// </remarks>
-    [ProviderHandlerHost(typeof(ISceneService), typeof(DefaultSceneHandler))]
+    [ProviderHandlerHost(typeof(ISceneService), typeof(DefaultSceneBackend))]
     public static partial class SceneService
     {
         #region 生命周期钩子 [LIFECYCLE HOOKS]

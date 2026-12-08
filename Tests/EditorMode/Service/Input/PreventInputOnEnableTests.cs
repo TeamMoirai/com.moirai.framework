@@ -20,14 +20,14 @@ namespace Service.Input
             BindingFlags.NonPublic | BindingFlags.Instance;
 
         private readonly List<GameObject> _objects = new List<GameObject>();
-        private UIMobileInputHandler _handler;
+        private UIMobileInputBackend _handler;
         private IInputService _savedHandler;
 
         [SetUp]
         public void SetUp()
         {
             _savedHandler = InputService.Internal_PeekHandler();
-            _handler = new UIMobileInputHandler();
+            _handler = new UIMobileInputBackend();
             // 直驱初始化（Context 缺席 → 仅后端状态机接线）+ 无注册语义的槽位换入：
             // 生成的 setter 现在带容器注册副作用，测试沙盒不得走它
             ((Moirai.Atropos.IServiceLifecycle)_handler).Initialize();

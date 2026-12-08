@@ -23,7 +23,7 @@ namespace Service.Audio
         /// <summary>
         /// 中间件后端的本地替身：失败即整体禁用的降级面全在框架契约基类里，默认桥用同文件的 <see cref="DeadBridge"/>。
         /// </summary>
-        private sealed class FailureHandler : MiddlewareAudioHandler
+        private sealed class FailureHandler : MiddlewareAudioBackend
         {
             protected override IAudioMiddlewareBridge CreateDefaultBridge() => new DeadBridge();
         }
@@ -95,9 +95,9 @@ namespace Service.Audio
             }
         }
 
-        private static void Invoke(MiddlewareAudioHandler handler, string member)
+        private static void Invoke(MiddlewareAudioBackend handler, string member)
         {
-            typeof(MiddlewareAudioHandler)
+            typeof(MiddlewareAudioBackend)
                 .GetMethod(member, BindingFlags.Instance | BindingFlags.NonPublic | BindingFlags.Public)
                 .Invoke(handler, null);
         }

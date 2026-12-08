@@ -7,7 +7,7 @@ namespace Moirai.Atropos.Procedure
     /// 流程服务契约（策略模式契约接口）：流程状态机后端的唯一实现契约，也是服务互调与单测的注入契约。
     /// </summary>
     /// <remarks>
-    /// 自包含状态机契约，不依赖外部 FSM 服务；默认实现 <see cref="DefaultProcedureHandler"/> 由 <see cref="ProcedureServiceSettings"/> 驱动初始化。 <br />
+    /// 自包含状态机契约，不依赖外部 FSM 服务；默认实现 <see cref="DefaultProcedureBackend"/> 由 <see cref="ProcedureServiceSettings"/> 驱动初始化。 <br />
     /// 实现约束：实现类须继承 <see cref="Moirai.Atropos.ServiceBase"/>（绑定即注册进容器，生命周期由容器拓扑驱动）； <br />
     /// 异步就绪的后端实现 <see cref="Moirai.Atropos.IServiceInitializableAsync"/> / <br />
     /// <see cref="Moirai.Atropos.IAsyncShutdownService"/>，由容器在初始化/关闭管线驱动。 <br />

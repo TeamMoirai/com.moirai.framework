@@ -9,7 +9,7 @@ namespace Moirai.Atropos.Audio
     /// 音频服务契约（策略模式契约接口）：音频后端的唯一实现契约，也是服务互调与单测的注入契约。
     /// </summary>
     /// <remarks>
-    /// 默认实现为 <see cref="UnityAudioHandler"/>，中间件家族共享基座为 <see cref="MiddlewareAudioHandler"/>； <br />
+    /// 默认实现为 <see cref="UnityAudioBackend"/>，中间件家族共享基座为 <see cref="MiddlewareAudioBackend"/>； <br />
     /// 可在 <see cref="AudioServiceSettings"/> 中替换。实现约束：实现类须继承 <see cref="Moirai.Atropos.ServiceBase"/> <br />
     /// （服务后端基座——绑定即注册进 <c>GameServices</c>，生命周期由容器拓扑驱动；每帧轮询经 <see cref="Moirai.Atropos.IServiceTickable"/>）。 <br />
     /// 跨后端语义约定：暂停音轨拦截新播放（<see cref="Play"/> 返回 0）；<see cref="MasterVolume"/> getter 报未静音的设置值； <br />

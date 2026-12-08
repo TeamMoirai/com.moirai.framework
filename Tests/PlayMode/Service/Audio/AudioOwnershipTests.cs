@@ -16,7 +16,7 @@ namespace Service.Audio
     /// 缓存层复用 <c>IAudioClipLeaseSource</c> 假件语义：与 EditorMode 的 <c>AudioCacheTestSupport</c> 同构， <br />
     /// PlayMode 程序集看不见 EditorMode 内部类型， <br />
     /// 故在此提供等价夹具。 <br />
-    /// 句柄层走 <see cref="AudioHandleRegistry{TVoice}"/> 与 <see cref="UnityAudioHandler"/> 重绑路径。
+    /// 句柄层走 <see cref="AudioHandleRegistry{TVoice}"/> 与 <see cref="UnityAudioBackend"/> 重绑路径。
     /// </remarks>
     [TestFixture]
     public sealed class AudioOwnershipTests
@@ -308,7 +308,7 @@ namespace Service.Audio
             var clip = AudioClip.Create("own_tone", 44100, 1, 44100, false);
             clip.SetData(new float[44100], 0);
 
-            var handler = new UnityAudioHandler();
+            var handler = new UnityAudioBackend();
             ((Moirai.Atropos.IServiceLifecycle)handler).Initialize();
 
             if (handler.AudioCategories == null || handler.AudioCategories.Length == 0)

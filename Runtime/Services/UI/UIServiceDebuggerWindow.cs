@@ -8,13 +8,13 @@ namespace Moirai.Atropos.UI.Runtime
     public sealed class UIServiceDebuggerWindow : ServiceDebugView
     {
         /// <summary>获取所属服务。</summary>
-        private readonly DefaultUIHandler _service;
+        private readonly DefaultUIBackend _service;
 
         /// <summary>
         /// 构造调试窗口。
         /// </summary>
         /// <param name="service">所属服务。</param>
-        public UIServiceDebuggerWindow(DefaultUIHandler service)
+        public UIServiceDebuggerWindow(DefaultUIBackend service)
         {
             _service = service;
         }

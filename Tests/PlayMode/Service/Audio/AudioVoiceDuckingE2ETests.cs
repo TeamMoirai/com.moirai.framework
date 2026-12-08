@@ -30,7 +30,7 @@ namespace Service.Audio
             "Cinematic 快照未注册（状态机拒绝施加）；恢复条件：AudioServiceSettings.MixSnapshots 登记 Cinematic 或按名自动绑定";
 
         private GameObject _root;
-        private UnityAudioHandler _handler;
+        private UnityAudioBackend _handler;
         private AudioClip _voiceClip;
         private bool _prevDucking;
 
@@ -44,7 +44,7 @@ namespace Service.Audio
             _voiceClip = AudioClip.Create("voice_tone", 44100, 1, 44100, false);
             _voiceClip.SetData(new float[44100], 0);
 
-            _handler = new UnityAudioHandler();
+            _handler = new UnityAudioBackend();
             ((Moirai.Atropos.IServiceLifecycle)_handler).Initialize();
 
             // 状态机只在过渡真的能施加时才推进状态：测试环境的项目 Mixer 未必带 Dialogue/Default 快照，

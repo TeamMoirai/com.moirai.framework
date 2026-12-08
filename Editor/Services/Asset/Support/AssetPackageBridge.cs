@@ -51,7 +51,7 @@ namespace Moirai.Atropos.Asset
                 return s_PackageNames;
             }
 
-            IAssetService handler = AssetServiceSettings.AssetServiceHandler;
+            IAssetService handler = AssetServiceSettings.AssetBackend;
 
             // 「要不要接管包名行」由 Runtime 侧的处理器自报；「清单从哪读」由跟着后端走的探针自认领。
             // 编辑器装配既不许引用插件装配、也不许用 is 具体后端类型判它——会被静默裁成恒假。

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.IO;
 using System.Security.Cryptography;
 using System.Text;
@@ -143,7 +143,7 @@ namespace Moirai.Atropos.Save
         }
 
         /// <summary>
-        /// 加密字节载荷（密钥材料直给，跳过 PBKDF2 派生——供 <see cref="ISaveKeyProvider"/> 管线调用）。
+        /// 加密字节载荷（密钥材料直给，跳过 PBKDF2 派生——供 <see cref="IKeyDerivationStrategy"/> 管线调用）。
         /// </summary>
         /// <param name="plaintext">明文字节。</param>
         /// <param name="encryptionKey">加密密钥（<see cref="ENCRYPTION_KEY_SIZE"/> 字节）。</param>
@@ -229,7 +229,7 @@ namespace Moirai.Atropos.Save
         }
 
         /// <summary>
-        /// 解密字节载荷（密钥材料直给，先验证 HMAC 后解密——供 <see cref="ISaveKeyProvider"/> 管线调用）。
+        /// 解密字节载荷（密钥材料直给，先验证 HMAC 后解密——供 <see cref="IKeyDerivationStrategy"/> 管线调用）。
         /// </summary>
         /// <param name="encrypted">密文字节。</param>
         /// <param name="encryptionKey">加密密钥（<see cref="ENCRYPTION_KEY_SIZE"/> 字节）。</param>

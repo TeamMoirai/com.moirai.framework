@@ -30,7 +30,7 @@ namespace Moirai.Atropos.ConfigTable
                 return;
             }
 
-            if (ConfigTableServiceHandler is null or DefaultConfigTableHandler)
+            if (ConfigTableServiceHandler is null or DefaultConfigTableBackend)
             {
                 ConfigTableServiceHandler = new T();
                 UnityEditor.EditorUtility.SetDirty(Instance);

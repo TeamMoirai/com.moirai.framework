@@ -25,7 +25,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         public void Build_UGUI配置_按配置装配后端()
         {
             UIBackendCatalog.ResetForTests();
-            var settings = CreateSettings(new UIBackendHandler[] { new UGUIBackendHandler() });
+            var settings = CreateSettings(new UIBackendRegistration[] { new UGUIBackendRegistration() });
 
             var service = new UIServiceBuilder().WithSettings(settings).Build();
 
@@ -72,7 +72,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             }
         }
 
-        private static UIServiceSettings CreateSettings(UIBackendHandler[] handlers)
+        private static UIServiceSettings CreateSettings(UIBackendRegistration[] handlers)
         {
             var settings = ScriptableObject.CreateInstance<UIServiceSettings>();
             settings.OverrideEnabledHandlersForTests(handlers);

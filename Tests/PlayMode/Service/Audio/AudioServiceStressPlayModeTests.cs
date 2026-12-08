@@ -85,7 +85,7 @@ namespace Service.Audio
         /// <summary>
         /// 中间件后端的本地替身：句柄与 Voice 池的记账全在框架契约基类里。
         /// </summary>
-        private sealed class StressHandler : MiddlewareAudioHandler
+        private sealed class StressHandler : MiddlewareAudioBackend
         {
             protected override IAudioMiddlewareBridge CreateDefaultBridge() => new StressBridge();
         }
@@ -116,7 +116,7 @@ namespace Service.Audio
         [UnityTest]
         public IEnumerator UnityHandler_BurstPlayStop_HandleMapDoesNotGrowUnbounded()
         {
-            var handler = new UnityAudioHandler();
+            var handler = new UnityAudioBackend();
             ((Moirai.Atropos.IServiceLifecycle)handler).Initialize();
 
             if (handler.AudioCategories == null || handler.AudioCategories.Length == 0)
@@ -171,7 +171,7 @@ namespace Service.Audio
         [UnityTest]
         public IEnumerator UnityHandler_ConcurrentFadeAndStop_NoException()
         {
-            var handler = new UnityAudioHandler();
+            var handler = new UnityAudioBackend();
             ((Moirai.Atropos.IServiceLifecycle)handler).Initialize();
 
             if (handler.AudioCategories == null || handler.AudioCategories.Length == 0)

@@ -45,7 +45,7 @@ namespace Service.Save
             string slot = Path.Combine(scratch, "slot.sav");
             try
             {
-                WriteSlot(slot, new PlainSaveHandler(), isWithHistory: false);
+                WriteSlot(slot, new PlainSaveBackend(), isWithHistory: false);
                 byte[] plainBytes = File.ReadAllBytes(slot);
                 File.WriteAllBytes(Path.Combine(directory, "plain_json.sav"), plainBytes);
 
@@ -80,7 +80,7 @@ namespace Service.Save
             Debug.Log($"[SaveCorpus] regenerated at {directory}");
         }
 
-        private static void WriteSlot(string slot, SaveServiceHandler handler, bool isWithHistory)
+        private static void WriteSlot(string slot, SaveBackend handler, bool isWithHistory)
         {
             if (File.Exists(slot))
             {
@@ -99,14 +99,14 @@ namespace Service.Save
             }
         }
 
-        private static SaveServiceHandler CreateEncryptedHandler(bool isCompressed)
+        private static SaveBackend CreateEncryptedHandler(bool isCompressed)
         {
-            var provider = new StaticSaveKeyProvider();
+            var provider = new StaticKeyDerivationStrategy();
             provider.SetDerivationParameters(SaveCorpusData.PASSPHRASE, SaveEncryptor.DEFAULT_SALT, SaveEncryptor.DEFAULT_ITERATIONS);
-            var handler = new AESEncryptedSaveHandler { KeyProvider = provider };
+            var handler = new AESEncryptedSaveBackend { KeyProvider = provider };
             if (isCompressed)
             {
-                handler.CompressionProvider = GZipCompressionProvider.Shared;
+                handler.CompressionProvider = GZipCompressionStrategy.Shared;
             }
 
             return handler;
@@ -122,7 +122,7 @@ namespace Service.Save
             File.WriteAllBytes(Path.Combine(directory, "truncated_header.sav"), truncated);
 
             string probePath = Path.Combine(scratch, "flip.sav");
-            var handler = new PlainSaveHandler();
+            var handler = new PlainSaveBackend();
             SavePaths probePaths = Paths(scratch, probePath);
             // 自尾向头找"只坏 profile 块"的偏移：块数据区翻一位只伤及所在块，块表区翻一位会连坐整档；
             // 翻转后重算头 CRC——头校验放行，才轮得到逐块 CRC 这层隔离
@@ -146,7 +146,7 @@ namespace Service.Save
 
             File.Delete(slot);
             SaveSerializerRegistry.Register(new UnknownBackendSerializer());
-            var writer = new PlainSaveHandler();
+            var writer = new PlainSaveBackend();
             SavePaths paths = Paths(scratch, slot);
             writer.SaveBlockCore(paths, "options", SaveCorpusData.CreateOptions(), SaveBackendIds.JSON, 1, CancellationToken.None);
             writer.SaveBlockCore(paths, "profile", SaveCorpusData.CreateProfile(), UNKNOWN_BACKEND, 1, CancellationToken.None);

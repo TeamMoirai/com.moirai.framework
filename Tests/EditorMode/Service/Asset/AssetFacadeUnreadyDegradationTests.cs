@@ -77,9 +77,9 @@ namespace Service.Asset
             AssetService.Internal_UseHandler(null);
 
             var warnings = new List<string>();
-            void OnMessage(LogHandler.ELogLevel level, string message, Exception _)
+            void OnMessage(LogSink.ELogLevel level, string message, Exception _)
             {
-                if (level == LogHandler.ELogLevel.Warning) warnings.Add(message);
+                if (level == LogSink.ELogLevel.Warning) warnings.Add(message);
             }
 
             LogUtility.onMessageLogged += OnMessage;

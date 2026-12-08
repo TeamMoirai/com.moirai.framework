@@ -34,7 +34,7 @@ namespace Moirai.Atropos.Asset
         [ProviderDropdown]
         [SerializeReference] private IAssetService m_AssetServiceHandler = AssetService.CreateDefaultHandler();
         /// <summary>资源处理器（后端）。</summary>
-        public static IAssetService AssetServiceHandler => Instance.m_AssetServiceHandler;
+        public static IAssetService AssetBackend => Instance.m_AssetServiceHandler;
         
         #region GC 与卸载 [GC AND UNLOAD]
 

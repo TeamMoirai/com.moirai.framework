@@ -96,7 +96,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         /// <summary>
         /// 构造带 TTL 描述符的服务并初始化。
         /// </summary>
-        private static async UniTask<DefaultUIHandler> OpenCachedServiceAsync(float cacheTimeToDestroy)
+        private static async UniTask<DefaultUIBackend> OpenCachedServiceAsync(float cacheTimeToDestroy)
         {
             UIWindowRegistry.Register(typeof(CachedWindow),
                 new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0, cacheTimeToDestroy),

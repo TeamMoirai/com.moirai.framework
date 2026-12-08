@@ -164,23 +164,23 @@ namespace Service.Kernel
 
         /// <summary>框架全部 App 服务实现类型（静态分析目标集）。</summary>
         /// <remarks>
-        /// 架构回摆迁移期混合态：已迁移模块记 handler（音频 = <see cref="Aud.UnityAudioHandler"/>、 <br />
-        /// 场景 = <see cref="Scn.DefaultSceneHandler"/>、配置表 = <see cref="Cfg.DefaultConfigTableHandler"/>、调试器 = <br />
-        /// <see cref="Dbg.DefaultDebuggerHandler"/>， <br />
+        /// 架构回摆迁移期混合态：已迁移模块记 handler（音频 = <see cref="Aud.UnityAudioBackend"/>、 <br />
+        /// 场景 = <see cref="Scn.DefaultSceneBackend"/>、配置表 = <see cref="Cfg.DefaultConfigTableBackend"/>、调试器 = <br />
+        /// <see cref="Dbg.DefaultDebuggerBackend"/>， <br />
         /// 依赖声明随 handler 走），未迁移模块仍记门面；全部迁移完成后此表应全量为 handler。
         /// </remarks>
         private static readonly Type[] FrameworkServices =
         {
-            typeof(Dbg.DefaultDebuggerHandler),
+            typeof(Dbg.DefaultDebuggerBackend),
             typeof(Res.AssetService),
             typeof(Tim.TimerService),
             typeof(OPo.ObjectPoolService),
             typeof(Loc.LocalizationService),
-            typeof(Scn.DefaultSceneHandler),
-            typeof(Aud.UnityAudioHandler),
+            typeof(Scn.DefaultSceneBackend),
+            typeof(Aud.UnityAudioBackend),
             typeof(Inp.InputService),
             typeof(Sav.SaveService),
-            typeof(Cfg.DefaultConfigTableHandler),
+            typeof(Cfg.DefaultConfigTableBackend),
             typeof(Proc.ProcedureService),
         };
 
@@ -251,16 +251,16 @@ namespace Service.Kernel
             // OnInit 注册调试面板的服务必须声明 DebuggerService（拓扑序保证 Debugger 先行就绪）
             var mustDeclare = new Dictionary<Type, bool>
             {
-                // 迁移期混合态：音频的调试面板注册编排已并入 UnityAudioHandler.OnInit
-                [typeof(Aud.UnityAudioHandler)] = true,
-                // 迁移期混合态：资源的调试面板注册编排已并入家族基座（YooAssetHandler 为默认后端）
-                [typeof(Res.YooAssetHandler)] = true,
-                // 迁移期混合态：计时器的调试面板注册编排已并入 DefaultTimerHandler
-                [typeof(Tim.DefaultTimerHandler)] = true,
-                // 迁移期混合态：本地化的调试面板注册编排已并入家族基座（ConfigTableLocalizationHandler 继承）
-                [typeof(Loc.ConfigTableLocalizationHandler)] = true,
-                // 迁移期混合态：流程的调试面板注册编排已并入 DefaultProcedureHandler
-                [typeof(Proc.DefaultProcedureHandler)] = true,
+                // 迁移期混合态：音频的调试面板注册编排已并入 UnityAudioBackend.OnInit
+                [typeof(Aud.UnityAudioBackend)] = true,
+                // 迁移期混合态：资源的调试面板注册编排已并入家族基座（YooAssetBackend 为默认后端）
+                [typeof(Res.YooAssetBackend)] = true,
+                // 迁移期混合态：计时器的调试面板注册编排已并入 DefaultTimerBackend
+                [typeof(Tim.DefaultTimerBackend)] = true,
+                // 迁移期混合态：本地化的调试面板注册编排已并入家族基座（ConfigTableLocalizationBackend 继承）
+                [typeof(Loc.ConfigTableLocalizationBackend)] = true,
+                // 迁移期混合态：流程的调试面板注册编排已并入 DefaultProcedureBackend
+                [typeof(Proc.DefaultProcedureBackend)] = true,
                 // 显式豁免：ConfigTable（无轮询状态）、Input/Save/Scene/ObjectPool（无调试面板）
             };
 
@@ -291,9 +291,9 @@ namespace Service.Kernel
         [Test]
         public void FacadeShutdown_IsIdempotent_AndInvalidates()
         {
-            // 注册并初始化一个代表性服务（DefaultDebuggerHandler——无外部依赖，回摆后 handler 即注册实体）
+            // 注册并初始化一个代表性服务（DefaultDebuggerBackend——无外部依赖，回摆后 handler 即注册实体）
             // 两阶段语义：Register 入图 + Initialize 驱动 OnInit（Handler 就绪）
-            var handler = new Dbg.DefaultDebuggerHandler();
+            var handler = new Dbg.DefaultDebuggerBackend();
             GameServices.RegisterService(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), handler);
             GameServices.Default.Initialize();
             // 预热门面缓存：容器初始化期间首次 Handler 访问经懒链回填注册结果（同实例幂等）
@@ -324,10 +324,10 @@ namespace Service.Kernel
         [Test]
         public void ProviderHandlerHost_SelfReportedContract_IsImplementedByService()
         {
-            Assert.IsTrue(typeof(Dbg.IDebuggerService).IsAssignableFrom(typeof(Dbg.DefaultDebuggerHandler)),
-                "DefaultDebuggerHandler 必须实现自报契约 IDebuggerService，否则容器契约绑定解析失败");
-            Assert.IsTrue(typeof(Tim.ITimerService).IsAssignableFrom(typeof(Tim.DefaultTimerHandler)),
-                "DefaultTimerHandler 必须实现自报契约 ITimerService，否则容器契约绑定解析失败");
+            Assert.IsTrue(typeof(Dbg.IDebuggerService).IsAssignableFrom(typeof(Dbg.DefaultDebuggerBackend)),
+                "DefaultDebuggerBackend 必须实现自报契约 IDebuggerService，否则容器契约绑定解析失败");
+            Assert.IsTrue(typeof(Tim.ITimerService).IsAssignableFrom(typeof(Tim.DefaultTimerBackend)),
+                "DefaultTimerBackend 必须实现自报契约 ITimerService，否则容器契约绑定解析失败");
         }
 
         [Test]
@@ -336,13 +336,13 @@ namespace Service.Kernel
             // 隔离世界复现组合根的两步注册（具体类入图 + 契约附加绑定），解析必须命中同一服务实例
             var world = new ServiceWorld();
 
-            var debugger = world.Register(EServiceScopeKind.App, new Dbg.DefaultDebuggerHandler());
+            var debugger = world.Register(EServiceScopeKind.App, new Dbg.DefaultDebuggerBackend());
             world.Register(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), debugger);
             Assert.IsTrue(world.TryGetService<Dbg.IDebuggerService>(out var resolvedDebugger),
                 "IDebuggerService 契约解析必须命中（未实现契约时 as T 坍缩为 null）");
             Assert.AreSame(debugger, resolvedDebugger);
 
-            var timer = world.Register(EServiceScopeKind.App, new Tim.DefaultTimerHandler());
+            var timer = world.Register(EServiceScopeKind.App, new Tim.DefaultTimerBackend());
             world.Register(EServiceScopeKind.App, typeof(Tim.ITimerService), timer);
             Assert.IsTrue(world.TryGetService<Tim.ITimerService>(out var resolvedTimer),
                 "ITimerService 契约解析必须命中（未实现契约时 as T 坍缩为 null）");

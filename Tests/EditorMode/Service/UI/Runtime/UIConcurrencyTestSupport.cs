@@ -16,7 +16,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         /// </summary>
         /// <param name="backend">后端实例。</param>
         /// <returns>未初始化的 UI 服务（首次开窗时惰性初始化后端）。</returns>
-        public static DefaultUIHandler Build(IUIBackend backend)
+        public static DefaultUIBackend Build(IUIBackend backend)
         {
             return new UIServiceBuilder().WithBackend(new FixedFactory(backend)).Build();
         }

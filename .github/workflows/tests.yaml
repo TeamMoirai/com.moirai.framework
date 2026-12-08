@@ -38,7 +38,7 @@ env:
 
 jobs:
   convention-guards:
-    name: Convention guards (layer edges / facade seams / config surface)
+    name: Convention guards (layer edges / facade seams / backend naming)
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
@@ -55,6 +55,10 @@ jobs:
 
       - name: Run facade-seams guard
         run: python3 .agent/skills/moirai-conventions/scripts/check_facade_seams.py --root .
+
+      # 可替换后端命名守卫：P4 已清空基线，等效 error 级全量门禁（A1–A10）。
+      - name: Run backend-naming guard
+        run: python3 .agent/skills/moirai-conventions/scripts/check_backend_naming.py --root .
 
   editmode:
     name: EditMode

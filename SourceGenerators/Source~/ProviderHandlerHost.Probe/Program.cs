@@ -232,14 +232,14 @@ namespace Moirai.Atropos
     private static ProviderHandlerHostGenerator.ProviderHandlerHostInfo ServiceHostInfo { get; } =
         new("AudioService", "Moirai.Atropos", "IAudioService", "global::Moirai.Atropos.IAudioService",
             isServiceContract: true, hasUserCreateDefaultHandler: false,
-            declaredDefaultFqn: "global::Moirai.Atropos.UnityAudioHandler",
+            declaredDefaultFqn: "global::Moirai.Atropos.UnityAudioBackend",
             hasGetHandlerFromSettings: true, isStatic: true);
 
     /// <summary>类契约工具宿主的合成输入（直驱生命周期的 Utility 族形状）。</summary>
     private static ProviderHandlerHostGenerator.ProviderHandlerHostInfo UtilityHostInfo { get; } =
-        new("LogUtility", "Moirai.Atropos", "LogHandler", "global::Moirai.Atropos.LogHandler",
+        new("LogUtility", "Moirai.Atropos", "LogSink", "global::Moirai.Atropos.LogSink",
             isServiceContract: false, hasUserCreateDefaultHandler: false,
-            declaredDefaultFqn: "global::Moirai.Atropos.DefaultLogHandler",
+            declaredDefaultFqn: "global::Moirai.Atropos.DefaultLogSink",
             hasGetHandlerFromSettings: true, isStatic: true);
 
     /// <summary>

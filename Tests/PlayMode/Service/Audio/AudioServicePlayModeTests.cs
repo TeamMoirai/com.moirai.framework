@@ -12,13 +12,13 @@ namespace Service.Audio
     /// Audio 服务 PlayMode 集成测试（真实 AudioSource）：句柄生命周期自动释放、同 ID 替换、多 ID 分层、Fade ease、Host 池复用。
     /// </summary>
     /// <remarks>
-    /// 自建隔离：直接构造 <see cref="UnityAudioHandler"/> 并 Initialize，不依赖完整 GameEntry 启动链。
+    /// 自建隔离：直接构造 <see cref="UnityAudioBackend"/> 并 Initialize，不依赖完整 GameEntry 启动链。
     /// </remarks>
     [TestFixture]
     public sealed class AudioServicePlayModeTests
     {
         private GameObject _root;
-        private UnityAudioHandler _handler;
+        private UnityAudioBackend _handler;
         private AudioClip _clip;
 
         [SetUp]
@@ -39,7 +39,7 @@ namespace Service.Audio
 
             _clip.SetData(data, 0);
 
-            _handler = new UnityAudioHandler();
+            _handler = new UnityAudioBackend();
             ((Moirai.Atropos.IServiceLifecycle)_handler).Initialize();
         }
 

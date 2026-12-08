@@ -17,7 +17,7 @@ namespace Kernel.GameSettings
     [TestFixture]
     public sealed class SettingPersistenceSeamTests
     {
-        private GameSettingHandler _previous;
+        private GameSettingStore _previous;
         private RecordingSettingHandler _recording;
 
         [SetUp]

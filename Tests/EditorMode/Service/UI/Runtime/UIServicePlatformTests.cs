@@ -15,7 +15,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
     /// </summary>
     public sealed class UIServicePlatformTests
     {
-        private DefaultUIHandler _service;
+        private DefaultUIBackend _service;
 
         [SetUp]
         public void SetUp()
@@ -116,7 +116,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         /// <summary>
         /// 构造并初始化服务（平台钩子在 OnInit 订阅）。
         /// </summary>
-        private static DefaultUIHandler NewInitializedService()
+        private static DefaultUIBackend NewInitializedService()
         {
             var service = new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
             ((IServiceLifecycle)service).Initialize();

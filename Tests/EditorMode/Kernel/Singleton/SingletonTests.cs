@@ -6,7 +6,7 @@ using System.Threading;
 using Moirai.Atropos;
 using NUnit.Framework;
 using UnityEngine;
-using static Moirai.Atropos.LogHandler;
+using static Moirai.Atropos.LogSink;
 
 namespace Kernel.Singleton
 {

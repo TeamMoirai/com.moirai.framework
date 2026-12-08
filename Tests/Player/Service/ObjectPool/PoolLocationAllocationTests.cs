@@ -39,7 +39,7 @@ namespace Service.ObjectPool
         [Test]
         public void NormalizeLocation_RawPathWithExtension_SteadyStateAllocatesZero()
         {
-            DefaultObjectPoolHandler handler = new DefaultObjectPoolHandler();
+            DefaultObjectPoolBackend handler = new DefaultObjectPoolBackend();
             const string raw = "Assets/UI/Hero.prefab";
 
             Assert.AreEqual("Assets/UI/Hero", handler.NormalizeLocationCached(raw),
@@ -59,7 +59,7 @@ namespace Service.ObjectPool
         [Test]
         public void NormalizeLocation_IdentityResult_SteadyStateAllocatesZero()
         {
-            DefaultObjectPoolHandler handler = new DefaultObjectPoolHandler();
+            DefaultObjectPoolBackend handler = new DefaultObjectPoolBackend();
             const string clean = "Assets/UI/Hero";
 
             string same = null;

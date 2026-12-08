@@ -18,7 +18,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Toast
     public sealed class UIToastServiceTests
     {
         private ProbePresenter _presenter;
-        private DefaultUIHandler _service;
+        private DefaultUIBackend _service;
 
         [SetUp]
         public void SetUp()

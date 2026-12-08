@@ -34,11 +34,11 @@ namespace Service.Serialization
             var types = SerializationManifestScanner.CollectDeclaredTypes();
 
             Assert.IsTrue(types.Contains("Moirai.Atropos.Save.FileSaveStorageBackend"),
-                "SaveServiceHandler.m_StorageBackend 持有的存储后端同样写进资产");
-            Assert.IsTrue(types.Contains("Moirai.Atropos.Save.StaticSaveKeyProvider"),
-                "AESEncryptedSaveHandler.m_KeyProvider 持有的密钥提供方同样写进资产");
-            Assert.IsTrue(types.Contains("Moirai.Atropos.Save.GZipCompressionProvider"),
-                "SaveServiceHandler.m_CompressionProvider 持有的压缩提供方同样写进资产");
+                "SaveBackend.m_StorageBackend 持有的存储后端同样写进资产");
+            Assert.IsTrue(types.Contains("Moirai.Atropos.Save.StaticKeyDerivationStrategy"),
+                "AESEncryptedSaveBackend.m_KeyProvider 持有的密钥提供方同样写进资产");
+            Assert.IsTrue(types.Contains("Moirai.Atropos.Save.GZipCompressionStrategy"),
+                "SaveBackend.m_CompressionProvider 持有的压缩提供方同样写进资产");
             Assert.IsTrue(types.Contains("Moirai.Atropos.Save.RestCloudSaveKvStore"),
                 "CloudSaveStorageBackend.m_RemoteStore 持有的远端存储同样写进资产");
         }

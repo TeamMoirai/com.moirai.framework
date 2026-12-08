@@ -570,8 +570,8 @@ namespace Service.Save
         public void Handler_StorageBackend_DefaultsToFileBackend()
         {
             // 存储后端配置内聚于处理器——既有配置资产未序列化该字段时，字段初始化器兜出文件后端默认值（无需资产迁移）
-            Assert.IsNotNull(SaveServiceSettings.SaveServiceHandler, "设置应配置存档处理器");
-            Assert.IsInstanceOf<FileSaveStorageBackend>(((SaveServiceHandler)SaveServiceSettings.SaveServiceHandler).StorageBackend);
+            Assert.IsNotNull(SaveServiceSettings.SaveBackend, "设置应配置存档处理器");
+            Assert.IsInstanceOf<FileSaveStorageBackend>(((SaveBackend)SaveServiceSettings.SaveBackend).StorageBackend);
         }
 
         [Test]

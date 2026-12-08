@@ -48,7 +48,7 @@ namespace Service.Save
         [Test]
         public void WireBackendField_StreamWriteOverload_UsesSameOffsetAndValue()
         {
-            // 生产写盘走 Stream 重载（SaveServiceHandler 的段流路径），字段落在另一处写入点，必须单独钉住
+            // 生产写盘走 Stream 重载（SaveBackend 的段流路径），字段落在另一处写入点，必须单独钉住
             var blocks = new List<SaveBlockEntry>
             {
                 new SaveBlockEntry("k", 1, SaveBackendIds.MEMORY_PACK, new byte[] { 0x01, 0x02 })

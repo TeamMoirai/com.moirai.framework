@@ -23,7 +23,7 @@ namespace Moirai.Atropos.Save
     /// MySave restored = await SaveService.LoadAsync&lt;MySave&gt;("slot1");
     /// </code>
     /// </example>
-    [ProviderHandlerHost(typeof(ISaveService), typeof(PlainSaveHandler))]
+    [ProviderHandlerHost(typeof(ISaveService), typeof(PlainSaveBackend))]
     public static partial class SaveService
     {
         /// <summary>便捷单对象 API 读写的保留数据块键。</summary>
@@ -40,7 +40,7 @@ namespace Moirai.Atropos.Save
         /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultHandler"/>。</returns>
         private static ISaveService GetHandlerFromSettings()
         {
-            return SaveServiceSettings.SaveServiceHandler;
+            return SaveServiceSettings.SaveBackend;
         }
 
         /// <summary>同步镜像读告警去重标志（会话级——一次告警足够让调用方改用异步裁决读）。</summary>
@@ -61,7 +61,7 @@ namespace Moirai.Atropos.Save
 #endif
 
         /// <summary>
-        /// 门面可选能力协商（编译期化）：核心契约（<see cref="ISaveServiceBackend"/>）由接入方实现时编译期强制；
+        /// 门面可选能力协商（编译期化）：核心契约（<see cref="ISaveBackend"/>）由接入方实现时编译期强制；
         /// 可选能力（<see cref="ISaveBackendScreenshotCapability"/> / <see cref="ISaveBackendSyncBlockWriteCapability"/>）
         /// 经本口运行期协商：读路径与非关键 sidecar 缺失按未就绪同款降级（会话级告警 + 跳过），写路径走 <c>RequireCapability</c> fail-fast。
         /// </summary>
@@ -89,7 +89,7 @@ namespace Moirai.Atropos.Save
         {
             ISaveService handler = RequireHandler();
             return handler as TCapability ?? throw new GameException(StringUtility.Format(
-                "SaveService.{0}: 后端 '{1}' 未实现 {2} 能力契约（门面内部能力）。内建路径：派生 SaveServiceHandler；框架友元程序集可直接实现该 internal 契约。",
+                "SaveService.{0}: 后端 '{1}' 未实现 {2} 能力契约（门面内部能力）。内建路径：派生 SaveBackend；框架友元程序集可直接实现该 internal 契约。",
                 apiName, handler.GetType().FullName, typeof(TCapability).Name));
         }
 
@@ -98,7 +98,7 @@ namespace Moirai.Atropos.Save
         /// </summary>
         /// <param name="handler">已就绪的契约处理器。</param>
         /// <returns>能力视图；协商失败为 null。</returns>
-        private static ISaveServiceBackend PeekBackend(ISaveService handler) => handler as ISaveServiceBackend;
+        private static ISaveBackend PeekBackend(ISaveService handler) => handler as ISaveBackend;
 
         /// <summary>能力缺失降级会话级一次性告警去重标志（与镜像读告警同款去重纪律）。</summary>
         private static bool s_WarnedCapabilityMissing;
@@ -114,7 +114,7 @@ namespace Moirai.Atropos.Save
             }
 
             s_WarnedCapabilityMissing = true;
-            LogUtility.Warning("[SaveService] {0}: handler does not implement ISaveServiceBackend capability contract — degraded like an unready handler. Derive SaveServiceHandler or implement the internal capability contract.", apiName);
+            LogUtility.Warning("[SaveService] {0}: handler does not implement ISaveBackend capability contract — degraded like an unready handler. Derive SaveBackend or implement the internal capability contract.", apiName);
         }
 
         /// <summary>
@@ -415,7 +415,7 @@ namespace Moirai.Atropos.Save
         /// <returns>写入完成的异步任务。</returns>
         public static async UniTask SaveComponentsAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
-            ISaveServiceBackend backend = RequireCapability<ISaveServiceBackend>(nameof(SaveComponentsAsync));
+            ISaveBackend backend = RequireCapability<ISaveBackend>(nameof(SaveComponentsAsync));
 
             List<SaveBlockEntry> entries = CaptureComponentsToEntries(fileName, folderName);
             if (entries.Count == 0)
@@ -452,7 +452,7 @@ namespace Moirai.Atropos.Save
                 return;
             }
 
-            ISaveServiceBackend backend = PeekBackend(Internal_PeekHandler());
+            ISaveBackend backend = PeekBackend(Internal_PeekHandler());
             if (backend is null)
             {
                 WarnCapabilityMissingOnce(nameof(LoadComponentsAsync));

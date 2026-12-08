@@ -7,7 +7,7 @@ using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
-using static Moirai.Atropos.LogHandler;
+using static Moirai.Atropos.LogSink;
 
 namespace Service.Save
 {
@@ -28,7 +28,7 @@ namespace Service.Save
 
         private const string TestFolder = "Slots";
 
-        private PlainSaveHandler _handler;
+        private PlainSaveBackend _handler;
         private string _rootPath;
         private List<(ELogLevel Level, string Message)> _capturedLogs;
         private List<SaveScreenshotEvent> _screenshotEvents;
@@ -36,10 +36,10 @@ namespace Service.Save
         [SetUp]
         public void SetUp()
         {
-            _handler = new PlainSaveHandler();
+            _handler = new PlainSaveBackend();
             _rootPath = Path.Combine(Path.GetTempPath(), "moirai-save-screenshot-tests-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_rootPath);
-            SaveServiceHandler.s_OverrideBasePath = _rootPath;
+            SaveBackend.s_OverrideBasePath = _rootPath;
 
             _capturedLogs = new List<(ELogLevel, string)>();
             LogUtility.onMessageLogged += CaptureLog;
@@ -53,7 +53,7 @@ namespace Service.Save
         {
             EventBus.Unsubscribe<SaveScreenshotEvent>(OnScreenshotCapturedBusBridge);
             LogUtility.onMessageLogged -= CaptureLog;
-            SaveServiceHandler.s_OverrideBasePath = null;
+            SaveBackend.s_OverrideBasePath = null;
             SetFacadeHandler(null);
             try
             {
@@ -78,10 +78,10 @@ namespace Service.Save
         /// <summary>
         /// 直设外观处理器（生成的 Handler 属性 setter 拒绝 null，降级注入走 <c>Internal_UseHandler</c>）。
         /// </summary>
-        private static void SetFacadeHandler(SaveServiceHandler handler) => SaveService.Internal_UseHandler(handler);
+        private static void SetFacadeHandler(SaveBackend handler) => SaveService.Internal_UseHandler(handler);
 
         /// <summary>
-        /// 为随后一条 Warning 日志声明 UTF 预期（仅 DefaultLogHandler 同步链路下 UTF 可见）。
+        /// 为随后一条 Warning 日志声明 UTF 预期（仅 DefaultLogSink 同步链路下 UTF 可见）。
         /// </summary>
         private static void ExpectWarningLogForUtf()
         {
@@ -276,7 +276,7 @@ namespace Service.Save
             byte[] png = SaveScreenshotUtility.EncodeThumbnailPng(BuildGradientPixels(4, 4), 4, 4, 4, out _, out _);
             _handler.WriteScreenshot(paths, png);
 
-            string screenshotPath = SaveServiceHandler.ResolveScreenshotPath(paths);
+            string screenshotPath = SaveBackend.ResolveScreenshotPath(paths);
             Assert.IsTrue(File.Exists(screenshotPath));
             CollectionAssert.AreEqual(png, File.ReadAllBytes(screenshotPath));
             StringAssert.EndsWith("slot7.screenshot.png", screenshotPath);
@@ -289,7 +289,7 @@ namespace Service.Save
             _handler.SaveBlock(new SaveData { Gold = 1 }, "slot8", SaveServiceDefaults.MAIN_BLOCK_KEY, TestFolder, SaveBackendIds.JSON, 1);
             _handler.WriteScreenshot(paths, SaveScreenshotUtility.EncodeThumbnailPng(BuildGradientPixels(2, 2), 2, 2, 2, out _, out _));
 
-            string screenshotPath = SaveServiceHandler.ResolveScreenshotPath(paths);
+            string screenshotPath = SaveBackend.ResolveScreenshotPath(paths);
             Assert.IsTrue(File.Exists(paths.SaveFilePath));
             Assert.IsTrue(File.Exists(screenshotPath));
 

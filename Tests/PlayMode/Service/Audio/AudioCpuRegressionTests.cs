@@ -25,7 +25,7 @@ namespace Service.Audio
         private const double RequestBudgetMs = 150.0;
 
         private GameObject _root;
-        private UnityAudioHandler _handler;
+        private UnityAudioBackend _handler;
         private AudioClip _clip;
 
         [SetUp]
@@ -38,7 +38,7 @@ namespace Service.Audio
             _clip = AudioClip.Create("cpu_tone", 44100 * 2, 1, 44100, false);
             _clip.SetData(new float[44100 * 2], 0);
 
-            _handler = new UnityAudioHandler();
+            _handler = new UnityAudioBackend();
             ((Moirai.Atropos.IServiceLifecycle)_handler).Initialize();
         }
 

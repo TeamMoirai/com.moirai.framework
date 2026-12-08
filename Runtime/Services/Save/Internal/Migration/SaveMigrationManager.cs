@@ -18,7 +18,7 @@ namespace Moirai.Atropos.Save
     /// 启用版本化且存在旧档时，须注册自版本 0 起的迁移链（旧档无元数据块按版本 0 处理；形状未变可用空迁移器桥接 0→1）。<br />
     /// 每步向 <see cref="SaveMetadata.MigrationHistory"/> 追加 <c>"{起始}->{目标}|{迁移器稳定 ID}|{UTC ticks}|ok"</c> <br />
     /// （不再写类型全名，解析经 <see cref="SaveMigrationHistory.TryParseEntry"/>），成功后按 <br />
-    /// <see cref="SaveServiceHandler.MigrationWriteBack"/> 惰性回写（同文件同会话重复迁移经会话级缓存短路）。<br />
+    /// <see cref="SaveBackend.MigrationWriteBack"/> 惰性回写（同文件同会话重复迁移经会话级缓存短路）。<br />
     /// 注册表在启动期（主线程）写入、管线期（工作线程）只读快照。
     /// </remarks>
     public static class SaveMigrationManager

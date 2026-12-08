@@ -18,7 +18,7 @@
 
 ## 幂等声明
 
-- 契约：`ISaveIdempotentBackend`（`Runtime/Services/Save/Models/`），`IsWriteIdempotent` 能力位。
+- 契约：`ISaveIdempotentCapability`（`Runtime/Services/Save/Models/`），`IsWriteIdempotent` 能力位。
 - **未声明者按不幂等处理**：未实现该接口的后端，上层与重试器不得自动重试其写入。
 - 内建 `SaveStorageBackend` 基类声明 `IsWriteIdempotent => true`（本地写经原子替换 / 日志位中转，任一时刻主档完整或旧档完整可恢复，重复写入终态一致）；云镜像类派生按真实语义覆写。
 
@@ -31,7 +31,7 @@
 | 服务轮询熔断 | 连续失败达 `DEFAULT_TICK_TRIP_THRESHOLD` 摘出轮询列表 + 历史标记 | `ServiceScope`（`TrippedFromPoll`） | 逐服务逐帧 |
 | PlayerLoop 订户熔断 | 订阅异常分级 + 连续失败摘除 | `PlayerLoopDriver` | 逐订户 |
 
-- 后端 IO 调用发生在存档管线工作线程内联段与 `SaveServiceHandler` 串行门内，失败经 `SaveError` / `SaveFailedEvent` 显式返回——不存在「重复调用已熔断后端」的热路径；调用级熔断器无既有消费者，遵循「不新造框架已有抽象」暂不落地。
+- 后端 IO 调用发生在存档管线工作线程内联段与 `SaveBackend` 串行门内，失败经 `SaveError` / `SaveFailedEvent` 显式返回——不存在「重复调用已熔断后端」的热路径；调用级熔断器无既有消费者，遵循「不新造框架已有抽象」暂不落地。
 - 云后端引入「切换中」状态后，随真实消费点一并复议本裁定。
 
 ## 结果语义映射（现状 → 口径）
@@ -61,7 +61,7 @@
 
 | 类型 | 位置 | 职责 |
 |------|------|------|
-| `ISaveIdempotentBackend` | `Runtime/Services/Save/Models/` | 写幂等声明（未声明按不幂等） |
+| `ISaveIdempotentCapability` | `Runtime/Services/Save/Models/` | 写幂等声明（未声明按不幂等） |
 | `SaveStorageCapabilities` | `Runtime/Services/Save/Internal/Storage/` | 后端能力自描述（原子改名 / 真异步 / 易失） |
 | `SaveError` / `SaveResult` | `Runtime/Services/Save/Models/` | 数据故障结果语义 |
 | `SaveFileGate` | `Runtime/Services/Save/Internal/Storage/` | 同路径串行门（写互斥） |

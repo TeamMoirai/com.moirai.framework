@@ -46,7 +46,7 @@ namespace Moirai.Atropos
 
         [FoldoutGroup(BASIC_GROUP)]
         [ProviderDropdown(label: "加密方式")]
-        [SerializeReference] internal YooAssetEncryptorHandler m_EncryptorHandler;
+        [SerializeReference] internal AssetEncryptionStrategy m_EncryptorHandler;
 
         private string _packageVersion = "";
 

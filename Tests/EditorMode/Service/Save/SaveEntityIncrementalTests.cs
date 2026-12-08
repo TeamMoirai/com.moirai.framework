@@ -11,7 +11,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UObject = UnityEngine.Object;
-using static Moirai.Atropos.LogHandler;
+using static Moirai.Atropos.LogSink;
 
 namespace Service.Save
 {
@@ -33,7 +33,7 @@ namespace Service.Save
         private List<(ELogLevel Level, string Message)> _capturedLogs;
         private List<SaveBlockChangedEvent> _blockSavedEvents;
         private List<SaveSlotChangedEvent> _slotChangedEvents;
-        private PlainSaveHandler _handler;
+        private PlainSaveBackend _handler;
         private string _rootPath;
 
         [SetUp]
@@ -74,10 +74,10 @@ namespace Service.Save
             SaveEntityPersistence.s_TemplateLoaderSync = FakeLoadTemplate;
             SaveEntityPersistence.s_TemplateLoaderAsync = (key, _) => UniTask.FromResult(FakeLoadTemplate(key));
 
-            _handler = new PlainSaveHandler();
+            _handler = new PlainSaveBackend();
             _rootPath = Path.Combine(Path.GetTempPath(), "moirai-save-entity-incr-" + Guid.NewGuid().ToString("N"));
             Directory.CreateDirectory(_rootPath);
-            SaveServiceHandler.s_OverrideBasePath = _rootPath;
+            SaveBackend.s_OverrideBasePath = _rootPath;
         }
 
         [TearDown]
@@ -102,7 +102,7 @@ namespace Service.Save
             }
 
             SetFacadeHandler(null);
-            SaveServiceHandler.s_OverrideBasePath = null;
+            SaveBackend.s_OverrideBasePath = null;
             try
             {
                 if (Directory.Exists(_rootPath))
@@ -135,7 +135,7 @@ namespace Service.Save
         }
 
         /// <summary>
-        /// 为随后一条 Error 日志声明 UTF 预期（仅 DefaultLogHandler 同步链路下 UTF 可见）。
+        /// 为随后一条 Error 日志声明 UTF 预期（仅 DefaultLogSink 同步链路下 UTF 可见）。
         /// </summary>
         private static void ExpectErrorLogForUtf()
         {
@@ -160,7 +160,7 @@ namespace Service.Save
         /// <summary>
         /// 直设外观处理器（生成的 Handler 属性 setter 拒绝 null，降级注入走 <c>Internal_UseHandler</c>）。
         /// </summary>
-        private static void SetFacadeHandler(SaveServiceHandler handler) => SaveService.Internal_UseHandler(handler);
+        private static void SetFacadeHandler(SaveBackend handler) => SaveService.Internal_UseHandler(handler);
 
         /// <summary>
         /// 主线程等待异步任务完成（逐帧 yield 保持编辑器泵）。

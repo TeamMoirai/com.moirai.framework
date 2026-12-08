@@ -52,7 +52,7 @@ namespace Moirai.Atropos.Audio
         private static void AddCacheControls(VisualElement card)
         {
             // 只有 Unity 后端持有 Clip 缓存；中间件后端经事件通路播放，这里为 null
-            AudioClipCache cache = (AudioService.Internal_PeekHandler() as UnityAudioHandler)?.ClipCache;
+            AudioClipCache cache = (AudioService.Internal_PeekHandler() as UnityAudioBackend)?.ClipCache;
             if (cache == null)
             {
                 card.Add(DebuggerUI.CreateHintLabel("Current backend holds no clip leases (middleware plays through the event path)."));

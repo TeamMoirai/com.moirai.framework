@@ -125,7 +125,7 @@ namespace Moirai.Atropos.Asset
         /// <remarks>默认包名取自设置资产（<see cref="AssetServiceSettings"/>）而非 <c>AssetService</c>：编辑器里服务未初始化时后者句柄为 null。</remarks>
         private static GUIContent[] BuildEmptyItemRow(string[] names)
         {
-            string defaultName = AssetServiceSettings.AssetServiceHandler?.DefaultPackageName ?? string.Empty;
+            string defaultName = AssetServiceSettings.AssetBackend?.DefaultPackageName ?? string.Empty;
             if (s_EmptyRow != null && ReferenceEquals(s_EmptyRowSource, names) && s_EmptyRowDefault == defaultName)
             {
                 return s_EmptyRow;

@@ -14,7 +14,7 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.Runtime
     /// </summary>
     public sealed class UIServiceRuntimeScenariosTests
     {
-        private DefaultUIHandler _service;
+        private DefaultUIBackend _service;
 
         [SetUp]
         public void SetUp()

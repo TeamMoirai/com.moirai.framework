@@ -14,7 +14,7 @@
 ## 现状说明
 
 - 存档管线的工作线程段（序列化 / 压缩 / 加密 / 落盘）只操作纯 .NET 数据，不触达 Unity 主线程 API；
-  文件级串行门在调用线程进入、释放落在线程池（`Leave` 不假设主线程，见 `SaveServiceHandler.RunWriteOnThreadPool`）。
+  文件级串行门在调用线程进入、释放落在线程池（`Leave` 不假设主线程，见 `SaveBackend.RunWriteOnThreadPool`）。
 - UniTask 切线程的续体回到主线程后，方可调用服务 API（UniTask 切换语义见框架异步规范）。
 - IO 类后端的超时 / 重试 / 熔断口径见 [IoResilience](IoResilience.md)（契约文档，由 `SaveWriteNoRetryTests` / `SaveIdempotenceTests` 固定）。
 

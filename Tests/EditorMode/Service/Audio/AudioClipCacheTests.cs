@@ -21,7 +21,7 @@ namespace Service.Audio
         private const string C = "Audio/Sfx/Coin";
 
         private AudioCacheTestSupport _fixture;
-        private GameTimeHandler _originalGameTimeHandler;
+        private GameTimeSource _originalGameTimeHandler;
         private double _realtimeNow;
 
         [SetUp]

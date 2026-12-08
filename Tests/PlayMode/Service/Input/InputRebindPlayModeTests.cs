@@ -24,8 +24,8 @@ namespace Service.Input
     public sealed class InputRebindPlayModeTests : InputTestFixture
     {
         private InputActionAsset _asset;
-        private UnityInputSystemHandler _handler;
-        private GameSettingHandler _previousHandler;
+        private UnityInputSystemBackend _handler;
+        private GameSettingStore _previousHandler;
         private InMemorySettingHandler _settings;
         private Keyboard _keyboard;
 
@@ -47,7 +47,7 @@ namespace Service.Input
             _asset.AddActionMap(playerMap);
             _asset.AddActionMap(uiMap);
 
-            _handler = new UnityInputSystemHandler();
+            _handler = new UnityInputSystemBackend();
             _handler.m_InputActions = _asset;
 
             _previousHandler = GameSettings.Internal_PeekHandler();
@@ -214,7 +214,7 @@ namespace Service.Input
         /// <summary>
         /// 内存设置替身：只记键值不落盘，供 PlayMode 装配验证持久化写入路径。
         /// </summary>
-        private sealed class InMemorySettingHandler : GameSettingHandler
+        private sealed class InMemorySettingHandler : GameSettingStore
         {
             private readonly Dictionary<string, string> _values = new Dictionary<string, string>();
 

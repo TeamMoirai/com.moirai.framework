@@ -6,13 +6,13 @@ using UnityEngine;
 
 namespace Moirai.Atropos
 {
-    internal sealed partial class DefaultTweenHandler
+    internal sealed partial class DefaultTweenEngine
     {
         /// <summary>
         /// Tween 核心更新循环：结构体数组 + 版本号 ID 驱动全部活跃 tween，稳态 0 GC。
         /// </summary>
         /// <remarks>
-        /// 静态状态由所有 <see cref="DefaultTweenHandler"/> 实例共享。 <br />
+        /// 静态状态由所有 <see cref="DefaultTweenEngine"/> 实例共享。 <br />
         /// 迭代取 <c>s_Count</c> 快照：回调中新建的 tween 下一帧才开始计时。 <br />
         /// 完成路径先回收再回调：回调内对旧 id 的 Stop/Complete 为 no-op，回调内 Create 复用同槽位安全。 <br />
         /// 用户回调统一 try/catch：单个回调异常不中断整帧更新。

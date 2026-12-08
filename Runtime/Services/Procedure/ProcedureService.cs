@@ -23,7 +23,7 @@ namespace Moirai.Atropos.Procedure
     /// 切换广播：<see cref="onProcedureChanged"/> 在切换完成后同步触发，回调异常逐订阅者隔离；回调内禁止同步切换（重入抛 <see cref="GameException"/>）， <br />
     /// OnEnter/OnLeave 内合法嵌套不受影响。
     /// </remarks>
-    [ProviderHandlerHost(typeof(IProcedureService), typeof(DefaultProcedureHandler))]
+    [ProviderHandlerHost(typeof(IProcedureService), typeof(DefaultProcedureBackend))]
     public static partial class ProcedureService
     {
         private static readonly ProcedureBase[] s_EmptyProcedures = new ProcedureBase[0];

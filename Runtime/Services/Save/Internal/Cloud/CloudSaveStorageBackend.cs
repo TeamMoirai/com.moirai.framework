@@ -169,11 +169,11 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 登记待回传上传意图（先记意图后落镜像；同键合并为一条——重放推送的是镜像当前内容）。
         /// </summary>
-        /// <remarks>远端未配置（纯本地镜像）与本地隔离诊断 sidecar（<see cref="SaveServiceHandler.CorruptFileSuffix"/>）不登记。</remarks>
+        /// <remarks>远端未配置（纯本地镜像）与本地隔离诊断 sidecar（<see cref="SaveBackend.CorruptFileSuffix"/>）不登记。</remarks>
         /// <param name="filePath">目标文件完整路径。</param>
         private void RegisterUploadIntent(string filePath)
         {
-            if (m_RemoteStore == null || filePath.EndsWith(SaveServiceHandler.CorruptFileSuffix, StringComparison.OrdinalIgnoreCase))
+            if (m_RemoteStore == null || filePath.EndsWith(SaveBackend.CorruptFileSuffix, StringComparison.OrdinalIgnoreCase))
             {
                 return;
             }

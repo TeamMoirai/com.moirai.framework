@@ -176,7 +176,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         /// <summary>
         /// 构造默认假后端服务。
         /// </summary>
-        private static DefaultUIHandler NewDefaultService()
+        private static DefaultUIBackend NewDefaultService()
         {
             return new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
         }

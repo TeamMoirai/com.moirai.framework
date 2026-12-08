@@ -10,7 +10,7 @@ namespace Kernel.GameSettings
     /// <c>TypeCache.GetTypesDerivedFrom</c> 且只收录带该特性的派生，替身因此不进生产资产的下拉。
     /// 本类只编进 <c>Moirai.Atropos.Tests.EditorMode</c>：PlayMode 与 Player 装配看不见它，落盘判据一律排 EditMode。
     /// </remarks>
-    internal sealed class RecordingSettingHandler : Moirai.Atropos.GameSettingHandler
+    internal sealed class RecordingSettingHandler : Moirai.Atropos.GameSettingStore
     {
         private readonly Dictionary<string, string> _values = new Dictionary<string, string>();
 

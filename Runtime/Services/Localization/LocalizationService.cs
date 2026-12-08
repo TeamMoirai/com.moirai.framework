@@ -17,7 +17,7 @@ namespace Moirai.Atropos.Localization
     /// 全部 API 经 <c>Internal_PeekHandler()?.</c> 静默降级：未注册或未初始化时返回安全默认值。
     /// <c>Handler</c> 属性由 <c>ProviderHandlerHostGenerator</c> 源生成器生成（线程安全懒加载）。
     /// </remarks>
-    [ProviderHandlerHost(typeof(ILocalizationService), typeof(ConfigTableLocalizationHandler))]
+    [ProviderHandlerHost(typeof(ILocalizationService), typeof(ConfigTableLocalizationBackend))]
     public static partial class LocalizationService
     {
         #region 生命周期钩子 [LIFECYCLE HOOKS]
@@ -29,7 +29,7 @@ namespace Moirai.Atropos.Localization
         /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultHandler"/>。</returns>
         private static ILocalizationService GetHandlerFromSettings()
         {
-            var handler = LocalizationServiceSettings.LocalizationServiceHandler;
+            var handler = LocalizationServiceSettings.LocalizationBackend;
             HandPreferenceTo(handler);
             return handler;
         }
@@ -202,7 +202,7 @@ namespace Moirai.Atropos.Localization
         {
             var (raw, source) = CapturePreference();
             // 来路在没有注册处理器时同样要记：诊断问的是「检测链这次读到了什么」，不是「谁在用」
-            if (handler is LocalizationServiceHandler engine) engine.ApplyPreference(raw, source);
+            if (handler is LocalizationBackend engine) engine.ApplyPreference(raw, source);
         }
 
         /// <summary>
@@ -293,7 +293,7 @@ namespace Moirai.Atropos.Localization
         /// </remarks>
         private static void PersistAcceptedLanguage(ILocalizationService handler)
         {
-            var accepted = (handler as LocalizationServiceHandler)?.LastAcceptedLanguage;
+            var accepted = (handler as LocalizationBackend)?.LastAcceptedLanguage;
             if (accepted != null) LocalizationSettingsPolicy.Save(accepted.Code);
         }
 

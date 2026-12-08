@@ -576,7 +576,7 @@ namespace Moirai.Atropos.Save
         /// <param name="dirtyEntries">需写回的变化条目（跳过/全量模式为 <c>null</c>；增量模式含变化差分块与变化的实体表块）。</param>
         /// <param name="certainRemovals">会话内确定的删除块键（上次在册 − 当前在册；全量模式为 <c>null</c>）。</param>
         /// <returns><c>true</c> = 零变化且档未被外部改写（跳过保存）；<c>false</c> = 需要写回。</returns>
-        internal static bool TrySkipEntitySave(SavePaths paths, List<SaveBlockEntry> entries, ISaveServiceBackend handler, out List<SaveBlockEntry> dirtyEntries, out List<string> certainRemovals)
+        internal static bool TrySkipEntitySave(SavePaths paths, List<SaveBlockEntry> entries, ISaveBackend handler, out List<SaveBlockEntry> dirtyEntries, out List<string> certainRemovals)
         {
             dirtyEntries = null;
             certainRemovals = null;

@@ -41,7 +41,7 @@ namespace Moirai.Atropos.Tests.EditorMode
         /// 为随后一条 Exception 级日志声明 UTF 预期。
         /// </summary>
         /// <remarks>
-        /// 覆盖「带异常对象」的 Fatal/LogException 通路（<c>DefaultLogHandler</c> 的 <c>Fatal(Exception)</c> 走 <c>Debug.LogException</c>）。
+        /// 覆盖「带异常对象」的 Fatal/LogException 通路（<c>DefaultLogSink</c> 的 <c>Fatal(Exception)</c> 走 <c>Debug.LogException</c>）。
         /// </remarks>
         public static void Exception()
         {
@@ -86,8 +86,8 @@ namespace Moirai.Atropos.Tests.EditorMode
         /// <remarks>
         /// LogUtility 的 Error(Exception) 重载在不同处理器下落成不同级别：条目带异常即升级成 Exception 的后端（<c>plugin</c> <br />
         /// 分支的 zlogger 插件）转 <c>LogType.Exception</c>， <br />
-        /// 而 <c>DefaultLogHandler</c> 的 Error 分支仍是 <c>LogType.Error</c>。 <br />
-        /// 级别由处理器自述（<c>LogHandler.ErrorWithExceptionUsesExceptionChannel</c>）：本装配拿不到后端的 <c>*_INSTALLED</c> 宏， <br />
+        /// 而 <c>DefaultLogSink</c> 的 Error 分支仍是 <c>LogType.Error</c>。 <br />
+        /// 级别由处理器自述（<c>LogSink.ErrorWithExceptionUsesExceptionChannel</c>）：本装配拿不到后端的 <c>*_INSTALLED</c> 宏， <br />
         /// 按类型名判定的写法会被预处理裁掉而恒走 Error 分支。
         /// </remarks>
         /// <param name="fragment">日志正文需匹配的片段（正则）。</param>

@@ -15,6 +15,6 @@ namespace Moirai.Atropos.ObjectPool
             Instance.m_ObjectPoolServiceHandler ??= DefaultHandler;
 
         /// <summary>获取默认对象池实现。</summary>
-        private static IObjectPoolService DefaultHandler => new DefaultObjectPoolHandler();
+        private static IObjectPoolService DefaultHandler => new DefaultObjectPoolBackend();
     }
 }

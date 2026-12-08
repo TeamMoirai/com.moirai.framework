@@ -17,7 +17,7 @@ namespace Moirai.Atropos.UI.Runtime
     {
         [Tooltip("启用哪几支后端就列哪几支：UIServiceBuilder.WithSettings 按这份清单逐支注入；首项即默认后端。清单为空则构建当场报错。")]
         [ProviderDropdown]
-        [SerializeReference] private UIBackendHandler[] m_EnabledHandlers = { new UGUIBackendHandler() };
+        [SerializeReference] private UIBackendRegistration[] m_EnabledHandlers = { new UGUIBackendRegistration() };
         
         [Tooltip("所有 UI 宿主对象与视图预制体统一使用的层；须被 UI 相机 culling mask 包含，默认 UI(5)。")]
         [SerializeField, Layer] private int m_UILayer = 5;
@@ -31,7 +31,7 @@ namespace Moirai.Atropos.UI.Runtime
         [SerializeField] private float m_TransitionTimeoutSeconds = 2f;
 
         /// <summary>获取启用中的后端清单（只读视图）。</summary>
-        public IReadOnlyList<UIBackendHandler> EnabledHandlers => m_EnabledHandlers ?? Array.Empty<UIBackendHandler>();
+        public IReadOnlyList<UIBackendRegistration> EnabledHandlers => m_EnabledHandlers ?? Array.Empty<UIBackendRegistration>();
 
         /// <summary>获取内置资源窗在 Resources 下的父目录。</summary>
         public string ResourcesFolder => m_ResourcesFolder ?? string.Empty;
@@ -47,7 +47,7 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>
         /// 仅供测试：覆盖启用清单，避免依赖磁盘资产。
         /// </summary>
-        internal void OverrideEnabledHandlersForTests(UIBackendHandler[] handlers)
+        internal void OverrideEnabledHandlersForTests(UIBackendRegistration[] handlers)
         {
             m_EnabledHandlers = handlers;
         }

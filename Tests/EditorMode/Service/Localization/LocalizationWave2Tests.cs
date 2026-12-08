@@ -29,7 +29,7 @@ namespace Service.Localization
         /// </summary>
         private static IEnumerator WaitForTask(Func<UniTask> body) => UniTask.ToCoroutine(async () => await body());
 
-        private readonly List<LocalizationServiceHandler> _handlers = new List<LocalizationServiceHandler>(2);
+        private readonly List<LocalizationBackend> _handlers = new List<LocalizationBackend>(2);
         private string _originalEditorLanguage;
 
         [SetUp]
@@ -54,7 +54,7 @@ namespace Service.Localization
 
         private static void SeedEditorLanguage(Language language) => LocalizationServiceSettings.EditorLanguage = language.Code;
 
-        private T Track<T>(T handler) where T : LocalizationServiceHandler
+        private T Track<T>(T handler) where T : LocalizationBackend
         {
             // 夹具已在 SetUp 里把编辑器语言播成简体中文：把它交接给每一份探针处理器，首启语言才与存档和机器无关
             handler.ApplyPreference(LocalizationServiceSettings.EditorLanguage, "EditorSetting");
@@ -485,7 +485,7 @@ namespace Service.Localization
         // [Serializable] 不被继承，SerializeReference 的 Inspector 下拉只收录带该特性的派生，
         // 替身因此不进生产资产下拉（与 Save 侧 FakeCloudKvStore 同口径，裁定见 Testing.md）。
 
-        internal sealed class AsyncProbeHandler : LocalizationServiceHandler
+        internal sealed class AsyncProbeHandler : LocalizationBackend
         {
             public readonly List<Language> Languages = new List<Language>();
             public readonly Dictionary<string, List<string>> Strings = new Dictionary<string, List<string>>();
@@ -501,7 +501,7 @@ namespace Service.Localization
             }
         }
 
-        internal sealed class PerLanguageProbeHandler : LocalizationServiceHandler
+        internal sealed class PerLanguageProbeHandler : LocalizationBackend
         {
             public readonly List<Language> Header = new List<Language>();
             public readonly Dictionary<string, Dictionary<string, string>> Columns = new Dictionary<string, Dictionary<string, string>>();
@@ -524,7 +524,7 @@ namespace Service.Localization
         /// <remarks>测试程序集里不建 <c>ConfigTableServiceHandler</c> <br />
         /// 子类（见 ConfigTableServiceContractTests 的 [SerializeReference] 污染说明）， <br />
         /// 所以这里只能验「桥如何转发」，转发目标由外观的降级值给定。</remarks>
-        internal sealed class ConfigTableBridgeProbe : ConfigTableLocalizationHandler
+        internal sealed class ConfigTableBridgeProbe : ConfigTableLocalizationBackend
         {
             internal bool PerLanguageMode => SupportsPerLanguageLoad;
 

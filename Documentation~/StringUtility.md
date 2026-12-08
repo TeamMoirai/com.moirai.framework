@@ -2,11 +2,11 @@
 
 > 框架的字符串格式化与构建外观，提供可插拔的 Handler 架构，内置池化字符串构建器以减少 GC。
 
-`StringUtility` 是框架的字符串处理静态外观。默认使用 `DefaultStringHandler`（基于 `StringBuilder` 池化）；零分配的 ZString 后端不在框架里，由 `plugin` 分支的 `zstring` 插件提供（基于 `Utf16ValueStringBuilder` 池化），装上之后才出现在 Provider 下拉里。提供 `Format`、`CreateStringBuilder`、`GetString` 三种使用模式，覆盖不同场景的字符串构建需求。
+`StringUtility` 是框架的字符串处理静态外观。默认使用 `DefaultStringPolicy`（基于 `StringBuilder` 池化）；零分配的 ZString 后端不在框架里，由 `plugin` 分支的 `zstring` 插件提供（基于 `Utf16ValueStringBuilder` 池化），装上之后才出现在 Provider 下拉里。提供 `Format`、`CreateStringBuilder`、`GetString` 三种使用模式，覆盖不同场景的字符串构建需求。
 
 ## 核心特性
 
-- 可插拔 Handler：框架内置 `DefaultStringHandler`（StringBuilder 池化）；ZString 零分配池化后端由 `zstring` 插件提供
+- 可插拔 Handler：框架内置 `DefaultStringPolicy`（StringBuilder 池化）；ZString 零分配池化后端由 `zstring` 插件提供
 - 三种使用模式：便捷 `Format`、构建器模式 `CreateStringBuilder` + `ToStringAndDispose`、简化模式 `GetString`
 - `Format` 泛型重载支持 1-16 个参数，`[StringFormatMethod]` 注解触发 Roslyn 静态分析
 - `IStringBuilder` 统一接口：`StringBuilder` 与 `Utf16ValueStringBuilder` 的操作抽象
@@ -19,9 +19,9 @@
 | 类/接口 | 说明 |
 |---------|------|
 | `StringUtility` | 静态外观，提供 `Format` / `CreateStringBuilder` / `GetString` / `Clear` |
-| `StringHandler` | 抽象基类，定义 `CreateStringBuilder` / `GetString` / `Clear` |
-| `StringHandler.IStringBuilder` | 字符串构建器适配器接口（partial），统一 `StringBuilder` 与 `Utf16ValueStringBuilder` 操作；Format 重载由 T4 模板生成 |
-| `DefaultStringHandler` | 框架内置默认实现，基于 `StringBuilder` 池化 |
+| `StringPolicy` | 抽象基类，定义 `CreateStringBuilder` / `GetString` / `Clear` |
+| `StringPolicy.IStringBuilder` | 字符串构建器适配器接口（partial），统一 `StringBuilder` 与 `Utf16ValueStringBuilder` 操作；Format 重载由 T4 模板生成 |
+| `DefaultStringPolicy` | 框架内置默认实现，基于 `StringBuilder` 池化 |
 
 ## 快速上手
 
@@ -96,9 +96,9 @@ StringUtility.Replace("Hello", "l", "x", 0, 3);      // "Hexlo"（指定范围�
 
 后端一律在 settings 里选，不在游戏代码里 `new`：`Tools/Framework Settings` 打开 `GameAppSettings`，把「字符串后端」下拉切到目标实现即可。
 
-- 下拉里的 ZString 那一项来自 `plugin` 分支的 `zstring` 插件（经 `Tools/Moirai/Framework Package Manager` 安装）；没装插件时它根本不存在，下拉只有框架内置的 `DefaultStringHandler`。
+- 下拉里的 ZString 那一项来自 `plugin` 分支的 `zstring` 插件（经 `Tools/Moirai/Framework Package Manager` 安装）；没装插件时它根本不存在，下拉只有框架内置的 `DefaultStringPolicy`。
 - 该字段是 `[SerializeReference]`，切换会改变资产里的 `asm:` 归属，切完需保存资产；运行时由 `GameAppSettings.Initiation` 生效，无需改代码。
-- 换回默认即选 `DefaultStringHandler`。
+- 换回默认即选 `DefaultStringPolicy`。
 
 ## 注意事项
 

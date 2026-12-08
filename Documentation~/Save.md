@@ -11,18 +11,18 @@ ISaveService（消费契约，自立：常量出自 SaveServiceDefaults，零基
 ▲                          ▲
 │ 消费                     │ 消费
 SaveService（静态外观，写路径未就绪抛 GameException，读路径降级）
-├── 能力协商（is ISaveServiceBackend，internal 能力契约取代家族基座强转）
+├── 能力协商（is ISaveBackend，internal 能力契约取代家族基座强转）
 │     require 站点（写路径）：能力缺失抛 GameException 带迁移指引
 │     peek 站点（读路径）：能力缺失降级 + 会话级一次性告警（等价未就绪语义）
 ├── 存储管线（[SerializeReference] 可切换）
-│     PlainSaveHandler        明文直通
-│     AESEncryptedSaveHandler AES-256-CBC + HMAC（encrypt-then-MAC），内嵌 [SerializeReference] 密钥提供方
+│     PlainSaveBackend        明文直通
+│     AESEncryptedSaveBackend AES-256-CBC + HMAC（encrypt-then-MAC），内嵌 [SerializeReference] 密钥提供方
 ├── 存储后端（[SerializeReference] 可切换，ISaveStorage + SaveStorageBackend）
 │     FileSaveStorageBackend  本地文件（临时文件 + Flush(true) + 原子替换，默认）
 │     CloudSaveStorageBackend 本地镜像 + 远端 KV（远端插拔件：RestCloudSaveKvStore 框架内置 / Unity Cloud Save 由 unity-cloud-save 插件提供）；管线级云同步（意图登记 → 后台泵回传 → 显式对账）
 ├── 转换链（顺序固定：Serialize → Compress? → Encrypt? → CRC）
-│     压缩：ICompressionProvider + SaveCompressionRegistry（GZip 内建 ID=1；未知 ID 读侧拒载）
-│     密钥：ISaveKeyProvider + SaveKeyProvider（内嵌于 AES 处理器；Static 静态口令默认 / Passphrase 运行期注入 / HkdfPerUser 按用户派生）
+│     压缩：ICompressionStrategy + SaveCompressionRegistry（GZip 内建 ID=1；未知 ID 读侧拒载）
+│     密钥：IKeyDerivationStrategy + KeyDerivationStrategy（内嵌于 AES 处理器；Static 静态口令默认 / Passphrase 运行期注入 / HkdfPerUser 按用户派生）
 ├── 序列化后端（SaveBackendIds + ISaveSerializer + SaveSerializerRegistry）
 │     Json（框架内置，默认）/ KeyValue（组件捕获格式保留标识）/ MessagePack、MemoryPack、Protobuf 各由 plugin 分支的同名插件提供
 │     注册表不硬编码任何后端：框架内置实现、插件提供的实现与项目实现一律标 [RegisterSerializer]，由 SaveServiceCodegen 登记成 ID→工厂，首次查询到该后端才构造；Unregister(ushort) 连工厂记录一起摘除
@@ -48,7 +48,7 @@ SaveService（静态外观，写路径未就绪抛 GameException，读路径降�
 - 容器 v1 旧档硬切作废：读取判别为 `UnsupportedVersion`，不做双格式兼容读
 - 转换链顺序固定：序列化 → **压缩（可选，加密前）** → 加密 → CRC；读侧反向（解密 → 按文件头 ID 查注册表解压）——未压缩旧档原样透传（魔数/flags sniff 幂等，新旧档共存）
 - 文件头 offset 24-27 为压缩提供方 ID（0 = 未压缩）；未知 ID 判别为 `UnsupportedVersion`，标志位与 ID 不一致判别为 `Corrupted`
-- 密钥来源（`ISaveKeyProvider`）：静态口令 PBKDF2（`StaticSaveKeyProvider`，未配置时的占位默认）/ 运行期口令注入（`PassphraseSaveKeyProvider`，口令仅内存不落盘，未注入时读 `InvalidArgument`、写 fail-fast）/ HKDF-SHA256 按用户派生（`HKDFPerUserSaveKeyProvider`，多账号存档互相不可读）
+- 密钥来源（`IKeyDerivationStrategy`）：静态口令 PBKDF2（`StaticKeyDerivationStrategy`，未配置时的占位默认）/ 运行期口令注入（`PassphraseKeyDerivationStrategy`，口令仅内存不落盘，未注入时读 `InvalidArgument`、写 fail-fast）/ HKDF-SHA256 按用户派生（`HKDFPerUserKeyDerivationStrategy`，多账号存档互相不可读）
 - 原子写入：临时文件 `xxx.sav.tmp-{guid}` → `Flush(true)` → 替换目标（NTFS 走 `File.Replace`；无该能力的平台转 `FallbackReplace`——旧档先改名到 `xxx.sav.journal`，再把临时文件改名到位，到位失败当场抬回；进程崩在两步之间时由下次初始化按 `.journal` 抬回旧档）；启动期先做中断恢复，再后台清扫孤儿临时文件，两者持根级串行门与所有存档 IO 互斥；删除存档会连带清掉同路径 `.journal`，避免删掉的档被下次恢复抬回。**代价**：中转期间主档路径短暂缺席，此刻 `Exists()` / `EnumerateFiles()` 会把该槽报成不存在——列槽位的面板别把这一瞬当成空槽
 - 读写全链路流式：写侧经 `WriteAtomic(Action<Stream>)` 委托写（占位头 → CRC 写透传 → 加密/压缩链 → 容器段流直灌 → 回填真头，零整档缓冲）；读侧头 32B → CRC 增量 → 解密/解压链 → 256KB 段池拉取 → CRC 校验 → 容器 `ReadOnlySequence` 跨段解析（单段快路径直通跨度解析器）；AES 档读为两遍流式（第一遍流式 HMAC 预验——先验证后解密杜绝填充 oracle；冻结 rewind 后第二遍限长 [IV‖密文] 解密链，HMAC 尾留段外，任意时刻关闭安全）
 - 同文件读写经串行信号量排队（防并发读-改-写丢块）——串行门在 Handler 编排层，存储后端无感知
@@ -329,7 +329,7 @@ await SaveService.RestoreEntitiesAsync("slot1");
 
 | 字段 | 说明 |
 |---|---|
-| `m_SaveServiceHandler` | 存储管线处理器（PlainSaveHandler / AESEncryptedSaveHandler；存储后端/压缩提供方/迁移回写与密钥提供方均内嵌在处理器上配置——见下表） |
+| `m_SaveServiceHandler` | 存储管线处理器（PlainSaveBackend / AESEncryptedSaveBackend；存储后端/压缩提供方/迁移回写与密钥提供方均内嵌在处理器上配置——见下表） |
 | `m_DefaultSerializer` | 默认序列化后端（未声明 `[SaveData]` 的块）：ProviderDropdown 引用直选，资产直接持有 `ISaveSerializer` 实现实例，不存类型名、不按名解析；容器逐块记录其 2 字节 `BackendId`；引用为 null 时取用即抛 `GameException` 并指出该字段，不静默回退；其 ID 尚未注册时由设置自行登记该实例，已被别的实现占用则记 Warning、以在册实现为准 |
 | `m_SaveFileExtension` | 存档文件扩展名（默认 `.sav`） |
 | `m_AssetCatalog` | 资产引用目录（SaveAssetCatalog SO）：无代码保存的资产引用字段经目录双向解析定位串；空 = 资产引用字段捕获恒写 Null |
@@ -337,20 +337,20 @@ await SaveService.RestoreEntitiesAsync("slot1");
 | `m_CaptureScreenshotOnSave` | 保存时截图（默认关）：`SaveBlockAsync`/`SaveComponentsAsync` 成功后自动捕获截图并镜像 sidecar 与元数据（仅运行态主线程生效） |
 | `m_ScreenshotMaxDimension` | 截图缩略图最长边（像素，保纵横比不放大，默认 256） |
 
-### 处理器内嵌配置（SaveServiceHandler）
+### 处理器内嵌配置（SaveBackend）
 
 存储管线相关配置内聚于处理器实例（随处理器类型一并替换）：
 
 | 字段 | 说明 |
 |---|---|
 | `m_StorageBackend` | 存储后端（IO 下沉目标，默认 FileSaveStorageBackend；置空回退文件后端；云存档选 `CloudSaveStorageBackend`——组合远端 KV 插拔件（框架内置 `RestCloudSaveKvStore` 自定义 REST / UGS 那份由 `unity-cloud-save` 插件提供）+ 冲突策略 + 自定义裁决器） |
-| `m_CompressionProvider` | 压缩提供方（空 = 不压缩；内置 GZipCompressionProvider） |
+| `m_CompressionProvider` | 压缩提供方（空 = 不压缩；内置 GZipCompressionStrategy） |
 | `m_MigrationWriteBack` | 迁移回写（默认开）：加载触发迁移成功后惰性回写存档；关闭则迁移仅作用于当次加载的内存数据 |
-| `m_KeyProvider`（AES 处理器） | 密钥提供方（空 = 回退 `StaticSaveKeyProvider.Default` 占位默认；可选 StaticSaveKeyProvider / PassphraseSaveKeyProvider / HKDFPerUserSaveKeyProvider） |
+| `m_KeyProvider`（AES 处理器） | 密钥提供方（空 = 回退 `StaticKeyDerivationStrategy.Default` 占位默认；可选 StaticKeyDerivationStrategy / PassphraseKeyDerivationStrategy / HKDFPerUserKeyDerivationStrategy） |
 
 ### 配置自检（密钥与默认后端）
 
-三个内置密钥提供方出厂都带着占位材料（`CHANGE_ME_BEFORE_SHIPPING` / `CHANGE_ME_SALT`），随包发布等于不加密。判据只有一条：`SaveKeyProvider.UsesPlaceholderCredentials` 看**生效值**（运行期覆盖优先于序列化配置）是否为占位或空——`StaticSaveKeyProvider` 查口令与盐、`HKDFPerUserSaveKeyProvider` 查主密钥、`PassphraseSaveKeyProvider` 查盐文（口令是运行期注入的，出厂即空不算占位）。Inspector 在处理器上把它标成错误提示；构建期由 `SaveSettingsBuildValidator` 走**同一份判据**（`SaveServiceSettings.UsesPlaceholderSaveKey`）再报一次：发布构建直接拦停，开发构建只告警；环境变量 `MOIRAI_SAVE_SETTINGS_STRICT` 是显式覆写通道（`1` 强制开严、`0` 强制关严）。
+三个内置密钥提供方出厂都带着占位材料（`CHANGE_ME_BEFORE_SHIPPING` / `CHANGE_ME_SALT`），随包发布等于不加密。判据只有一条：`KeyDerivationStrategy.UsesPlaceholderCredentials` 看**生效值**（运行期覆盖优先于序列化配置）是否为占位或空——`StaticKeyDerivationStrategy` 查口令与盐、`HKDFPerUserKeyDerivationStrategy` 查主密钥、`PassphraseKeyDerivationStrategy` 查盐文（口令是运行期注入的，出厂即空不算占位）。Inspector 在处理器上把它标成错误提示；构建期由 `SaveSettingsBuildValidator` 走**同一份判据**（`SaveServiceSettings.UsesPlaceholderSaveKey`）再报一次：发布构建直接拦停，开发构建只告警；环境变量 `MOIRAI_SAVE_SETTINGS_STRICT` 是显式覆写通道（`1` 强制开严、`0` 强制关严）。
 
 运行期刻意**不拦**：已有存档可能正是用占位密钥写下的，把它升级成打不开的存档比配置没改更糟。
 
@@ -411,11 +411,11 @@ await SaveService.RestoreEntitiesAsync("slot1");
 | `SaveFileContainerTests` | 容器往返、坏块跳过、结构性前缀保留、v1 硬切 |
 | `SaveContainerV2Tests` | 头 CRC 重算放行的部分恢复、整档拒绝、坏块列报、写回收留 |
 | `SaveEventTests` | 事件触发时机/次数/参数、失败阶段分型、后台派发主线程化、进度批次 |
-| `SaveServiceHandlerTests` | 原子写、孤儿清扫、损坏分型、参数校验、便捷映射与降级、RawBlocks 往返 |
+| `SaveBackendTests` | 原子写、孤儿清扫、损坏分型、参数校验、便捷映射与降级、RawBlocks 往返 |
 | `FileSaveStorageBackendTests` | 原子写、幂等删除（连带清中转日志）、精确枚举、备份恢复、回退替换与中断恢复、能力自描述 |
 | `SaveCompressionTests` | GZip 往返、压+加组合、未压缩档兼容读、头部分型、注册表 |
-| `SaveKeyProviderTests` | 静态派生、口令注入、HKDF 按用户隔离 |
-| `AESEncryptedSaveHandlerTests` | 加密全链路 |
+| `KeyDerivationStrategyTests` | 静态派生、口令注入、HKDF 按用户隔离 |
+| `AESEncryptedSaveBackendTests` | 加密全链路 |
 | `SaveEncryptorTests` | AES/HMAC 机件 |
 | `SaveMigrationAndBackendTests` | 四后端往返、块级版本迁移级联 |
 | `SaveMigrationBusTests` | 版本链、改名改型、整块变换、回写开关、审计、写入自愈、显式迁移 |

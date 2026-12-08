@@ -15,7 +15,7 @@ namespace Moirai.Atropos.ObjectPool
     /// settings 未配置则回退 <see cref="CreateDefaultHandler"/>。
     /// <c>Handler</c> 属性由 <c>ProviderHandlerHostGenerator</c> 源生成器生成（线程安全懒加载）。
     /// </remarks>
-    [ProviderHandlerHost(typeof(IObjectPoolService), typeof(DefaultObjectPoolHandler))]
+    [ProviderHandlerHost(typeof(IObjectPoolService), typeof(DefaultObjectPoolBackend))]
     [UnityEngine.Scripting.Preserve]
     public static partial class ObjectPoolService
     {

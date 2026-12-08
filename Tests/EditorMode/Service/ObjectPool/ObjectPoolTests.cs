@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
@@ -9,7 +9,7 @@ using NUnit.Framework;
 using UnityEngine;
 using UObject = UnityEngine.Object;
 using Mp = Moirai.Atropos.MemoryPool;
-using static Moirai.Atropos.LogHandler;
+using static Moirai.Atropos.LogSink;
 
 namespace Service.ObjectPool
 {
@@ -738,7 +738,7 @@ namespace Service.ObjectPool
         [Test]
         public void Despawn_Twice_DoesNotDestroyInactiveInstance()
         {
-            DefaultObjectPoolHandler handler = new DefaultObjectPoolHandler();
+            DefaultObjectPoolBackend handler = new DefaultObjectPoolBackend();
             try
             {
                 ((Moirai.Atropos.IServiceLifecycle)handler).Initialize();
@@ -761,7 +761,7 @@ namespace Service.ObjectPool
         [Test]
         public void Despawn_ForeignInstance_Destroys()
         {
-            DefaultObjectPoolHandler handler = new DefaultObjectPoolHandler();
+            DefaultObjectPoolBackend handler = new DefaultObjectPoolBackend();
             try
             {
                 ((Moirai.Atropos.IServiceLifecycle)handler).Initialize();
@@ -1023,7 +1023,7 @@ namespace Service.ObjectPool
         [Test]
         public void NormalizeLocation_IdentityResult_IsNotCached()
         {
-            DefaultObjectPoolHandler handler = new DefaultObjectPoolHandler();
+            DefaultObjectPoolBackend handler = new DefaultObjectPoolBackend();
             const string clean = "Assets/UI/Hero";
 
             string same = null;
@@ -1038,7 +1038,7 @@ namespace Service.ObjectPool
         [Test]
         public void RecycledPool_AfterClear_StillServesAsyncSpawnAndShutdown()
         {
-            // 池对象是 MemoryObject：DefaultObjectPoolHandler 经 MemoryPool.Acquire/Release 循环使用它，
+            // 池对象是 MemoryObject：DefaultObjectPoolBackend 经 MemoryPool.Acquire/Release 循环使用它，
             // Clear() 里漏掉任何一条状态都会让"第二个住进这块内存的池"带着旧状态跑。
             RuntimeObjectPool pool = CreatePool();
             GameObject first = SpawnOne(pool);

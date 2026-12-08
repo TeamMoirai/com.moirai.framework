@@ -9,7 +9,7 @@ namespace Moirai.Atropos.Timer
     /// 计时器引擎泳道（lane）标识，每个 <see cref="ITimerEngine"/> 占据一条独立泳道。
     /// </summary>
     /// <remarks>
-    /// 泳道号内嵌于不透明句柄，供复合外观 <see cref="DefaultTimerHandler"/> 按位路由，
+    /// 泳道号内嵌于不透明句柄，供复合外观 <see cref="DefaultTimerBackend"/> 按位路由，
     /// 使两套引擎各自持有独立的槽位池与句柄命名空间。
     /// </remarks>
     internal static class TimerLaneKinds

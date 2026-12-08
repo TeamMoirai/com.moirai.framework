@@ -10,7 +10,7 @@ namespace Service.Audio
     /// </summary>
     /// <remarks>
     /// 锁三件事：标记按音轨逐个生效不串味、中间件侧的暂停拦播放、以及 Unity 侧「数组未分配即整段作废」这条刻意保留的行为
-    /// （分配点留在后端，见 <see cref="IAudioService"/> 实现 UnityAudioHandler 的 remarks；改成共享懒分配即判失败）。
+    /// （分配点留在后端，见 <see cref="IAudioService"/> 实现 UnityAudioBackend 的 remarks；改成共享懒分配即判失败）。
     /// </remarks>
     /// <remarks>
     /// 中间件一侧用本文件的本地夹具（<see cref="PauseFlagHandler"/> / <see cref="PauseFlagBridge"/>）：FMOD / Wwise 后端已外置到插件装配， <br />
@@ -47,7 +47,7 @@ namespace Service.Audio
         /// <summary>
         /// 中间件后端的本地替身：只提供抽象的默认桥工厂，暂停标记语义全在框架契约里。
         /// </summary>
-        private sealed class PauseFlagHandler : MiddlewareAudioHandler
+        private sealed class PauseFlagHandler : MiddlewareAudioBackend
         {
             protected override IAudioMiddlewareBridge CreateDefaultBridge() => new PauseFlagBridge();
         }
@@ -115,7 +115,7 @@ namespace Service.Audio
         {
             // Unity 侧的标记数组在 Initialize 里建（且要 Application.isPlaying），编辑器裸建实例时它是 null。
             // "初始化前调 PauseTrack 会被忘掉"是原行为，上移标记所有权时刻意没有改成懒分配。
-            var unity = new UnityAudioHandler();
+            var unity = new UnityAudioBackend();
 
             unity.PauseTrack(EAudioTrack.Music);
             Assert.IsFalse(unity.IsPaused(EAudioTrack.Music),

@@ -230,7 +230,7 @@ namespace Moirai.Atropos.Localization
         }
 
         /// <summary>当前数据源自报的导出语言代码，顺序即列序；后端没自报语言或未注册时为空。</summary>
-        /// <remarks>读数来自当前数据源的 <see cref="LocalizationServiceHandler.ExportedLanguageCodes"/><br />
+        /// <remarks>读数来自当前数据源的 <see cref="LocalizationBackend.ExportedLanguageCodes"/><br />
         /// （覆写点是它的 <c>SelfReportedLanguageCodes</c>）；本项目即配置表那份转表期生成的语言清单。<br />
         /// 列语言选项目标请优先用 <see cref="ExportedLanguages"/>。</remarks>
         public static IReadOnlyList<string> ExportedLanguageCodes
@@ -259,11 +259,11 @@ namespace Moirai.Atropos.Localization
 
         /// <summary>导出语言的读数来源：已注册的处理器优先，编辑器内没有注册那份时直读 Settings 里配置的实例。</summary>
         /// <remarks>不装进容器、不触发初始化也不注册服务：语言候选要在服务世界之外也能成立。</remarks>
-        private static LocalizationServiceHandler ExportedLanguageSource
+        private static LocalizationBackend ExportedLanguageSource
         {
             get
             {
-                if (Internal_PeekHandler() != null) return Internal_PeekHandler() as LocalizationServiceHandler;
+                if (Internal_PeekHandler() != null) return Internal_PeekHandler() as LocalizationBackend;
                 return LocalizationSettingsPolicy.ExportedLanguageHandler;
             }
         }
@@ -293,7 +293,7 @@ namespace Moirai.Atropos.Localization
 
             var handler = Internal_PeekHandler();
             // 「是否支持」的判定实现只有一份：交给已注册的那个处理器按自己的语言批判
-            if (onlySupported && handler is LocalizationServiceHandler engine) return engine.ResolvePreference(str);
+            if (onlySupported && handler is LocalizationBackend engine) return engine.ResolvePreference(str);
 
             return TryGetBuiltInLanguage(str, out var language) ? language : DefaultLanguage;
         }

@@ -195,7 +195,7 @@ namespace Service.Debugger
         public void DebuggerService_RegisterServiceDebugView_RoundTrip()
         {
             // 显式注册 DebuggerService（组合根模式）+ 两阶段提交——Initialize 驱动 OnInit 后才可用
-            GameServices.RegisterService(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), new Dbg.DefaultDebuggerHandler());
+            GameServices.RegisterService(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), new Dbg.DefaultDebuggerBackend());
             GameServices.Default.Initialize();
             Dbg.DebuggerService.WarmHandler();
 
@@ -228,7 +228,7 @@ namespace Service.Debugger
         [Test]
         public void DebuggerService_RegisterPanel_RoundTrip()
         {
-            GameServices.RegisterService(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), new Dbg.DefaultDebuggerHandler());
+            GameServices.RegisterService(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), new Dbg.DefaultDebuggerBackend());
             GameServices.Default.Initialize();
             Dbg.DebuggerService.WarmHandler();
 
@@ -250,7 +250,7 @@ namespace Service.Debugger
         [Test]
         public void DebuggerService_UnregisterUnknownPath_ReturnsFalse()
         {
-            GameServices.RegisterService(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), new Dbg.DefaultDebuggerHandler());
+            GameServices.RegisterService(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), new Dbg.DefaultDebuggerBackend());
             GameServices.Default.Initialize();
             Dbg.DebuggerService.WarmHandler();
             try
@@ -267,7 +267,7 @@ namespace Service.Debugger
         [Test]
         public void DebuggerService_Unregister_CallsWindowShutdown()
         {
-            GameServices.RegisterService(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), new Dbg.DefaultDebuggerHandler());
+            GameServices.RegisterService(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), new Dbg.DefaultDebuggerBackend());
             GameServices.Default.Initialize();
             Dbg.DebuggerService.WarmHandler();
             var window = new TestWindow();

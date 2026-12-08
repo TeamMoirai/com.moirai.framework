@@ -17,7 +17,7 @@ namespace Service.Audio
         private readonly IAudioService _previousHandler;
         private bool _disposed;
 
-        public UnityAudioHandler Handler { get; }
+        public UnityAudioBackend Handler { get; }
 
         /// <summary>
         /// 构造后立即可播；配置建不出来会 Fail，不会静默跳过。
@@ -38,7 +38,7 @@ namespace Service.Audio
                 configs[i] = CreateGroup(tracks[i]);
             }
 
-            Handler = new UnityAudioHandler();
+            Handler = new UnityAudioBackend();
             // 先以容器语义占住已初始化态（Context 缺席 → 后端直驱，仅 Init(null 配置) + 混音接线），
             // 再覆盖测试最小配置——注册进容器时状态已是 Initialized，RegisterRuntime 不再驱动 OnInit
             ((IServiceLifecycle)Handler).Initialize();

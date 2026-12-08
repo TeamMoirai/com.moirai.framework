@@ -18,7 +18,7 @@ namespace Moirai.Atropos.Asset
     /// 读成员降级为默认值（<c>HasAsset</c> 报 <c>NotExist</c>、<c>IsLocationValid</c> 报 false）。 <br />
     /// 例外：<see cref="LoadSceneAsync"/> 未就绪时返回 <c>null</c>，是其消费者的既定契约。
     /// </remarks>
-    [ProviderHandlerHost(typeof(IAssetService), typeof(YooAssetHandler))]
+    [ProviderHandlerHost(typeof(IAssetService), typeof(YooAssetBackend))]
     public static partial class AssetService
     {
         #region 驱动状态 [DRIVE STATE]
@@ -43,7 +43,7 @@ namespace Moirai.Atropos.Asset
         /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultHandler"/>。</returns>
         private static IAssetService GetHandlerFromSettings()
         {
-            IAssetService handler = AssetServiceSettings.AssetServiceHandler;
+            IAssetService handler = AssetServiceSettings.AssetBackend;
             if (handler == null)
             {
                 // [SerializeReference] 类型名对不上时 Unity 只把字段还原成 null、不报错；
@@ -68,7 +68,7 @@ namespace Moirai.Atropos.Asset
             // 初始化后端（创建默认包与绑定服务）——Initialize 随契约瘦身移出 IAssetService，经能力契约协商调用
             (handler as IAssetServiceBackend ?? throw new GameException(StringUtility.Format(
                 "AssetService.OnHandlerInitialized: 后端 '{0}' 未实现 IAssetServiceBackend 能力契约（后端初始化）。" +
-                "内建路径：派生 AssetServiceHandler；框架友元程序集可直接实现该 internal 契约。",
+                "内建路径：派生 AssetBackend；框架友元程序集可直接实现该 internal 契约。",
                 handler?.GetType().FullName))).Initialize();
             // 配置自检：只报不改，判据住在设置类里（构建期检查复用同一份，见 Editor 侧
             // AssetSettingsBuildValidator），这里只负责在启动时打一次。
@@ -178,7 +178,7 @@ namespace Moirai.Atropos.Asset
                     return false;
                 }
 
-                return Internal_PeekHandler() is AssetServiceHandler handler && handler.IsInitialized;
+                return Internal_PeekHandler() is AssetBackend handler && handler.IsInitialized;
             }
         }
 

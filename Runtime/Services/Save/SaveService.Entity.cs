@@ -103,7 +103,7 @@ namespace Moirai.Atropos.Save
         /// 流程：预热模板基准（异步加载，避免捕获期卡顿）→ 逐实体差分捕获 → 增量判定 → 单趟合并写回；失败抛 <see cref="GameException"/>，处理器未就绪时同样抛出（不静默丢档）。 <br />
         /// CarryForward 语义：保存仅 upsert 活跃实体，未访问场景与生成失败实体的块原样滞留。 <br />
         /// 增量语义：会话级脏跟踪 + 档写入时间守卫——实体表、差分载荷与档均未变化时零 IO 跳过（无事件）； <br />
-        /// 有变化时经 <see cref="SaveServiceHandler.MergeRawBlocksAsync"/> 单趟合并（读档 → 迁移 → 删陈旧 → upsert → 写回）， <br />
+        /// 有变化时经 <see cref="SaveBackend.MergeRawBlocksAsync"/> 单趟合并（读档 → 迁移 → 删陈旧 → upsert → 写回）， <br />
         /// 仅变化块触发 <c>onBlockSaved</c> 事件；基准失效（首次保存/恢复后/档被外部改写）自动走全量合并（孤儿清理读档判定）。
         /// </remarks>
         /// <param name="fileName">文件名（自动追加配置的扩展名）。</param>
@@ -112,7 +112,7 @@ namespace Moirai.Atropos.Save
         /// <returns>写入完成的异步任务。</returns>
         public static async UniTask SaveEntitiesAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
-            ISaveServiceBackend backend = RequireCapability<ISaveServiceBackend>(nameof(SaveEntitiesAsync));
+            ISaveBackend backend = RequireCapability<ISaveBackend>(nameof(SaveEntitiesAsync));
 
             await SaveEntityPersistence.WarmBaselinesAsync(cancellationToken);
             List<SaveBlockEntry> entries = SaveEntityPersistence.CaptureEntityEntries(fileName, folderName);
@@ -166,7 +166,7 @@ namespace Moirai.Atropos.Save
                 return restore.RestoreEntitiesTrackedAsync(fileName, folderName, cancellationToken);
             }
 
-            ISaveServiceBackend backend = PeekBackend(handler);
+            ISaveBackend backend = PeekBackend(handler);
             if (backend is null)
             {
                 WarnCapabilityMissingOnce(nameof(RestoreEntitiesAsync));
@@ -179,7 +179,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 分段恢复兜底（未声明完整恢复能力的后端）：读块经后端登记，恢复段不纳入在途。
         /// </summary>
-        private static async UniTask RestoreEntitiesCoreAsync(ISaveServiceBackend backend, string fileName, string folderName, CancellationToken cancellationToken)
+        private static async UniTask RestoreEntitiesCoreAsync(ISaveBackend backend, string fileName, string folderName, CancellationToken cancellationToken)
         {
             SavePaths paths = SavePathResolver.ResolveSavePaths(fileName, folderName);
             Dictionary<string, byte[]> blocks = await backend.ReadRawBlocksAsync(paths, cancellationToken);

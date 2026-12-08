@@ -70,7 +70,7 @@ com.moirai.framework/
 
 执行等级只有一个含义：Mandatory 违反要打回，Prefer 性能敏感区必须、非热路径可放宽，Reference 逐步优化遗留。
 
-可见性口径：框架非公开 API 不向外扩到 `public`；外部插件要用的接缝走契约基类上的 `protected internal`（类型则嵌成嵌套类型，如 `LogHandler.ELogLevel`），`InternalsVisibleTo` 不逐插件放行——细则见 `.agent/skills/moirai-conventions/references/coding.md`《公开面收敛》。
+可见性口径：框架非公开 API 不向外扩到 `public`；外部插件要用的接缝走契约基类上的 `protected internal`（类型则嵌成嵌套类型，如 `LogSink.ELogLevel`），`InternalsVisibleTo` 不逐插件放行——细则见 `.agent/skills/moirai-conventions/references/coding.md`《公开面收敛》。
 
 ## 测试规范
 
@@ -136,7 +136,7 @@ com.moirai.framework/
 
 宏分两档：插件自供（`ZSTRING_INSTALLED` / `LITMOTION_INSTALLED` / `ADDRESSABLES_INSTALLED` / `UNITY_LOGGING_INSTALLED` / `UNITY_CLOUD_SAVE_INSTALLED` / `ZLOGGER_INSTALLED`）与工程手写（`SERILOG_INSTALLED` / `FMOD_INSTALLED` / `WWISE_INSTALLED` / `FUSION2` / `PRIME_TWEEN_INSTALLED` / `MEMORYPACK_INSTALLED` / `MESSAGEPACK_INSTALLED` / `PROTOBUF_INSTALLED`）。`PRIME_TWEEN_INSTALLED` 手写是因为插件的 `.asmref` 扩展编进 `PrimeTween.Runtime`，看不见本插件 asmdef 的宏。
 
-两处例外仍是硬依赖：`com.unity.nuget.newtonsoft-json`（`NEWTONSOFT_JSON_INSTALLED` 留在框架 asmdef；事件基类 `[JsonIgnore]`、任务基类、事件调试器与存档迁移无守卫地用，外置的只是 `JsonHandler` 实现）与 `com.tuyoogame.yooasset`（资源默认后端，不发行插件）。
+两处例外仍是硬依赖：`com.unity.nuget.newtonsoft-json`（`NEWTONSOFT_JSON_INSTALLED` 留在框架 asmdef；事件基类 `[JsonIgnore]`、任务基类、事件调试器与存档迁移无守卫地用，外置的只是 `JsonSerializer` 实现）与 `com.tuyoogame.yooasset`（资源默认后端，不发行插件）。
 
 ## 代码定位
 
@@ -158,7 +158,7 @@ com.moirai.framework/
 
 1. 持有 `CancellationTokenSource`、缓存后台 `UniTask` / `Task` 或启动 Timer 的服务必须实现 `IAsyncShutdownService`；`Runtime/` 源码禁止 `async void`。守卫：`AsyncShutdownContractTests`。
 2. `OnShutdownAsync` 的同步段只做两件事——停止接收新任务、取消服务令牌；异步段等在途操作；排空预算读宿主配置（`GameAppSettings.ServiceShutdownTimeout`），服务不得自行约定。随后的同步 `OnShutdown` 只做收尾。
-3. 服务的每个异步入口都要经统一的在途登记（关闭后同步抛出）并把调用方令牌与服务令牌链接；新增异步 API 接入同一收口（存档为 `SaveServiceHandler.RunTrackedAsync`），不得绕开。
+3. 服务的每个异步入口都要经统一的在途登记（关闭后同步抛出）并把调用方令牌与服务令牌链接；新增异步 API 接入同一收口（存档为 `SaveBackend.RunTrackedAsync`），不得绕开。
 4. 允许复活（`AllowsRevival`）的服务：一次性关闭标记须随 `OnInit` 轮换，带 `Disposed` 进新世界后必须能再次工作。
 5. 能 `await` 的退出流程走 `GameApp.QuitAsync()` / `GameApp.ShutdownAsync()`；`Application.quitting` 无法等待，只作同步兜底。禁止常规卸载路径只调同步 `Shutdown()` 而跳过在途 IO。
 
@@ -180,7 +180,7 @@ com.moirai.framework/
 
 1. 服务门面、Handler 与 `GameServices` 的公共 API 仅限 Unity 主线程调用；`GameServices` 入口有 `EnsureMainThread` 守卫（编辑器与开发构建断言）。后台线程只能经 `MainThreadDispatcher.Post/Send` 切回，不得直接调用。守卫：`GameServicesThreadAffinityTests`。
 2. 后端在工作线程完成 IO 后，回调进入框架前必须切回主线程（事件派发走 `MainThreadDispatcher`）；工作线程段只操作纯 .NET 数据，不触达 Unity 主线程 API。
-3. 写入默认不自动重试：写失败如实抛出，由上层决定是否重试；后端经 `ISaveIdempotentBackend.IsWriteIdempotent` 声明幂等，未声明按不幂等处理。守卫：`SaveWriteNoRetryTests`、`SaveIdempotenceTests`。
+3. 写入默认不自动重试：写失败如实抛出，由上层决定是否重试；后端经 `ISaveIdempotentCapability.IsWriteIdempotent` 声明幂等，未声明按不幂等处理。守卫：`SaveWriteNoRetryTests`、`SaveIdempotenceTests`。
 4. 不新增统一重试器与后端调用级熔断器：超时与有限次重试由各后端自行实现并声明，熔断复用服务轮询与 PlayerLoop 订户两级既有面（裁定见 `Documentation~/IoResilience.md`）。
 5. 门面写路径能力缺失必须 fail-fast（`GameException` 带接入指引），不得静默跳过写入；读路径与非关键 sidecar（截图）才按未就绪同款降级。守卫：`SaveFacadeCapabilityTests`。
 6. 遥测只产生结构化事件：服务初始化失败、异步关闭超预算、存档迁移结果三类必须上报事件经 `GameServices.ReportTelemetry` 发出，通道由宿主经 `GameServices.SetTelemetrySink` 注入（`ITelemetrySink`，须线程安全且不抛出）；未注册通道时空操作，框架不绑定任何分析 SDK。守卫：`GameServicesTelemetryTests`。

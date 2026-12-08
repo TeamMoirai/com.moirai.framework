@@ -20,7 +20,7 @@
 | 类/接口 | 说明 |
 |---------|------|
 | `Moirai.Atropos.ConfigTable.ConfigTableService` | 配置表静态外观（`[ProviderHandlerHost]`）：`GetAllLocalizedStrings`、`GetLocalizationLanguageCodes`、`SupportsPerLanguageLocalizationLoad`、`GetLocalizedStringsByLanguage`、`LoadSpriteByID`、`GetUIWindowLocation`；查询 API 经 `Internal_PeekHandler()?.` 转发（未就绪时静默降级为 null / 空集，按语言取列的开关降级为 `false`），处理器懒加载优先从 settings 取、再回退默认工厂，两者都取不到才抛异常 |
-| `Moirai.Atropos.ConfigTable.IConfigTableService` | 配置表服务契约：后端唯一实现契约（实现类 `: ServiceBase`）；未安装自定义处理器时使用 `DefaultConfigTableHandler`（记录错误并返回空结果） |
+| `Moirai.Atropos.ConfigTable.IConfigTableService` | 配置表服务契约：后端唯一实现契约（实现类 `: ServiceBase`）；未安装自定义处理器时使用 `DefaultConfigTableBackend`（记录错误并返回空结果） |
 | `Moirai.GameProto.Config.LubanHandler` | 游戏侧处理器（`: ServiceBase, IConfigTableService`），编辑器脚本重载时经 `ConfigTableServiceSettings.InjectConfigTableHandler<LubanHandler>()` 安装，桥接 Luban 生成代码与框架门面 |
 | `Moirai.GameProto.Config.Tables` | Luban 生成的表集合（`TbUIWindow`、`TbSprite`、`TbSpriteAtlas` 及业务表）。**不含多语言表**——那些按语言分份，见下一行 |
 | `Moirai.GameProto.Config.L10nTables` | 多语言表集合（`TbLocalizedStrings`、`TbLocalizedAudio`、`TbLocalizedImages`）。运行期不构造它，处理器按语言子目录逐张自建（`LubanHandler.LoadTable<T>`） |
@@ -85,7 +85,7 @@ string location = ConfigTableService.GetUIWindowLocation("MainWindow");
 - 生成代码为转表产物，手动修改会在下次转表时被覆盖；定制逻辑应写在业务侧或修改 `Templates` 模板
 - 懒加载把"表读不到"的报错时机从启动期移到首次访问：缺 `.bytes`/`.json` 或资源系统未就绪时，异常在那张表第一次被取时才抛（`Config asset is missing` / `not loadable yet`），启动期不再一次性暴露所有配表问题。排查时按访问顺序看，不要按转表顺序看
 - 配置数据按 PRELOAD 预加载标签打包，运行时经 `AssetService` 加载，需确保资源系统已就绪。收集规则是递归的，`Table/<语言码>/` 同样继承 PRELOAD——按语言分份省下的是解析与词条常驻，资产字节仍在启动期全部解码；要连字节一起按语言走，需要先把这些子目录摘出 PRELOAD 并给按语言取列补异步实现
-- 未安装游戏侧处理器时 `ConfigTableService.GetAllLocalizedStrings()` 由 `DefaultConfigTableHandler` 返回空结果并记录错误，[Localization](Localization.md) 服务会因此加载失败
+- 未安装游戏侧处理器时 `ConfigTableService.GetAllLocalizedStrings()` 由 `DefaultConfigTableBackend` 返回空结果并记录错误，[Localization](Localization.md) 服务会因此加载失败
 - 修改 `m_ClientDataOutPutPath` / `m_ClientCodeOutPutPath` 后必须手动执行「更新配置路径」，否则 `config.ini` 仍指向旧目录
 - 配置根目录位于 Assets 内时会自动加 `~` 后缀（如 `Assets/Config~`），Unity 不会导入该目录，转表脚本仍可正常访问
 

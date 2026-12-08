@@ -75,7 +75,7 @@ namespace Service.Kernel
 
             Assert.IsNotNull(GameServices.GetService<IUIService>(),
                 "IUIService 消费契约已注册");
-            Assert.IsNull(GameServices.GetService<DefaultUIHandler>(),
+            Assert.IsNull(GameServices.GetService<DefaultUIBackend>(),
                 "契约键是接口；具体实现类型不是注册键（无双契约）");
         }
 

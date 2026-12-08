@@ -12,7 +12,7 @@ using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
-using static Moirai.Atropos.LogHandler;
+using static Moirai.Atropos.LogSink;
 
 namespace Service.Save
 {
@@ -169,7 +169,7 @@ namespace Service.Save
             _rootPath = Path.Combine(Path.GetTempPath(), "moirai-save-cloud-tests-" + Guid.NewGuid().ToString("N"));
             _directoryPath = Path.Combine(_rootPath, SaveServiceDefaults.DATA_FOLDER_NAME, TestFolder) + Path.DirectorySeparatorChar;
             Directory.CreateDirectory(_directoryPath);
-            SaveServiceHandler.s_OverrideBasePath = _rootPath;
+            SaveBackend.s_OverrideBasePath = _rootPath;
 
             _remote = new FakeCloudKvStore();
             _backend = new CloudSaveStorageBackend
@@ -186,7 +186,7 @@ namespace Service.Save
         public void TearDown()
         {
             LogUtility.onMessageLogged -= CaptureLog;
-            SaveServiceHandler.s_OverrideBasePath = null;
+            SaveBackend.s_OverrideBasePath = null;
             try
             {
                 if (Directory.Exists(_rootPath))
@@ -206,7 +206,7 @@ namespace Service.Save
         }
 
         /// <summary>
-        /// 为随后一条 Warning 日志声明 UTF 预期（仅 DefaultLogHandler 同步链路下 UTF 可见）。
+        /// 为随后一条 Warning 日志声明 UTF 预期（仅 DefaultLogSink 同步链路下 UTF 可见）。
         /// </summary>
         private static void ExpectWarningLogForUtf()
         {
@@ -693,7 +693,7 @@ namespace Service.Save
         [Test]
         public void SyncPrimitives_WriteAtomic_CorruptSidecar_NotRegistered()
         {
-            _backend.WriteAtomic(PathFor("slot1") + SaveServiceHandler.CorruptFileSuffix, s_LocalBytes, CancellationToken.None);
+            _backend.WriteAtomic(PathFor("slot1") + SaveBackend.CorruptFileSuffix, s_LocalBytes, CancellationToken.None);
 
             Assert.IsFalse(_backend.HasPendingSync, "本地隔离诊断 sidecar 不入云");
             Assert.AreEqual(0, _backend.PendingUploadCount);

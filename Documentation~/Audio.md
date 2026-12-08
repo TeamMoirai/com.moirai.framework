@@ -2,7 +2,7 @@
 
 > 基于音轨分组与音频代理池的音频系统：可替换后端（Unity / FMOD / Wwise）、句柄生命周期、淡入淡出、混音快照与空间化遮挡。
 
-`Audio` 服务按用途划分为多条音轨（`EAudioTrack`）。Unity 后端每轨对应一个 `AudioCategory`，内部维护 `AudioAgent`（封装 `AudioSource`）；中间件后端（FMOD / Wwise）走统一的 `MiddlewareAudioHandler`。服务通过 `AudioService.Xxx()` 静态外观访问，播放返回 `ulong` 句柄用于后续控制，也支持按用户 ID 批量操作（`StopByID` / `PlayFade` 等）。音量设置经 `SettingUtility` 持久化。
+`Audio` 服务按用途划分为多条音轨（`EAudioTrack`）。Unity 后端每轨对应一个 `AudioCategory`，内部维护 `AudioAgent`（封装 `AudioSource`）；中间件后端（FMOD / Wwise）走统一的 `MiddlewareAudioBackend`。服务通过 `AudioService.Xxx()` 静态外观访问，播放返回 `ulong` 句柄用于后续控制，也支持按用户 ID 批量操作（`StopByID` / `PlayFade` 等）。音量设置经 `SettingUtility` 持久化。
 
 ## 目录结构
 
@@ -15,7 +15,7 @@ Runtime/Services/Audio/
 ├── AudioServiceDebuggerWindow.cs                            # 主音量与五条音轨的实时控制
 ├── AudioSettingsPolicy.cs                                   # 设置键名、默认值与音量值域钳制的唯一定义处
 ├── Handler/                     # 可换后端缝
-│   ├── UnityAudioHandler.cs   # 框架内置默认 Unity 后端
+│   ├── UnityAudioBackend.cs   # 框架内置默认 Unity 后端
 │   └── Middleware/            # 中间件共用面：IAudioMiddlewareBridge + 两条窄能力接口 + 共用基类 + EAudioBankLoadResult
 │                              # FMOD / Wwise 两支 SDK 后端不住这里——由 plugin 分支的 fmod、wwise 插件各自发行
 ├── Internal/                    # 模块私有机制
@@ -36,8 +36,8 @@ Runtime/Services/Audio/
 - **`AudioService`**：静态门面（容器实例缓存 + 高层封装）；音频设置经门面静态 Manager 钩子装配（`OnInit` 排一帧后加载音频设置）
 - **`IAudioService`**：后端契约（`: ServiceBase` 注册实体，含 `StopByID`、16B 热请求 `Play`、`OnAgentPlaybackEnded` 虚回调；`Tick` 由后端的 `IServiceTickable` 承接）。Master/音轨总线过渡语义由 `AudioBackendPolicy` 静态共享实现收纳（各后端一行转发传入自身持有的 `AudioFadeScheduler`，落到 `IAudioFadeTarget.ApplyFade`），后端只需实现"音量写到哪儿"
 - **`AudioHandleRegistry<TVoice>` / `AudioFadeScheduler`**：Unity 与中间件后端共享的句柄注册与过渡调度（总线 Fade 用高位段伪句柄）
-- **`UnityAudioHandler`**：框架内置默认 Unity `AudioSource`/`AudioMixer` 后端
-- **`MiddlewareAudioHandler`**：中间件共用基类（句柄、声部 Fade、总线、分层）；FMOD / Wwise 两支 SDK 后端各自继承它，但都住在 `plugin` 分支的 `fmod`、`wwise` 插件里，不在本程序集
+- **`UnityAudioBackend`**：框架内置默认 Unity `AudioSource`/`AudioMixer` 后端
+- **`MiddlewareAudioBackend`**：中间件共用基类（句柄、声部 Fade、总线、分层）；FMOD / Wwise 两支 SDK 后端各自继承它，但都住在 `plugin` 分支的 `fmod`、`wwise` 插件里，不在本程序集
 - **`AudioServiceSettings`**：选择后端、配置 Mixer 与 `AudioGroupConfig[]`、混音快照映射、可选宿主池预热与 Clip 缓存档位
 - **`AudioClipCache`**：Unity 后端路径播放的资源真相源（同地址共享一条租约，LRU/TTL/Pin 驱逐）
 
@@ -45,7 +45,7 @@ Runtime/Services/Audio/
 
 | 插件 | 门控宏 | 桥 | 宏未定义时 |
 |---|---|---|---|
-| （框架内置） | — | `UnityAudioHandler` | — |
+| （框架内置） | — | `UnityAudioBackend` | — |
 | `fmod` | `FMOD_INSTALLED`（手写档，需自己在 Scripting Define Symbols 里定义） | 真 SDK 桥 → 插件的 FMOD 后端 | 退化到插件自带的 FMOD 桩桥（可跑通契约与压测，不出声） |
 | `wwise` | `WWISE_INSTALLED`（同上，手写档） | 真 SDK 桥 → 插件的 Wwise 后端 | 退化到插件自带的 Wwise 桩桥 |
 
@@ -92,8 +92,8 @@ Runtime/Services/Audio/
 |------|------|
 | `AudioService` | 静态门面；含 `RequestMixSnapshot` / `StopByID` / 16B `Play` |
 | `IAudioService` | 后端契约（实现类 `: ServiceBase`） |
-| `UnityAudioHandler` | 默认 Unity 后端 |
-| `MiddlewareAudioHandler` | 中间件共用基类（`public abstract`）；FMOD / Wwise 两支后端各由同名插件提供、继承它，命名空间不变但类型不在本程序集 |
+| `UnityAudioBackend` | 默认 Unity 后端 |
+| `MiddlewareAudioBackend` | 中间件共用基类（`public abstract`）；FMOD / Wwise 两支后端各由同名插件提供、继承它，命名空间不变但类型不在本程序集 |
 | `AudioPlayRequest` | 16B 热路径请求（Id/Volume/Pitch/Track/Priority/Flags） |
 | `AudioPlayColdParams` | 冷路径：位置、曲线、旁通、淡入、Rolloff（池化） |
 | `AudioPlayOptions` | 完整兼容门面；`ToRequest()` / `FromOptions()` 拆分；空间整形经 `Spatial` 字段整体携带；`CachePolicy` 决定 clip 留池策略 |

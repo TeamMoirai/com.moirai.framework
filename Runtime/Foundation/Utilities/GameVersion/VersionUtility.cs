@@ -1,14 +1,14 @@
-﻿namespace Moirai.Atropos
+namespace Moirai.Atropos
 {
     /// <summary>
     /// 版本号类。
     /// </summary>
-    [ProviderHandlerHost(typeof(VersionHandler), typeof(DefaultVersionHandler))]
+    [ProviderHandlerHost(typeof(GameVersionProvider), typeof(DefaultGameVersionProvider))]
     public static partial class VersionUtility
     {
         #region 处理器 [HANDLER]
 
-        private static VersionHandler GetHandlerFromSettings() => GameAppSettings.VersionHandler;
+        private static GameVersionProvider GetHandlerFromSettings() => GameAppSettings.GameVersionProvider;
 
         #endregion
 

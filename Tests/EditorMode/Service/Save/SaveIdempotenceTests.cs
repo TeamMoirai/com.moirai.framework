@@ -16,7 +16,7 @@ namespace Service.Save
         {
             var backend = new FileSaveStorageBackend();
 
-            Assert.IsTrue(backend is ISaveIdempotentBackend, "内建本地后端必须实现幂等声明接口");
+            Assert.IsTrue(backend is ISaveIdempotentCapability, "内建本地后端必须实现幂等声明接口");
             Assert.IsTrue(backend.IsWriteIdempotent,
                 "本地写经原子替换/日志位中转，重复写入终态一致——声明幂等（IoResilience.md 口径）");
         }

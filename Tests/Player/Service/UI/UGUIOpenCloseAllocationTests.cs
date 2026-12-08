@@ -19,7 +19,7 @@ namespace Moirai.Atropos.UI.Tests.Player
     /// </remarks>
     public sealed class UGUIOpenCloseAllocationTests
     {
-        private DefaultUIHandler _service;
+        private DefaultUIBackend _service;
 
         [OneTimeSetUp]
         public void OneTimeSetUp()

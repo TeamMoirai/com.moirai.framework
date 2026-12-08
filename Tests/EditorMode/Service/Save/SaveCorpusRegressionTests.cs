@@ -5,7 +5,7 @@ using Moirai.Atropos;
 using Moirai.Atropos.Save;
 using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
-using static Moirai.Atropos.LogHandler;
+using static Moirai.Atropos.LogSink;
 
 namespace Service.Save
 {
@@ -43,7 +43,7 @@ namespace Service.Save
         [Test]
         public void Load_明文档_数据块按原值还原()
         {
-            var handler = new PlainSaveHandler();
+            var handler = new PlainSaveBackend();
             SavePaths paths = RequireCorpus("plain_json.sav");
 
             SaveError profileError = handler.TryLoadBlockCore<SaveCorpusData.Profile>(paths, PROFILE_KEY, out SaveCorpusData.Profile profile);
@@ -101,7 +101,7 @@ namespace Service.Save
         public void Load_截断头_判无效格式()
         {
             UtfLogExpect.Error();
-            SaveError error = new PlainSaveHandler().TryLoadBlockCore<SaveCorpusData.Profile>(RequireCorpus("truncated_header.sav"), PROFILE_KEY, out SaveCorpusData.Profile profile);
+            SaveError error = new PlainSaveBackend().TryLoadBlockCore<SaveCorpusData.Profile>(RequireCorpus("truncated_header.sav"), PROFILE_KEY, out SaveCorpusData.Profile profile);
 
             Assert.AreEqual(SaveError.InvalidFormat, error, "不足一个文件头的样本应判无效格式");
             Assert.IsNull(profile);
@@ -111,7 +111,7 @@ namespace Service.Save
         [Test]
         public void Load_坏块档_健康块可读坏块判损坏()
         {
-            var handler = new PlainSaveHandler();
+            var handler = new PlainSaveBackend();
             SavePaths paths = RequireCorpus("block_bitflip.sav");
 
             SaveError optionsError = handler.TryLoadBlockCore<SaveCorpusData.Options>(paths, OPTIONS_KEY, out SaveCorpusData.Options options);
@@ -130,7 +130,7 @@ namespace Service.Save
         public void Load_未知后端块_判无效格式()
         {
             UtfLogExpect.Error();
-            SaveError error = new PlainSaveHandler().TryLoadBlockCore<SaveCorpusData.Profile>(RequireCorpus("unknown_backend_id.sav"), PROFILE_KEY, out SaveCorpusData.Profile profile);
+            SaveError error = new PlainSaveBackend().TryLoadBlockCore<SaveCorpusData.Profile>(RequireCorpus("unknown_backend_id.sav"), PROFILE_KEY, out SaveCorpusData.Profile profile);
 
             Assert.AreEqual(SaveError.InvalidFormat, error, "后端不在册的块应明确拒绝，不得静默按别的后端解析");
             Assert.IsNull(profile);
@@ -156,14 +156,14 @@ namespace Service.Save
             return new SavePaths(Path.GetDirectoryName(path), path, Path.GetFileNameWithoutExtension(path), "Corpus");
         }
 
-        private static AESEncryptedSaveHandler CreateEncryptedHandler(bool isCompressed)
+        private static AESEncryptedSaveBackend CreateEncryptedHandler(bool isCompressed)
         {
-            var provider = new StaticSaveKeyProvider();
+            var provider = new StaticKeyDerivationStrategy();
             provider.SetDerivationParameters(SaveCorpusData.PASSPHRASE, SaveEncryptor.DEFAULT_SALT, SaveEncryptor.DEFAULT_ITERATIONS);
-            var handler = new AESEncryptedSaveHandler { KeyProvider = provider };
+            var handler = new AESEncryptedSaveBackend { KeyProvider = provider };
             if (isCompressed)
             {
-                handler.CompressionProvider = GZipCompressionProvider.Shared;
+                handler.CompressionProvider = GZipCompressionStrategy.Shared;
             }
 
             return handler;

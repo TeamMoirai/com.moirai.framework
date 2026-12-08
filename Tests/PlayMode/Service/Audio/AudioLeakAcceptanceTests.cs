@@ -78,7 +78,7 @@ namespace Service.Audio
         }
 
         private GameObject _root;
-        private UnityAudioHandler _handler;
+        private UnityAudioBackend _handler;
         private AudioServiceTestHost _host;
 
         [SetUp]
