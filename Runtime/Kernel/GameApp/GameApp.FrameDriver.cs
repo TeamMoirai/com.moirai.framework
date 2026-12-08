@@ -176,6 +176,9 @@ namespace Moirai.Atropos
 
         #region 驱动模式 [DRIVE MODE]
 
+        /// <summary>是否运行在编辑态：帧由编辑器更新泵推进而非 PlayerLoop。</summary>
+        public static bool IsEditorDriven => PlayerLoopDriver.IsEditorDriven;
+
         /// <summary>帧驱动的推进方式；框架关闭时复位为 <see cref="EDriveMode.Auto"/>。</summary>
         public static EDriveMode DriveMode
         {

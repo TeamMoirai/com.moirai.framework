@@ -51,6 +51,9 @@ namespace Moirai.Atropos.PlayerLoopDebug
         /// <!-- 树操作 -->
         private const string TREE_ACTIONS_GROUP = "树操作 [Tree Actions]";
 
+        /// <!-- 驱动操作（编辑态启动 / 停止 GameApp、切手动驱动与单步） -->
+        private const string DRIVE_ACTIONS_GROUP = "驱动 [Drive]";
+
         private static readonly Color s_MoiraiColor = new Color(0.32f, 0.72f, 0.42f);
         private static readonly Color s_PumpColor = new Color(0.30f, 0.55f, 0.92f);
         private static readonly Color s_MissingColor = new Color(0.92f, 0.60f, 0.22f);
@@ -177,9 +180,12 @@ namespace Moirai.Atropos.PlayerLoopDebug
             SaveSessionState();
         }
 
+        /// <summary>
+        /// 编辑器更新回调：自动刷新，或编辑态运行期间定时重扫让状态与帧时钟跟着走。
+        /// </summary>
         private void OnEditorUpdate()
         {
-            if (!_autoRefresh) return;
+            if (!_autoRefresh && !GameApp.IsEditorDriven) return;
 
             double now = EditorApplication.timeSinceStartup;
             if (now < _nextAutoRefreshTime) return;
@@ -205,7 +211,12 @@ namespace Moirai.Atropos.PlayerLoopDebug
             $"{MarkerCount}/3 标记在位 · IsInjected={PlayerLoopInjector.IsInjected}";
 
         [BoxGroup(STATUS_GROUP), ShowInInspector, ReadOnly, LabelText("驱动 [Driver]"), GUIColor(nameof(DriverColor))]
-        private string DriverLabel => PlayerLoopDriver.IsShutdown ? "Shutdown" : "Driving";
+        private string DriverLabel => PlayerLoopDriver.IsShutdown
+            ? "Shutdown"
+            : GameApp.IsEditorDriven ? "编辑器泵 [Editor Pump]" : "Driving";
+
+        [BoxGroup(STATUS_GROUP), ShowInInspector, ReadOnly, LabelText("推进 [Drive]")]
+        private string DriveModeLabel => GameApp.DriveMode == EDriveMode.Manual ? "Manual" : "Auto";
 
         [BoxGroup(STATUS_GROUP), ShowInInspector, ReadOnly, LabelText("模式 [Mode]")]
         private string ModeLabel => EditorApplication.isPlaying ? "Play" : "Edit";
@@ -228,7 +239,8 @@ namespace Moirai.Atropos.PlayerLoopDebug
         private int MarkerCount =>
             (_updateMarker != null ? 1 : 0) + (_fixedMarker != null ? 1 : 0) + (_lateMarker != null ? 1 : 0);
 
-        private bool HasStatusHint => !PlayerLoopInjector.IsInjected || MarkerCount < 3;
+        private bool HasStatusHint =>
+            !GameApp.IsEditorDriven && (!PlayerLoopInjector.IsInjected || MarkerCount < 3);
 
         private Color DriverColor => PlayerLoopDriver.IsShutdown ? s_MissingColor : s_MoiraiColor;
 
@@ -271,6 +283,58 @@ namespace Moirai.Atropos.PlayerLoopDebug
             PlayerLoopInjector.RestoreDefault();
             Refresh();
         }
+
+        [Button("Run In Editor"), ButtonGroup(DRIVE_ACTIONS_GROUP), PropertyOrder(3), GUIColor(0.32f, 0.72f, 0.42f),
+            ShowIf(nameof(CanRunInEditor)),
+            PropertyTooltip("在编辑态启动整个 GameApp：服务世界一并装配，帧由编辑器更新泵推进")]
+        private void RunInEditorClicked()
+        {
+            GameApp.Boot();
+            Refresh();
+            Repaint();
+        }
+
+        [Button("Stop"), ButtonGroup(DRIVE_ACTIONS_GROUP), PropertyOrder(4), GUIColor(0.92f, 0.60f, 0.22f),
+            ShowIf(nameof(IsRunningInEditor))]
+        private void StopInEditorClicked()
+        {
+            GameApp.Shutdown();
+            Refresh();
+            Repaint();
+        }
+
+        [Button("Manual"), ButtonGroup(DRIVE_ACTIONS_GROUP), PropertyOrder(5), ShowIf(nameof(IsEditorAutoDrive)),
+            PropertyTooltip("环境泵空转，帧只由 Step 推进")]
+        private void SetManualDriveClicked()
+        {
+            GameApp.DriveMode = EDriveMode.Manual;
+            Repaint();
+        }
+
+        [Button("Auto"), ButtonGroup(DRIVE_ACTIONS_GROUP), PropertyOrder(6), ShowIf(nameof(IsEditorManualDrive)),
+            PropertyTooltip("恢复由编辑器更新泵自动推进")]
+        private void SetAutoDriveClicked()
+        {
+            GameApp.DriveMode = EDriveMode.Auto;
+            Repaint();
+        }
+
+        [Button("Step"), ButtonGroup(DRIVE_ACTIONS_GROUP), PropertyOrder(7), ShowIf(nameof(IsEditorManualDrive)),
+            PropertyTooltip("以 1/60 秒步长推进一帧")]
+        private void StepFrameClicked()
+        {
+            GameApp.StepFrame(1f / 60f);
+            Refresh();
+            Repaint();
+        }
+
+        private bool CanRunInEditor => !EditorApplication.isPlayingOrWillChangePlaymode && GameApp.IsShutdown;
+
+        private bool IsRunningInEditor => GameApp.IsEditorDriven;
+
+        private bool IsEditorAutoDrive => GameApp.IsEditorDriven && GameApp.DriveMode == EDriveMode.Auto;
+
+        private bool IsEditorManualDrive => GameApp.IsEditorDriven && GameApp.DriveMode == EDriveMode.Manual;
 
         [Button("Expand All"), ButtonGroup(TREE_ACTIONS_GROUP), PropertyOrder(2)]
         private void ExpandAll() => SetAllExpanded(true);

@@ -90,6 +90,15 @@ GameApp.DriveMode = EDriveMode.Auto;   // 换回原时间源，环境泵恢复
 - **编辑器更新泵**：编辑态没有 PlayerLoop 可挂，`GameApp.Initialize` 改为订阅 `EditorApplication.update` 逐拍推进，单步增量取编辑器时钟并钳到 `Time.maximumDeltaTime`；手动驱动下泵只对时、不推进，切回自动时首帧增量仍是一拍之长
 - 帧订户多是**累积式状态**（位置 += 速度 × 增量），只能向前推进；倒放与寻址要走时间纯函数求值或快照加重演，不能靠倒着调 `StepFrame`
 
+## 编辑态运行
+
+整个 `GameApp`（含服务世界）可以在编辑态启动，帧由编辑器更新泵推进；进 Play 时编辑态实例先关停，Play 会话照常由 `AutoBoot` 重新启动。
+
+- **启动**：`GameApp.Boot()`，或 PlayerLoop Debugger 的 `Run In Editor`。`RuntimeInitializeOnLoadMethod` 在编辑态不触发，`GameAppSettings.Initiation` 的引擎默认值（帧率 / 速度等）不会被推送
+- **推进**：`EDriveMode.Auto` 下按 `EditorApplication.update` 逐拍推进；切 `Manual` 后点 `Step` 或调 `GameApp.StepFrame` 单步
+- **关停**：`GameApp.Shutdown()`；进 Play（`ExitingEditMode`）与脚本重载前自动关停，正常广播 Destroy
+- **边界**：编辑态没有 PlayerLoop 与 MonoBehaviour 消息，`[GameAppHost]` 只查找不创建，协程、Gizmos、`ApplicationPause` 转发不可用；服务世界按设置照常装配，依赖运行态引擎设施的服务（场景加载、输入等）自行按 `Application.isPlaying` 判定
+
 ## 异常处置
 
 订户异常按**编译期分级**处置，与内核 `ServiceScope` 同一约定（驱动侧常量为 `PlayerLoopDriver.RETHROW_SUBSCRIBER_EXCEPTIONS`，内核侧为 `RETHROW_TICK_EXCEPTIONS`，两处独立声明、需同步修改）：
@@ -148,6 +157,7 @@ GameApp.AddUpdateHandler(system);
 - **阶段表**：Update / FixedUpdate / LateUpdate 各自的注入点是否仍在循环里（含其在上游相位列表中的下标）、接口 Handler 与 Action 回调数量
 - **循环树**：可折叠、可按类型名过滤、可只看注入点。Moirai 标记标绿；"挂着委托却不是 Moirai"的第三方 Pump（UniTask 等）标蓝——关闭流程保住的就是它们。`Locate Moirai` 一键展开三处注入点
 - **按钮**：Refresh / Ensure Injected / Reinject / Restore Default，直接对应 `PlayerLoopInjector` 同名方法；`Restore Default` 与关闭流程走同一实现（只摘本框架标记）
+- **驱动控制**：编辑态下 `Run In Editor` 启动整个 `GameApp`、`Stop` 关停；运行期间可在 `Manual` / `Auto` 间切换，`Manual` 下 `Step` 以 1/60 秒推进一帧。状态区同步显示驱动方式（Driving / 编辑器泵 / Shutdown）与推进模式
 - **自动刷新**：按可设间隔重扫循环并统计
 
 ---
