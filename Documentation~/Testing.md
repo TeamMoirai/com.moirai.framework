@@ -243,6 +243,7 @@ long allocs = AllocationCapture.MeasureManaged("cached-play-stop", 200,
 - 计数器不可用时 `MeasureManaged` 会 **`Assert.Ignore`**（测量台 `AllocationCapture` 自带能力探测缓存）。**绝不要写"前后差"计量**。
 - 这条禁令有实测背书（2026-10-10）：同一把事件尺量「开窗+关窗」稳态往返读到 **1 事件/往返**，同一条路径上的字节尺前后差读 **0**；往测量窗里加一次 `new byte[4096]`，事件尺按 **+1 事件/往返** 精确跟随（同趟校准格 `CalibrateKnownAllocation` 绿）。字节尺读 0 时，`AreEqual(0, after - before)` 与 `LessOrEqual(delta, 阈值)` 两形都是必真的绿——后者还把分配写成了许可。
 - 0-GC 断言的**发布出口以 L3 玩家侧报告为准**（最终判据是 IL2CPP 玩家）；编辑器 PlayMode 同机制可跑（便于日常回归），编辑器跑绿不替代玩家验收。计量走 `GC.Alloc` 采样事件数，UTF 官方 AllocatingGCMemory 同机制——字节口径 GC 计数 API 在 Unity 内无实现：`GetAllocatedBytesForCurrentThread` 三处实测恒 0，`GetTotalAllocatedBytes` 在 Unity profile 不存在。
+- L3 玩家构建的 **C# Code Optimization 必须为 Release**（编辑器右下角开关，或 `Compilation.CompilationPipeline-codeOptimization`）：C# 编译器在 Debug 构建把 `AsyncStateMachine` 生成为类、Release 为 struct，Debug 形态下每个 `async` 方法的首次挂起都会产生一次 `GC.Alloc` 事件——与框架无关却会被事件尺计入（来源：UniTask README〈Allocation on Profiler〉）。
 
 ### 玩家侧用例的运行方式（2026-09-28 按实证重写）
 
