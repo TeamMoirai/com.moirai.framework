@@ -60,7 +60,7 @@ namespace Service.Save
         [Test]
         public async Task SaveBlockAsync_AfterShutdownRequest_Throws()
         {
-            await _handler.OnShutdownAsync();
+            await _handler.OnShutdownAsync(CancellationToken.None);
 
             Assert.ThrowsAsync<GameException>(async () =>
                 await _handler.SaveBlockAsync(new ShutdownProbeData { Value = 1 }, "slot", "key"));
@@ -73,11 +73,11 @@ namespace Service.Save
             var coordinator = _handler.ShutdownCoordinatorForTests;
             using (coordinator.BeginOperation("ProbeWrite"))
             {
-                UniTask shutdown = _handler.OnShutdownAsync();
+                UniTask shutdown = _handler.OnShutdownAsync(CancellationToken.None);
                 Assert.IsFalse(shutdown.GetAwaiter().IsCompleted, "在途未排空前关闭不得完成");
             }
 
-            await _handler.OnShutdownAsync();
+            await _handler.OnShutdownAsync(CancellationToken.None);
             Assert.IsTrue(coordinator.Token.IsCancellationRequested, "关闭完成后服务令牌必须取消");
         }
 
@@ -99,7 +99,7 @@ namespace Service.Save
                 var coordinator = _handler.ShutdownCoordinatorForTests;
                 AsyncShutdownCoordinator.InFlightScope stuck = coordinator.BeginOperation("StuckWrite");
 
-                await _handler.OnShutdownAsync();
+                await _handler.OnShutdownAsync(CancellationToken.None);
                 stuck.Dispose();
 
                 Assert.AreEqual(1, sink.Events.Count, "内层排空超时须上报一次结构化遥测");
@@ -120,7 +120,7 @@ namespace Service.Save
 
             AsyncShutdownCoordinator.InFlightScope stuck = coordinator.BeginOperation("StuckWrite");
 
-            await _handler.OnShutdownAsync();
+            await _handler.OnShutdownAsync(CancellationToken.None);
             stuck.Dispose();
 
             Assert.AreEqual(1, _capturedLogs.FindAll(l => l.Level == ELogLevel.Fatal &&
@@ -155,7 +155,7 @@ namespace Service.Save
         [Test]
         public async Task Initialize_AfterAsyncShutdown_AsyncOperationsWorkAgain()
         {
-            await _handler.OnShutdownAsync();
+            await _handler.OnShutdownAsync(CancellationToken.None);
             var lifecycle = (IServiceLifecycle)_handler;
             lifecycle.Destroy();
             lifecycle.Initialize();

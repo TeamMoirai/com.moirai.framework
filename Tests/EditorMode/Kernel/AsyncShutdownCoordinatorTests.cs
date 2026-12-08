@@ -1,4 +1,5 @@
 using System;
+using System.Threading;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos;
@@ -41,7 +42,7 @@ namespace Kernel
             coordinator.RequestShutdown();
 
             // 模拟在途完成
-            UniTask<bool> drain = coordinator.WaitDrainAsync(TimeSpan.FromSeconds(5));
+            UniTask<bool> drain = coordinator.WaitDrainAsync(TimeSpan.FromSeconds(5), CancellationToken.None);
             scope.Dispose();
 
             Assert.IsTrue(await drain, "预算内排空应返回 true");
@@ -54,7 +55,7 @@ namespace Kernel
             var scope = coordinator.BeginOperation("StuckWrite");
             coordinator.RequestShutdown();
 
-            bool drained = await coordinator.WaitDrainAsync(TimeSpan.FromMilliseconds(30));
+            bool drained = await coordinator.WaitDrainAsync(TimeSpan.FromMilliseconds(30), CancellationToken.None);
             scope.Dispose();
 
             Assert.IsFalse(drained, "超时应返回 false 而不是死等");

@@ -1,3 +1,4 @@
+using System.Threading;
 using Cysharp.Threading.Tasks;
 
 namespace Moirai.Atropos
@@ -148,6 +149,11 @@ namespace Moirai.Atropos
         /// <summary>
         /// 异步关闭。在同步 <c>OnShutdown</c> 调用前执行。
         /// </summary>
-        UniTask OnShutdownAsync();
+        /// <remarks>
+        /// 关闭预算耗尽时 <paramref name="cancellationToken"/> 进入取消态：在途 await 应协作退出并尽快返回， <br />
+        /// 同步段（停止接新、取消服务令牌）不受影响——令牌取消前照常执行；实现方通常把它与自有服务令牌链接使用。
+        /// </remarks>
+        /// <param name="cancellationToken">预算令牌：预算耗尽即取消。</param>
+        UniTask OnShutdownAsync(CancellationToken cancellationToken);
     }
 }

@@ -1,4 +1,6 @@
-﻿namespace Moirai.Atropos.Timer
+using System.Runtime.CompilerServices;
+
+namespace Moirai.Atropos.Timer
 {
     /// <summary>
     /// 计时器调试信息。
@@ -51,6 +53,7 @@
         /// </summary>
         /// <param name="results">结果缓冲区。</param>
         /// <returns>填充的数量（未就绪时为 0）。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static int GetAllTimers(TimerDebugInfo[] results) => Internal_PeekHandler()?.GetAllTimers(results) ?? 0;
 
 #if UNITY_EDITOR
@@ -59,6 +62,7 @@
         /// </summary>
         /// <param name="results">结果缓冲区。</param>
         /// <returns>符合条件的计时器数量（未就绪时为 0）。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static int GetStaleOneShotTimers(TimerDebugInfo[] results) => Internal_PeekHandler()?.GetStaleOneShotTimers(results) ?? 0;
 #endif
     }

@@ -16,6 +16,7 @@ using Moirai.Atropos.UI.Dialogs;
 using Moirai.Atropos.UI.Loading;
 using Moirai.Atropos.UI.Toast;
 using Moirai.Atropos.UI.UGUI;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.UI.Runtime
 {
@@ -464,7 +465,7 @@ namespace Moirai.Atropos.UI.Runtime
         /// 取消 <c>_shutdownCancellation</c> 后，在途转场/异步加载的续体可能在后续帧才回到主线程；一帧 Yield 让它们先完成资源释放与退订， <br />
         /// 随后的同步 <see cref="OnShutdown"/>（关窗、停后端）再接管。同步关停门 <c>_isShutdown</c> 不在此置位——异步阶段未完成时兑底必须照常执行。
         /// </remarks>
-        public async UniTask OnShutdownAsync()
+        public async UniTask OnShutdownAsync(CancellationToken cancellationToken)
         {
             if (_isShutdown || _asyncShutdownStarted)
             {
@@ -474,8 +475,9 @@ namespace Moirai.Atropos.UI.Runtime
             _asyncShutdownStarted = true;
             _shutdownCancellation.Cancel();
 
-            // 已取消续体的收尾窗口：仅让一帧，不等待动画完成（那由同步兑底的既有路径处理）
-            await UniTask.Yield();
+            // 已取消续体的收尾窗口：仅让一帧，不等待动画完成（那由同步兑底的既有路径处理）；
+            // 预算令牌取消时该让出直接抛 OperationCanceledException（容器按预期路径收口）。
+            await UniTask.Yield(cancellationToken);
         }
 
         /// <inheritdoc />
@@ -591,6 +593,7 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>
         /// 低内存（与 AssetService 同构直连 Application.lowMemory）：清空停放缓存。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void OnLowMemory()
         {
             TrimCache();
@@ -749,6 +752,7 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>
         /// 关停全部后端，仅供测试隔离使用。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void ShutdownForTests()
         {
             OnShutdown();

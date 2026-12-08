@@ -157,7 +157,7 @@ com.moirai.framework/
 ## 异步关闭（硬规则）
 
 1. 持有 `CancellationTokenSource`、缓存后台 `UniTask` / `Task` 或启动 Timer 的服务必须实现 `IAsyncShutdownService`；`Runtime/` 源码禁止 `async void`。守卫：`AsyncShutdownContractTests`。
-2. `OnShutdownAsync` 的同步段只做两件事——停止接收新任务、取消服务令牌；异步段等在途操作；排空预算读宿主配置（`GameAppSettings.ServiceShutdownTimeout`），服务不得自行约定。随后的同步 `OnShutdown` 只做收尾。
+2. `OnShutdownAsync` 的同步段只做两件事——停止接收新任务、取消服务令牌；异步段等在途操作；排空预算读宿主配置（`GameAppSettings.ServiceShutdownTimeout`），服务不得自行约定。预算耗尽由容器取消传入的 `CancellationToken`（实现方与自有令牌链接，在途 await 据此协作退出）；随后的同步 `OnShutdown` 只做收尾。
 3. 服务的每个异步入口都要经统一的在途登记（关闭后同步抛出）并把调用方令牌与服务令牌链接；新增异步 API 接入同一收口（存档为 `SaveBackend.RunTrackedAsync`），不得绕开。
 4. 允许复活（`AllowsRevival`）的服务：一次性关闭标记须随 `OnInit` 轮换，带 `Disposed` 进新世界后必须能再次工作。
 5. 能 `await` 的退出流程走 `GameApp.QuitAsync()` / `GameApp.ShutdownAsync()`；`Application.quitting` 无法等待，只作同步兜底。禁止常规卸载路径只调同步 `Shutdown()` 而跳过在途 IO。

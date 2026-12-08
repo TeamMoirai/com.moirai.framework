@@ -54,14 +54,20 @@ namespace Moirai.Atropos
         /// <summary>
         /// 带预算等待在途排空。
         /// </summary>
-        /// <param name="budget">排空预算；耗尽返回 <c>false</c>（调用方记 Fatal 后走同步兜底）。</param>
-        /// <returns>预算内排空返回 <c>true</c>。</returns>
-        public async UniTask<bool> WaitDrainAsync(TimeSpan budget)
+        /// <param name="budget">排空预算。</param>
+        /// <param name="cancellationToken">外部预算令牌：进入取消态即停止等待（宿主要求提前收口）。</param>
+        /// <returns>预算内排空返回 <c>true</c>；预算耗尽或令牌取消返回 <c>false</c>。</returns>
+        public async UniTask<bool> WaitDrainAsync(TimeSpan budget, CancellationToken cancellationToken)
         {
             var stopwatch = System.Diagnostics.Stopwatch.StartNew();
             while (Volatile.Read(ref _inFlight) > 0)
             {
                 if (stopwatch.Elapsed >= budget)
+                {
+                    return false;
+                }
+
+                if (cancellationToken.IsCancellationRequested)
                 {
                     return false;
                 }

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 
@@ -212,7 +213,7 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 单个服务的异步关闭阶段：按预算等待 <c>OnShutdownAsync</c>；超时记 Fatal，其它异常记 Error，两者都不阻断后续同步兜底。 <br />
+        /// 单个服务的异步关闭阶段：按预算等待 <c>OnShutdownAsync</c>；预算耗尽先取消预算令牌再记 Fatal，其它异常记 Error，两者都不阻断后续同步兜底。 <br />
         /// 等待结束后统一冲刷主线程回调队列：在途操作排空时入队的回调先于同步 <c>OnShutdown</c> 派发，杜绝关闭后回调。
         /// </summary>
         private static async UniTask ShutdownAsyncPhaseAsync(IService service, ShutdownBudget budget,
@@ -220,14 +221,17 @@ namespace Moirai.Atropos
         {
             if (service is not IAsyncShutdownService asyncSvc) return;
 
+            // 预算令牌：到期即取消，给服务的在途 await 一条协作退出通道（此前只是“不再等待”，阶段继续在后台跑）
+            var budgetCts = new CancellationTokenSource();
             UniTask phase;
             try
             {
                 // 同步段立即执行：服务令牌的取消、新操作的拒绝都发生在这里，预算耗尽也不能跳过调用
-                phase = asyncSvc.OnShutdownAsync();
+                phase = asyncSvc.OnShutdownAsync(budgetCts.Token);
             }
             catch (Exception ex)
             {
+                budgetCts.Dispose();
                 LogUtility.Error("Service '{0}' OnShutdownAsync failed:\n{1}", service.GetType().FullName, ex);
                 return;
             }
@@ -235,26 +239,40 @@ namespace Moirai.Atropos
             TimeSpan allowance = budget.ResolveForService(stopwatch.Elapsed);
             if (allowance <= TimeSpan.Zero)
             {
+                budgetCts.Cancel();
                 LogShutdownBudgetExceeded(service, "scope budget exhausted");
                 return;
             }
 
+            bool phaseCompleted = false;
             try
             {
                 await phase.Timeout(allowance, DelayType.Realtime);
+                phaseCompleted = true;
             }
             catch (TimeoutException)
             {
+                // 先取消再记日志：在途 await 立即收到信号，“可能丢失”的告警才是真实现状
+                budgetCts.Cancel();
                 LogShutdownBudgetExceeded(service, allowance);
+            }
+            catch (OperationCanceledException)
+            {
+                // 预算令牌或服务令牌触发的协作取消：预期路径，不记错误
+                phaseCompleted = true;
             }
             catch (Exception ex)
             {
+                phaseCompleted = true;
                 LogUtility.Error("Service '{0}' OnShutdownAsync failed:\n{1}", service.GetType().FullName, ex);
             }
             finally
             {
                 // 排空（或放弃等待）后冲刷：工作线程入队的主线程回调平时要等下一次帧泵，会落在同步收尾之后
                 MainThreadDispatcher.FlushPending();
+
+                // 超时路径上阶段仍在运行，令牌可能仍被使用——此时交给 GC（无常驻计时器、无未托管句柄）
+                if (phaseCompleted) budgetCts.Dispose();
             }
         }
 

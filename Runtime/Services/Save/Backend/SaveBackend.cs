@@ -5,6 +5,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos.Debugger;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Save
 {
@@ -69,6 +70,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 驱动 <see cref="OnInit"/>（测试接缝：容器编排外直接装配，验证云同步挂接与启动补传）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void InitializeForTests() => OnInit();
 
         #region 关闭协调 [ASYNC SHUTDOWN]
@@ -178,24 +180,31 @@ namespace Moirai.Atropos.Save
 
         SaveStorageBackend ISaveBackend.StorageBackend => StorageBackend;
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         UniTask ISaveBackend.UpsertRawBlocksAsync(SavePaths paths, List<SaveBlockEntry> additions, CancellationToken cancellationToken)
             => UpsertRawBlocksAsync(paths, additions, cancellationToken);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         UniTask<Dictionary<string, byte[]>> ISaveBackend.ReadRawBlocksAsync(SavePaths paths, CancellationToken cancellationToken)
             => ReadRawBlocksAsync(paths, cancellationToken);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         UniTask ISaveBackend.MergeRawBlocksAsync(SavePaths paths, List<SaveBlockEntry> additions, List<string> removals, Func<Dictionary<string, byte[]>, List<string>> removalResolver, CancellationToken cancellationToken)
             => MergeRawBlocksAsync(paths, additions, removals, removalResolver, cancellationToken);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         bool ISaveBackend.TryGetSaveWriteTimeUtc(SavePaths paths, out DateTime writeTimeUtc)
             => TryGetSaveWriteTimeUtc(paths, out writeTimeUtc);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         UniTask ISaveBackendScreenshotCapability.WriteScreenshotAsync(SavePaths paths, byte[] pngBytes, CancellationToken cancellationToken)
             => WriteScreenshotAsync(paths, pngBytes, cancellationToken);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void ISaveBackendSyncBlockWriteCapability.SaveBlock<T>(T data, string fileName, string key, string folderName, ushort backend, int dataVersion)
             => SaveBlock(data, fileName, key, folderName, backend, dataVersion);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         UniTask ISaveBackendEntityRestoreCapability.RestoreEntitiesTrackedAsync(string fileName, string folderName, CancellationToken cancellationToken)
             => RunTrackedAsync("RestoreEntities", cancellationToken,
                 linked => RestoreEntitiesCoreAsync(fileName, folderName, linked));
@@ -326,7 +335,7 @@ namespace Moirai.Atropos.Save
         /// 预算不自行约定：读 <see cref="GameAppSettings.ServiceShutdownTimeout"/>，容器外围计时同一来源；测试经 <br />
         /// <see cref="GameAppSettings.s_ServiceShutdownTimeoutForTests"/> 覆写。
         /// </remarks>
-        public async UniTask OnShutdownAsync()
+        public async UniTask OnShutdownAsync(CancellationToken cancellationToken)
         {
             if (_shutdownCoordinator.IsShutdownRequested)
             {
@@ -338,17 +347,27 @@ namespace Moirai.Atropos.Save
             CancellationTokenSource flushCts = StartCloudSyncFlush();
             _shutdownCoordinator.RequestShutdown();
             TimeSpan budget = GameAppSettings.ServiceShutdownTimeout;
-            bool drained = await _shutdownCoordinator.WaitDrainAsync(budget);
+            // 容器预算令牌与内层预算任一先到都停止排空：前者是外层收口时限，后者是服务自管时限
+            bool drained = await _shutdownCoordinator.WaitDrainAsync(budget, cancellationToken);
             if (!drained)
             {
                 flushCts?.Cancel();
-                // 内层排空超时与容器外围超时同属一类遥测：统一上报，避免外层未超时时该事件被漏掉
-                GameServices.ReportTelemetry(new TelemetryEvent(
-                    ETelemetryEventKind.ServiceShutdownTimeout, GetType().FullName, 0, DateTime.UtcNow.Ticks));
-                LogUtility.Fatal("[SaveService] Async shutdown drain budget exceeded ({0}s); pending operations are" +
-                                 " cancelled via the service token and sync cleanup proceeds. There is a chance of losing" +
-                                 " the last write that has not yet hit the disk.",
-                    budget.TotalSeconds);
+                if (cancellationToken.IsCancellationRequested)
+                {
+                    // 宿主预算令牌先到：这不是本服务的排空超时，不记 Fatal、不上报超时遥测
+                    LogUtility.Warning("[SaveService] Async shutdown was cancelled by the host budget token;" +
+                                       " in-flight operations are aborted and sync cleanup proceeds.");
+                }
+                else
+                {
+                    // 内层排空超时与容器外围超时同属一类遥测：统一上报，避免外层未超时时该事件被漏掉
+                    GameServices.ReportTelemetry(new TelemetryEvent(
+                        ETelemetryEventKind.ServiceShutdownTimeout, GetType().FullName, 0, DateTime.UtcNow.Ticks));
+                    LogUtility.Fatal("[SaveService] Async shutdown drain budget exceeded ({0}s); pending operations are" +
+                                     " cancelled via the service token and sync cleanup proceeds. There is a chance of losing" +
+                                     " the last write that has not yet hit the disk.",
+                        budget.TotalSeconds);
+                }
             }
         }
 

@@ -23,7 +23,7 @@ namespace Kernel
             public int CallbackCount;
             public int CallbackCountAtSyncShutdown = -1;
 
-            public UniTask OnShutdownAsync()
+            public UniTask OnShutdownAsync(CancellationToken cancellationToken)
             {
                 using (var queued = new ManualResetEventSlim())
                 {

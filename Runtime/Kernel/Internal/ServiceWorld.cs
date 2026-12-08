@@ -119,6 +119,36 @@ namespace Moirai.Atropos
             set => _tickFailureTripThreshold = value;
         }
 
+        /// <summary>轮询异常回调：服务在某类轮询抛出时逐次调用（参数：服务实例、轮询方法名、原始异常）。</summary>
+        /// <remarks>
+        /// 世界级配置——隔离世界（并行测试/沙盒）各持一份；未设置时为空操作，不产生任何调用开销。 <br />
+        /// 与日志、熔断、遥测相互独立：先记日志与回调，再按连续失败计数决定是否摘出轮询列表。 <br />
+        /// 回调线程与轮询线程一致（主线程）；回调自身抛出的异常只记日志，不外溢到轮询循环。
+        /// </remarks>
+        public Action<IService, string, Exception> PollExceptionHandler { get; set; }
+
+        /// <summary>
+        /// 分发一次轮询异常给宿主回调（轮询循环内部入口）。
+        /// </summary>
+        /// <param name="service">抛出异常的服务实例。</param>
+        /// <param name="methodName">轮询方法名（<c>Tick</c>/<c>FixedTick</c>/<c>LateTick</c>/<c>OnDrawGizmos</c>）。</param>
+        /// <param name="exception">原始异常。</param>
+        internal void NotifyPollException(IService service, string methodName, Exception exception)
+        {
+            var handler = PollExceptionHandler;
+            if (handler == null) return;
+
+            try
+            {
+                handler(service, methodName, exception);
+            }
+            catch (Exception ex)
+            {
+                LogUtility.Error("Poll exception handler threw while reporting '{0}' {1}:\n{2}",
+                    service.GetType().FullName, methodName, ex);
+            }
+        }
+
         /// <summary>异步关闭预算（实例级）。默认世界由 <see cref="GameServices"/> 按 <see cref="GameAppSettings"/> 赋值；隔离世界可直接设置。</summary>
         public ShutdownBudget ShutdownBudget { get; set; } = ShutdownBudget.Default;
 

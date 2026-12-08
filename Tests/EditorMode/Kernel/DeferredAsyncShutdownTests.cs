@@ -2,6 +2,7 @@ using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos;
 using NUnit.Framework;
+using System.Threading;
 
 namespace Kernel
 {
@@ -34,7 +35,7 @@ namespace Kernel
                 DisposeTask = _world.DisposeAsync();
             }
 
-            public UniTask OnShutdownAsync()
+            public UniTask OnShutdownAsync(CancellationToken cancellationToken)
             {
                 AsyncShutdownRan = true;
                 return UniTask.CompletedTask;
@@ -57,7 +58,7 @@ namespace Kernel
 
             public void Release() => _gate.TrySetResult();
 
-            public UniTask OnShutdownAsync()
+            public UniTask OnShutdownAsync(CancellationToken cancellationToken)
             {
                 AsyncShutdownCalls++;
                 return _gate.Task;

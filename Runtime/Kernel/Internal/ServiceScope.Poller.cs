@@ -38,6 +38,7 @@ namespace Moirai.Atropos
                     catch (Exception ex)
                     {
                         LogTickFailureFirst(tickable, PollCategory.Tick, nameof(Tick), ex);
+                        _world.NotifyPollException(tickable, nameof(Tick), ex);
                         bool tripped = RecordPollFailure(tickable, PollCategory.Tick, nameof(Tick));
                         if (rethrow) throw;
                         if (tripped) { i--; count--; }
@@ -77,6 +78,7 @@ namespace Moirai.Atropos
                     catch (Exception ex)
                     {
                         LogTickFailureFirst(fixedTickable, PollCategory.FixedTick, nameof(FixedTick), ex);
+                        _world.NotifyPollException(fixedTickable, nameof(FixedTick), ex);
                         bool tripped = RecordPollFailure(fixedTickable, PollCategory.FixedTick, nameof(FixedTick));
                         if (rethrow) throw;
                         if (tripped) { i--; count--; }
@@ -111,6 +113,7 @@ namespace Moirai.Atropos
                     catch (Exception ex)
                     {
                         LogTickFailureFirst(lateTickable, PollCategory.LateTick, nameof(LateTick), ex);
+                        _world.NotifyPollException(lateTickable, nameof(LateTick), ex);
                         bool tripped = RecordPollFailure(lateTickable, PollCategory.LateTick, nameof(LateTick));
                         if (rethrow) throw;
                         if (tripped) { i--; count--; }
@@ -136,6 +139,7 @@ namespace Moirai.Atropos
                     catch (Exception ex)
                     {
                         LogTickFailure(_gizmoDrawables[i], "OnDrawGizmos", ex);
+                        _world.NotifyPollException(_gizmoDrawables[i], "OnDrawGizmos", ex);
                         if (RETHROW_TICK_EXCEPTIONS) throw;
                     }
                 }

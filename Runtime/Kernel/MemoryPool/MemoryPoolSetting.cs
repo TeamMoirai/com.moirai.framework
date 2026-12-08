@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using UnityEngine;
 using Moirai.Atropos;
 
@@ -65,6 +66,20 @@ namespace Moirai.Atropos
                  "开启后越界会带池身份限流上报，开发期直接抛出。")]
         [SerializeField] private int m_DefaultLiveLimit = 0;
 
+        [Header("异步承诺缓存 [UniTask Promise Cache]")]
+        [Tooltip("UniTask 承诺对象缓存的每类型上限，0 表示不干预（UniTask 默认全缓存，缓存随并发峰值单调上涨）。\n" +
+                 "超出上限后每次取用新建、用完丢弃，以少量分配换常驻内存有界。\n" +
+                 "调优方法：L4 基准或 Profiler 里读 TaskPool.GetCacheSizeInfo() 的实际分布再定值。")]
+        [SerializeField] private int m_UniTaskPromiseCacheSize = 1024;
+
+        [Header("泄漏检查 [Leak Check]")]
+        [Tooltip("退出 Play 时不报警的类型名（全名或短名，序数比较）。\n" +
+                 "只豁免确知会跨会话持有对象的池；其余在外对象未归零一律视为漏还。")]
+        [SerializeField] private string[] m_LeakCheckIgnoreTypes = Array.Empty<string>();
+
+        /// <summary>退出 Play 泄漏检查的豁免类型名（全名或短名）；仅供编辑器检查器读取。</summary>
+        internal IReadOnlyList<string> LeakCheckIgnoreTypes => m_LeakCheckIgnoreTypes;
+
         [NonSerialized] private EMemoryPoolPhase _previousPhase = EMemoryPoolPhase.Gameplay;
 
         #endregion
@@ -91,6 +106,12 @@ namespace Moirai.Atropos
             MemoryPool.DefaultLiveLimit = Instance.m_DefaultLiveLimit;
             MemoryPoolRegistry.RefreshThreadGuard();
             MemoryPoolRegistry.Phase = EMemoryPoolPhase.Boot;
+
+            // 承诺缓存常驻上限：0 = 不干预（保持 UniTask 默认全缓存）；启动期一次性生效，运行期不改
+            if (Instance.m_UniTaskPromiseCacheSize > 0)
+            {
+                Cysharp.Threading.Tasks.TaskPool.SetMaxPoolSize(Instance.m_UniTaskPromiseCacheSize);
+            }
 
             // 无域重载时本钩子每次进 Play 都重跑，而异常退出会跳过 OnShutdown 的摘除路径——
             // 先 -= 再 += 保证幂等，避免静态事件订阅跨会话累积（TickAll 每帧跑两遍即由此而来）
@@ -155,6 +176,8 @@ namespace Moirai.Atropos
             target.m_SoftFreeReserveLimit = Mathf.Max(MemoryPool.MINIMUM_FREE_RESERVE_LIMIT, target.m_SoftFreeReserveLimit);
             target.m_HardFreeReserveLimit = Mathf.Max(target.m_SoftFreeReserveLimit, target.m_HardFreeReserveLimit);
             target.m_DefaultLiveLimit = Mathf.Max(0, target.m_DefaultLiveLimit);
+            target.m_UniTaskPromiseCacheSize = Mathf.Max(0, target.m_UniTaskPromiseCacheSize);
+            target.m_LeakCheckIgnoreTypes ??= Array.Empty<string>();
         }
 
         #endregion

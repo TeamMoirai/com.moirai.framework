@@ -9,6 +9,7 @@ using Moirai.Atropos.ConfigTable;
 using Moirai.Atropos.Debugger;
 using UnityEngine;
 using System.Runtime.CompilerServices;
+using System.Threading;
 
 namespace Moirai.Atropos.Localization
 {
@@ -178,6 +179,7 @@ namespace Moirai.Atropos.Localization
         /// 所以候选面每次重绘不会再打后端——未转表时装了兜底后端的场景，逐拍打 Error 会把 Inspector 与日志一起淹掉。 <br />
         /// 自报集合发生变化（换后端、热更下发）时调 <see cref="InvalidateExportedLanguages"/>；成功换批与整批重载已自动作废缓存。
         /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected virtual IReadOnlyList<string> SelfReportedLanguageCodes() => Array.Empty<string>();
 
         /// <summary>本数据源自报的语言代码，顺序即批内列序；没有语言可报的后端为空。</summary>
@@ -408,6 +410,7 @@ namespace Moirai.Atropos.Localization
         /// 异步加载本地化词条（异步扩展点；默认包装同步 <see cref="LoadLocalizedTextBatch"/>）。
         /// </summary>
         /// <remarks>大数据源（远程词库、分通道流式表）应覆写为真正的异步实现。</remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal virtual UniTask<LocalizationTextBatch> LoadLocalizedTextBatchAsync()
             => UniTask.FromResult(LoadLocalizedTextBatch());
 
@@ -439,12 +442,15 @@ namespace Moirai.Atropos.Localization
         /// 在途任务经 <c>Preserve</c> 共享（可重复等待）；已加载或未在途时立即完成。 <br />
         /// 不在此置位任何关停门：加载结果的换入/重注入路径自带幂等判据，同步 <c>OnShutdown</c> 行为不变。
         /// </remarks>
-        public async UniTask OnShutdownAsync()
+        public async UniTask OnShutdownAsync(CancellationToken cancellationToken)
         {
-            if (_isAsyncLoading)
+            if (!_isAsyncLoading)
             {
-                await _pendingLoadAsync;
+                return;
             }
+
+            // 预算令牌取消时停止等待：在途加载本身由代际校验与服务令牌收尾，这里只放弃监视
+            await _pendingLoadAsync.AttachExternalCancellation(cancellationToken);
         }
 
         /// <summary>
@@ -819,6 +825,7 @@ namespace Moirai.Atropos.Localization
         /// <param name="language">例如：<see cref="Language.ChineseSimplified"/>。</param>
         /// <param name="logSource">是否打印设置来源。</param>
         /// <remarks>要不要把这次选择记进存档由 <see cref="LocalizationService"/> 的切换入口决定；直接调处理器的代码因此不写存档。</remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void ChangeLanguage(Language language, bool logSource = false) => ApplyLanguage(language, logSource);
 
         /// <summary>
@@ -1186,6 +1193,7 @@ namespace Moirai.Atropos.Localization
         /// </summary>
         /// <remarks>零参调用固定绑定本重载，规避调用点为 <see cref="GetTextFromId(string,object[])"/> 构造参数数组的隐患；语义与其零参分支一致。</remarks>
         /// <param name="id">文本 ID。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public string GetTextFromId(string id)
         {
             return GetTextFromId(id, Array.Empty<object>());
@@ -1341,6 +1349,7 @@ namespace Moirai.Atropos.Localization
         /// 语义与其零参分支一致。</remarks>
         /// <param name="id">文本 ID。</param>
         /// <param name="language">要获取的语言；<c>null</c> 表示当前语言。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public string GetTextFromIdLanguage(string id, Language language)
         {
             return GetTextFromIdLanguage(id, language, Array.Empty<object>());
@@ -1421,6 +1430,7 @@ namespace Moirai.Atropos.Localization
         /// </summary>
         /// <remarks>Inspector 预览在重绘路径上，每次重绘都查一遍同一条 key；
         /// 走 <see cref="GetTextFromId(string,object[])"/> 会把编辑器自身的重复查询算进 QA 的缺译计数与事件数。</remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal string PeekText(string id, Language language) => ResolveRawUntracked(id, language);
 
         /// <summary>
@@ -1538,6 +1548,7 @@ namespace Moirai.Atropos.Localization
         /// <summary>
         /// 撤掉全部覆盖层。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void ClearAllStringOverlays() => Store.ClearAllOverlays();
 
         /// <summary>已登记的覆盖层数量。</summary>

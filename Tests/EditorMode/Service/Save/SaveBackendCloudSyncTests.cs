@@ -102,7 +102,7 @@ namespace Service.Save
             _backend.WriteAtomic(PathFor("slot1"), new byte[] { 1 }, CancellationToken.None);
             _backend.WriteAtomic(PathFor("slot1"), new byte[] { 2, 3 }, CancellationToken.None);
 
-            bool drained = await _handler.ShutdownCoordinatorForTests.WaitDrainAsync(TimeSpan.FromSeconds(10));
+            bool drained = await _handler.ShutdownCoordinatorForTests.WaitDrainAsync(TimeSpan.FromSeconds(10), CancellationToken.None);
             Assert.IsTrue(drained, "泵应排空");
             Assert.IsTrue(_remote.Entries.ContainsKey("Slots/slot1.sav"));
             CollectionAssert.AreEqual(new byte[] { 2, 3 }, _remote.Entries["Slots/slot1.sav"].Bytes, "泵推送的是镜像最终内容");
@@ -130,7 +130,7 @@ namespace Service.Save
             Assert.Greater(_remote.WriteCallCount, 0, "泵在退避间隔内持续重试");
 
             _remote.Offline = false;
-            bool drained = await _handler.ShutdownCoordinatorForTests.WaitDrainAsync(TimeSpan.FromSeconds(10));
+            bool drained = await _handler.ShutdownCoordinatorForTests.WaitDrainAsync(TimeSpan.FromSeconds(10), CancellationToken.None);
             Assert.IsTrue(drained, "远端恢复后泵应排空");
             Assert.IsTrue(_remote.Entries.ContainsKey("Slots/slot1.sav"));
             Assert.IsFalse(_backend.HasPendingSync);
@@ -139,7 +139,7 @@ namespace Service.Save
         [UnityTest]
         public IEnumerator ScheduleCloudSync_AfterShutdownRequested_NoOperationRegistered() => WaitForTask(async () =>
         {
-            await _handler.OnShutdownAsync();
+            await _handler.OnShutdownAsync(CancellationToken.None);
 
             // 关停后登记回调仍可能到来（在途提交的收尾登记）：调度必须拒绝，不得向已封口的协调员登记在途
             Assert.DoesNotThrow(() => _handler.ScheduleCloudSync());
@@ -178,7 +178,7 @@ namespace Service.Save
             // 存档后立刻退出（合并窗已注入零值）：收尾直通回传应在排空前完成
             _backend.WriteAtomic(PathFor("slot1"), new byte[] { 4, 5, 6 }, CancellationToken.None);
 
-            await _handler.OnShutdownAsync();
+            await _handler.OnShutdownAsync(CancellationToken.None);
 
             Assert.IsTrue(_remote.Entries.ContainsKey("Slots/slot1.sav"), "关停收尾把待同步变更回传远端");
             CollectionAssert.AreEqual(new byte[] { 4, 5, 6 }, _remote.Entries["Slots/slot1.sav"].Bytes);
@@ -197,7 +197,7 @@ namespace Service.Save
 
             // 预算超限的 Fatal 会走 Unity Error 通道：先登记预期，否则被当作未处理错误判挂
             LogAssert.Expect(UnityEngine.LogType.Error, new Regex("drain budget exceeded"));
-            await _handler.OnShutdownAsync();
+            await _handler.OnShutdownAsync(CancellationToken.None);
 
             Assert.IsTrue(_backend.HasPendingSync, "超预算的回传被取消，记录保留——下次启动补传（镜像已提交不丢档）");
             Assert.AreEqual(0, _handler.ShutdownCoordinatorForTests.InFlightCount, "取消后仍完成排空收口");

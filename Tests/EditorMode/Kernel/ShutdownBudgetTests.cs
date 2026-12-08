@@ -7,6 +7,7 @@ using Moirai.Atropos;
 using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
 using static Moirai.Atropos.LogSink;
+using System.Threading;
 
 namespace Kernel
 {
@@ -130,6 +131,25 @@ namespace Kernel
             Assert.AreEqual(1, CountFatalBudgetLogs());
         }
 
+        [Test]
+        public async Task DisposeAsync_PerServiceBudgetExpires_CancelsBudgetToken()
+        {
+            UtfLogExpect.Error();
+            var world = new ServiceWorld
+            {
+                ShutdownBudget = new ShutdownBudget(TimeSpan.FromSeconds(5), TimeSpan.FromMilliseconds(50)),
+            };
+            var probe = new BudgetTokenProbeService();
+            world.Register(EServiceScopeKind.App, probe);
+            world.Initialize();
+
+            await world.DisposeAsync();
+
+            Assert.IsTrue(probe.TokenObserved, "OnShutdownAsync 必须收到预算令牌");
+            Assert.IsTrue(probe.TokenCancelled, "预算耗尽后令牌必须取消，让在途 await 协作退出而非只能被放弃等待");
+            Assert.IsTrue(probe.SyncShutdownRan, "令牌取消后仍须执行同步 OnShutdown 兜底");
+        }
+
         /// <summary>
         /// 永不完成异步关闭的探针服务（无 <c>[Serializable]</c>，避免进 ProviderDropdown 候选）。
         /// </summary>
@@ -138,7 +158,7 @@ namespace Kernel
             public bool AsyncShutdownRan { get; private set; }
             public bool SyncShutdownRan { get; private set; }
 
-            public UniTask OnShutdownAsync()
+            public UniTask OnShutdownAsync(CancellationToken cancellationToken)
             {
                 AsyncShutdownRan = true;
                 return UniTask.Never(default);
@@ -179,10 +199,43 @@ namespace Kernel
             public bool AsyncShutdownRan { get; private set; }
             public bool SyncShutdownRan { get; private set; }
 
-            public async UniTask OnShutdownAsync()
+            public async UniTask OnShutdownAsync(CancellationToken cancellationToken)
             {
                 AsyncShutdownRan = true;
                 await UniTask.Yield();
+            }
+
+            protected override void OnShutdown()
+            {
+                SyncShutdownRan = true;
+            }
+        }
+
+        /// <summary>
+        /// 预算令牌探针：异步关闭等到令牌取消才返回，用于验证预算耗尽确实取消令牌。
+        /// </summary>
+        private sealed class BudgetTokenProbeService : ServiceBase, IAsyncShutdownService
+        {
+            public bool TokenObserved { get; private set; }
+            public bool TokenCancelled { get; private set; }
+            public bool SyncShutdownRan { get; private set; }
+
+            public UniTask OnShutdownAsync(CancellationToken cancellationToken)
+            {
+                TokenObserved = true;
+                return AwaitCancellationAsync(cancellationToken);
+            }
+
+            private async UniTask AwaitCancellationAsync(CancellationToken cancellationToken)
+            {
+                try
+                {
+                    await UniTask.Never(cancellationToken);
+                }
+                catch (OperationCanceledException)
+                {
+                    TokenCancelled = true;
+                }
             }
 
             protected override void OnShutdown()

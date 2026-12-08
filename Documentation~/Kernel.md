@@ -7,14 +7,14 @@
 ## 核心特性
 
 - **可实例化服务世界**：`ServiceWorld` 可 `new` 构造隔离世界（测试/沙盒），`GameServices` 静态外观仅是默认世界 `Default` 的投影；3 作用域固定序槽位（App/Scene/Gameplay，零排序）+ 内联 3 槽绑定值类型 struct O(1) 跨作用域查找
-- **特性声明依赖 + 拓扑初始化**：`[ServiceDependency(typeof(DepA), typeof(DepB))]` 单特性声明多依赖，编译期由 `ServiceDependencyAnalyzer`（MA2001/MA2002）校验类型实现 `IService`；世界初始化按声明图 Kahn 拓扑排序统一驱动 OnInit（初始化顺序与注册顺序无关）
+- **特性声明依赖 + 拓扑初始化**：`[ServiceDependency(typeof(DepA), typeof(DepB))]` 单特性声明多依赖，编译期由 `ServiceDependencyAnalyzer`（MA2001/MA2002/MA2003）校验类型实现 `IService`；世界初始化按声明图 Kahn 拓扑排序统一驱动 OnInit（初始化顺序与注册顺序无关）
 - **两阶段构建**：`Register` 仅入图（注册期不驱动 OnInit）；`Initialize()`/`InitializeAsync()` 提交第二阶段——缺失依赖与循环依赖在初始化期 fail-fast（错误消息含环成员）；世界已初始化后的运行时注册要求全部依赖已就绪（缺失即 fail-fast），通过后立即 OnInit——**不做拓扑插入**，新服务总是排在既有服务之后（实现 `IServiceInitializableAsync` 的服务禁止运行时注册）
 - **ProviderHandlerHost 静态门面 + 绑定即注册**：框架服务均为 `static partial class XxxService` 门面（标记 `[ProviderHandlerHost(typeof(IXxxService), typeof(默认后端))]`——绑定声明，自身不持有静态槽）+ 可序列化后端 `XxxBackend : ServiceBase, IXxxService`（注册实体，生命周期/轮询/诊断归属此层）+ `XxxSettings`（`[SerializeReference]` + `[ProviderDropdown]`）选择后端实现；门面读面经 `AppServiceCache<T>` 读默认世界的 App 级注册实例——读面 ≡ 容器实例，Gameplay/Scene 同名覆盖不影响门面
 - **门面测试接缝与作用域订阅实例级化**：换门面后端走生成的 `Internal_UseHandler(next)`（替换默认世界 App 绑定并返回旧绑定，桩须派生 `ServiceBase`）；`EventBus.SubscribeScoped` 的台账随世界实例化，世界销毁只清理本世界登记（见〈世界隔离与作用域订阅〉）
 - **三级作用域**（`EServiceScopeKind.App` / `Scene` / `Gameplay`），跨作用域按 Gameplay > Scene > App 优先级查找
 - **生命周期能力接口按需实现**：`IServiceTickable`、`IServiceFixedTickable`、`IServiceLateTickable`、`IServiceGizmoDrawable`、`IAsyncShutdownService`（均继承 `IService`）
 - **`Priority` 优先级**控制轮询顺序（高优先先轮询、后关闭）。框架内置服务统一 ≤ -1000（见 `ServicePriorityOrder`），业务服务默认 0 及以上
-- **异步关闭**：实现 `IAsyncShutdownService` 的服务在 `ShutdownContainerAsync()` / `ShutdownAsync()` 中按**逆激活序**（= 逆初始化序，非逆注册序）先执行 `OnShutdownAsync()`，再执行同步 `OnShutdown()`；等待受宿主关闭预算约束，异步阶段后冲刷主线程回调队列
+- **异步关闭**：实现 `IAsyncShutdownService` 的服务在 `ShutdownContainerAsync()` / `ShutdownAsync()` 中按**逆激活序**（= 逆初始化序，非逆注册序）先执行 `OnShutdownAsync(CancellationToken)`，再执行同步 `OnShutdown()`；等待受宿主关闭预算约束，预算耗尽即取消传入令牌，异步阶段后冲刷主线程回调队列
 - **运行时服务注册**：`GameServices.RegisterService<T>()` / `UnregisterService<T>()` 动态增删单个服务；显式契约重载 `RegisterService(scope, Type, instance)` 支持接口契约与同实例多契约绑定；迭代中调用默认延迟到本轮结束后执行（`EDeferMode.Defer`）
 - **自注册 Mono 服务**：`ServiceMono<TScope>` 在 Awake 中自动注册、OnDestroy 中自动注销
 - **作用域顺序**：容器按固定槽位序 App → Scene → Gameplay 逐段处理，与 `ServiceScopeOrder` 无关（后者只是对外常量表，容器不消费它排序）
@@ -39,7 +39,7 @@
 | `ServiceScope` | 单作用域注册表、轮询列表（lazy-sort + swap-remove）、迭代安全（延迟变更队列）与 Tick 异常熔断（按轮询类别独立计数，阈值取自所属世界） |
 | `TopologySorter` | 内部 Kahn 拓扑排序器：同入度按注册序稳定出队；缺失依赖/循环依赖 fail-fast（错误消息含环成员） |
 | `GameServices` | 静态外观（默认世界 `Default` 投影）：注册入口 `RegisterService<T>(scope, service, deferMode)` 与显式契约重载、注销、作用域管理（`ShutdownContainer`/`HasApp`/`HasScene`/`HasGameplay`）、服务后端懒链注册与预热（内部）、轮询驱动、帧边界拦截器；App-only 解析 `GetAppService<T>()` / `GetRequiredAppService<T>()` 与门面读面缓存 `AppServiceCache<T>`（内部） |
-| `ServiceDependencyAttribute` | 依赖声明特性：`[ServiceDependency(typeof(DepA), typeof(DepB))]` 单特性多依赖；编译期 MA2001/MA2002 校验 + 初始化期拓扑排序 |
+| `ServiceDependencyAttribute` | 依赖声明特性：`[ServiceDependency(typeof(DepA), typeof(DepB))]` 单特性多依赖；编译期 MA2001/MA2002/MA2003 校验（类型合法性 + 环检测）+ 初始化期拓扑排序 |
 | `IServiceInitializableAsync` | 异步初始化能力接口（`UniTask OnInitAsync()`）；须在 `InitializeAsync` 前注册（运行时注册 fail-fast） |
 | `IServiceInterceptor` | 拦截器接口：注册/注销/关闭回调 + 作用域帧边界（`OnBeforeScopeTick`/`OnAfterScopeTick`），按 Priority 降序；除 `OnServiceRegistering` 外异常被容器隔离 |
 | `EServiceScopeKind` | 服务作用域枚举：`App`（全局）、`Scene`（场景卸载时重置）、`Gameplay`（单局玩法） |
@@ -47,7 +47,7 @@
 | `EDeferMode` | 迭代中注册/注销的延迟策略：`Defer`（延迟到本轮结束，默认）/ `Throw`（立即抛异常） |
 | `IServiceTickable` / `IServiceFixedTickable` / `IServiceLateTickable` | 轮询能力接口（均继承 `IService`），方法签名 `Tick(float elapseSeconds, float realElapseSeconds)` 等（MonoBehaviour 服务不可实现） |
 | `IServiceGizmoDrawable` | 编辑器 Gizmos 绘制能力接口（继承 `IService`）`OnDrawGizmos()`；MonoBehaviour 服务不可实现（Unity 已按魔法方法驱动，双份绘制） |
-| `IAsyncShutdownService` | 异步关闭能力接口（继承 `IService`），实现 `OnShutdownAsync()` 的服务在 `ShutdownContainerAsync()` 中按逆激活序先异步关闭 |
+| `IAsyncShutdownService` | 异步关闭能力接口（继承 `IService`），实现 `OnShutdownAsync(CancellationToken)` 的服务在 `ShutdownContainerAsync()` 中按逆激活序先异步关闭 |
 | `HandlerBase` | 处理器与服务共同的生命期基座：`State` / `IsReady` / `WasInitialized` / `AllowsRevival` + `protected virtual OnInit`/`OnShutdown` |
 | `LifecycleMachine` | 生命期转换语义的唯一实现（`internal static`）：就绪判据与 `Initialize`/`Shutdown` 两条幂等转换，宿主经 `IHost` 接缝接入 |
 | `FrameworkHandler` | 工具处理器基类（`[Serializable]`，派生 `HandlerBase`）：`Internal_Init`/`Internal_Shutdown` 直驱、全程同步；服务后端不继承它 |
@@ -185,7 +185,7 @@ public sealed class MyUIService : ServiceBase, IServiceTickable
 }
 ```
 
-- 依赖声明是无序集合（全部依赖就绪后才轮到本服务）；所有依赖类型必须实现 `IService`，由 `ServiceDependencyAnalyzer`（MA2001/MA2002）在编译期校验
+- 依赖声明是无序集合（全部依赖就绪后才轮到本服务）；所有依赖类型必须实现 `IService`，由 `ServiceDependencyAnalyzer`（MA2001/MA2002/MA2003）在编译期校验
 - 服务实例仅由手动注册创建（框架不隐式实例化）。世界未初始化时依赖校验推迟到 `Initialize(Async)` 的拓扑排序期；世界已初始化后的运行时注册则要求依赖当场已就绪，否则注册立即抛 `GameException`
 - 缺失依赖与循环依赖均抛 `GameException`（fail-fast，循环错误消息含环成员）：前者在拓扑排序期或运行时注册期，后者只可能在拓扑排序期
 
@@ -215,7 +215,7 @@ public class BattleService : ServiceBase
 
 另有一条引擎硬约束：Unity 2022.3 对应 C# 9，源生成器只能新增代码、不能改写既有构造函数（拦截器是 C# 12 特性）。
 
-拉取式的传统短板（依赖隐藏、错误晚爆）由三层对冲补齐：`[ServiceDependency]` 声明经 `ServiceDependencyAnalyzer`（MA2001/MA2002）在编译期校验；注册期依赖就绪校验与拓扑排序 fail-fast（缺失与循环依赖即抛，错误消息带环成员）；`ServiceWorld` 可实例化，依赖图可做隔离测试。
+拉取式的传统短板（依赖隐藏、错误晚爆）由三层对冲补齐：`[ServiceDependency]` 声明经 `ServiceDependencyAnalyzer`（MA2001/MA2002/MA2003）在编译期校验；注册期依赖就绪校验与拓扑排序 fail-fast（缺失与循环依赖即抛，错误消息带环成员）；`ServiceWorld` 可实例化，依赖图可做隔离测试。
 
 演进口径：字段级解析钩子（`[Resolve]` + 生成 `OnInit` 前置解析）与生成工厂（opt-in）是保持本模型前提下的 DX 增强备选，均未列入计划——记录在此，防止后人把本节当作待补的构造注入欠账。
 
@@ -251,7 +251,7 @@ await GameServices.Default.InitializeAsync();                    // 按 [Service
 
 ### 后端异步生命周期
 
-服务后端（`XxxBackend : ServiceBase`）的异步生命周期由容器承接：实现 `IServiceInitializableAsync` 的后端在世界 `InitializeAsync()` 中按拓扑序驱动 `OnInitAsync()`（禁止运行时注册）；实现 `IAsyncShutdownService` 的后端在异步关闭中按逆激活序先执行 `OnShutdownAsync()`。工具处理器（`FrameworkHandler` 派生，如 `LogSink`/`JsonSerializer`）生命周期全部同步（`Internal_Init`/`Internal_Shutdown` 直驱），不挂异步钩子。
+服务后端（`XxxBackend : ServiceBase`）的异步生命周期由容器承接：实现 `IServiceInitializableAsync` 的后端在世界 `InitializeAsync()` 中按拓扑序驱动 `OnInitAsync()`（禁止运行时注册）；实现 `IAsyncShutdownService` 的后端在异步关闭中按逆激活序先执行 `OnShutdownAsync(CancellationToken)`（预算耗尽时令牌取消，在途 await 协作退出）。工具处理器（`FrameworkHandler` 派生，如 `LogSink`/`JsonSerializer`）生命周期全部同步（`Internal_Init`/`Internal_Shutdown` 直驱），不挂异步钩子。
 
 ### 服务事件
 
@@ -411,15 +411,15 @@ ObjectPoolService.Spawn(...);
 
 ### 异步关闭
 
-实现 `IAsyncShutdownService` 的服务在异步关闭管线（`ShutdownAsync` / `ShutdownContainerAsync` / `ServiceWorld.DisposeAsync`）中按**逆激活序**（= 逆初始化序）先执行 `OnShutdownAsync()`，再执行同步 `OnShutdown()`：
+实现 `IAsyncShutdownService` 的服务在异步关闭管线（`ShutdownAsync` / `ShutdownContainerAsync` / `ServiceWorld.DisposeAsync`）中按**逆激活序**（= 逆初始化序）先执行 `OnShutdownAsync(CancellationToken)`，再执行同步 `OnShutdown()`：
 
 ```csharp
 public class BundleCacheService : ServiceBase, IAsyncShutdownService
 {
-    public async UniTask OnShutdownAsync()
+    public async UniTask OnShutdownAsync(CancellationToken cancellationToken)
     {
         ShutdownRequested = true;      // 同步段：先拒绝新操作、取消服务令牌
-        await UnloadAllBundlesAsync(); // 异步段：等在途操作
+        await UnloadAllBundlesAsync(cancellationToken); // 异步段：等在途操作，预算到期可被打断
     }
 
     protected override void OnShutdown() { /* 同步清理 */ }
@@ -436,6 +436,7 @@ await GameApp.QuitAsync();
 ```
 
 - **预算由宿主统一给**：`GameAppSettings` 的「框架关闭」分组配置单作用域总预算（默认 5 秒）与单服务预算（默认 2 秒），容器在 `OnShutdownAsync` 外围计时。单项超时或作用域预算耗尽即记 `Fatal` 并放行同步兜底——`OnShutdownAsync` 本身始终被调用（同步段负责取消服务令牌），放弃的只是等待。服务不得自行约定预算；确需自测排空时读 `GameAppSettings.ServiceShutdownTimeout`，与容器计时同源。
+- **预算令牌**：`OnShutdownAsync` 的 `cancellationToken` 由容器按该服务的预算创建，**预算耗尽即取消**——在途 await 应据此协作退出（通常与自有服务令牌 `CreateLinkedTokenSource` 链接）；因它抛出的 `OperationCanceledException` 属预期路径，容器不记错误。旧的无参 `OnShutdownAsync()` 已移除（预算到期只能"不再等待"、阶段在后台持续跑）。
 - **`OnShutdownAsync` 的写法**：同步段只做"停止接收新任务 + 取消令牌"，异步段等待在途操作；随后的同步 `OnShutdown` 只负责清槽、退订、调试面板等收尾。关闭期间框架 Tick 停止，`OnShutdownAsync` 不得依赖框架 Tick 推进（UniTask 自身的 PlayerLoop 仍在跑）。
 - **回调先于关闭完成**：每个服务的异步阶段结束后，容器冲刷 `MainThreadDispatcher` 的积压队列——在途操作在工作线程入队的主线程回调先于同步 `OnShutdown` 派发，订阅方不会在服务关闭之后才收到它的事件。
 - **复活的实例要能再次工作**：允许复活的宿主（`AllowsRevival`）重新装配后，上一段生命周期的"已关闭"标记须随 `OnInit` 轮换，否则第二次起异步操作全被拒绝。
@@ -457,6 +458,7 @@ await GameApp.QuitAsync();
 - `AppServiceCache<T>` 是 `GameServices` 与生成代码的内部读面，Runtime 内手写代码不得直接引用；`GameServices.SetAppServiceForTests` 只由生成的 `Internal_UseHandler` 委托调用，生产代码禁止调用。
 - 同一作用域重复注册同契约幂等跳过（返回既有实例），嵌套依赖链重复注册免疫；以不同实例抢占已占用契约按 `DuplicateContractPolicy` 处置（开发默认告警、发布静默、可配 Throw）。注意 `Warn`/`Skip` 下**被丢弃的那个实例不会被框架关闭**——它从未入图，框架无从接管其生命周期。
 - 单个服务在轮询中抛异常：编辑器与开发构建记录后立即上抛（fail-fast）；发布构建记录后隔离续跑，不影响同帧其他服务。同一服务在同一轮询类别连续失败达到阈值（默认 300）即被摘除出该轮询列表并汇总告警一次（熔断）；服务条目保留、重新注册即完全重置。阈值挂在世界上（`ServiceWorld.TickFailureTripThreshold`，框架内部可调，不对外暴露），隔离世界各持一份、互不污染。
+- 宿主可挂轮询异常回调：`ServiceWorld.PollExceptionHandler = (service, method, exception) => …` 逐次接收（先记日志与回调，再计数与熔断）；回调自身抛出只记日志，不外溢到轮询循环。未设置时零调用开销。
 - 服务必须派生 `ServiceBase` 或 `ServiceMono<TScope>`：容器经 `IServiceLifecycle` 驱动并读取状态，裸实现 `IService` 的类型在注册时即被拒（其状态永远读不到 `Initialized`，声明它为依赖的服务会误报"依赖未就绪"）。
 - 循环依赖在世界初始化的拓扑排序期抛 `GameException`（错误消息含环成员）；注册期不做环检测（两阶段下注册顺序与依赖链无关）。
 - 初始化进行中（`ServiceWorld.IsInitializing`）不得注销服务或关闭作用域，两者均抛 `GameException`；等 `Initialize`/`InitializeAsync` 返回后再做。

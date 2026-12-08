@@ -7,6 +7,7 @@ using NUnit.Framework;
 using UnityEngine;
 using static Moirai.Atropos.LogSink;
 using Dbg = Moirai.Atropos.Debugger;
+using System.Threading;
 
 namespace Service.Kernel
 {
@@ -71,11 +72,14 @@ namespace Service.Kernel
 
         // --- 循环依赖实现 ---
 
+        // 故意构造的环：运行期拓扑初始化要报 fail-fast，编译期 MA2003 同样会报——两处都是本夹具要验证的行为
+#pragma warning disable MA2003
         [ServiceDependency(typeof(CycleServiceB))]
         private sealed class CycleServiceA : TestServiceBase, IAlphaService { }
 
         [ServiceDependency(typeof(CycleServiceA))]
         private sealed class CycleServiceB : TestServiceBase, IBetaService { }
+#pragma warning restore MA2003
 
         // --- 优先级实现 ---
 
@@ -104,7 +108,7 @@ namespace Service.Kernel
                 base.OnShutdown();
             }
 
-            public UniTask OnShutdownAsync()
+            public UniTask OnShutdownAsync(CancellationToken cancellationToken)
             {
                 AsyncShutdownCalled = true;
                 s_OrderLog.Add("async:shutdown");
@@ -462,7 +466,7 @@ namespace Service.Kernel
 
         private sealed class AsyncOrderDependee : TestServiceBase, IDepTargetService, IAsyncShutdownService
         {
-            public UniTask OnShutdownAsync()
+            public UniTask OnShutdownAsync(CancellationToken cancellationToken)
             {
                 s_OrderLog.Add("dependee:async");
                 return UniTask.CompletedTask;
@@ -474,7 +478,7 @@ namespace Service.Kernel
         [ServiceDependency(typeof(AsyncOrderDependee))]
         private sealed class AsyncOrderDependent : TestServiceBase, IAlphaService, IAsyncShutdownService
         {
-            public UniTask OnShutdownAsync()
+            public UniTask OnShutdownAsync(CancellationToken cancellationToken)
             {
                 s_OrderLog.Add("dependent:async");
                 return UniTask.CompletedTask;
@@ -1783,6 +1787,58 @@ namespace Service.Kernel
 
             Assert.AreEqual(1, CountLogCaptured(ELogLevel.Fatal, "threw in"),
                 "仅首错记录 Fatal；后续失败静默计数，避免连续故障每帧刷屏");
+        }
+
+        [Test]
+        public void TickFailure_PollExceptionHandler_ReceivesServiceMethodAndException()
+        {
+            GameServices.Default.TickFailureTripThreshold = 3;
+            var thrower = new CountingThrowService();
+            GameServices.RegisterService(EServiceScopeKind.App, thrower as IDepTargetService);
+            Init();
+
+            var seen = new List<(IService Service, string Method, Exception Exception)>();
+            GameServices.Default.PollExceptionHandler =
+                (service, method, exception) => seen.Add((service, method, exception));
+
+            try
+            {
+                UtfLogExpect.Error();
+                Assert.Throws<InvalidOperationException>(() => GameServices.Tick(0.1f, 0.1f));
+            }
+            finally
+            {
+                GameServices.Default.PollExceptionHandler = null;
+            }
+
+            Assert.AreEqual(1, seen.Count, "每次轮询异常都应通知宿主回调");
+            Assert.AreSame(thrower, seen[0].Service);
+            Assert.AreEqual(nameof(IServiceTickable.Tick), seen[0].Method);
+            Assert.IsInstanceOf<InvalidOperationException>(seen[0].Exception);
+        }
+
+        [Test]
+        public void TickFailure_PollExceptionHandlerThrows_DoesNotBreakPolling()
+        {
+            GameServices.Default.TickFailureTripThreshold = 3;
+            var thrower = new CountingThrowService();
+            GameServices.RegisterService(EServiceScopeKind.App, thrower as IDepTargetService);
+            Init();
+
+            GameServices.Default.PollExceptionHandler =
+                static (_, _, _) => throw new InvalidOperationException("handler boom");
+
+            try
+            {
+                UtfLogExpect.Error();   // 服务首错 Fatal
+                UtfLogExpect.Error();   // 回调自身异常就地记录
+                var ex = Assert.Throws<InvalidOperationException>(() => GameServices.Tick(0.1f, 0.1f));
+                Assert.AreEqual("tick boom", ex.Message, "上抛的必须是服务原异常，回调异常不得溢出");
+            }
+            finally
+            {
+                GameServices.Default.PollExceptionHandler = null;
+            }
         }
 
         [Test]
