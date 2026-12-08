@@ -10,7 +10,7 @@
 com.moirai.framework/
 ├── Runtime/                  # 运行时代码（Moirai.Atropos.asmdef）
 │   ├── Kernel/               # 内核：服务注册与生命周期（门面 GameServices / 容器 ServiceScope / 基类 ServiceBase）+ 框架运行底座
-│   │   ├── GameApp/          # 启动、帧驱动（PlayerLoop/）、运行期开关
+│   │   ├── GameApp/          # 启动、帧驱动（PlayerLoop/）、运行期开关、帧时间线回放（Replay/）
 │   │   ├── MemoryPool/       # C# 内存池与通用池件
 │   │   ├── GameException/    # 框架异常约定
 │   │   ├── FrameworkSettings/# 设置基座（FrameworkSettings<T> / FrameworkHandler / [ProviderHandlerHost] 宿主侧）

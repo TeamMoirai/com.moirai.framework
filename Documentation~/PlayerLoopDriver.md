@@ -99,6 +99,28 @@ GameApp.DriveMode = EDriveMode.Auto;   // 换回原时间源，环境泵恢复
 - **关停**：`GameApp.Shutdown()`；进 Play（`ExitingEditMode`）与脚本重载前自动关停，正常广播 Destroy
 - **边界**：编辑态没有 PlayerLoop 与 MonoBehaviour 消息，`[GameAppHost]` 只查找不创建，协程、Gizmos、`ApplicationPause` 转发不可用；服务世界按设置照常装配，依赖运行态引擎设施的服务（场景加载、输入等）自行按 `Application.isPlaying` 判定
 
+## 帧时间线回放
+
+`Runtime/Kernel/GameApp/Replay/` 提供步进式录制与重演，建立在手动驱动与可控时钟之上：
+
+- 参与者实现 `IReplayParticipant`：`CaptureState` / `RestoreState` 供出可快照状态，`CaptureInput` / `ApplyInput` 供出每步输入；确定性前提（相同状态 + 输入 + 步长 → 相同状态）由参与者自守
+- `ReplayTimeline(stepDelta, snapshotInterval)` 编排：`BeginRecord` 切手动驱动，`RecordStep` 先收输入再 `GameApp.StepFrame`，每 interval 步落关键帧；`EndRecord` 后 `Seek`（向前逐步重演，向后恢复最近关键帧 + 拨回时钟 + 重模拟）、`Play` / `Advance`（负 `PlaybackSpeed` 倒放，`IsLooping` 端点回卷）
+- `Dispose` 丢弃数据；录制时切过手动则恢复自动。录制中不接受的成员变更（注册只在 Idle），避免录制途中介入漂移
+
+```csharp
+var timeline = new ReplayTimeline(1f / 60f);
+timeline.Register(mover);            // IReplayParticipant
+timeline.BeginRecord();
+for (int i = 0; i < 120; i++) timeline.RecordStep();   // 或在帧回调里逐步录
+timeline.EndRecord();
+
+timeline.Seek(60);                   // 任意步寻址（Scrub）
+timeline.PlaybackSpeed = -1f;        // 倒放
+timeline.Play();
+timeline.Advance(Time.deltaTime);
+timeline.Dispose();
+```
+
 ## 异常处置
 
 订户异常按**编译期分级**处置，与内核 `ServiceScope` 同一约定（驱动侧常量为 `PlayerLoopDriver.RETHROW_SUBSCRIBER_EXCEPTIONS`，内核侧为 `RETHROW_TICK_EXCEPTIONS`，两处独立声明、需同步修改）：
