@@ -10,7 +10,7 @@ namespace Service.Audio
     /// </summary>
     /// <remarks>
     /// 随 <c>fmod</c> 插件走的本后端专属用例，从框架的 <c>AudioMiddlewarePitchTests</c> 平移；派发语义全在框架的
-    /// <see cref="MiddlewareAudioHandler"/> 里，这里用 <see cref="FmodBridgeStub"/> 观测落到桥的合成音高。 <br />
+    /// <see cref="MiddlewareAudioBackend"/> 里，这里用 <see cref="FmodBridgeStub"/> 观测落到桥的合成音高。 <br />
     /// 不依赖 <c>FMOD_INSTALLED</c>：宏关时编的是 <see cref="FmodBridgeStub"/>，Native 桥的实时音高走
     /// <c>EventInstance.setPitch</c>（受宏保护，无法编译核对，见 <c>FmodBridgeNative.SetInstancePitch</c>）。
     /// </remarks>

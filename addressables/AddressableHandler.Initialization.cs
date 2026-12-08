@@ -18,7 +18,7 @@ namespace Moirai.Atropos.Asset
         /// <inheritdoc />
         public override void Initialize()
         {
-            CreateBindingService();
+            CreateBindings();
             WarmupBindingRecords();
         }
 
@@ -27,7 +27,7 @@ namespace Moirai.Atropos.Asset
         {
             base.OnShutdown();
 
-            ShutdownBindingService();
+            ShutdownBindings();
             ForceReleaseAllAssetRecords();
         }
 

@@ -14,7 +14,7 @@ namespace Service.Audio
     /// 随 <c>wwise</c> 插件走的本后端专属用例，从框架的 <c>AudioMiddlewareBankRtpcTests</c> 逐条搬来，断言与期望值未改。 <br />
     /// 不依赖 <c>WWISE_INSTALLED</c>：宏关时编的是 <see cref="WwiseBridgeStub"/>，宏开时 Native 桥经按名探测参与断言。 <br />
     /// 本装配看不到框架的 <c>internal</c> 面（<c>InternalsVisibleTo</c> 只授框架自家与三个测试装配，不逐插件放行）， <br />
-    /// 故取默认桥走 <see cref="MiddlewareAudioHandler"/> 的 <c>CreateDefaultBridge</c> 窄反射——它是这条宏感知路径的唯一入口。
+    /// 故取默认桥走 <see cref="MiddlewareAudioBackend"/> 的 <c>CreateDefaultBridge</c> 窄反射——它是这条宏感知路径的唯一入口。
     /// </remarks>
     [TestFixture]
     public sealed class AudioWwiseBankRtpcTests
@@ -88,7 +88,7 @@ namespace Service.Audio
 
         private static object CreateDefaultBridge(Type handlerType)
         {
-            var handler = (MiddlewareAudioHandler)Activator.CreateInstance(handlerType);
+            var handler = (MiddlewareAudioBackend)Activator.CreateInstance(handlerType);
             MethodInfo factory = handlerType.BaseType
                 .GetMethod("CreateDefaultBridge", BindingFlags.Instance | BindingFlags.NonPublic);
             return factory.Invoke(handler, null);

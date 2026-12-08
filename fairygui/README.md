@@ -28,7 +28,7 @@ var service = new UIServiceBuilder()
     .Build();
 ```
 
-设置资产的启用清单直接列 `FairyGUIBackendHandler`（`ProviderDropdown` + `SerializeReference` 选取），框架按配置懒装配；`WithFairyGUI()` 仅作为隔离测试/代码装配快捷入口，不依赖后端目录登记。
+设置资产的启用清单直接列 `FairyGUIBackendRegistration`（`ProviderDropdown` + `SerializeReference` 选取），框架按配置懒装配；`WithFairyGUI()` 仅作为隔离测试/代码装配快捷入口，不依赖后端目录登记。
 
 窗口的 `AssetLocation` 写 `包路径#组件名`。若窗口未显式给出 `#`，后端把 `AssetLocation` 当包路径、用窗口标识作组件名。
 

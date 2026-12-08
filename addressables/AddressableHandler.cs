@@ -17,7 +17,7 @@ namespace Moirai.Atropos.Asset
     /// </remarks>
     [ProviderDisplay(title: "Addressables", description: "Unity Addressables 后端（实验性）：无同步加载族，下载族 fail-fast")]
     [Serializable]
-    internal sealed partial class AddressableHandler : AssetRecordHostHandler
+    internal sealed partial class AddressableHandler : AssetBackendBase
     {
         #region 基础属性 [BASE PROPERTIES]
 

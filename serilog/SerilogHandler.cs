@@ -18,7 +18,7 @@ namespace Moirai.Atropos
     /// </remarks>
     [ProviderDisplay(title: "Serilog", description: "Serilog sink 管道；需引入 Serilog 并定义 SERILOG_INSTALLED 宏")]
     [Serializable]
-    internal sealed class SerilogHandler : LogHandler
+    internal sealed class SerilogHandler : LogSink
     {
         [NonSerialized] private ILogger _logger;
 

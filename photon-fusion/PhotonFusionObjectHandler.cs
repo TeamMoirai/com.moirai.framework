@@ -15,7 +15,7 @@ namespace Moirai.Atropos
     // ReSharper disable once ClassNeverInstantiated.Global
     [ProviderDisplay(title: "Photon Fusion", description: "联网对象走 Fusion 网络生成/销毁；需 FUSION2 宏")]
     [Serializable]
-    internal sealed class PhotonFusionObjectHandler : ObjectHandler
+    internal sealed class PhotonFusionObjectHandler : ObjectPolicy
     {
 
         #region 变量 [VARIABLES]

@@ -12,12 +12,12 @@ namespace Moirai.Atropos
     /// <remarks>
     /// sink、输出模板等细节由包自身的 <c>LogSettings</c> / <c>Logger</c> 接管。 <br />
     /// 时间戳由包的 <c>outputTemplate</c> 中 <c>{Timestamp}</c> 占位符控制； <br />
-    /// <see cref="LogHandler.TimestampEnabled"/> / <see cref="LogHandler.TimestampFormat"/> 仅作配置记录， <br />
+    /// <see cref="LogSink.TimestampEnabled"/> / <see cref="LogSink.TimestampFormat"/> 仅作配置记录， <br />
     /// 实际生效需在 <c>LogSettings</c> 中设置。
     /// </remarks>
     [ProviderDisplay(title: "Unity Logging", description: "官方 com.unity.logging 包接管 sink 与输出模板")]
     [Serializable]
-    internal sealed class UnityLoggingHandler : LogHandler
+    internal sealed class UnityLoggingHandler : LogSink
     {
         /// <inheritdoc/>
         protected override void OnInit()

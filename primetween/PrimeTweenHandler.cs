@@ -14,7 +14,7 @@ namespace Moirai.Atropos
     /// </summary>
     [ProviderDisplay(title: "PrimeTween", description: "高性能补间库，容量可配；需 PRIME_TWEEN_INSTALLED 宏")]
     [Serializable]
-    internal sealed partial class PrimeTweenHandler : TweenHandler
+    internal sealed partial class PrimeTweenHandler : TweenEngine
     {
         #region 字段 [FIELDS]
 

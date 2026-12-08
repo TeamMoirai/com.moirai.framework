@@ -6,7 +6,7 @@ namespace Moirai.Plugin.FairyGUI
     /// FairyGUI 后端构建器扩展：把 FairyGUI 后端登记进 UI 服务构建器。
     /// </summary>
     /// <remarks>
-    /// 配置资产可直接以 <see cref="FairyGUIBackendFactory"/> 对应的 <see cref="FairyGUIBackendHandler"/> 启用本后端；
+    /// 配置资产可直接以 <see cref="FairyGUIBackendFactory"/> 对应的 <see cref="FairyGUIBackendRegistration"/> 启用本后端；
     /// 本扩展仅作为隔离测试/代码装配时的快捷入口，不依赖后端目录登记。
     /// </remarks>
     public static class UIServiceBuilderExtensions

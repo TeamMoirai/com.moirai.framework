@@ -11,7 +11,7 @@ namespace Moirai.Atropos
     /// <remarks>使用 <see cref="Cysharp.Text.ZString"/> 提供完全零分配的字符串操作；适配器池化实现 0 GC。</remarks>
     [ProviderDisplay(title: "ZString", description: "ZString 全链零 GC；需安装 ZString 包")]
     [Serializable]
-    internal sealed class ZStringHandler : StringHandler
+    internal sealed class ZStringHandler : StringPolicy
     {
         // 适配器池（0GC 关键）
         private static readonly Stack<ZStringBuilder> s_AdapterPool = new Stack<ZStringBuilder>();

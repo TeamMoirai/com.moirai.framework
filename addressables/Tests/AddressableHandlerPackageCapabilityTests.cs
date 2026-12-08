@@ -16,7 +16,7 @@ namespace Moirai.Plugin.Addressables.Tests
     public sealed class AddressableHandlerPackageCapabilityTests
     {
         private const string AddressableHandlerTypeName = "Moirai.Atropos.Asset.AddressableHandler";
-        private const string BuiltinHandlerTypeName = "Moirai.Atropos.Asset.YooAssetHandler";
+        private const string BuiltinHandlerTypeName = "Moirai.Atropos.Asset.YooAssetBackend";
         private const string CapabilityPropertyName = "ConsumesPackageNames";
 
         /// <summary>

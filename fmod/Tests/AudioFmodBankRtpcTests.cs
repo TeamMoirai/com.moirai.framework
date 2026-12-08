@@ -144,7 +144,7 @@ namespace Service.Audio
 
         private static object CreateDefaultBridge(Type handlerType)
         {
-            var handler = (MiddlewareAudioHandler)Activator.CreateInstance(handlerType);
+            var handler = (MiddlewareAudioBackend)Activator.CreateInstance(handlerType);
             MethodInfo factory = handlerType.BaseType
                 .GetMethod("CreateDefaultBridge", BindingFlags.Instance | BindingFlags.NonPublic);
             return factory.Invoke(handler, null);

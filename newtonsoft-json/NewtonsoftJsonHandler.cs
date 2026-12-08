@@ -14,7 +14,7 @@ namespace Moirai.Atropos
     /// </remarks>
     [ProviderDisplay(title: "Newtonsoft", description: "Json.NET 全功能序列化（ContractResolver 等）；需 Newtonsoft 包")]
     [Serializable]
-    internal sealed class NewtonsoftJsonHandler : JsonHandler
+    internal sealed class NewtonsoftJsonHandler : JsonSerializer
     {
         [Tooltip("序列化的最大深度")]
         [SerializeField] private int m_MaxDepth = 25;

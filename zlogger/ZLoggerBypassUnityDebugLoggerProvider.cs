@@ -14,7 +14,7 @@ namespace Moirai.Atropos
 {
     /// <summary>
     /// ZLogger 的 Unity 控制台输出通道：行为同内置 <c>UnityDebugLogProcessor</c>， <br />
-    /// 但直写传入的原始 handler（<c>LogHandler.BypassUnityHandler</c>）以绕过全局拦截器。
+    /// 但直写传入的原始 handler（<c>LogSink.BypassUnityHandler</c>）以绕过全局拦截器。
     /// </summary>
     /// <remarks>
     /// 不用 ZLogger 内置的 <c>AddZLoggerUnityDebug</c>：它经 <c>UnityEngine.Debug.Log</c> 输出， <br />

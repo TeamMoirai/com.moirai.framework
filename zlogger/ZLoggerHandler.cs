@@ -13,7 +13,7 @@ namespace Moirai.Atropos
     /// </summary>
     [ProviderDisplay(title: "ZLogger", description: "Cysharp ZLogger 零分配结构化日志；需 ZLOGGER_INSTALLED 宏")]
     [Serializable]
-    internal sealed class ZLoggerHandler : LogHandler
+    internal sealed class ZLoggerHandler : LogSink
     {
         [NonSerialized] private ILoggerFactory _factory;
         [NonSerialized] private ILogger _logger;
