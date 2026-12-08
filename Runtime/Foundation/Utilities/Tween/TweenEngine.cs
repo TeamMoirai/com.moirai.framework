@@ -443,5 +443,47 @@ namespace Moirai.Atropos
         }
 
         #endregion
+
+        #region 序列与寻址 [SEQUENCE & SEEK]
+
+        /// <summary>
+        /// 把一组已创建的补间编成序列：各成员在序列时间轴的 <paramref name="offsets"/> 起点播放，返回序列句柄。
+        /// </summary>
+        /// <remarks>
+        /// 成员句柄随之由序列接管，随序列句柄一并停止或完成；序列的缓动与循环模式作用在整体进度上。 <br />
+        /// 默认实现不支持序列，实现方按需覆写。
+        /// </remarks>
+        /// <exception cref="GameException">默认实现被调用（未覆写）时抛出。</exception>
+        public virtual long Sequence(ReadOnlySpan<long> tweenIds, ReadOnlySpan<float> offsets, float startDelay = 0f,
+            int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart, TweenEase ease = default,
+            bool useUnscaledTime = false, Action onComplete = null)
+        {
+            throw new GameException(StringUtility.Format("TweenEngine '{0}' does not implement Sequence.", GetType().Name));
+        }
+
+        /// <summary>
+        /// 把补间拨到创建后第 <paramref name="time"/> 秒并重新求值，前后拨动均可。
+        /// </summary>
+        /// <remarks>
+        /// 拨到结尾：运行中即完成，暂停中停在终帧并保持存活。 <br />
+        /// 默认实现不支持寻址，实现方按需覆写。
+        /// </remarks>
+        /// <exception cref="GameException">默认实现被调用（未覆写）时抛出。</exception>
+        public virtual void Seek(long tweenId, float time)
+        {
+            throw new GameException(StringUtility.Format("TweenEngine '{0}' does not implement Seek.", GetType().Name));
+        }
+
+        /// <summary>
+        /// 补间的总时长（秒）：起始延迟加全部循环；句柄已失效时为 0。
+        /// </summary>
+        /// <remarks>默认实现不支持查询，实现方按需覆写。</remarks>
+        /// <exception cref="GameException">默认实现被调用（未覆写）时抛出。</exception>
+        public virtual float GetTotalDuration(long tweenId)
+        {
+            throw new GameException(StringUtility.Format("TweenEngine '{0}' does not implement GetTotalDuration.", GetType().Name));
+        }
+
+        #endregion
     }
 }

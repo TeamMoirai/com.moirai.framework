@@ -116,6 +116,29 @@ Vector3[] path = new Vector3[] {
 TweenUtility.MoveBezierPath(transform, path, 2.0f, TweenUtility.EEase.InOutSine);
 ```
 
+### 序列与寻址
+
+内置后端的取值是时间的纯函数：每帧只累计播放时刻再重新求值，因此任意时刻都能前后拨动（Scrub）。默认后端支持这两个能力，第三方后端按需覆写（未覆写时调用抛 `GameException`）。
+
+```csharp
+// 序列：Append 顺接、Join 并行、Insert 定点、AppendInterval 空等
+long id = TweenUtility.Sequence()
+    .Append(TweenUtility.Position(panel, target, 0.3f, TweenUtility.EEase.OutQuad))
+    .Join(TweenUtility.Alpha(canvasGroup, 1f, 0.3f))
+    .AppendInterval(0.2f)
+    .Append(TweenUtility.UISliderValue(slider, 1f, 0.5f))
+    .Run(cycles: 2, cycleMode: TweenUtility.ECycleMode.Restart);
+
+// 序列的缓动与循环模式作用在整体进度上；成员随序列一并停止或完成
+TweenUtility.Seek(id, 0.35f);                  // 回放中拨到任意时刻
+TweenUtility.Seek(id, TweenUtility.GetTotalDuration(id));   // 拨到结尾 = 立即完成
+```
+
+- 成员先各自创建、再交给序列：`Run` 后成员句柄由序列接管，随序列句柄停止或完成；成员不能重复入列，序列不可嵌套
+- 成员自身的延迟、循环与缓动照常生效，其本地时间 = 序列时间 − 成员起点
+- 序列回程周期（Yoyo / Rewind）成员沿各自轨迹倒放；回拨不收回已触发的回调，再次越过终点会再触发
+- `Seek` 拨到结尾：运行中即完成（回调一次）；暂停中停在终帧并保持存活，恢复后下一帧完成
+
 ### 切换 Handler
 
 后端一律在 settings 里选，不在游戏代码里 `new`：`Tools/Framework Settings` 打开 `GameAppSettings`，把「补间后端」下拉切到目标引擎。
@@ -130,6 +153,7 @@ TweenUtility.MoveBezierPath(transform, path, 2.0f, TweenUtility.EEase.InOutSine)
 - 跨域重载（进入 Play 模式）时自动重置 handler 和帧监听，防止陈旧引用
 - `TweenManager` 默认每 60 秒清理一次缓存，可通过 `TweenEngine` 的 `m_CheckInterval` 调整
 - `TweenEase` 枚举模式零堆分配，`AnimationCurve` 模式持有曲线引用
+- 内置后端的推进读 `GameTime.deltaTime` / `GameTime.unscaledDeltaTime` 而非引擎直读：手动驱动（`GameApp.DriveMode = Manual`）下补间跟着 `StepFrame` 走字，可控时钟的寻址与缩放一致生效
 - `Custom(object, ...)` 零分配重载配合 static lambda 使用，避免泛型闭包分配
 
 ---

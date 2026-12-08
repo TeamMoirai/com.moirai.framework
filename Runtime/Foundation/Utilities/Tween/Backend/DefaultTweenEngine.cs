@@ -106,6 +106,25 @@ namespace Moirai.Atropos
             return TweenTask.WaitAsync(tweenId, cancellationToken);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public override long Sequence(ReadOnlySpan<long> tweenIds, ReadOnlySpan<float> offsets, float startDelay, int cycles,
+            TweenUtility.ECycleMode cycleMode, TweenEase ease, bool useUnscaledTime, Action onComplete)
+        {
+            return TweenTask.CreateSequence(tweenIds, offsets, startDelay, cycles, cycleMode, in ease, useUnscaledTime, onComplete);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public override void Seek(long tweenId, float time)
+        {
+            TweenTask.Seek(tweenId, time);
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public override float GetTotalDuration(long tweenId)
+        {
+            return TweenTask.GetTotalDuration(tweenId);
+        }
+
         #endregion
 
         #region 状态装配 [STATE BUILDING]
