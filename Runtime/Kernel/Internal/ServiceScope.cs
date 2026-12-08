@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos
 {
@@ -143,6 +144,7 @@ namespace Moirai.Atropos
         /// <summary>
         /// 实例是否已注册（用于识别同实例多契约绑定）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool Contains(IService service) => _entriesByService.ContainsKey(service);
 
         #endregion

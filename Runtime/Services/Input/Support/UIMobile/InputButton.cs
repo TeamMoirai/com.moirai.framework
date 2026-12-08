@@ -1,5 +1,6 @@
 using UnityEngine;
 using UnityEngine.EventSystems;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Input
 {
@@ -65,8 +66,10 @@ namespace Moirai.Atropos.Input
             _releasedFrame = int.MinValue;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool WasPressedAt(int frame) => _pressedFrame == frame;
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool WasReleasedAt(int frame) => _releasedFrame == frame;
 
         // 自注册到 UIMobileInputRegistry：延迟实例化（对象池/动态生成）的虚拟按键也可被查询，销毁后自动注销

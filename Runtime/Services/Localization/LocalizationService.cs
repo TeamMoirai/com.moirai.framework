@@ -193,6 +193,7 @@ namespace Moirai.Atropos.Localization
         /// 处理器不再自行询问检测链：没交接过就把 <c>CurrentLanguage</c> 报成未选，首启因此兜到语言表首项而不是用户要的语言——
         /// 交接点漏一处不会编译报错，只会表现为「语言选错且没人报错」。来路在没有注册处理器时同样要记：诊断问的是检测链读到了什么。
         /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void HandPreferenceToHandler() => HandPreferenceTo(Internal_PeekHandler());
 
         /// <summary>
@@ -208,6 +209,7 @@ namespace Moirai.Atropos.Localization
         /// <summary>
         /// 编辑器侧改了「编辑器语言」后代当前处理器交接一次；设置类不该自己碰注册的处理器。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void ApplyEditorLanguagePreference() => HandPreferenceToHandler();
 
         /// <summary>
@@ -381,24 +383,28 @@ namespace Moirai.Atropos.Localization
         /// <summary>
         /// 根据文本 ID 获取带一个格式化参数的本地化字符串（不装箱路径，见处理器同名重载的说明）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static string GetTextFromId<T1>(string id, T1 arg1) =>
             Internal_PeekHandler()?.GetTextFromId(id, arg1) ?? id;
 
         /// <summary>
         /// 根据文本 ID 获取带两个格式化参数的本地化字符串（不装箱路径，见 <see cref="GetTextFromId{T1}(string,T1)"/>）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static string GetTextFromId<T1, T2>(string id, T1 arg1, T2 arg2) =>
             Internal_PeekHandler()?.GetTextFromId(id, arg1, arg2) ?? id;
 
         /// <summary>
         /// 根据文本 ID 获取带三个格式化参数的本地化字符串（不装箱路径，见 <see cref="GetTextFromId{T1}(string,T1)"/>）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static string GetTextFromId<T1, T2, T3>(string id, T1 arg1, T2 arg2, T3 arg3) =>
             Internal_PeekHandler()?.GetTextFromId(id, arg1, arg2, arg3) ?? id;
 
         /// <summary>
         /// 根据文本 ID 获取带四个格式化参数的本地化字符串（不装箱路径，见 <see cref="GetTextFromId{T1}(string,T1)"/>）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static string GetTextFromId<T1, T2, T3, T4>(string id, T1 arg1, T2 arg2, T3 arg3, T4 arg4) =>
             Internal_PeekHandler()?.GetTextFromId(id, arg1, arg2, arg3, arg4) ?? id;
 
@@ -482,6 +488,7 @@ namespace Moirai.Atropos.Localization
         /// <summary>
         /// 回灌挂起队列中的本地化器（<see cref="OnInit"/> 内调用；处理器未就绪时保留队列不丢注册）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void ReplayPendingLocalizers()
         {
             LocalizerBase.DrainPendingLocalizers(Internal_PeekHandler());

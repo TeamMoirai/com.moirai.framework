@@ -5,6 +5,7 @@ using System.Collections.Generic;
 using UnityEngine;
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Input
 {
@@ -214,16 +215,19 @@ namespace Moirai.Atropos.Input
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool GetMouseButtonDown(EMouseButton button)
         {
             return GetMouseButtonControl(button)?.wasPressedThisFrame ?? false;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool GetMouseButtonUp(EMouseButton button)
         {
             return GetMouseButtonControl(button)?.wasReleasedThisFrame ?? false;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool GetMouseButtonPressed(EMouseButton button)
         {
             return GetMouseButtonControl(button)?.isPressed ?? false;

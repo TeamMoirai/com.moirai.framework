@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos
 {
@@ -22,6 +23,7 @@ namespace Moirai.Atropos
         /// <param name="x">待比较的第一个句柄。</param>
         /// <param name="y">待比较的第二个句柄。</param>
         /// <returns>句柄指向同一类型返回 <c>true</c>，否则返回 <c>false</c>。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool Equals(RuntimeTypeHandle x, RuntimeTypeHandle y) => x.Value == y.Value;
 
         /// <summary>
@@ -29,6 +31,7 @@ namespace Moirai.Atropos
         /// </summary>
         /// <param name="obj">待计算哈希码的句柄。</param>
         /// <returns>句柄指针的哈希码。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int GetHashCode(RuntimeTypeHandle obj) => obj.Value.GetHashCode();
     }
 }

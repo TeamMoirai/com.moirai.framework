@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Moirai.Atropos.Pool;
 using Newtonsoft.Json;
 using UnityEngine.Pool;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Tasks
 {
@@ -42,11 +43,13 @@ namespace Moirai.Atropos.Tasks
         }
         
         
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void AddListenerTask(TaskBase taskBase)
         {
             Listeners.Add(taskBase);
         }
         
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void RemoveListenerTask(TaskBase taskBase)
         {
             Listeners.Remove(taskBase);
@@ -54,6 +57,7 @@ namespace Moirai.Atropos.Tasks
         /// <summary>
         /// 归还池（清引用负载后入 MemoryPool——框架统一对象池）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Dispose()
         {
             MemoryPool.Release(this);
@@ -92,6 +96,7 @@ namespace Moirai.Atropos.Tasks
             EventBus.Publish(in msg);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public virtual TaskStatus GetStatus()
         {
             return Status;
@@ -111,6 +116,7 @@ namespace Moirai.Atropos.Tasks
 #endif
         }
         
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal string InternalGetTaskName() => GetTaskName();
         
         #region 生命周期 [LIFETIME CYCLE]
@@ -188,11 +194,13 @@ namespace Moirai.Atropos.Tasks
         /// <summary>
         /// 发布先决条件（如果包含其引用）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool ReleasePrerequisite(TaskCompleteEvent evt)
         {
             return _prerequisites.Remove(evt);
         }
         
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool HasPrerequisite()
         {
             return _prerequisites != null && _prerequisites.Count > 0;
@@ -201,6 +209,7 @@ namespace Moirai.Atropos.Tasks
         /// <summary>
         /// 获取任务完成事件。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public TaskCompleteEvent GetCompleteEvent()
         {
             return _completeEvent;
@@ -301,6 +310,7 @@ namespace Moirai.Atropos.Tasks
             }
         }
         
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void Acquire()
         {
             _refCount++;

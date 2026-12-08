@@ -3,6 +3,7 @@ using UnityEngine.Scripting.APIUpdating;
 using System;
 using System.Collections.Generic;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Input
 {
@@ -175,11 +176,13 @@ namespace Moirai.Atropos.Input
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public Vector2 GetMousePosition()
         {
             return UnityEngine.Input.mousePosition;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public Vector2 GetScrollDelta()
         {
             return UnityEngine.Input.mouseScrollDelta;

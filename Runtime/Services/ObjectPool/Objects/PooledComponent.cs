@@ -2,6 +2,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos.Pool;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.ObjectPool
 {
@@ -90,6 +91,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <param name="source">池化来源。</param>
         /// <param name="parent">父级 Transform。</param>
         /// <returns>组件池化租约。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public new static T Spawn(ObjectPoolSource source, Transform parent = null) =>
             Wrap(ObjectPoolService.Spawn(source, parent));
 
@@ -117,6 +119,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <param name="parent">父级 Transform。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>组件池化租约。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public new static async UniTask<T> SpawnAsync(ObjectPoolSource source, Transform parent = null, CancellationToken cancellationToken = default) =>
             Wrap(await ObjectPoolService.SpawnAsync(source, parent, cancellationToken));
 
@@ -199,6 +202,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <summary>
         /// 将组件包装器归还专属对象池。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected override void ReturnToPool()
         {
             s_Pool.Release((T)this);

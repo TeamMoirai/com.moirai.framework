@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using UnityEngine.Assertions;
 using UnityEngine.Pool;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Pool
 {
@@ -11,6 +12,7 @@ namespace Moirai.Atropos.Pool
         private static readonly ObjectPool<UniParallel> s_Pool =
             new ObjectPool<UniParallel>(() => new UniParallel(), null, e => e.Clear());
         
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniParallel Get()
         {
             return s_Pool.Get();
@@ -50,6 +52,7 @@ namespace Moirai.Atropos.Pool
             return task;
         }
         
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Dispose()
         {
             s_Pool.Release(this);
@@ -71,6 +74,7 @@ namespace Moirai.Atropos.Pool
         private static readonly ObjectPool<UniParallel<T>> s_Pool =
             new ObjectPool<UniParallel<T>>(() => new UniParallel<T>(), null, e => e.Clear());
         
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniParallel<T> Get()
         {
             return s_Pool.Get();
@@ -110,6 +114,7 @@ namespace Moirai.Atropos.Pool
             return task;
         }
         
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Dispose()
         {
             s_Pool.Release(this);
@@ -131,6 +136,7 @@ namespace Moirai.Atropos.Pool
         private static readonly ObjectPool<UniSequence> s_Pool =
             new ObjectPool<UniSequence>(() => new UniSequence(), null, e => e.Clear());
         
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniSequence Get()
         {
             return s_Pool.Get();
@@ -170,6 +176,7 @@ namespace Moirai.Atropos.Pool
             return task;
         }
         
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Dispose()
         {
             s_Pool.Release(this);
@@ -205,6 +212,7 @@ namespace Moirai.Atropos.Pool
 
         private T[] _results;
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static SequenceTask<T> Get()
         {
             return s_Pool.Get();
@@ -251,6 +259,7 @@ namespace Moirai.Atropos.Pool
             return task;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Dispose()
         {
             s_Pool.Release(this);

@@ -835,11 +835,13 @@ namespace Moirai.Atropos
             s_ActiveCount = 0;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void BeginCallback()
         {
             s_CallbackDepth++;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void EndCallback()
         {
             s_CallbackDepth--;

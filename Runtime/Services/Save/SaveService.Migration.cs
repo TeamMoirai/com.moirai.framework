@@ -1,5 +1,6 @@
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Save
 {
@@ -32,6 +33,7 @@ namespace Moirai.Atropos.Save
         /// 注册存档迁移器（同类型重复注册以最新为准；模块初始化器自注册之外的补充手动通道）。
         /// </summary>
         /// <param name="migrator">迁移器实例（版本契约：<c>FromVersion &gt;= 0</c> 且 <c>ToVersion &gt; FromVersion</c>，破坏即抛 <see cref="System.ArgumentException"/>）。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void RegisterMigrator(ISaveMigrator migrator) =>
             SaveMigrationManager.Register(migrator);
 
@@ -44,6 +46,7 @@ namespace Moirai.Atropos.Save
         /// <param name="fileName">文件名（自动追加配置的扩展名）。</param>
         /// <param name="folderName">文件夹名称。</param>
         /// <returns>错误码（缺档返回 <see cref="SaveError.FileNotFound"/>；迁移链缺失/失败返回 <see cref="SaveError.MigrationFailed"/>；降级返回 <see cref="SaveError.UnsupportedVersion"/>）。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static SaveError MigrateSave(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
             Internal_PeekHandler()?.MigrateSave(fileName, folderName) ?? SaveError.HandlerNotReady;
 
@@ -57,6 +60,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>迁移结果（错误码）。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<SaveError> MigrateSaveAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
             Internal_PeekHandler()?.MigrateSaveAsync(fileName, folderName, cancellationToken) ?? UniTask.FromResult(SaveError.HandlerNotReady);
 

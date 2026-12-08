@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 #if R3_INSTALLED
 using Moirai.Atropos.R3;
 using R3;
@@ -48,6 +49,7 @@ namespace Moirai.Atropos.Tasks
             return s_Instance;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void RegisterTask(TaskBase task)
         {
             GetInstance()?.Internal_RegisterTask(task);

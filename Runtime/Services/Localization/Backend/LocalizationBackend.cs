@@ -8,6 +8,7 @@ using Cysharp.Threading.Tasks;
 using Moirai.Atropos.ConfigTable;
 using Moirai.Atropos.Debugger;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Localization
 {
@@ -1012,6 +1013,7 @@ namespace Moirai.Atropos.Localization
         /// <remarks>不区分大小写。例如简体中文 => "ChineseSimplified" "zh-Hans" "chineseSimplified"均可。
         /// 只做身份解析（无法识别的输入回落默认语言）；语言是否随包发行由批内可用性校验判定并告警，。 <br />
         /// 不再依赖任何全局注册表，未加载时也不会被静默回落默认语言。</remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void ChangeLanguage(string language) => ChangeLanguage(LocalizationService.ToLanguage(language, false));
 
         /// <summary>

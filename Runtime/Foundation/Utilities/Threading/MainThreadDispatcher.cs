@@ -7,6 +7,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using Unity.Profiling;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos
 {
@@ -133,13 +134,16 @@ namespace Moirai.Atropos
             /// <summary>任务的唯一合法取用点——必须在任何 TrySet 之前捕获（源回收后 Task 属性失效）。</summary>
             public UniTask<T> Task => _source.Task;
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public bool TrySetResult(T value) => _source.TrySetResult(value);
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public bool TrySetException(Exception exception) => _source.TrySetException(exception);
 
             public override bool TrySetCanceled(CancellationToken cancellationToken = default)
                 => _source.TrySetCanceled(cancellationToken != default ? cancellationToken : _token);
 
+            [MethodImpl(MethodImplOptions.AggressiveInlining)]
             public override void Cancel() => TrySetCanceled();
         }
 

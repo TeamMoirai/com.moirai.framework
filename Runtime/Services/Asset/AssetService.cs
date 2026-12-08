@@ -377,40 +377,47 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 使用显式资源 Key 获取一个直接资源租约。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static AssetLeaseHandle AcquireDirect(AssetKey key) => RequireHandler().AcquireDirect(key);
 
         /// <summary>
         /// 异步获取一个直接资源租约。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<AssetLeaseHandle> AcquireDirectAsync(AssetKey key, CancellationToken cancellationToken = default) =>
             RequireHandler().AcquireDirectAsync(key, cancellationToken);
 
         /// <summary>
         /// 释放一个显式资源租约。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Release(AssetLeaseHandle handle) => RequireHandler().Release(handle);
 
         /// <summary>
         /// 同步加载资源并返回资源租约。调用方必须在不再使用资源时调用 Dispose 释放租约。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static AssetLease<T> LoadLease<T>(AssetKey key) where T : UObject =>
             RequireHandler().LoadLease<T>(key);
 
         /// <summary>
         /// 同步加载资源并返回资源租约。调用方必须在不再使用资源时调用 Dispose 释放租约。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static AssetLease<T> LoadLease<T>(string location, string packageName = "") where T : UObject =>
             RequireHandler().LoadLease<T>(location, packageName);
 
         /// <summary>
         /// 异步加载资源并返回资源租约。调用方必须在不再使用资源时调用 Dispose 释放租约。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<AssetLease<T>> LoadLeaseAsync<T>(AssetKey key, CancellationToken cancellationToken = default) where T : UObject =>
             RequireHandler().LoadLeaseAsync<T>(key, cancellationToken);
 
         /// <summary>
         /// 异步加载资源并返回资源租约。调用方必须在不再使用资源时调用 Dispose 释放租约。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<AssetLease<T>> LoadLeaseAsync<T>(string location, CancellationToken cancellationToken = default, string packageName = "") where T : UObject =>
             RequireHandler().LoadLeaseAsync<T>(location, cancellationToken, packageName);
 
@@ -531,21 +538,25 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 资源回收（卸载引用计数为零的资源）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void UnloadUnusedAssets() => RequireHandler().UnloadUnusedAssets();
 
         /// <summary>
         /// 资源回收。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void UnloadUnusedAssets(bool force) => RequireHandler().UnloadUnusedAssets(force);
 
         /// <summary>
         /// 强制回收所有资源。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void ForceUnloadAllAssets() => RequireHandler().ForceUnloadAllAssets();
 
         /// <summary>
         /// 强制执行释放未被使用的资源。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void ForceUnloadUnusedAssets(bool performGCCollect) => RequireHandler().ForceUnloadUnusedAssets(performGCCollect);
 
         /// <summary>
@@ -609,6 +620,7 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 低内存回调保护。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void SetForceUnloadUnusedAssetsAction(Action<bool> action) =>
             RequireHandler().SetForceUnloadUnusedAssetsAction(action);
 
@@ -645,12 +657,14 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 同步加载游戏物体并实例化。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static GameObject LoadGameObject(string location, Transform parent = null, string packageName = "") =>
             RequireHandler().LoadGameObject(location, parent, packageName);
 
         /// <summary>
         /// 异步加载游戏物体并实例化。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<GameObject> LoadGameObjectAsync(string location, Transform parent = null, CancellationToken cancellationToken = default, string packageName = "") =>
             RequireHandler().LoadGameObjectAsync(location, parent, cancellationToken, packageName);
 

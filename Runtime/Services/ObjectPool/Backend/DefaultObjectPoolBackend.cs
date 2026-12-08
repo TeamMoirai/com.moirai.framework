@@ -6,6 +6,7 @@ using Cysharp.Threading.Tasks;
 using Moirai.Atropos.Asset;
 using Moirai.Atropos.Debugger;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.ObjectPool
 {
@@ -366,6 +367,7 @@ namespace Moirai.Atropos.ObjectPool
         /// 通过租约回收游戏对象。
         /// </summary>
         /// <param name="pooled">池化租约。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Despawn(PooledGameObject pooled)
         {
             pooled?.Dispose();

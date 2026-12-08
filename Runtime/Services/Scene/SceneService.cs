@@ -66,16 +66,19 @@ namespace Moirai.Atropos.Scene
         /// <summary>
         /// 触发主场景切换事件（由处理器在加载收尾时调用）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void InvokeMainSceneChangedEvent(string sceneName) => RaiseEvent(onMainSceneChanged, sceneName);
 
         /// <summary>
         /// 触发子场景加载完成事件（由处理器在加载收尾时调用）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void InvokeSubSceneLoadedEvent(string sceneName) => RaiseEvent(onSubSceneLoaded, sceneName);
 
         /// <summary>
         /// 触发子场景卸载完成事件（由处理器在卸载收尾时调用）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static void InvokeSubSceneUnloadedEvent(string sceneName) => RaiseEvent(onSubSceneUnloaded, sceneName);
 
         /// <summary>

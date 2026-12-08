@@ -182,6 +182,7 @@ namespace Moirai.Atropos.Timer
         /// <summary>
         /// 是否已暂停。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsPaused(ulong timerHandle) => !IsRunning(timerHandle) && !IsDone(timerHandle);
 
         /// <summary>
@@ -241,16 +242,19 @@ namespace Moirai.Atropos.Timer
         /// <summary>
         /// 句柄是否已结束。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsDone(this ulong timerHandle) => TimerService.IsDone(timerHandle);
 
         /// <summary>
         /// 剩余秒数（帧计时器返回 0）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static float GetLeftTime(this ulong timerHandle) => TimerService.GetLeftTime(timerHandle);
 
         /// <summary>
         /// 剩余帧数（时间计时器返回 0）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static int GetLeftFrames(this ulong timerHandle) => TimerService.GetLeftFrames(timerHandle);
 
         /// <summary>

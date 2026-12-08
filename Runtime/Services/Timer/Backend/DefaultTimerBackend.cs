@@ -211,21 +211,25 @@ namespace Moirai.Atropos.Timer
             return lane < lanes.Length ? lanes[lane] : null;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Pause(ulong timerHandle)
         {
             Lane(timerHandle)?.Pause(timerHandle);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Resume(ulong timerHandle)
         {
             Lane(timerHandle)?.Resume(timerHandle);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Restart(ulong timerHandle)
         {
             Lane(timerHandle)?.Restart(timerHandle);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Cancel(ulong timerHandle)
         {
             Lane(timerHandle)?.Cancel(timerHandle);
@@ -270,6 +274,7 @@ namespace Moirai.Atropos.Timer
             return lane != null ? lane.WaitAsync(timerHandle, cancellationToken) : UniTask.CompletedTask;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool IsRunning(ulong timerHandle)
         {
             return Lane(timerHandle)?.IsRunning(timerHandle) ?? false;
@@ -281,22 +286,26 @@ namespace Moirai.Atropos.Timer
             return lane == null || lane.IsDone(timerHandle);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float GetLeftTime(ulong timerHandle)
         {
             return Lane(timerHandle)?.GetLeftTime(timerHandle) ?? 0f;
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int GetLeftFrames(ulong timerHandle)
         {
             return Lane(timerHandle)?.GetLeftFrames(timerHandle) ?? 0;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float GetElapsed(ulong timerHandle)
         {
             return Lane(timerHandle)?.GetElapsed(timerHandle) ?? 0f;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public float GetDuration(ulong timerHandle)
         {
             return Lane(timerHandle)?.GetDuration(timerHandle) ?? 0f;

@@ -98,6 +98,7 @@ namespace Moirai.Atropos.Save
         /// </summary>
         /// <param name="handler">已就绪的契约处理器。</param>
         /// <returns>能力视图；协商失败为 null。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static ISaveBackend PeekBackend(ISaveService handler) => handler as ISaveBackend;
 
         /// <summary>能力缺失降级会话级一次性告警去重标志（与镜像读告警同款去重纪律）。</summary>
@@ -199,6 +200,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
         /// <returns>反序列化后的块数据；失败返回默认值。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<T> LoadBlockAsync<T>(string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
             Internal_PeekHandler()?.LoadBlockAsync<T>(fileName, key, folderName, cancellationToken) ?? UniTask.FromResult<T>(default);
 
@@ -215,6 +217,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
         /// <returns>加载结果（区分无档/无块/损坏/解密失败等错误类别）。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<SaveResult<T>> TryLoadBlockAsync<T>(string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
             Internal_PeekHandler()?.TryLoadBlockAsync<T>(fileName, key, folderName, cancellationToken) ?? UniTask.FromResult(SaveResult<T>.Failure(SaveError.HandlerNotReady));
 
@@ -327,6 +330,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
         /// <returns>写入完成的异步任务。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask SaveAsync<T>(T saveObject, string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
             SaveBlockAsync(saveObject, fileName, MAIN_BLOCK_KEY, folderName, cancellationToken);
 
@@ -341,6 +345,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
         /// <returns>反序列化后的存档对象；失败返回默认值。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<T> LoadAsync<T>(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
             LoadBlockAsync<T>(fileName, MAIN_BLOCK_KEY, folderName, cancellationToken);
 
@@ -355,6 +360,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
         /// <returns>加载结果（区分无档/损坏/解密失败等错误类别）。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<SaveResult<T>> TryLoadAsync<T>(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
             TryLoadBlockAsync<T>(fileName, MAIN_BLOCK_KEY, folderName, cancellationToken);
 
@@ -368,6 +374,7 @@ namespace Moirai.Atropos.Save
         /// <param name="saveObject">存档对象。</param>
         /// <param name="fileName">文件名（自动追加配置的扩展名）。</param>
         /// <param name="folderName">文件夹名称。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Save<T>(T saveObject, string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
             SaveBlock(saveObject, fileName, MAIN_BLOCK_KEY, folderName);
 
@@ -381,6 +388,7 @@ namespace Moirai.Atropos.Save
         /// <param name="fileName">文件名（自动追加配置的扩展名）。</param>
         /// <param name="folderName">文件夹名称。</param>
         /// <returns>反序列化后的存档对象；失败返回默认值。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static T Load<T>(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
             LoadBlock<T>(fileName, MAIN_BLOCK_KEY, folderName);
 
@@ -394,6 +402,7 @@ namespace Moirai.Atropos.Save
         /// <param name="fileName">文件名（自动追加配置的扩展名）。</param>
         /// <param name="folderName">文件夹名称。</param>
         /// <returns>加载结果（区分无档/损坏/解密失败等错误类别）。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static SaveResult<T> TryLoad<T>(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
             TryLoadBlock<T>(fileName, MAIN_BLOCK_KEY, folderName);
 
@@ -573,6 +582,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
         /// <returns>写入完成的异步任务。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask SaveMetadataAsync(SaveMetadata metadata, string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
             RequireHandler().SaveBlockAsync(metadata, fileName, SaveServiceDefaults.META_BLOCK_KEY, folderName, SaveBackendIds.JSON, 1, cancellationToken);
 
@@ -597,6 +607,7 @@ namespace Moirai.Atropos.Save
         /// <param name="metadata">槽位元数据。</param>
         /// <param name="fileName">文件名（自动追加配置的扩展名）。</param>
         /// <param name="folderName">文件夹名称。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void SaveMetadata(SaveMetadata metadata, string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
             RequireCapability<ISaveBackendSyncBlockWriteCapability>(nameof(SaveMetadata))
                 .SaveBlock(metadata, fileName, SaveServiceDefaults.META_BLOCK_KEY, folderName, SaveBackendIds.JSON, 1);
@@ -817,6 +828,7 @@ namespace Moirai.Atropos.Save
         /// </summary>
         /// <typeparam name="T">存档数据类型。</typeparam>
         /// <returns>数据块模式版本。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static int ResolveDataVersion<T>()
         {
             return SaveBlockDescriptor<T>.Version;

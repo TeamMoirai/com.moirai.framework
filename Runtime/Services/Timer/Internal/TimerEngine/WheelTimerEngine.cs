@@ -722,6 +722,7 @@ namespace Moirai.Atropos.Timer
             return slotIndex >= 0 && (GetState(slotIndex) & STATE_RUNNING) != 0;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool IsDone(ulong handle)
         {
             return handle == 0UL || GetSlotIndex(handle) < 0;

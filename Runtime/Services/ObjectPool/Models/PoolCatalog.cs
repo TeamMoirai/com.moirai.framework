@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.ObjectPool
 {
@@ -170,6 +171,7 @@ namespace Moirai.Atropos.ObjectPool
         /// </summary>
         /// <param name="ruleIndex">规则索引。</param>
         /// <returns>规则的只读引用。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public ref readonly PoolCompiledRule GetRule(int ruleIndex)
         {
             return ref _rules[ruleIndex];

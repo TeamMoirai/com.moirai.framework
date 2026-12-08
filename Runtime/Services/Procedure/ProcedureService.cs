@@ -174,6 +174,7 @@ namespace Moirai.Atropos.Procedure
         /// </summary>
         /// <typeparam name="T">要检查的流程类型。</typeparam>
         /// <returns>是否存在流程。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool HasProcedure<T>() where T : ProcedureBase =>
             Internal_PeekHandler() != null && Internal_PeekHandler().IsStateReady && Internal_PeekHandler().HasProcedure(typeof(T));
 
@@ -182,6 +183,7 @@ namespace Moirai.Atropos.Procedure
         /// </summary>
         /// <param name="procedureType">要检查的流程类型。</param>
         /// <returns>是否存在流程。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool HasProcedure(Type procedureType) =>
             Internal_PeekHandler() != null && Internal_PeekHandler().IsStateReady && Internal_PeekHandler().HasProcedure(procedureType);
 
@@ -214,6 +216,7 @@ namespace Moirai.Atropos.Procedure
         /// </summary>
         /// <typeparam name="T">要获取的流程类型。</typeparam>
         /// <returns>要获取的流程。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static ProcedureBase GetProcedure<T>() where T : ProcedureBase =>
             Internal_PeekHandler() != null && Internal_PeekHandler().IsStateReady ? Internal_PeekHandler().GetProcedure(typeof(T)) : null;
 
@@ -222,6 +225,7 @@ namespace Moirai.Atropos.Procedure
         /// </summary>
         /// <param name="procedureType">要获取的流程类型。</param>
         /// <returns>要获取的流程。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static ProcedureBase GetProcedure(Type procedureType) =>
             Internal_PeekHandler() != null && Internal_PeekHandler().IsStateReady ? Internal_PeekHandler().GetProcedure(procedureType) : null;
 

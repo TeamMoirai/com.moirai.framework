@@ -20,6 +20,7 @@ namespace Moirai.Atropos
         /// <param name="x">待比较的第一个对象。</param>
         /// <param name="y">待比较的第二个对象。</param>
         /// <returns>两者为同一引用（或均为 <c>null</c>）返回 <c>true</c>，否则返回 <c>false</c>。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool Equals(T x, T y) => ReferenceEquals(x, y);
 
         /// <summary>
@@ -27,6 +28,7 @@ namespace Moirai.Atropos
         /// </summary>
         /// <param name="obj">待计算哈希码的对象。</param>
         /// <returns>对象的引用哈希码。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int GetHashCode(T obj) => RuntimeHelpers.GetHashCode(obj);
     }
 }

@@ -99,6 +99,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <param name="parent">父级 Transform。</param>
         /// <returns>组件（未就绪时为 null）。</returns>
         [HotPath]
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static T Spawn<T>(ObjectPoolSource source, Transform parent = null) where T : Component =>
             source.IsValid ? Internal_PeekHandler()?.Spawn<T>(source, parent) : null;
 
@@ -165,6 +166,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <param name="source">池化来源。</param>
         /// <param name="parent">父级 Transform。</param>
         /// <returns>池化租约。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledGameObject SpawnPooled(ObjectPoolSource source, Transform parent = null) =>
             PooledGameObject.Wrap(Spawn(source, parent));
 
@@ -192,6 +194,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <param name="parent">父级 Transform。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>池化租约。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static async UniTask<PooledGameObject> SpawnPooledAsync(ObjectPoolSource source, Transform parent = null, CancellationToken cancellationToken = default) =>
             PooledGameObject.Wrap(await SpawnAsync(source, parent, cancellationToken));
 
@@ -202,6 +205,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <param name="source">池化来源。</param>
         /// <param name="parent">父级 Transform。</param>
         /// <returns>组件池化租约。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Pooled<TComponent> SpawnPooled<TComponent>(ObjectPoolSource source, Transform parent = null) where TComponent : Component =>
             Pooled<TComponent>.Wrap(Spawn(source, parent));
 
@@ -231,6 +235,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <param name="parent">父级 Transform。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>组件池化租约。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static async UniTask<Pooled<TComponent>> SpawnPooledAsync<TComponent>(ObjectPoolSource source, Transform parent = null, CancellationToken cancellationToken = default) where TComponent : Component =>
             Pooled<TComponent>.Wrap(await SpawnAsync(source, parent, cancellationToken));
 

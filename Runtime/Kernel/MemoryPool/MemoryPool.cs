@@ -109,6 +109,7 @@ namespace Moirai.Atropos
         /// 将内存对象归还内存池。
         /// </summary>
         /// <param name="memory">内存对象。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Release(MemoryObject memory)
         {
             MemoryPoolRegistry.Release(memory);
@@ -123,6 +124,7 @@ namespace Moirai.Atropos
         /// </summary>
         /// <typeparam name="T">内存对象类型。</typeparam>
         /// <param name="count">追加数量。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Add<T>(int count) where T : MemoryObject, new()
         {
             MemoryPool<T>.Add(count);
@@ -133,6 +135,7 @@ namespace Moirai.Atropos
         /// </summary>
         /// <param name="memoryType">内存对象类型。</param>
         /// <param name="count">追加数量。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Add(Type memoryType, int count)
         {
             MemoryPoolRegistry.Add(memoryType, count);
@@ -159,6 +162,7 @@ namespace Moirai.Atropos
         /// </summary>
         /// <param name="memoryType">内存对象类型。</param>
         /// <param name="count">移除数量。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Remove(Type memoryType, int count)
         {
             MemoryPoolRegistry.RemoveFromType(memoryType, count);
@@ -168,6 +172,7 @@ namespace Moirai.Atropos
         /// 从内存池中移除所有的内存对象。
         /// </summary>
         /// <typeparam name="T">内存对象类型。</typeparam>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void RemoveAll<T>() where T : MemoryObject, new()
         {
             MemoryPool<T>.ClearAll();
@@ -177,6 +182,7 @@ namespace Moirai.Atropos
         /// 从内存池中移除所有的内存对象。
         /// </summary>
         /// <param name="memoryType">内存对象类型。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void RemoveAll(Type memoryType)
         {
             MemoryPoolRegistry.ClearType(memoryType);
@@ -192,6 +198,7 @@ namespace Moirai.Atropos
         /// <typeparam name="T">内存对象类型。</typeparam>
         /// <param name="softCapacity">软容量上限。</param>
         /// <param name="hardCapacity">硬容量上限。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void SetCapacity<T>(int softCapacity, int hardCapacity) where T : MemoryObject, new()
         {
             MemoryPool<T>.SetCapacity(softCapacity, hardCapacity);
@@ -203,6 +210,7 @@ namespace Moirai.Atropos
         /// <param name="memoryType">内存对象类型。</param>
         /// <param name="softCapacity">软容量上限。</param>
         /// <param name="hardCapacity">硬容量上限。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void SetCapacity(Type memoryType, int softCapacity, int hardCapacity)
         {
             MemoryPoolRegistry.SetCapacity(memoryType, softCapacity, hardCapacity);
@@ -227,6 +235,7 @@ namespace Moirai.Atropos
         /// </summary>
         /// <typeparam name="T">内存对象类型。</typeparam>
         /// <param name="limit">存活上限。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void SetLiveLimit<T>(int limit) where T : MemoryObject, new()
         {
             MemoryPool<T>.SetLiveLimit(limit);
@@ -237,6 +246,7 @@ namespace Moirai.Atropos
         /// </summary>
         /// <param name="memoryType">内存对象类型。</param>
         /// <param name="limit">存活上限。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void SetLiveLimit(Type memoryType, int limit)
         {
             MemoryPoolRegistry.SetLiveLimit(memoryType, limit);
@@ -246,6 +256,7 @@ namespace Moirai.Atropos
         /// 压缩指定类型内存池。
         /// </summary>
         /// <typeparam name="T">内存对象类型。</typeparam>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Compact<T>() where T : MemoryObject, new()
         {
             MemoryPool<T>.Compact();
@@ -255,6 +266,7 @@ namespace Moirai.Atropos
         /// 压缩指定类型内存池。
         /// </summary>
         /// <param name="memoryType">内存对象类型。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Compact(Type memoryType)
         {
             MemoryPoolRegistry.CompactType(memoryType);
@@ -263,6 +275,7 @@ namespace Moirai.Atropos
         /// <summary>
         /// 压缩所有内存池。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void CompactAll()
         {
             MemoryPoolRegistry.CompactAll();
@@ -276,6 +289,7 @@ namespace Moirai.Atropos
         /// 修剪指定类型内存池的 Native 元数据。
         /// </summary>
         /// <typeparam name="T">内存对象类型。</typeparam>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void TrimNativeMetadata<T>() where T : MemoryObject, new()
         {
             MemoryPool<T>.TrimNativeMetadata();
@@ -285,6 +299,7 @@ namespace Moirai.Atropos
         /// 修剪指定类型内存池的 Native 元数据。
         /// </summary>
         /// <param name="memoryType">内存对象类型。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void TrimNativeMetadata(Type memoryType)
         {
             MemoryPoolRegistry.TrimNativeMetadata(memoryType);
@@ -293,6 +308,7 @@ namespace Moirai.Atropos
         /// <summary>
         /// 修剪所有内存池的 Native 元数据。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void TrimAllNativeMetadata()
         {
             MemoryPoolRegistry.TrimAllNativeMetadata();
@@ -305,6 +321,7 @@ namespace Moirai.Atropos
         /// <summary>
         /// 重置所有内存池统计信息。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void ResetAllStats()
         {
             MemoryPoolRegistry.ResetAllStats();
@@ -319,6 +336,7 @@ namespace Moirai.Atropos
         /// </summary>
         /// <param name="infos">信息缓冲区。</param>
         /// <returns>内存池数量。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static int GetAllMemoryPoolInfos(MemoryPoolInfo[] infos)
         {
             return MemoryPoolRegistry.GetAllInfos(infos);
@@ -331,6 +349,7 @@ namespace Moirai.Atropos
         /// <summary>
         /// 清除所有内存池。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void ClearAll()
         {
             MemoryPoolRegistry.ClearAll();

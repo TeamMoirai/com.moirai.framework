@@ -143,6 +143,7 @@ namespace Moirai.Atropos.Input
         /// <param name="actionName">输入动作名，如果为全称则 actionGroup 置空。</param>
         /// <param name="actionGroup">输入动作分组。</param>
         /// <returns>是否按住（未就绪时为 false）。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool GetButtonPressed(string actionName, string actionGroup = "") =>
             GetBool(actionName, actionGroup);
 
@@ -152,6 +153,7 @@ namespace Moirai.Atropos.Input
         /// <param name="actionName">输入动作名，如果为全称则 actionGroup 置空。</param>
         /// <param name="actionGroup">输入动作分组。</param>
         /// <returns>是否按住（未就绪时为 false）。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool GetButton(string actionName, string actionGroup = "") =>
             GetBool(actionName, actionGroup);
 

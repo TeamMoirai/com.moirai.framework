@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Pool
 {
@@ -44,11 +45,13 @@ namespace Moirai.Atropos.Pool
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public int Size()
         {
             return _stack.Count;
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Clear()
         {
             _stack.Clear();

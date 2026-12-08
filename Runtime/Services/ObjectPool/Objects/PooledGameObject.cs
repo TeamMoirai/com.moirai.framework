@@ -5,6 +5,7 @@ using Cysharp.Threading.Tasks;
 using Moirai.Atropos.Pool;
 using Moirai.Atropos.Timer;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 #if R3_INSTALLED
 using Moirai.Atropos.R3;
 #endif
@@ -88,6 +89,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <param name="source">池化来源。</param>
         /// <param name="parent">父级 Transform。</param>
         /// <returns>池化租约。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledGameObject Spawn(ObjectPoolSource source, Transform parent = null) =>
             Wrap(ObjectPoolService.Spawn(source, parent));
 
@@ -98,6 +100,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <param name="parent">父级 Transform。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>池化租约。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static async UniTask<PooledGameObject> SpawnAsync(ObjectPoolSource source, Transform parent = null, CancellationToken cancellationToken = default) =>
             Wrap(await ObjectPoolService.SpawnAsync(source, parent, cancellationToken));
 
@@ -164,6 +167,7 @@ namespace Moirai.Atropos.ObjectPool
             }
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void Dispose_Imp(object @object)
         {
             ((IDisposable)@object).Dispose();
@@ -221,6 +225,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <summary>
         /// 将包装器实例归还对象池。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected virtual void ReturnToPool()
         {
             s_Pool.Release(this);
@@ -259,6 +264,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <summary>
         /// 初始化回调。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         protected virtual void Init()
         {
             _disposables.Clear();

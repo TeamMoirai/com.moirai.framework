@@ -2,6 +2,7 @@ using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Save
 {
@@ -87,6 +88,7 @@ namespace Moirai.Atropos.Save
         /// 无身份组件的普通物体： 仅销毁（等价 <see cref="Object.Destroy(UnityEngine.Object)"/>）。
         /// </remarks>
         /// <param name="target">目标物体（<c>null</c> 静默忽略）。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void DestroyPersistent(GameObject target)
         {
             SaveEntityPersistence.DestroyCore(target);
