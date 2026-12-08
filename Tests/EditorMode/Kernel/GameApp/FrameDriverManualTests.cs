@@ -156,11 +156,12 @@ namespace Kernel.GameApp
             Time.timeScale = 0f;
             App.DriveMode = EDriveMode.Manual;
             double scaledBefore = GameTime.Handler.ScaledNow;
+            double unscaledBefore = GameTime.Handler.UnscaledNow;
 
             App.StepFrame(0.1f);
 
             Assert.AreEqual(scaledBefore, GameTime.Handler.ScaledNow, EPSILON);
-            Assert.AreEqual(scaledBefore + 0.1d, GameTime.Handler.UnscaledNow, EPSILON);
+            Assert.AreEqual(unscaledBefore + 0.1d, GameTime.Handler.UnscaledNow, EPSILON);
             Assert.AreEqual(0f, GameTime.deltaTime);
         }
 
@@ -170,13 +171,15 @@ namespace Kernel.GameApp
             int updates = 0;
             App.AddUpdateListener(() => updates++);
             App.DriveMode = EDriveMode.Manual;
+            // 编辑态下引擎时钟随测试运行器泵帧（frameCount 非零），只断相对增量
+            int frameBefore = GameTime.Handler.FrameCount;
 
             PlayerLoopDriver.DriveUpdate();
             PlayerLoopDriver.DriveFixedUpdate();
             PlayerLoopDriver.DriveLateUpdate();
 
             Assert.AreEqual(0, updates);
-            Assert.AreEqual(0, GameTime.Handler.FrameCount);
+            Assert.AreEqual(frameBefore, GameTime.Handler.FrameCount);
 
             App.DriveMode = EDriveMode.Auto;
             PlayerLoopDriver.DriveUpdate();

@@ -102,25 +102,28 @@ namespace Kernel.GameApp
             _timeline.Seek(8);
 
             Assert.AreEqual(8, _timeline.CurrentStep);
-            Assert.AreEqual(positions[8], _mover.Position, 0.0001f, "关键帧（步 6）重模拟到步 8，位置与录制一致");
+            // CurrentStep 是「第 8 步执行前」的状态 = 已执行 8 步 = positions[7]
+            Assert.AreEqual(positions[7], _mover.Position, 0.0001f, "关键帧（步 6）重模拟到步 8，位置与录制一致");
             Assert.Greater(_mover.RestoreCalls, 0, "经历了关键帧还原");
 
             _timeline.Seek(2);
             Assert.AreEqual(2, _timeline.CurrentStep);
-            Assert.AreEqual(positions[2], _mover.Position, 0.0001f, "回卷到关键帧边界步");
+            Assert.AreEqual(positions[1], _mover.Position, 0.0001f, "回卷到关键帧边界步");
         }
 
         [Test]
         public void Seek_Forward_ReplaysInputsLive()
         {
             float[] positions = RecordTenSteps();
-            int restoreCalls = _mover.RestoreCalls;
 
             _timeline.Seek(3);
+            Assert.Greater(_mover.RestoreCalls, 0, "回卷寻址经历关键帧还原");
+            int restoreCalls = _mover.RestoreCalls;
+
             _timeline.Seek(6);
 
             Assert.AreEqual(6, _timeline.CurrentStep);
-            Assert.AreEqual(positions[6], _mover.Position, 0.0001f);
+            Assert.AreEqual(positions[5], _mover.Position, 0.0001f);
             Assert.AreEqual(restoreCalls, _mover.RestoreCalls, "前向寻址不还原，纯前向重演");
         }
 
@@ -160,7 +163,7 @@ namespace Kernel.GameApp
         [Test]
         public void Playback_Backward_RunsTrajectoryInReverse()
         {
-            float[] positions = RecordTenSteps();
+            RecordTenSteps();
             _timeline.Seek(10);
             _timeline.PlaybackSpeed = -1f;
             _timeline.Play();
@@ -168,7 +171,7 @@ namespace Kernel.GameApp
             for (int i = 0; i < 10; i++) _timeline.Advance(STEP);
 
             Assert.AreEqual(0, _timeline.CurrentStep);
-            Assert.AreEqual(positions[0], _mover.Position, 0.0001f, "倒放 10 步回到起点状态");
+            Assert.AreEqual(0f, _mover.Position, 0.0001f, "倒放 10 步回到起点状态（第一步执行前）");
             Assert.AreEqual(EReplayState.Paused, _timeline.State, "倒放到起点自动暂停");
         }
 
@@ -184,7 +187,7 @@ namespace Kernel.GameApp
 
             Assert.AreEqual(EReplayState.Playing, _timeline.State, "循环播放不暂停");
             Assert.AreEqual(2, _timeline.CurrentStep);
-            Assert.AreEqual(positions[2], _mover.Position, 0.0001f, "越过末尾回卷后继续重演");
+            Assert.AreEqual(positions[1], _mover.Position, 0.0001f, "越过末尾回卷后继续重演");
         }
 
         [Test]
@@ -195,13 +198,15 @@ namespace Kernel.GameApp
             _timeline.Play();
             _timeline.Advance(STEP * 3f);
             _timeline.Pause();
-            int step = _timeline.CurrentStep;
 
-            _timeline.Advance(STEP * 5f);
+            // 暂停态不接受 Advance（状态机拒绝），也不该有任何隐式推进；寻址仍可用
+            InvalidOperationException rejected = Assert.Throws<InvalidOperationException>(
+                () => _timeline.Advance(STEP * 5f));
+            StringAssert.Contains("Playing", rejected.Message);
 
-            Assert.AreEqual(step, _timeline.CurrentStep, "暂停后 Advance 不再消耗步数");
             _timeline.Seek(1);
             Assert.AreEqual(1, _timeline.CurrentStep);
+            Assert.AreEqual(EReplayState.Paused, _timeline.State);
         }
 
         [Test]

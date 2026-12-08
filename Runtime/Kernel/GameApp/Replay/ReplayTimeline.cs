@@ -84,7 +84,7 @@ namespace Moirai.Atropos
         }
 
         /// <summary>播放到端点时是否循环回卷（正向到末尾回起点，倒放到起点回末尾）。</summary>
-        public bool IsLooping { get; set; }
+        public bool IsLooping { get => _isLooping; set => _isLooping = value; }
 
         #endregion
 
@@ -215,8 +215,6 @@ namespace Moirai.Atropos
                 _currentStep = keyframe.Step;
                 for (int i = keyframe.Step; i < step; i++) StepForward(i);
             }
-
-            _pendingProgress = 0f;
         }
 
         /// <summary>
@@ -240,10 +238,10 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 推进播放：按播放速度换算应走过的步数，正向逐埗重演、反向逐格回卷。
+        /// 推进播放：按播放速度换算应走过的步数，正向逐步重演、反向逐格回卷。
         /// </summary>
         /// <remarks>
-        /// 播放由持有方泵入时间；到达端点时按 <see cref="IsLooping"/> 回卷或停回暂停。 <br />
+        /// 播放由持有方泵入时间；落在端点或越过后按 <see cref="IsLooping"/> 回卷或停回暂停。 <br />
         /// 驱动被切离手动时抛 <see cref="GameException"/>（经由 <see cref="GameApp.StepFrame"/>）。
         /// </remarks>
         /// <exception cref="InvalidOperationException">不在 Playing 阶段。</exception>
@@ -269,12 +267,16 @@ namespace Moirai.Atropos
                         return;
                     }
 
-                    WrapSeek(0);
+                    Seek(0);
                 }
 
                 StepForward(_currentStep);
                 _pendingProgress -= 1f;
             }
+
+            // 恰好落在末尾也停回暂停：下一次 Advance 不该再要求调用方区分「刚好走完」与「越过后」
+            if (!_isLooping && _currentStep >= _inputs.Count)
+                _state = EReplayState.Paused;
         }
 
         private void AdvanceBackward(float deltaTime)
@@ -292,20 +294,15 @@ namespace Moirai.Atropos
                         return;
                     }
 
-                    WrapSeek(_inputs.Count);
+                    Seek(_inputs.Count);
                 }
 
                 Seek(_currentStep - 1);
                 _pendingProgress += 1f;
             }
-        }
 
-        /// <summary>循环回卷寻址：保留播放进度残量，回卷不吞掉已积累的推进。</summary>
-        private void WrapSeek(int step)
-        {
-            float pending = _pendingProgress;
-            Seek(step);
-            _pendingProgress = pending;
+            if (!_isLooping && _currentStep <= 0)
+                _state = EReplayState.Paused;
         }
 
         /// <summary>从当前位置真实推进一步：喂录制输入后按步长驱动一帧。</summary>
