@@ -17,7 +17,7 @@ description: Unity Pipeline（com.unity.pipeline）的 Unity 2022.3 移植基线
 
 ## 三条铁律
 
-1. **命名面不动。** 程序集名（`Unity.Pipeline` / `.Editor` / `.CodeGen` / `.Attributes` / `.IlInterpreter`）、命名空间（`Unity.Pipeline.*`）、命令组/命令名/参数名、HTTP 路由、端口文件名逐字保留。移植只改实现，不改契约。
+1. **命名面不动。** 程序集名（`Unity.Pipeline` / `.Editor` / `.CodeGen` / `.Attributes` / `.IlInterpreter` / `.ScenePreview`）、命名空间（`Unity.Pipeline.*`）、命令组/命令名/参数名、HTTP 路由、端口文件名逐字保留。移植只改实现，不改契约。
 2. **不同框。** 本插件 `maxUnityVersion = 6000.0.0`，半开区间 `[2022.3.12, 6000.0.0)`；Unity 6.x 从官方 registry 装同名包。两者装进同一工程即装配重名，任何"先试再说"的方案都不作数。
 3. **补丁不是永久债务。** 上游一旦自己加了等价版本门控，就删本地补丁；每轮升级重新判定"沿用 / 作废 / 重放"，不机械重放上一轮 16 档。
 
@@ -32,27 +32,27 @@ description: Unity Pipeline（com.unity.pipeline）的 Unity 2022.3 移植基线
 
 ## 16 档补丁索引
 
-移植 = 官方 `0.10.0-exp.1` + 下表 16 项。详细前后态、失效模式与复核判据在
+移植 = 官方 `1.0.1` + 下表 16 项。详细前后态、失效模式与复核判据在
 [`references/compat-inventory.md`](references/compat-inventory.md)；机器可读锚点在 `patch-manifest.json`。
 
 | # | 面 | 文件 | 改动要点 |
 |---|---|---|---|
 | P01 | 包元数据 | `package.json` | `unity` `6000.0` → `2022.3` |
 | P02 | 程序集 | `Editor/Unity.Pipeline.Editor.asmdef` | `versionDefines` 空表达式 → `0.0.0` |
-| P03 | 元数据 | 全部 `.meta` | 350 份重生成：新 GUID + 补齐 importer 体 |
+| P03 | 元数据 | 全部 `.meta` | 400 份重生成：新 GUID + 补齐 importer 体 |
 | P04 | 元数据 | `Runtime/Plugins/CodeAnalysis/*.dll.meta` ×5 | PluginImporter `serializedVersion` 3 → 2 |
 | P05 | 清单 | `pipeline.plugin.json` | 版本跟随上游、`maxUnityVersion=6000.0.0`、`upmDependencies` |
-| P06 | 文档 | `CHANGELOG.md` | 追加 `### Compatibility` 段 |
+| P06 | 文档 | `CHANGELOG.md` | 在 1.0.1 段追加 `### Compatibility` |
 | P07 | 文档 | 2 份 `Documentation~/commands/multiplayer-*.md` | “still supports 6000.0” → `Unity 2022.3` |
 | P08 | 嵌套交付 | `Editor/BuildProcessors/PipelineRuntimeBuildProcessor.cs` | 包根回退 `root/pipeline/...` |
-| P09 | 嵌套交付 | `Editor/ObsoleteCommandNamesFile.cs` | 侧车路径回退 `root/pipeline/...` |
-| P10 | 2022 API | `Editor/Commands/Assets/AssetCommands.cs` | `PhysicsMaterial` → 别名 `PhysicMaterial` |
-| P11 | 2022 API | `Editor/Commands/Materials/MaterialCommands.cs` | `rawRenderQueue` → `m_CustomRenderQueue` 序列化字段 |
-| P12 | 2022 API | `Editor/Commands/Capture/CaptureCommands.cs` | Game view 重绘判据加 2022 回退 |
-| P13 | 2022 API | `Editor/Console/EditorConsoleGroundTruth.cs` | `ConsoleWindowUtility` 计数 → `LogEntries.GetCountsByType` 反射 |
-| P14 | 2022 API | `Editor/PipelineAnalytics.cs` | `IAnalytic`/`AnalyticInfo` → legacy `Register/SendEventWithLimit` |
-| P15 | 2022 API | `Editor/Testing/PipelineTestRunner.cs` | `TestRunnerApi.UnregisterTestCallback` → 实例 `UnregisterCallbacks` |
-| P16 | 线程模型 | `Editor/Testing/PipelineTestRunner.cs` | 超时回调只置取消位，`TestRunnerApi` 清理回主线程 |
+| P09 | 2022 API | `Editor/Commands/Assets/AssetCommands.cs` | `PhysicsMaterial` → 别名 `PhysicMaterial` |
+| P10 | 2022 API | `Editor/Commands/Materials/MaterialCommands.cs` | `rawRenderQueue` → `m_CustomRenderQueue` 序列化字段 |
+| P11 | 2022 API | `Editor/Commands/Capture/CaptureCommands.cs` | Game view 重绘判据加 2022 回退 |
+| P12 | 2022 API | `Editor/Console/EditorConsoleGroundTruth.cs` | `ConsoleWindowUtility` 计数 → `LogEntries.GetCountsByType` 反射 |
+| P13 | 2022 API | `Editor/PipelineAnalytics.cs` | `IAnalytic`/`AnalyticInfo` → legacy `Register/SendEventWithLimit` |
+| P14 | 2022 API | `Editor/Testing/PipelineTestRunner.cs` | `TestRunnerApi.UnregisterTestCallback` → 实例 `UnregisterCallbacks` |
+| P15 | 2022 API | `Editor/Testing/PipelineTestRunner.cs` | `TestRunnerApi.CancelTestRun` → 反射探测回退 |
+| P16 | 特性关闭 | `Editor/Previews/ScenePreview/*` + `EditorPipelineConfigEditor.cs` | Scene Preview 编辑器集成整体 `UNITY_6000_0_OR_NEWER` 门控 |
 
 ## 文档地图
 
@@ -66,13 +66,14 @@ description: Unity Pipeline（com.unity.pipeline）的 Unity 2022.3 移植基线
 
 ## 证据状态
 
-- **已实测（2026-12-08）**：上游 `0.10.0-exp.1` tarball（682 文件，发布于 2026-11-03T21:03:10Z）
-  与本目录的逐文件差异；文件/元数据计数；5 枚 DLL meta 形态；注册表可 `npm pack` 直取。
-- **本轮未重跑**：2022.3 编译门、`unity` CLI 命令面探针、Runtime 冒烟。移植提交
-  `2516559c` 未附编译证据，因此本层不声称"编译已通过"。发布前按 runbook 第 6 节补证。
-- **已知不一致**：`System.Collections.Immutable`、`System.Reflection.Metadata`、
-  `System.Runtime.CompilerServices.Unsafe` 三枚 DLL meta 多出一条空平台键（`: Any`），
-  与另外两枚不一致；属序列化残渣，未证明会阻断加载，但下轮移植应统一为 canonical 模板。
+- **已实测（2026-12-08）**：上游 `1.0.1` tarball（780 文件，发布于 2026-11-20T14:21:31Z）
+  与本目录的逐文件差异；文件/元数据计数；GUID 与上游无一致。
+- **编译已取证（2026-12-08）**：`2022.3.62f3` 临时工程，嵌入包全量导入，0 `error CS`，
+  6 个程序集（含 `Unity.Pipeline.ScenePreview`）全部生成。
+- **未跑**：命令面探针、Runtime 冒烟、跑测与截图（需可运行编辑器 + `unity` CLI）。
+  manifest 的 V2–V8 为 `not-run`，发布前补齐。
+- **已统一**：5 枚 Roslyn DLL meta 全部为 canonical v2（v2 / 4 条 constraints / 无空平台键）；
+  analyzer meta 保留 `RoslynAnalyzer` 标签。
 
 ## 维护规则
 

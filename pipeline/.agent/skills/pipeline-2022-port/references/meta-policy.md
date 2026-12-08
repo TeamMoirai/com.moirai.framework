@@ -2,8 +2,8 @@
 
 ## 1. 事实
 
-- 移植目录共 350 份 `.meta`：297 份文件 meta + 53 份目录 meta。
-- 不需要 meta 的范围：`Documentation~/`（35 个文件，`~` 结尾 Unity 不导入）、`.agent/`（代理文档）。
+- 移植目录共 400 份 `.meta`：344 份文件 meta + 56 份目录 meta。
+- 不需要 meta 的范围：`Documentation~/`（36 个文件，`~` 结尾 Unity 不导入）、`.agent/`（20 个代理文档）。
 - 上游 tarball 的 `.meta` 是混合形态：一部分只有 `fileFormatVersion` + `guid` 两行，
   一部分带完整 importer 体。不能拿"上游有完整 body"作为判断依据。
 - 移植体全部是 Unity 2022 重生成的完整体，且 GUID 与上游不同（逐份比对无一致）。
@@ -161,30 +161,23 @@ PluginImporter:
 - `serializedVersion` 必须是 `2`；`3` 是 Unity 6 的格式，2022 的导入结果不可依赖。
 - 5 枚 DLL 只允许 `guid` 不同，其余字段必须同构。
 
-**已知不一致（待修）**：`System.Collections.Immutable`、`System.Reflection.Metadata`、
-`System.Runtime.CompilerServices.Unsafe` 三枚 meta 多出一条空平台键：
+**已统一（1.0.1）**：5 枚 DLL meta 全部按 3.3 的模板生成，只差 `guid`；0.10.0 遗留的
+3 枚空平台键与 `Any: enabled 1` 已清除。校验方式：
 
-```yaml
-  - first:
-      : Any
-    second:
-      enabled: 0
-      settings:
-        Exclude Editor: 0
-        …
-  - first:
-      Any:
-    second:
-      enabled: 1
-      settings: {}
+```bash
+for f in Runtime/Plugins/CodeAnalysis/*.dll.meta; do
+  printf '%s v%s cons=%s stray=%s\n' "$f" \
+    "$(grep -m1 'serializedVersion' "$f" | tr -dc '0-9')" \
+    "$(grep -c '^  - UNITY_EDITOR' "$f")" \
+    "$(grep -c '^      : Any$' "$f")"
+done
+# 期望 5 行均为 v2 / cons=4 / stray=0
 ```
 
-空键条目属于序列化残渣；同时 `Any: enabled 1` 与显式平台表并存，靠后者覆盖。加载不受影响，
-但下轮移植应按 3.3 的模板统一（删空键条目、`Any` 置 0）。校正后用 Unity 2022 打开一次确认
-Inspector 平台表与模板一致。
-
-`Runtime/Analyzers/IlInterpreterAnalyzer.dll.meta` 上游就是 v2，不要按 3.3 改写它——
-它没有那四条 `defineConstraints`，照抄会把 analyzer 锁进 Runtime 的编译条件。
+`Runtime/Analyzers/IlInterpreterAnalyzer.dll.meta` 必须保留 `labels: [RoslynAnalyzer]`、`isOverridable: 0`
+与"全平台关闭 + Exclude 1"的形态；重新生成 meta 会丢掉 analyzer 标签，把它当普通插件导入。
+不要按 3.3 改写它——它没有那四条 `defineConstraints`，照抄会把 analyzer 锁进 Runtime 的编译条件。
+本轮做法：Unity 生成后用上一版 meta 覆盖，只保留新 `guid`（或直接沿用旧 `guid`）。
 
 ## 4. GUID 规则
 

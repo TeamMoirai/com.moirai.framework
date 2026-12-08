@@ -104,7 +104,13 @@ diff -rq --strip-trailing-cr /tmp/pipeline-upstream/package \
 
 判据：日志无 `error CS`；`Library/ScriptAssemblies/` 出现
 `Unity.Pipeline.dll`、`Unity.Pipeline.Editor.dll`、`Unity.Pipeline.CodeGen.dll`、
-`Unity.Pipeline.Attributes.dll`、`Unity.Pipeline.IlInterpreter.dll`。
+`Unity.Pipeline.Attributes.dll`、`Unity.Pipeline.IlInterpreter.dll`、
+`Unity.Pipeline.ScenePreview.dll`。
+
+**本轮已取证（2026-12-08）**：`2022.3.62f3`，嵌入包 `Packages/com.unity.pipeline`，
+两次全量导入后 0 error，6 个程序集齐全（含 ScenePreview）。日志尾部出现
+`Aborting batchmode due to failure: Scripts have compiler errors.` 即失败；退出码 1。
+meta 在嵌入包目录由 Unity 生成，再按 `meta-policy.md` 校正 DLL 后复制回仓库。
 
 ### V2 装配唯一性
 
@@ -186,12 +192,20 @@ unity command test run --mode editor
 - 元数据回滚：随源码一并回滚；不要只回滚 `.cs` 留下新 GUID 的 meta。
 - 若已安装到宿主工程：用框架包管理器的卸载入口回收，不手删 `Packages/` 目录。
 
-## 9. 升级到 1.0.x 的特别提示
+## 9. 从 0.10.0 迁到 1.0.1 的记录与下一版提示
 
-2026-12-08 观测：`1.0.0` / `1.0.1` 已发布，仍声明 `unity: 6000.0`；与 `0.10.0-exp.1` 相比
-非 meta 文件差异 232 个（新增 Profiling 分析、`CommandFailure`、文档等）。
-这**不是**"重放 16 档"能覆盖的升级：
+本轮实际升级（2026-12-08）：`0.10.0-exp.1` → `1.0.1`。
 
-- 必须先按第 2 节重新导差异，把新增文件纳入分类；
-- 新增文件若依赖 6.x-only API，按第 3 节登记为 P17+，同步更新档数与清单；
-- 完成 V1–V8 全部门后再改 `pipeline.plugin.json.version`。
+- 上游非 meta 差异：183 个文件改动，外加约 60 个新增文件（Profiling 分析、ScenePreview、
+  `CommandContext`/`ExitCode` 指令形态、`TestFilterType` 等）。
+- 本轮作废 2 条旧补丁：旧 P09（旧命令名侧车随上游删除）、旧 P16（上游自己把超时清理移到主线程）。
+- 本轮新增 2 条：P15（`CancelTestRun` 反射回退）、P16（Scene Preview 编辑器特性在 2022 整体关闭）。
+- 1.0.0 把指令从"直接返回结果"改成 `internal static ExitCode Xxx(CommandContext cmd, …)`；
+  贴补丁时按新形态定位，不要按 0.10.0 的行号硬套。
+
+下一版升级时：
+
+- 不要机械重放这 16 档；先按第 2 节重导差异，逐条判"沿用 / 作废 / 重放"。
+- 新增的 6.x-only API 依赖（尤其是 Build Profile、Scene Preview、Profiler 分析）
+  先判"能否关闭"，再判"能否降级"；能整体关闭就不要逐成员打补丁。
+- 完成 V1–V8 后再改 `pipeline.plugin.json.version`。

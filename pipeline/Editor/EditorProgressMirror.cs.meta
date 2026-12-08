@@ -1,5 +1,5 @@
 fileFormatVersion: 2
-guid: ce9041eb3bb364905b252390e70f2e40
+guid: db95798ce58a8b54981734adf7eb7c04
 MonoImporter:
   externalObjects: {}
   serializedVersion: 2
@@ -7,4 +7,5 @@ MonoImporter:
   executionOrder: 0
   icon: {instanceID: 0}
   userData: 
-  assetVersion: 1
+  assetBundleName: 
+  assetBundleVariant: 

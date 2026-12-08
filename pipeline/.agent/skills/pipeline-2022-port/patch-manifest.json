@@ -3,21 +3,24 @@
   "generatedAt": "2026-12-08",
   "baseline": {
     "package": "com.unity.pipeline",
-    "version": "0.10.0-exp.1",
+    "version": "1.0.1",
     "declaredUnity": "6000.0",
-    "published": "2026-11-03T21:03:10Z",
+    "published": "2026-11-20T14:21:31Z",
     "registry": "https://packages.unity.com",
-    "fingerprint": "303cb578aa664fd6f4c220c3d85bb2ba6ca78d0b",
-    "upstreamFileCount": 682,
+    "revision": "512189c9769c868ce266139406f42112088a2673",
+    "upstreamFiles": 780,
+    "upstreamMetas": 399,
     "portedDirectory": "Packages~/com.moirai.framework.plugin/pipeline",
     "installDirectory": "Packages/com.moirai.framework.plugin.pipeline",
+    "portedFiles": 800,
+    "portedMetas": 400,
     "unityRange": {
       "min": "2022.3.12",
       "maxExclusive": "6000.0.0"
     }
   },
   "invariants": [
-    "程序集名 Unity.Pipeline / .Editor / .CodeGen / .Attributes / .IlInterpreter 不改",
+    "程序集名 Unity.Pipeline / .Editor / .CodeGen / .Attributes / .IlInterpreter / .ScenePreview 不改",
     "命名空间 Unity.Pipeline.* 不改",
     "命令组、命令名、参数名、feature_unavailable 语义不改",
     "HTTP 路由、NDJSON 帧、退出码 100 起、.unity-pipeline-runtime-port 不改",
@@ -26,46 +29,47 @@
     "Unity 6.x 与 2022.x 不装同一工程"
   ],
   "metaPolicy": {
-    "metaCount": 350,
-    "fileMetaCount": 297,
-    "directoryMetaCount": 53,
+    "metaCount": 400,
+    "fileMetaCount": 344,
+    "directoryMetaCount": 56,
     "excludedPaths": ["Documentation~/**", ".agent/**"],
     "dllMetaTemplate": "Runtime/Plugins/CodeAnalysis/UnityPipeline.Microsoft.CodeAnalysis.dll.meta",
     "dllMetaSerializedVersion": 2,
     "defineConstraintCount": 4,
     "anyPlatformEnabled": false,
-    "knownInconsistent": [
-      "Runtime/Plugins/CodeAnalysis/UnityPipeline.System.Collections.Immutable.dll.meta",
-      "Runtime/Plugins/CodeAnalysis/UnityPipeline.System.Reflection.Metadata.dll.meta",
-      "Runtime/Plugins/CodeAnalysis/UnityPipeline.System.Runtime.CompilerServices.Unsafe.dll.meta"
-    ],
-    "knownInconsistentDetail": "含一条空平台键（: Any）且 Any enabled 1；加载不受影响，下轮统一为 canonical 模板"
+    "knownInconsistent": [],
+    "analyzerMeta": {
+      "file": "Runtime/Analyzers/IlInterpreterAnalyzer.dll.meta",
+      "requiredLabel": "RoslynAnalyzer",
+      "isOverridable": 0,
+      "defineConstraints": 0
+    }
   },
   "patches": [
     {
       "id": "P01",
       "category": "metadata",
       "file": "package.json",
-      "portedLine": 5,
-      "anchor": "\"unity\": \"2022.3\"",
-      "upstream": "\"unity\": \"6000.0\"",
-      "ported": "\"unity\": \"2022.3\"",
+      "portedLine": 1,
+      "anchor": "\"unity\":\"2022.3\"",
+      "upstream": "\"unity\":\"6000.0\"",
+      "ported": "\"unity\":\"2022.3\"",
       "gate": "none",
       "reapply": "identity",
       "failureMode": "UPM 按 6000.0 判定，2022 拒装",
-      "verify": "grep '\"unity\"' package.json"
+      "verify": "npm 解析 package.json，unity==2022.3"
     },
     {
       "id": "P02",
       "category": "asmdef",
       "file": "Editor/Unity.Pipeline.Editor.asmdef",
-      "portedLine": 22,
+      "portedLine": null,
       "anchor": "\"expression\": \"0.0.0\"",
       "upstream": "{ \"name\": \"com.unity.multiplayer.playmode\", \"expression\": \"\", \"define\": \"MPPM_AVAILABLE\" }",
       "ported": "{ \"name\": \"com.unity.multiplayer.playmode\", \"expression\": \"0.0.0\", \"define\": \"MPPM_AVAILABLE\" }",
       "gate": "none",
       "reapply": "until-upstream-covers",
-      "failureMode": "旧 UPM 不接受空表达式，MPPM_AVAILABLE 永不定义",
+      "failureMode": "旧 UPM 不接受空表达式，MPPM_AVAILABLE 可能不定义",
       "verify": "grep -A2 multiplayer.playmode Editor/Unity.Pipeline.Editor.asmdef"
     },
     {
@@ -75,11 +79,11 @@
       "portedLine": null,
       "anchor": null,
       "upstream": "混合形态：仅 fileFormatVersion+guid，或完整 importer 体；GUID 与本地不同",
-      "ported": "350 份 Unity 2022 完整体 meta，GUID 全部重分配",
+      "ported": "400 份 Unity 2022 完整体 meta（344 文件 + 56 目录），GUID 全部重分配",
       "gate": "none",
       "reapply": "identity",
       "failureMode": "复制上游 GUID 与官方包撞车；精简 meta 留下半份导入状态",
-      "verify": "find . -name '*.meta' | wc -l == 350；成对校验无 MISSING/ORPHAN"
+      "verify": "find . -name '*.meta' | wc -l == 400；成对校验无 MISSING/ORPHAN"
     },
     {
       "id": "P04",
@@ -88,20 +92,20 @@
       "portedLine": null,
       "anchor": "serializedVersion: 2",
       "upstream": "PluginImporter serializedVersion: 3（map 形态）",
-      "ported": "PluginImporter serializedVersion: 2（列表形态），保留四条 defineConstraints 与平台表",
+      "ported": "PluginImporter serializedVersion: 2（列表形态），5 枚同构，保留四条 defineConstraints 与平台表",
       "gate": "none",
       "reapply": "identity",
       "failureMode": "2022 读 v3 失败或平台设置丢失，Roslyn 在错误平台参与编译",
-      "verify": "for f in Runtime/Plugins/CodeAnalysis/*.dll.meta; do grep -m1 serializedVersion \"$f\"; grep -c '^  - UNITY_EDITOR' \"$f\"; done  => 5 份均为 2 / 4"
+      "verify": "5 份均为 v2 / cons=4 / stray=0"
     },
     {
       "id": "P05",
       "category": "manifest",
       "file": "pipeline.plugin.json",
-      "portedLine": 7,
+      "portedLine": null,
       "anchor": "\"maxUnityVersion\": \"6000.0.0\"",
       "upstream": "不存在（本仓库新增）",
-      "ported": "version 跟随上游；minUnityVersion 2022.3.12；maxUnityVersion 6000.0.0；upmDependencies 两枚",
+      "ported": "version 1.0.1；minUnityVersion 2022.3.12；maxUnityVersion 6000.0.0；upmDependencies 两枚",
       "gate": "none",
       "reapply": "identity",
       "failureMode": "6.x 可装造成装配重名；或 2022 被判超范围",
@@ -111,20 +115,20 @@
       "id": "P06",
       "category": "doc",
       "file": "CHANGELOG.md",
-      "portedLine": 9,
+      "portedLine": null,
       "anchor": "### Compatibility",
       "upstream": "无 Compatibility 段",
-      "ported": "0.10.0-exp.1 段下新增 Compatibility 五条",
+      "ported": "1.0.1 段下新增 Compatibility 六条",
       "gate": "none",
       "reapply": "identity",
       "failureMode": "版本记录与实际最低版本不一致",
-      "verify": "段头 0.10.0-exp.1 下存在 Compatibility"
+      "verify": "段头 1.0.1 下存在 Compatibility"
     },
     {
       "id": "P07",
       "category": "doc",
       "file": "Documentation~/commands/multiplayer-play-mode.md; Documentation~/commands/multiplayer-roles.md",
-      "portedLine": 32,
+      "portedLine": null,
       "anchor": "still supports Unity 2022.3",
       "upstream": "still supports 6000.0",
       "ported": "still supports Unity 2022.3",
@@ -137,33 +141,20 @@
       "id": "P08",
       "category": "nesting",
       "file": "Editor/BuildProcessors/PipelineRuntimeBuildProcessor.cs",
-      "portedLine": 392,
+      "portedLine": 386,
       "anchor": "Nesting compat",
       "upstream": "codeAnalysisDir = Path.Combine(packageInfo.resolvedPath, CodeAnalysisRelDir);",
       "ported": "先试 root/CodeAnalysisRelDir，不存在则回退 root/pipeline/CodeAnalysisRelDir",
       "gate": "Directory.Exists",
       "reapply": "until-upstream-covers",
-      "failureMode": "嵌套布局下外层包根找不到 Roslyn 目录，构建期校验抛 BuildFailedException，构建中止",
+      "failureMode": "嵌套布局下外层包根找不到 Roslyn 目录，构建期校验抛 BuildFailedException",
       "verify": "两种布局各跑一次 checksums 校验，日志命中真实目录"
     },
     {
       "id": "P09",
-      "category": "nesting",
-      "file": "Editor/ObsoleteCommandNamesFile.cs",
-      "portedLine": 28,
-      "anchor": "File.Exists(Path.Combine(root, \"Editor\", FileName))",
-      "upstream": "Path.Combine(package.resolvedPath, \"Editor\", FileName)",
-      "ported": "文件不存在时回退 root/pipeline/Editor/ObsoleteCommandNames.json",
-      "gate": "File.Exists",
-      "reapply": "until-upstream-covers",
-      "failureMode": "读不到侧车，返回 null 并 LogError；旧命令名映射为空，旧名调用 unknown command",
-      "verify": "两种布局下调用一个旧命令名，应命中映射而非 unknown"
-    },
-    {
-      "id": "P10",
       "category": "api",
       "file": "Editor/Commands/Assets/AssetCommands.cs",
-      "portedLine": 11,
+      "portedLine": 14,
       "anchor": "using PipelinePhysicsMaterial = UnityEngine.PhysicMaterial;",
       "upstream": "typeof(PhysicsMaterial) / new PhysicsMaterial",
       "ported": "#if UNITY_6000_0_OR_NEWER use UnityEngine.PhysicsMaterial else UnityEngine.PhysicMaterial 的别名",
@@ -173,10 +164,10 @@
       "verify": "asset create 物理材质，type 两种拼写均可解析"
     },
     {
-      "id": "P11",
+      "id": "P10",
       "category": "api",
       "file": "Editor/Commands/Materials/MaterialCommands.cs",
-      "portedLine": 51,
+      "portedLine": 278,
       "anchor": "private static int GetRawRenderQueue(Material mat)",
       "upstream": "RenderQueue = mat.rawRenderQueue;",
       "ported": "#if UNITY_6000_0_OR_NEWER rawRenderQueue else SerializedObject(m_CustomRenderQueue).intValue",
@@ -186,24 +177,24 @@
       "verify": "未覆盖 queue 的材质读出 -1；renderQueue:-1 往返仍 -1"
     },
     {
-      "id": "P12",
+      "id": "P11",
       "category": "api",
       "file": "Editor/Commands/Capture/CaptureCommands.cs",
-      "portedLine": 820,
+      "portedLine": 874,
       "anchor": "return rendersInGui ?? !EditorApplication.isPlaying;",
-      "upstream": "renderViewCallNeededInOnGUI 属性值 == true",
+      "upstream": "renderViewCallNeededInOnGUI 属性值，不可用时返回 null",
       "ported": "属性缺失时回退 !EditorApplication.isPlaying",
       "gate": "反射 + 运行时兜底",
       "reapply": "until-upstream-covers",
-      "failureMode": "2022 无该内部属性，Edit Mode Game view 截图不重绘",
+      "failureMode": "2022 缺该内部属性，Edit Mode Game view 截图不重绘",
       "verify": "2022 下 Edit/Play 各截一张 Game view，画面非黑"
     },
     {
-      "id": "P13",
+      "id": "P12",
       "category": "api",
       "file": "Editor/Console/EditorConsoleGroundTruth.cs",
       "portedLine": 152,
-      "anchor": "static bool TryGetConsoleLogCounts(out int errors",
+      "anchor": "static bool TryGetConsoleLogCounts(out int errors, out int warnings, out int logs)",
       "upstream": "ConsoleWindowUtility.GetConsoleLogCounts + consoleLogsChanged",
       "ported": "反射 LogEntries.GetCountsByType(ref,ref,ref)；失败置 s_CountsDisabled 并降级 GroundTruth",
       "gate": "UNITY_6000_0_OR_NEWER",
@@ -212,10 +203,10 @@
       "verify": "写 1 log/1 warning/1 error，console status 计数 1/1/1；日志无 Cannot read 警告"
     },
     {
-      "id": "P14",
+      "id": "P13",
       "category": "api",
       "file": "Editor/PipelineAnalytics.cs",
-      "portedLine": 76,
+      "portedLine": 90,
       "anchor": "private static void SendLegacy(IAnalytic analytic)",
       "upstream": "IAnalytic + [AnalyticInfo] + EditorAnalytics.SendAnalytic",
       "ported": "#if !UNITY_2023_2_OR_NEWER 别名 ILegacyAnalytic + RegisterEventWithLimit/SendEventWithLimit",
@@ -225,43 +216,63 @@
       "verify": "diagnostics recent_analytics 有事件；关闭 EditorAnalytics.enabled 不发送"
     },
     {
-      "id": "P15",
+      "id": "P14",
       "category": "api",
       "file": "Editor/Testing/PipelineTestRunner.cs",
-      "portedLine": 672,
-      "anchor": "UnregisterCallbacks",
+      "portedLine": 681,
+      "anchor": "try { api.UnregisterCallbacks(collector); }",
       "upstream": "TestRunnerApi.UnregisterTestCallback(collector)（静态）",
       "ported": "#if !UNITY_6000_0_OR_NEWER 临时实例 UnregisterCallbacks 后 DestroyImmediate",
       "gate": "UNITY_6000_0_OR_NEWER",
       "reapply": "until-upstream-covers",
       "failureMode": "test-framework 1.1.33 无静态入口，编不过",
-      "verify": "连续两次 run_tests 无重复回调"
+      "verify": "连续两次 test run 无重复回调"
+    },
+    {
+      "id": "P15",
+      "category": "api",
+      "file": "Editor/Testing/PipelineTestRunner.cs",
+      "portedLine": 54,
+      "anchor": "private static bool CancelTestRunCompat(string runId)",
+      "upstream": "internal static Func<string, bool> s_CancelTestRun = TestRunnerApi.CancelTestRun;",
+      "ported": "#if !UNITY_6000_0_OR_NEWER 反射探测 TestRunnerApi.CancelTestRun，缺失时返回 false",
+      "gate": "UNITY_6000_0_OR_NEWER",
+      "reapply": "until-upstream-covers",
+      "failureMode": "1.1.33 无 CancelTestRun，编不过",
+      "verify": "2022 编译通过；test cancel 无异常、无法停止时返回 false"
     },
     {
       "id": "P16",
-      "category": "thread",
-      "file": "Editor/Testing/PipelineTestRunner.cs",
-      "portedLine": 189,
-      "anchor": "collector.Cancel",
-      "upstream": "cts.Token.Register(() => { Debug.Log(...); InvalidatePreviousRun(); })",
-      "ported": "cts.Token.Register(collector.Cancel)；日志与 InvalidatePreviousRun 移到主线程 catch",
-      "gate": "none",
+      "category": "feature",
+      "file": "Editor/Previews/ScenePreview/*.cs + Editor/EditorPipelineConfigEditor.cs",
+      "portedLine": null,
+      "anchor": null,
+      "upstream": "Scene Preview 编辑器集成直接使用 UnityEditor.Build.Profile",
+      "ported": "10 个文件整文件包 #if UNITY_6000_0_OR_NEWER；配置编辑器 2 处 using、调用、方法定义同门控",
+      "gate": "UNITY_6000_0_OR_NEWER",
       "reapply": "until-upstream-covers",
-      "failureMode": "线程池线程调 Debug.Log/TestRunnerApi，2022 抛主线程异常或静默丢清理",
-      "verify": "1 秒 timeout 跑长测试：返回超时、仅一条 timeout 日志、后续 run 正常"
+      "failureMode": "2022 无 UnityEditor.Build.Profile，Editor 程序集编不过",
+      "verify": "2022 编译 0 error；6.x 下特性不变；Runtime ScenePreview 程序集仍生成"
     }
   ],
   "verification": [
-    { "id": "V1", "name": "2022.3 编译", "status": "not-run", "note": "本轮只重导差异，未重跑编译门" },
-    { "id": "V2", "name": "装配唯一性", "status": "not-run", "note": "需 2022 宿主工程" },
+    {
+      "id": "V1",
+      "name": "2022.3 编译",
+      "status": "passed",
+      "note": "2026-12-08，2022.3.62f3 临时工程，嵌入包全量导入，0 error CS，6 个程序集生成（含 ScenePreview）"
+    },
+    { "id": "V2", "name": "装配唯一性", "status": "not-run", "note": "需真实 2022 宿主工程" },
     { "id": "V3", "name": "命令面探针", "status": "not-run", "note": "需运行中的 2022 编辑器 + unity CLI" },
     { "id": "V4", "name": "采集与材质", "status": "not-run", "note": "需运行中的 2022 编辑器" },
     { "id": "V5", "name": "控制台计数", "status": "not-run", "note": "需运行中的 2022 编辑器" },
     { "id": "V6", "name": "跑测与超时", "status": "not-run", "note": "需 test-framework 1.1.x" },
     { "id": "V7", "name": "两种布局", "status": "not-run", "note": "安装布局 + 嵌套布局各一次" },
-    { "id": "V8", "name": "证据落盘", "status": "not-run", "note": "通过后把 V1-V7 改为 passed 并附日志路径" }
+    { "id": "V8", "name": "证据落盘", "status": "not-run", "note": "通过后把 V2-V7 改为 passed 并附日志路径" }
   ],
   "expectedDegradations": [
+    "Scene Preview 编辑器集成在 2022 整体缺席（Build Profile 依赖）",
+    "test-framework 1.1.33 下 test cancel 无法停止在跑的运行，只能注销回调等待超时",
     "multiplayer.role 命令组缺席（UNITY_6000_6_OR_NEWER）",
     "MPPM editor.playmode 子命令缺席（UNITY_6000_3_OR_NEWER && MPPM_AVAILABLE）",
     "控制台 ground truth 在反射失败时关闭间隙检测",
@@ -269,9 +280,14 @@
     "Profiler/Timeline/BuildProfile 部分命令按上游 6.x 门控缺席"
   ],
   "upgradeNotes": {
-    "observedNewerVersions": ["1.0.0 (2026-11-11)", "1.0.1 (2026-11-20)"],
-    "newerDeclaredUnity": "6000.0",
-    "nonMetaFileDiffTo101": 232,
-    "rule": "换版必须重导差异并重新分类，不机械重放 16 档；新增 6.x-only 依赖登记为 P17+"
+    "fromVersion": "0.10.0-exp.1",
+    "changedNonMetaFiles": 183,
+    "newNonMetaFilesApprox": 60,
+    "obsoletePatches": [
+      "old P09 ObsoleteCommandNamesFile（上游删除该文件）",
+      "old P16 超时取消回主线程（上游已自行修复）"
+    ],
+    "newPatches": ["P15 CancelTestRun 回退", "P16 Scene Preview 门控"],
+    "rule": "换版必须重导差异并重新分类，不机械重放 16 档；新增 6.x-only 依赖先判能否整体关闭"
   }
 }
