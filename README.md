@@ -81,7 +81,7 @@ com.moirai.framework/
 │   │   ├── <功能组>/           # Attributes / Constant / DataStructure / Extensions / Obfuz
 │   │   └── Utilities/          # 工具集：日志、时间、加密、HTTP、反射、缓动等，一个子目录一个关注点
 │   └── Services/               # 功能服务（每个服务一份文档，见 Documentation~），模块内按封闭角色档归位：
-│       #  角色档：模块根平铺门面四件套 + Handler/ Models/ Objects/ Internal/ Support/（按需 Extension/ Views/）
+│       #  角色档：模块根平铺门面四件套 + Backend/ Models/ Objects/ Internal/ Support/（按需 Extension/ Views/）
 │       ├── Audio/              # 音频系统（分类/代理/混音/淡入淡出）
 │       ├── ConfigTable/        # 配置表管理
 │       ├── Debugger/           # 运行时调试器
@@ -105,7 +105,7 @@ com.moirai.framework/
 
 ### 服务系统
 
-框架采用**服务化架构**：各子系统的后端 handler 为继承 `ServiceBase` 的普通 C# 类（非 MonoBehaviour），注册进统一服务世界 `ServiceWorld` 实现契约，由世界管理生命周期、轮询与作用域；静态门面（`ProviderHandlerHost` 源生成）是容器实例的公共缓存与高层封装。入口 `GameApp` 驱动世界轮询（内建更新循环、引擎回调代理与协程托管）。
+框架采用**服务化架构**：各子系统的后端为继承 `ServiceBase` 的普通 C# 类（非 MonoBehaviour），注册进统一服务世界 `ServiceWorld` 实现契约，由世界管理生命周期、轮询与作用域；静态门面（`ProviderHandlerHost` 源生成）是容器实例的公共缓存与高层封装。入口 `GameApp` 驱动世界轮询（内建更新循环、引擎回调代理与协程托管）。
 
 ```csharp
 // 服务访问 — 静态门面（ProviderHandlerHost 源生成）：容器实例缓存 + 高层封装，懒链兜底注册

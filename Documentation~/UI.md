@@ -2,13 +2,13 @@
 
 > 商业化 UI 框架：纯 C# Core（窗口栈、模态压制、页面导航、开/关窗协调器）+ 公开后端契约 + 零反射窗口注册 + MVVM 绑定源生成。内置 UGUI 与 UIToolkit 后端；FairyGUI 为可选后端插件。
 
-UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos`（无独立 asmdef，层界由目录约定与源码级守卫承接）。分层约束保留为代码评审口径：Contracts/Core 不引入 Unity 渲染类型，开/关窗主干、窗口栈、导航不依赖呈现层，可在 IL2CPP 玩家域裸跑。
+UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos`（无独立 asmdef，层界由目录约定与源码级守卫承接）。分层约束保留为代码评审口径：`Models/` 与 `Internal/` 不引入 Unity 渲染类型，开/关窗主干、窗口栈、导航不依赖呈现层，可在 IL2CPP 玩家域裸跑。
 
 服务形态为**静态门面 + 实例后端**：`UIService`（静态门面，按设置预热/懒装配）→ `IUIService`（契约）→ `DefaultUIBackend`（`ServiceBase` 后端）。组合根只做装配，开/关窗主干在 `UIOpenCoordinator`/`UICloseCoordinator`，栈与模态在 `UIWindowLedger`，导航在 `UINavigationService`。
 
 | 命名空间 | 职责 |
 |---|---|
-| `Moirai.Atropos.UI` | 静态门面 `UIService`、装配面 `UIHandlerAssembly`、UI 设置政策 |
+| `Moirai.Atropos.UI` | 静态门面 `UIService`、装配面 `UIBackendAssembly`、UI 设置政策 |
 | `Moirai.Atropos.UI.Contracts` | 公开接口、值类型、错误码、能力标记、`[Window]`/`[Route]` 特性 |
 | `Moirai.Atropos.UI.Core` | `IUIService` 契约、窗口状态机、共享栈、模态租约、导航、开/关窗协调器、后端目录与解析器 |
 | `Moirai.Atropos.UI.Runtime` | 服务后端（`DefaultUIBackend`）、构建器、假后端测试替身 |
@@ -18,6 +18,21 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 | `Moirai.Atropos.UI.Controls` | 控件契约接口（`ITextView`/`IImageView`/`IButtonView`/`IInputView`/`IListView`）与列表虚拟化能力 `IUIListViewVirtualization` |
 | `Moirai.Atropos.UI.Lists` | 业务列表数据层：分页、稳定键去重、数据版本与条目令牌（`UIListDataController<TItem>`） |
 | `Moirai.Atropos.UI` | 跨模块便利查询 `UIRootBinding` |
+
+## 目录与域边界
+
+模块根只放门面件与契约：`UIService.cs`（门面）、`IUIService.cs`（主契约）、`UIServiceSettings.cs`、`UIServiceDebuggerWindow.cs`、`UISettingsPolicy.cs`。其余按角色档归位：
+
+| 档 | 内容 |
+|---|---|
+| `Backend/` | 可换后端缝：`IUIBackend` / `IUIBackendFactory` / `IUIBackendDescriptor` / `UIBackendDescriptor` / `BackendAttribute` / `EUIBackendCapability`、默认后端 `DefaultUIBackend`、装配声明 `UIBackendRegistration`、构造器 `UIServiceBuilder`；两支内置后端各自成目 `Backend/UGUI/`、`Backend/UITK/`（宿主、视图状态落地、控件适配与绑定适配随腿存放）；假后端族归 `Backend/Fake/` |
+| `Models/` | 对外契约与数据面：窗口/视图/宿主/导航/绑定接口、`[Window]`/`[Route]` 特性、枚举、打开/关闭/路由结果等值类型；`Models/Controls/` 收控件契约 `I*View` |
+| `Objects/` | 项目侧继承的基类：`UIWindow`、`UIWidget` |
+| `Internal/` | 模块私有机制：开/关窗协调器、窗口账本与注册表、导航实现、焦点/输入协调、CTS 池、诊断采集、后端目录与解析器，以及装配面 `UIBackendAssembly` |
+| `Support/` | 挂 GameObject 的运行时配套件：`UIRootBinding`、`UISceneEventBridge`、`UIDiagnosticsDrawer` |
+| `Extension/` | 扩展方法面：`UIWindowExtensions` |
+
+**域目录**（子框架，自带内部结构，边界只在本节声明）：`Binding/`（MVVM 绑定）、`Dialogs/`、`Toast/`、`Loading/`、`Lists/`（列表数据层）、`Widgets/`（Widget 宿主与树）。域内文件若属上述角色档，仍按档归位；域目录不另立第二套目录词表。
 
 ## 核心特性
 

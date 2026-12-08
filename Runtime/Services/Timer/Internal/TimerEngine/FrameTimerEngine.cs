@@ -3,7 +3,7 @@ using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using static Moirai.Atropos.Timer.TimerHandlerTypes;
+using static Moirai.Atropos.Timer.TimerBackendTypes;
 using static Moirai.Atropos.Timer.TimerStates;
 using static Moirai.Atropos.Timer.TimerPool;
 

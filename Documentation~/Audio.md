@@ -14,7 +14,7 @@ Runtime/Services/Audio/
 ├── IAudioService.cs / AudioServiceSettings.cs                 # 契约与设置
 ├── AudioServiceDebuggerWindow.cs                            # 主音量与五条音轨的实时控制
 ├── AudioSettingsPolicy.cs                                   # 设置键名、默认值与音量值域钳制的唯一定义处
-├── Handler/                     # 可换后端缝
+├── Backend/                     # 可换后端缝
 │   ├── UnityAudioBackend.cs   # 框架内置默认 Unity 后端
 │   └── Middleware/            # 中间件共用面：IAudioMiddlewareBridge + 两条窄能力接口 + 共用基类 + EAudioBankLoadResult
 │                              # FMOD / Wwise 两支 SDK 后端不住这里——由 plugin 分支的 fmod、wwise 插件各自发行

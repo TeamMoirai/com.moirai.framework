@@ -59,9 +59,9 @@ com.moirai.framework/
 ## 框架配置首选形态（Settings + 懒加载）
 
 - 设置资产统一继承 `FrameworkSettings<T>` + `[FrameworkSetting(title, description, order)]`，只经基类 `Instance` 加载；不另造 `Resources.Load`、静态缓存或 `ResetForTests`。缺资产由基类在编辑器自动创建到 `Assets/Settings/Framework/Resources/`，Player 回退代码默认值。
-- 可插拔后端/策略用 `[SerializeReference]` 持有 `[Serializable]` 契约基类 + `[ProviderDropdown]`，Inspector 直选具体实现类；不引入按字符串 ID 查目录或额外登记层（插件提供具体子类，参照 `FairyGUIBackendHandler`）。
+- 可插拔后端/策略用 `[SerializeReference]` 持有 `[Serializable]` 契约基类 + `[ProviderDropdown]`，Inspector 直选具体实现类；不引入按字符串 ID 查目录或额外登记层（插件提供具体子类，参照 `FairyGUIBackend`）。
 - 配置项封装完整装配细节（`BackendId` / `Descriptor` / `CreateFactory()` / `CreateCollectionDispatcher()`）。`XxxServiceHost` 只做「读设置 → 构建 → 注册」，不引用具体后端命名空间；无专属落地器返回 `null`，由生成代码回退到 `IListView.SetItemCount` 水位语义。
-- 按配置装配的服务用非 static `[ProviderHandlerHost(typeof(IXxxService))]` 懒加载宿主：`GetHandlerFromSettings` 解析实例交生成链注册；已注入实例直接复用；该宿主不进 `BuiltinServiceRegistration` 预热清单。
+- 按配置装配的服务同样走 `static partial class XxxService` + `[ProviderHandlerHost]`：装配决策在 `GetHandlerFromSettings`（复用已登记实例 → 否则按 settings 构建），注册由生成宿主 `WarmHandler` 完成并进入 `BuiltinServiceRegistration` 预热清单。
 - 默认实现取启用清单首项，不在设置里另设「默认后端 ID / 默认策略 ID」；显式覆盖只放构建器或测试入口（如 `WithDefaultBackendId`）。
 
 ## 编码规范
@@ -167,18 +167,18 @@ com.moirai.framework/
 ## 世界隔离（硬规则）
 
 1. 服务门面（`XxxService`）不持有静态槽：读面只认默认世界的 App 绑定（生成的 `Internal_PeekHandler()` → `AppServiceCache<T>`，按 `ServiceWorld.AppBindingVersion` 判失效）。`AppServiceCache<T>` 只由 `GameServices` 与生成代码使用，手写代码不得直接引用，也不得另造门面级静态缓存。
-2. 静态门面只面向契约接口：门面文件引用具体 `XxxHandler` / `XxxSettings` 类型报 MA1005（`[ProviderHandlerHost]` 特性参数、`CreateDefaultHandler` / `GetHandlerFromSettings` 工厂体与 XML 文档注释豁免）；门面读设置经各域 `XxxSettingsPolicy` 静态政策容器。
-3. 框架内部服务互调走 `Context.GetRequiredService<T>()`：Handler 不得调用兄弟服务的静态门面，门面不得经 `GameServices.GetService` 解析。守卫：`HandlerDependencyGuardTests`。
+2. 静态门面只面向契约接口：门面文件引用具体 `XxxBackend` / `XxxSettings` 类型报 MA1005（`[ProviderHandlerHost]` 特性参数、`CreateDefaultHandler` / `GetHandlerFromSettings` 工厂体与 XML 文档注释豁免）；门面读设置经各域 `XxxSettingsPolicy` 静态政策容器。
+3. 框架内部服务互调走 `Context.GetRequiredService<T>()`：后端不得调用兄弟服务的静态门面，门面不得经 `GameServices.GetService` 解析。守卫：`BackendDependencyGuardTests`。
 4. 换门面后端只走生成的 `Internal_UseHandler(next)`（替换默认世界 App 绑定、返回旧绑定，桩须派生 `ServiceBase`）；服务门面的 `Handler` 只读，`GameServices.SetAppServiceForTests` 不得手写调用。守卫：`FacadeTestSeamTests`。
 5. 作用域订阅用 `EventBus.SubscribeScoped`：台账随世界实例化，世界销毁只清理本世界登记；隔离世界必须用带 `ServiceWorld` 的重载。守卫：`ScopedEventIsolationTests`。
-6. 门面文件不得声明业务静态字段（`s_Warned*` 一次性诊断闩与 `static readonly` 除外）：运行态归门面外的域内容器（如 `AssetMaintenanceState`、`LocalizationPreviewState`）。守卫：`HandlerDependencyGuardTests`。
+6. 门面文件不得声明业务静态字段（`s_Warned*` 一次性诊断闩与 `static readonly` 除外）：运行态归门面外的域内容器（如 `AssetMaintenanceState`、`LocalizationPreviewState`）。守卫：`BackendDependencyGuardTests`。
 7. 世界关闭中（`ServiceWorld.IsShuttingDown`）不得再懒装配后端——`GameServices.EnsureFacadeAssemblyAllowed` 判红，避免退出途中把后端注册回正在销毁的世界。守卫：`FacadeAppScopeTests`。
 
 细则见 `Documentation~/Kernel.md`〈ProviderHandlerHost 服务架构〉〈世界隔离与作用域订阅〉。
 
 ## 线程模型与 IO 韧性（硬规则）
 
-1. 服务门面、Handler 与 `GameServices` 的公共 API 仅限 Unity 主线程调用；`GameServices` 入口有 `EnsureMainThread` 守卫（编辑器与开发构建断言）。后台线程只能经 `MainThreadDispatcher.Post/Send` 切回，不得直接调用。守卫：`GameServicesThreadAffinityTests`。
+1. 服务门面、后端与 `GameServices` 的公共 API 仅限 Unity 主线程调用；`GameServices` 入口有 `EnsureMainThread` 守卫（编辑器与开发构建断言）。后台线程只能经 `MainThreadDispatcher.Post/Send` 切回，不得直接调用。守卫：`GameServicesThreadAffinityTests`。
 2. 后端在工作线程完成 IO 后，回调进入框架前必须切回主线程（事件派发走 `MainThreadDispatcher`）；工作线程段只操作纯 .NET 数据，不触达 Unity 主线程 API。
 3. 写入默认不自动重试：写失败如实抛出，由上层决定是否重试；后端经 `ISaveIdempotentCapability.IsWriteIdempotent` 声明幂等，未声明按不幂等处理。守卫：`SaveWriteNoRetryTests`、`SaveIdempotenceTests`。
 4. 不新增统一重试器与后端调用级熔断器：超时与有限次重试由各后端自行实现并声明，熔断复用服务轮询与 PlayerLoop 订户两级既有面（裁定见 `Documentation~/IoResilience.md`）。
@@ -195,7 +195,7 @@ com.moirai.framework/
 ## 常见问题
 
 ### Q: 如何添加新服务？
-A: 使用 `/new-service` 命令，按照模板创建服务；服务契约接口与 Handler 基座的口径见 [Kernel 文档](Documentation~/Kernel.md)。
+A: 使用 `/new-service` 命令，按照模板创建服务；服务契约接口与后端基座的口径见 [Kernel 文档](Documentation~/Kernel.md)。
 
 ### Q: 如何进行热更新？
 A: 见 [安装与运行](Documentation~/Install.md) 的打包运行流程；热更 DLL 构建命令在 `HybridCLR/Build` 菜单。

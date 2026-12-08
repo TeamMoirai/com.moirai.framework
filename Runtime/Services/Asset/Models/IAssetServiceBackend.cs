@@ -13,6 +13,14 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 同步初始化后端（创建默认包与绑定服务；由门面编排钩子经能力协商调用）。
         /// </summary>
+        /// <summary>
+        /// 后端是否已完成初始化（含具体后端自报的附加就绪判据，如资源包初始化成功）。
+        /// </summary>
+        bool IsInitialized { get; }
+
+        /// <summary>
+        /// 同步初始化后端（创建默认包与绑定服务；由门面编排钩子经能力协商调用）。
+        /// </summary>
         void Initialize();
     }
 }

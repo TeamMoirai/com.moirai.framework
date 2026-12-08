@@ -26,7 +26,7 @@ EXCLUDED_DIRS = (
 )
 EXCLUDED_FILES = (
     "CHANGELOG.md",              # 变更历史按净结果人工维护
-    "BackendNamingInventory.md",  # P0 冻结基线，保留旧名作为历史
+    "BackendNamingInventory.md",  # 历史盘点文档已清理，防止外部副本被批量改写
 )
 TEXT_EXTENSIONS = (".cs", ".md")
 

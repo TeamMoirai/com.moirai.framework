@@ -55,7 +55,7 @@ namespace Moirai.Atropos.Timer
     /// <summary>
     /// 完成回调类型（正交于 PROGRESS 状态位）。引擎内以 <c>using static</c> 直引 <c>HANDLER_*</c>。
     /// </summary>
-    internal static class TimerHandlerTypes
+    internal static class TimerBackendTypes
     {
         public const byte HANDLER_NONE = 0;
         public const byte HANDLER_NO_ARGS = 1;

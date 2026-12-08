@@ -31,14 +31,14 @@
 `IsBackendInert`、`VoicePoolCount` 这类）保持 `internal`：基类转 public 不等于把它基列表里的内部接口一起放出去，
 CS0061 由"嵌套一个 private 实现类 + 一枚 `internal` 窄接缝"解掉（`MiddlewareAudioBackend.FadeSink` + `Internal_PeekFadeTarget()`）。
 跨装配的能力判据用 `protected internal virtual` 让**被判定方自报**（`AssetBackend.ConsumesPackageNames`），
-Editor 侧以友元身份读，绝不在框架里 `is 具体插件类型` 或按插件宏分支——那种判定会被预处理静默裁成恒假。框架侧引用嵌套类型走 `using static Moirai.Atropos.LogSink;`（派生类内裸名可用），不改公共签名。后端家族统一口径（2026-10-16 全包盘点结论）：**契约基类一律 `public`**——各 `XxxServiceHandler`/`SettingHandler`/`AssetEncryptionStrategy` 等是 settings 的 Provider 下拉与外部派生后端的接缝（`Testing.md` 明说这些基类就是给所有程序集扫描派生用的；已证外部消费者 = `InputServiceHandler` 作参数类型、`ConfigTableServiceHandler` 被 `Moirai.GameProto.LubanHandler` 派生）；**实现类一律 `internal`**（含带 `[ProviderDisplay]` 的内置后端：`DefaultLogSink`/`YooAssetBackend`/`DefaultSettingHandler`/`DefaultGameObjectPoolHandler` 等），例外是 `Internal/` 目录里**被用户程序集生成代码或用户实现反向调用**的注册器与接口（`UIWindowRegistry`/`SaveSerializerRegistry`/`ISaveSerializer` 之类），它们必须 `public`；`SourceGenerators` 的生成器/分析器类保持 `public`——实测 internal 也能被 Roslyn 加载（探针 PROBEINT001/002 命中），但入库 DLL 不可字节复现（同源码重建哈希即变），不为可见性去动发行二进制、免得源码与产物脱节。后端装配一律走 settings 的 Provider 下拉（`Handler` 取用属性由生成器发出、为 `internal`；服务门面只读，换后端走 `Internal_UseHandler(next)`），别在文档里写"游戏侧 `XxxService.Handler = new …` 安装"。
-- **服务间引用范式（Mandatory）：** 服务实例之间的依赖一律「`[ServiceDependency(typeof(IXxxService))]` 声明 + `OnInit` 中 `Context.GetRequiredService<IXxxService>()` 解析到实例字段」——解析出的契约实例用于互调与订阅（事件订阅经契约实例事件，退订在 `OnShutdown` 配对完成）。禁止在服务的 `OnInit`/`OnShutdown` 里直接调另一服务的**静态门面**（`XxxService.Yyy()`）或订阅其静态事件。静态门面仅供非服务代码（池化对象、流程状态、Mono 组件、项目侧业务）作快速入口；无 ProviderHandlerHost 的服务（如 `UIService` 双轨例外）由组合根显式补登契约绑定。机制类（Handler/Internal 层的池化对象与作用域封装）不调静态门面：经容器解析契约缓存到字段（如 `AssetLeaseScope`/`AssetClipLeaseSource`/`AudioAgent`），或由构造注入。 服务宿主访问自家后端（handler）的内部能力时，禁止强转到具体 Handler 类型（`((XxxHandler)handler).Yyy()`）——能力面落 internal 能力契约（如 `ISaveBackend`/`IAssetServiceBackend`），门面经 `is` 能力协商取用：写路径能力缺失 fail-fast 带迁移指引、读路径降级 + 一次性告警；签名携带 internal 类型的成员必须**显式接口实现**转发既有 internal 成员（隐式实现触发 CS0051 并外扩公开面）。
+Editor 侧以友元身份读，绝不在框架里 `is 具体插件类型` 或按插件宏分支——那种判定会被预处理静默裁成恒假。框架侧引用嵌套类型走 `using static Moirai.Atropos.LogSink;`（派生类内裸名可用），不改公共签名。后端家族统一口径（2026-10-16 全包盘点结论）：**契约基类一律 `public`**——各 `XxxBackend`/`GameSettingStore`/`AssetEncryptionStrategy` 等是 settings 的 Provider 下拉与外部派生后端的接缝（`Testing.md` 明说这些基类就是给所有程序集扫描派生用的；插件与项目侧按 settings 下拉直选派生实现）；**实现类一律 `internal`**（含带 `[ProviderDisplay]` 的内置后端：`DefaultLogSink`/`YooAssetBackend`/`PersistentSettingStore`/`DefaultObjectPoolBackend` 等），例外是 `Internal/` 目录里**被用户程序集生成代码或用户实现反向调用**的注册器与接口（`UIWindowRegistry`/`SaveSerializerRegistry`/`ISaveSerializer` 之类），它们必须 `public`；`SourceGenerators` 的生成器/分析器类保持 `public`——实测 internal 也能被 Roslyn 加载（探针 PROBEINT001/002 命中），但入库 DLL 不可字节复现（同源码重建哈希即变），不为可见性去动发行二进制、免得源码与产物脱节。后端装配一律走 settings 的 Provider 下拉（`Handler` 取用属性由生成器发出、为 `internal`；服务门面只读，换后端走 `Internal_UseHandler(next)`），别在文档里写"游戏侧 `XxxService.Handler = new …` 安装"。
+- **服务间引用范式（Mandatory）：** 服务实例之间的依赖一律「`[ServiceDependency(typeof(IXxxService))]` 声明 + `OnInit` 中 `Context.GetRequiredService<IXxxService>()` 解析到实例字段」——解析出的契约实例用于互调与订阅（事件订阅经契约实例事件，退订在 `OnShutdown` 配对完成）。禁止在服务的 `OnInit`/`OnShutdown` 里直接调另一服务的**静态门面**（`XxxService.Yyy()`）或订阅其静态事件。静态门面仅供非服务代码（池化对象、流程状态、Mono 组件、项目侧业务）作快速入口；未挂 ProviderHandlerHost 的项目侧自建服务由组合根显式补登契约绑定。机制类（`Internal/` 层的池化对象与作用域封装）不调静态门面：经容器解析契约缓存到字段（如 `AssetLeaseScope`/`AssetClipLeaseSource`/`AudioAgent`），或由构造注入。 服务宿主访问自家后端（handler）的内部能力时，禁止强转到具体后端类型（`((XxxBackend)backend).Yyy()`）——能力面落 internal 能力契约（如 `ISaveBackend`/`IAssetServiceBackend`），门面经 `is` 能力协商取用：写路径能力缺失 fail-fast 带迁移指引、读路径降级 + 一次性告警；签名携带 internal 类型的成员必须**显式接口实现**转发既有 internal 成员（隐式实现触发 CS0051 并外扩公开面）。
 - **转发层内联（Mandatory）：** 纯转发的薄成员必须加 `[MethodImpl(MethodImplOptions.AggressiveInlining)]` 消除调用开销——服务门面的 one-liner 静态方法（`Internal_PeekHandler()?.Xxx(...) ?? default` 形态）、显式接口实现转发（`IXxxService.Yyy(...) => Yyy(...)`）、生成器发出的 Handler 快路径/`RequireHandler`/`IsValid`、`GameServices` 三个查找方法与 `ServiceWorld.TryGet` 族。属性/事件声明上禁止加 `[MethodImpl]`（CS0592）；带逻辑的块体方法不加（内联交给 JIT 自判）。
 - **执行等级：** Mandatory（违反打回：命名前缀、0-Alloc、防装箱、AOT 兼容、测试可见性、公开面收敛）/ Prefer（性能敏感区必须，非热路径可放宽：Span/unsafe/池化/线程安全）/ Reference（逐步优化遗留）。
 
 ### 命名规范
 
-> 可替换后端及其配套类型的命名以 `.agent/skills/moirai-conventions/references/backend-naming.md` 为准；推进路径见 `Documentation~/BackendNamingRollout.md`。本文件「仓库既定词汇」中关于 `XxxServiceHandler` / `DefaultXxxHandler` / `<Backend>XxxHandler` 的口径描述的是存量形态，新增与重构按上述规范执行。
+> 可替换后端及其配套类型的命名以 `.agent/skills/moirai-conventions/references/backend-naming.md` 为准（主契约 `IXxxBackend`、实现 `XxxBackend`、声明项 `XxxBackendDescriptor`/`XxxBackendRegistration`、可选能力 `IXxxCapability`、内部算法 `XxxStrategy`、SDK 适配 `IXxxBridge`）；`Handler` 只留给真正的请求/事件处理链与内核生命周期基座（`FrameworkHandler`/`HandlerBase`）。
 
 规则源是解决方案级的 `Client/Client.sln.DotSettings`（Rider / ReSharper 实拦）。两个前提要先知道：
 
@@ -69,17 +69,17 @@ Editor 侧以友元身份读，绝不在框架里 `is 具体插件类型` 或按
 
 下列是**仓库既定词汇**，DotSettings 管不到，但新模块照抄、不另造同义词：
 
-- **服务三件套**：`XxxService.cs`（静态门面，标 `[ProviderHandlerHost]`）+ `XxxServiceHandler.cs`（后端契约/家族基座）+
+- **服务三件套**：`XxxService.cs`（静态门面，标 `[ProviderHandlerHost]`）+ `XxxBackend.cs`（后端契约/家族基座）+
   `XxxServiceSettings.cs`（配置资产）。后端基座取两档：进容器的服务后端派生 `ServiceBase`，无容器直驱的派生 `FrameworkHandler`；
-  共同祖先 `HandlerBase` 持生命期钩子、就绪判据与复活口径，转换语义在 `LifecycleMachine`。默认实现 `DefaultXxxHandler`，按后端 `<Backend>XxxHandler`。
+  共同祖先 `HandlerBase` 持生命期钩子、就绪判据与复活口径，转换语义在 `LifecycleMachine`。默认实现 `DefaultXxxBackend`，按后端 `<Tech>XxxBackend`。
 - **生命周期**：覆写点一律 `protected virtual On*`（`OnInit`/`OnShutdown`/`OnInitAsync`/`OnShutdownAsync`/`OnUpdate`/`OnLowMemory`），框架内部门面一律 `internal Internal_*`（`Internal_Init`/`Internal_Shutdown`）。调用方只碰 `Internal_*`，不要在 `On*` 上直接互调。
 - **SDK 适配层**：`IXxxBridge` 主接口 + `XxxBridgeStub`（无 SDK 也要能编译）+ `XxxBridgeNative`（真 SDK，整文件由 `*_INSTALLED` 宏门控）；可选能力另开窄接口按能力探测（`IAudioMiddlewareBankControl`、`IAudioMiddlewareRtpcControl`），不扩主接口。
 - **目录与文件**：`Runtime/Services/<Module>/` 顶层只允许下面这套**封闭角色词表**，其余目录名一律视为同义词归并，不许临时开档；新文件归位的判据 = 这张表 + R1–R8。
 
 | 档 | 装什么 | 不该进这里 |
 |---|---|---|
-| 模块根（平铺） | 服务门面四件套：`XxxService.cs` + 其 `.` 分段 partial、`XxxServiceHandler.cs`（宿主）、`XxxServiceSettings.cs`（含 `.` 分段 partial）、`XxxServiceDebuggerWindow.cs`。门面**按实名认不按 glob**——Kernel 模块的门面实名是 `GameServices.cs`（+ `GameServices.DiagnosticInfo.cs`），不以 `Service` 结尾但计入根档 | 领域类型、后端实现 |
-| `Handler/` | 可换后端缝：跨后端抽象与宿主 partial，每支后端一个 `Handler/<后端>/` | 后端之间的共享缓存/注册表（→ `Internal/`） |
+| 模块根（平铺） | 服务四件套 + 主契约 + 政策容器：`XxxService.cs` + 其 `.` 分段 partial、`XxxServiceSettings.cs`（含 `.` 分段 partial）、`XxxServiceDebuggerWindow.cs`、`IXxxService.cs`、`XxxSettingsPolicy.cs` / `XxxBackendPolicy.cs`。门面**按实名认不按 glob**——Kernel 模块的门面实名是 `GameServices.cs`（+ `GameServices.DiagnosticInfo.cs`），不以 `Service` 结尾但计入根档 | 领域类型、后端实现 |
+| `Backend/` | 可换后端缝：跨后端抽象、描述符/注册声明与后端实现，每支后端一个 `Backend/<后端>/` | 后端之间的共享缓存/注册表（→ `Internal/`） |
 | `Models/` | 数据面与类型面：`XxxEntry`/`Lease`/`Request`/`Options`/`Config`/`Slot`、枚举、struct/class 数据、事件与 Args 类型、Attribute，以及 `*Types.cs`/`*Abstractions.cs`/`*Callbacks.cs`/`*Contract.cs` 这类纯声明文件 | 带引擎行为的机制类；有实现的接口（见 R4） |
 | `Objects/` | 服务所管理的对象类型、项目侧要继承的基类（`UIWindow`/`UIWidget`/`UIBase`、`ServiceBase`/`ServiceMono`、`ObjectBase`） | 只被模块自己 `new` 的机制件（→ `Internal/`） |
 | `Internal/` | 模块私有机制：注册表、缓存、编解码、调度、状态机、迁移、容器、压缩、序列化、存储与云后端 | 用户会 `new`/继承的类型 |
@@ -89,12 +89,12 @@ Editor 侧以友元身份读，绝不在框架里 `is 具体插件类型` 或按
 
 规则：
 
-- **R1** 一支后端一个 `Handler/<后端>/`，后端私有件（桥、平台文件系统、引擎实现）住在该后端目录内部；**单支默认后端不建 `<后端>/` 子目录**（否则给 ConfigTable/Scene/Procedure/Timer/Debugger/Localization 造六个只装一个文件的空档）。
+- **R1** 一支后端一个 `Backend/<后端>/`，后端私有件（桥、平台文件系统、引擎实现）住在该后端目录内部；**单支默认后端不建 `<后端>/` 子目录**（否则给 ConfigTable/Scene/Procedure/Timer/Debugger/Localization 造六个只装一个文件的空档）。
 - **R2** 域目录不作废，但只作角色档的次层：`Save/Internal/Container/`、`Localization/Support/Text/` 合法，`Save/Container/` 不合法。
-- **R3** 一个模块含两支以上服务时先按服务分档、档内再按角色切：`Pooling/ObjectPool/{四件套,Handler,Models,Objects,Internal}/`、`Pooling/GameObjectPool/{…}`，两支共享的机制件在 `Pooling/Internal/`。**R3 只在两支队伍各自成套时生效**：判据是有没有第二套 `Handler`/`Settings`/`DebuggerWindow`，不是根上有几个 `XxxService.cs`——`Resource` 根的 `AssetBindingService` 是 `internal sealed partial class AssetBindingService : IAssetBindingService`（经 `AssetService.BindingService` 取用，没有独立三件套），属同一服务的第二个门面族，**不拆**。
+- **R3** 一个模块含两支以上服务时先按服务分档、档内再按角色切：`Pooling/ObjectPool/{四件套,Backend,Models,Objects,Internal}/`、`Pooling/GameObjectPool/{…}`，两支共享的机制件在 `Pooling/Internal/`。**R3 只在两支队伍各自成套时生效**：判据是有没有第二套 `Handler`/`Settings`/`DebuggerWindow`，不是根上有几个 `XxxService.cs`——`Asset` 根的 `AssetBindingRegistry` 是 `internal sealed partial class AssetBindingRegistry : IAssetBindingRegistry`（经 `AssetService.Bindings` 取用，没有独立三件套），属同一服务的第二个门面族，**不拆**。
 - **R4** 归属拿不准按消费者判：项目侧继承/`new` → `Objects/`，只有模块内部走 → `Internal/`，只是数据 → `Models/`，挂在 GameObject 上 → `Support/`；接口、枚举、Attribute、委托一律算类型面 → `Models/`（无论有无实现、实现在哪个档）；判"内部还是对外"不许凭名字猜，在 `Packages/` 全域 grep 类型名，命中包外即对外。
 - **R5** 路径语义区不参与：`Resources/` 与两处 `.asmref` 射程保持原路径。
-- **R6** UI 两腿例外：`Runtime/Services/UI/Handler/{UGUI,UITK}/UIService.<轨>.cs` 是后端自包含形状（见上文 UIService 例外条），留在后端目录，不搬回模块根。
+- **R6** UI 两腿例外：`Runtime/Services/UI/Backend/{UGUI,UITK}/` 是后端自包含形状（各腿的宿主、视图、控件适配与绑定适配器随腿存放），留在后端目录，不搬回模块根。
 - **R7** 一个文件只整体归一档，档位由**文件名所指的那个类型**决定，文件内共存的次要类型随之同行（不做"一个文件里两个类型拆两档"，本刀严禁改文件内容）。
 - **R8** 整目录优先：内容同档的子目录整目录搬（连它的 `.meta`），不拆散同目录文件。
 

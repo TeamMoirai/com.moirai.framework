@@ -28,7 +28,7 @@
 |---------|------|
 | `TimerService` | 静态外观（`[ProviderHandlerHost]`）：`Delay`（四个重载）、`DelayUnsafe`、`WaitFrame`（两个重载）、`WaitFrameUnsafe`、`Pause` / `Resume` / `PauseAll` / `ResumeAll` / `Restart` / `Cancel` / `CancelAll`、`IsRunning` / `IsDone` / `GetLeftTime` / `GetLeftFrames` / `GetElapsed` / `GetDuration`、`WaitAsync`；调试 API（`GetStatistics` / `GetAllTimers` / `GetStaleOneShotTimers`）位于 partial `TimerService.Debug` |
 | `ITimerService` | 计时器服务契约：外观调用的后端契约（契约成员为 `internal`），实现类 `: ServiceBase` |
-| `DefaultTimerBackend` | 默认实现——双泳道复合外观（`Handler/` 目录）：`WheelTimerEngine`（四级时间轮 + 进度 + Fixed/Late 延后）与 `FrameTimerEngine`（按帧递减），各持独立槽位池与泳道化句柄命名空间；两泳道初始预热容量分别由序列化字段 `m_WheelInitialCapacity`（默认 1024）/ `m_FrameInitialCapacity`（默认 256）配置 |
+| `DefaultTimerBackend` | 默认实现——双泳道复合外观（`Backend/` 目录）：`WheelTimerEngine`（四级时间轮 + 进度 + Fixed/Late 延后）与 `FrameTimerEngine`（按帧递减），各持独立槽位池与泳道化句柄命名空间；两泳道初始预热容量分别由序列化字段 `m_WheelInitialCapacity`（默认 1024）/ `m_FrameInitialCapacity`（默认 256）配置 |
 | `TimerServiceSettings` | 框架设置，`[ProviderDropdown]` 选择计时器后端实现 |
 | `TimerPhase` | 触发阶段枚举：`Update`（默认）/ `FixedUpdate` / `LateUpdate` |
 | `TimerUnsafeBinding` | 零分配回调绑定结构（函数指针优先，兼容 `Action`）；配 `DelayUnsafe` / `WaitFrameUnsafe` |

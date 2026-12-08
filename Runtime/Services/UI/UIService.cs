@@ -15,7 +15,7 @@ namespace Moirai.Atropos.UI
     /// </summary>
     /// <remarks>
     /// 与其余内置服务门面同形态：<c>[ProviderHandlerHost]</c> 生成 <c>Handler</c> / <c>IsValid</c> / <c>WarmHandler</c> / 测试接缝， <br />
-    /// 懒装配经 <see cref="UIHandlerAssembly"/> 解析（已登记契约优先 → 否则按设置构建），由生成宿主完成注册。 <br />
+    /// 懒装配经 <see cref="UIBackendAssembly"/> 解析（已登记契约优先 → 否则按设置构建），由生成宿主完成注册。 <br />
     /// 读面与关窗类经 <c>Internal_PeekHandler()?.</c> 静默降级：未就绪时返回安全默认值或空操作； <br />
     /// 开窗与系统返回走 <c>RequireHandler()</c>：窗口是显式请求，未装配即判红而非静默丢弃。
     /// </remarks>
@@ -28,7 +28,7 @@ namespace Moirai.Atropos.UI
         /// 懒链 settings 来源：复用已登记的 UI 服务实例，否则按设置构建。
         /// </summary>
         /// <returns>待注册的 UI 服务实例；不为 <c>null</c>。</returns>
-        private static IUIService GetHandlerFromSettings() => UIHandlerAssembly.Resolve();
+        private static IUIService GetHandlerFromSettings() => UIBackendAssembly.Resolve();
 
         #endregion
 

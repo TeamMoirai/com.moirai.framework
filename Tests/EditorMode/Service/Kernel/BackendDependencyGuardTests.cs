@@ -9,17 +9,17 @@ using UnityEditor.PackageManager;
 namespace Service.Kernel
 {
     /// <summary>
-    /// 门面/Handler 纪律守卫（源码扫描口径）：
-    /// ① Handler 内不得调用兄弟服务静态门面（白名单：自身门面、编辑器 ForEditor 直读入口）；
+    /// 门面/后端纪律守卫（源码扫描口径）：
+    /// ① 后端（Backend/ 档）内不得调用兄弟服务静态门面（白名单：自身门面、编辑器 ForEditor 直读入口）；
     /// ② 门面文件不得声明业务静态字段（白名单：s_Warned* 会话级一次性诊断闩、static readonly）；
-    /// ③ 门面不得经 GameServices.GetService/GetRequiredService 解析（装配面归 UIHandlerAssembly，门面只转发）。
+    /// ③ 门面不得经 GameServices.GetService/GetRequiredService 解析（装配面归 UIBackendAssembly，门面只转发）。
     /// </summary>
     /// <remarks>
-    /// 「门面文件不得引用具体 Handler 类型或 settings 类型」一条需要方法级作用域（宿主工厂 GetHandlerFromSettings 按设计引用 settings），
+    /// 「门面文件不得引用具体 Backend 类型或 settings 类型」一条需要方法级作用域（宿主工厂 GetHandlerFromSettings 按设计引用 settings），
     /// 源码行级扫描无法可靠圈定，随 W8 分析器规则补齐（编译期限定到非工厂方法）。 <br />
     /// 生产程序集禁调 Internal_UseHandler 的守卫在 <see cref="FacadeTestSeamTests"/>。
     /// </remarks>
-    public class HandlerDependencyGuardTests
+    public class BackendDependencyGuardTests
     {
         private static readonly string[] s_FacadeNames =
         {
@@ -41,14 +41,14 @@ namespace Service.Kernel
         public void SetUp() => Assert.IsTrue(Directory.Exists(ResolvePackageRoot()), "取不到包根，守卫空转");
 
         [Test]
-        public void Handlers_DoNotCallSiblingServiceFacades()
+        public void Backends_DoNotCallSiblingServiceFacades()
         {
             string servicesRoot = Path.Combine(ResolvePackageRoot(), "Runtime", "Services");
             Assert.IsTrue(Directory.Exists(servicesRoot), "取不到 Runtime/Services 目录：" + servicesRoot);
 
             var offenders = new List<string>();
             int scanned = 0;
-            foreach (var dir in Directory.GetDirectories(servicesRoot, "Handler", SearchOption.AllDirectories))
+            foreach (var dir in Directory.GetDirectories(servicesRoot, "Backend", SearchOption.AllDirectories))
             {
                 var folder = new DirectoryInfo(Path.GetDirectoryName(dir));
                 string own = s_FolderToOwnFacade.TryGetValue(folder.Name, out var mapped) ? mapped : null;
@@ -79,9 +79,9 @@ namespace Service.Kernel
                 }
             }
 
-            Assert.Greater(scanned, 0, "没有扫到任何 Handler 文件，守卫空转");
+            Assert.Greater(scanned, 0, "没有扫到任何 Backend 文件，守卫空转");
             Assert.IsEmpty(offenders,
-                "Handler 内不得调用兄弟服务静态门面（经 Context 按契约解析；白名单：自身门面、编辑器 ForEditor 入口）："
+                "Backend 内不得调用兄弟服务静态门面（经 Context 按契约解析；白名单：自身门面、编辑器 ForEditor 入口）："
                 + Environment.NewLine + string.Join(Environment.NewLine, offenders));
         }
 
@@ -184,7 +184,7 @@ namespace Service.Kernel
 
             Assert.Greater(scanned, 0, "没有扫到任何门面文件，守卫空转");
             Assert.IsEmpty(offenders,
-                "静态门面不得经 GameServices.GetService/GetRequiredService 解析（门面读面只认 AppServiceCache；装配面归 UIHandlerAssembly）："
+                "静态门面不得经 GameServices.GetService/GetRequiredService 解析（门面读面只认 AppServiceCache；装配面归 UIBackendAssembly）："
                 + Environment.NewLine + string.Join(Environment.NewLine, offenders));
         }
 
@@ -199,9 +199,9 @@ namespace Service.Kernel
                 string searchPattern = fac + "*.cs";
                 foreach (var file in Directory.GetFiles(servicesRoot, searchPattern, SearchOption.AllDirectories))
                 {
-                    // 排除同名前缀的 Handler/Settings 文件：SaveBackend/AssetServiceSettings 不是门面文件
+                    // 排除同名前缀的 Backend/Settings 文件：SaveBackend/AssetServiceSettings 不是门面文件
                     var name = Path.GetFileName(file);
-                    if (name.Contains("Handler") || name.Contains("Settings") || name.Contains("Builder")) continue;
+                    if (name.Contains("Backend") || name.Contains("Settings") || name.Contains("Builder")) continue;
                     yield return file;
                 }
             }

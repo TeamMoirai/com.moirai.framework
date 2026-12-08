@@ -10,7 +10,7 @@ namespace Moirai.Atropos.UI
     /// <remarks>
     /// 门面 <see cref="UIService"/> 只做转发；登记由生成宿主完成（<c>WarmHandler</c> 绑定即注册），本类不再自行注册。
     /// </remarks>
-    internal static class UIHandlerAssembly
+    internal static class UIBackendAssembly
     {
         /// <summary>
         /// 解析 UI 服务实例：已登记契约优先，否则按设置构建（注册交由调用方的生成宿主完成）。

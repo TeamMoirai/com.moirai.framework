@@ -1,6 +1,6 @@
 # 创建新服务
 
-在 Moirai Framework 中新建一个服务：静态外观（Facade）+ 处理器契约（Handler）+ 配置资产（Settings）。
+在 Moirai Framework 中新建一个服务：静态门面（Facade）+ 可替换后端（Backend）+ 配置资产（Settings）。
 
 ## 参数
 - $SERVICE_NAME: 服务名（如 `Quest`，生成 `QuestService`）
@@ -13,16 +13,16 @@ Runtime/Services/<Module>/
 ├── I<Module>Service.cs             # 后端契约接口（可插拔后端的边界，也是服务互调的注入契约）
 ├── <Module>ServiceSettings.cs      # 配置资产，派生 FrameworkSettings<T>
 ├── <Module>ServiceDebuggerWindow.cs # 可选：调试面板，确有面板才建
-├── Handler/
-│   └── Default<Module>Handler.cs   # 内置默认后端（ServiceBase 派生；单支默认后端不建 <Backend>/ 子目录）
+├── Backend/
+│   └── Default<Module>Backend.cs   # 内置默认后端（ServiceBase 派生；单支默认后端不建 <Backend>/ 子目录）
 ├── Models/                         # 数据面与类型面：Entry/Lease/Request/Options/枚举/事件/Attribute
 ├── Objects/                        # 服务管理的对象、项目侧要继承的基类
 ├── Internal/                       # 模块私有机制：注册表/缓存/调度/编解码/状态机
 └── Support/                        # 挂 GameObject 或场景的运行时配套件
 ```
 
-- 模块顶层只允许上面的封闭角色档，新文件按 `AGENTS.md`「目录与文件」的 R1–R8 归位；多后端才开 `Handler/<Backend>/`。
-- 家族基座 `<Module>ServiceHandler.cs` **只在确有共享实现或被插件继承时才建**，可插拔边界由 `I<Module>Service.cs` 承担。
+- 模块顶层只允许上面的封闭角色档，新文件按 `AGENTS.md`「目录与文件」的 R1–R8 归位；多后端才开 `Backend/<后端>/`。
+- 家族基座 `<Module>Backend.cs` **只在确有共享实现或被插件继承时才建**，可插拔边界由 `I<Module>Service.cs` 承担。
 
 命名与生命周期约定以 `AGENTS.md` 的「编码规范 / 命名规范」为准，本文件不复述第二套。
 
@@ -57,7 +57,7 @@ namespace Moirai.Atropos.<Module>
     /// <remarks>
     /// 读面 ≡ 容器登记实例（绑定即注册，经生成的 <c>Internal_PeekHandler()</c> 读默认世界的 App 绑定）；读成员容忍未就绪，写成员走 <c>RequireHandler()</c> fail-fast。
     /// </remarks>
-    [ProviderHandlerHost(typeof(I<Module>Service), typeof(Default<Module>Handler))]
+    [ProviderHandlerHost(typeof(I<Module>Service), typeof(Default<Module>Backend))]
     [UnityEngine.Scripting.Preserve]
     public static partial class <Module>Service
     {
@@ -66,7 +66,7 @@ namespace Moirai.Atropos.<Module>
         /// </summary>
         /// <remarks>由生成的懒装配链调用（预热在入图期、懒加载在世界就绪后）；返回 null 时回退声明默认工厂。</remarks>
         /// <returns>settings 中配置的后端；未配置时为 <c>null</c>。</returns>
-        private static I<Module>Service GetHandlerFromSettings() => <Module>ServiceSettings.<Module>ServiceHandler;
+        private static I<Module>Service GetHandlerFromSettings() => <Module>ServiceSettings.<Module>Backend;
 
         /// <summary>静态 API：转发到就绪后端，未就绪返回安全默认值。</summary>
         public static Result DoSomething(Input arg) => Internal_PeekHandler()?.DoSomething(arg) ?? default;
@@ -75,7 +75,7 @@ namespace Moirai.Atropos.<Module>
 ```
 
 ```csharp
-// Handler/Default<Module>Handler.cs —— 默认后端：注册实体，生命周期归容器
+// Backend/Default<Module>Backend.cs —— 默认后端：注册实体，生命周期归容器
 namespace Moirai.Atropos.<Module>
 {
     /// <summary>
@@ -85,7 +85,7 @@ namespace Moirai.Atropos.<Module>
     [UnityEngine.Scripting.Preserve]
     [ServiceDependency(typeof(IAssetService))]          // 只在真正依赖时声明，形参是契约接口
     [ProviderDisplay(title: "默认 <Module> 后端")]
-    internal sealed class Default<Module>Handler : ServiceBase, I<Module>Service
+    internal sealed class Default<Module>Backend : ServiceBase, I<Module>Service
     {
         /// <inheritdoc />
         public override int Priority => ServicePriorityOrder.MID_TIER;
@@ -120,9 +120,9 @@ namespace Moirai.Atropos.<Module>
     public sealed class <Module>ServiceSettings : FrameworkSettings<<Module>ServiceSettings>
     {
         [ProviderDropdown]
-        [SerializeReference] private I<Module>Service m_<Module>ServiceHandler = <Module>Service.CreateDefaultHandler();
+        [SerializeReference] private I<Module>Service m_<Module>Backend = <Module>Service.CreateDefaultHandler();
         /// <summary><Module> 后端。</summary>
-        public static I<Module>Service <Module>ServiceHandler => Instance.m_<Module>ServiceHandler;
+        public static I<Module>Service <Module>Backend => Instance.m_<Module>Backend;
     }
 }
 ```
@@ -148,4 +148,4 @@ namespace Moirai.Atropos.<Module>
 - 发起即忘的异步不要 `Forget()` 掉异常——要么把失败原因落到日志，要么让调用方拿到可 await 的结果。
 - 动到公开面时同步 `Documentation~/<Module>.md` 与 `CHANGELOG.md`，口径见 `AGENTS.md` 的「提交时的文档与 CHANGELOG」。
 
-请告诉我要创建什么服务，我按上面的形状生成三件套与对应的默认处理器。
+请告诉我要创建什么服务，我按上面的形状生成三件套与对应的默认后端。

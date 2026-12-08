@@ -43,7 +43,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             var injected = new UIServiceBuilder().WithBackend(new UGUIBackendFactory()).Build();
             GameServices.RegisterService(EServiceScopeKind.App, typeof(IUIService), injected);
 
-            var resolved = UIHandlerAssembly.Resolve();
+            var resolved = UIBackendAssembly.Resolve();
 
             Assert.AreSame(injected, resolved);
             Assert.AreEqual(0, UIBackendCatalog.RegisteredCount);
@@ -62,7 +62,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             {
                 GameServices.SetAppServiceForTests(typeof(Moirai.Atropos.UI.Core.IUIService), injected);
 
-                Assert.AreSame(injected, UIHandlerAssembly.Resolve());
+                Assert.AreSame(injected, UIBackendAssembly.Resolve());
                 Assert.AreEqual(0, UIBackendCatalog.RegisteredCount);
             }
             finally

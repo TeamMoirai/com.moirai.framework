@@ -178,7 +178,7 @@ namespace Moirai.Atropos.Asset
                     return false;
                 }
 
-                return Internal_PeekHandler() is AssetBackend handler && handler.IsInitialized;
+                return Internal_PeekHandler() is IAssetServiceBackend backend && backend.IsInitialized;
             }
         }
 

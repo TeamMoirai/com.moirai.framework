@@ -51,22 +51,22 @@ SCOPE_FILES = (
     "Runtime/Services/Save/SaveService.Screenshot.cs",
     # Save 消费契约
     "Runtime/Services/Save/ISaveService.cs",
-    "Runtime/Services/Save/ISaveServiceBackend.cs",
+    "Runtime/Services/Save/Models/ISaveBackend.cs",
     # Asset 门面 partial（AssetService 主文件 + 现有 partial）
     "Runtime/Services/Asset/AssetService.cs",
-    "Runtime/Services/Asset/IAssetServiceBackend.cs",
+    "Runtime/Services/Asset/Models/IAssetServiceBackend.cs",
 )
 
 # R1：强转 / as / is 家族基座判型（能力协商取代谱系判型）
 CAST_PATTERN_RE = re.compile(
-    r"\(\s*(?:SaveServiceHandler|AssetServiceHandler)\s*\)"     # 强转
-    r"|\bas\s+(?:SaveServiceHandler|AssetServiceHandler)\b"     # as 判型
-    r"|\bis\s+(?:SaveServiceHandler|AssetServiceHandler)\b"     # is 判型
+    r"\(\s*(?:SaveBackend|AssetBackend)\s*\)"     # 强转
+    r"|\bas\s+(?:SaveBackend|AssetBackend)\b"     # as 判型
+    r"|\bis\s+(?:SaveBackend|AssetBackend)\b"     # is 判型
 )
 
 # R2：家族基座限定引用（常量/类型/静态方法全部迁出后，限定引用即倒置复发）
 QUALIFIED_REF_RE = re.compile(
-    r"\b(?:SaveServiceHandler|AssetServiceHandler)\s*\."
+    r"\b(?:SaveBackend|AssetBackend)\s*\."
 )
 
 # R3：契约占位 remarks（空壳文档回退）

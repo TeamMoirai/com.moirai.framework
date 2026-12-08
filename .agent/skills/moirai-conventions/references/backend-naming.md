@@ -1,7 +1,7 @@
 # 可替换后端命名规范（Backend naming）
 
 > 本文件是 Moirai Framework 中「可替换后端」及其配套类型的命名契约的唯一权威落点。
-> 推进方案见 `Documentation~/BackendNamingRollout.md`，该文件不复述本规范正文。
+> 存量盘点与推进排期文档已随规范化完成清理；破坏性改名的迁移口径见 `CHANGELOG.md` 的「命名（可替换后端）」条目。
 
 ## 1. 目的与定位
 

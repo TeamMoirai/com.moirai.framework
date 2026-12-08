@@ -53,10 +53,7 @@
 | [EventBusAnalyzer](EventBusAnalyzer.md) | EventBus 使用规范分析器：MA7xxx 诊断规则、订阅/退订配对、`.editorconfig` 调级 |
 | [PackageManager](PackageManager.md) | 分支作包源的插件包管理器：按目录稀疏检出装卸、外部依赖归属台账、依赖闭包规划 |
 | [CodeComments](CodeComments.md) | 文档注释规范：`summary` 一句话、`remarks` 放调用方不变量、叙述禁入、`example` 用法示例 |
-| [BackendNamingRollout](BackendNamingRollout.md) | 可替换后端命名收敛方案：目标、分阶段任务、责任矩阵、时间节点、依赖项与风险应对（规范正文见 `.agent/skills/moirai-conventions/references/backend-naming.md`） |
-| [BackendNamingInventory](BackendNamingInventory.md) | 存量盘点与角色映射：87 项类型清单、逐模块复核结论、豁免清单草案 |
-| [BackendNamingGate](BackendNamingGate.md) | 命名守卫用法与灰度到全量的升级路径：A1–A10 覆盖、退出码、CI 接入与验收记录 |
-| [Threading](Threading.md) | 线程模型硬规则：门面与 Handler 公共 API 主线程限调用、后台线程经 `MainThreadDispatcher` 切回、后端回调亲和性 |
+| [Threading](Threading.md) | 线程模型硬规则：门面与后端公共 API 主线程限调用、后台线程经 `MainThreadDispatcher` 切回、后端回调亲和性 |
 | [IoResilience](IoResilience.md) | IO 类后端韧性边界：读写超时/重试口径、幂等声明（未声明按不幂等）、熔断复用与结果语义映射 |
 | [AGENTS](../AGENTS.md) | AI 协作入口：代码地图、配置与测试的硬约束、常用命令指针（细则不在此复述） |
 | [CONTRIBUTING](../CONTRIBUTING.md) | 贡献流程、测试约定、订阅/派发异常分级 |
