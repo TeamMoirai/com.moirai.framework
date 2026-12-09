@@ -50,7 +50,7 @@
 | 取池地址归一化 0-GC | **已补** PoolLocationAllocationTests（从 L1 的字节尺迁来） | L3 |
 | 对象池暖池往返 0-GC | **未覆盖**：L1 的 `HotPath_ZeroGcAlloc_WarmPoolRoundtrip` 用恒 0 的字节尺，2026-12-05 删除；补测须把池夹具搬进 L3 | L3（待补） |
 | UI 命令执行 0-GC | **未覆盖**：`UICommandAllocationTests` 用恒 0 的字节尺，2026-12-05 删除 | L3（待补） |
-| 加密与路径工具契约（AES 往返/防篡改、XOR 自逆、路径规范化/远程前缀） | **已补** EncryptionUtilityTests / PathUtilityTests（2026-10-06） | L1 |
+| 加密与路径工具契约（AES 往返/防篡改、XOR 自逆、路径规范化/远程前缀） | **已补** XorCipherTests / PathUtilityTests（L1）；旧 `EncryptionUtility` 已退役，API 由 `XorCipher` 承接 | L1 |
 | 云存档管线级同步（意图登记/日志往返/撕裂容错/泵推送与退避/关停收尾/拉取对账） | **已补** SaveCloudStorageBackendTests 扩 + SaveBackendCloudSyncTests（2026-12-06，feat/save-cloud-sync；变异红绿：登记/日志/关停收尾三点变哑均致红；合并窗与退避等待的真实帧循环路径归 L2 待补） | L1（等待路径 L2） |
 | 入库序列化基线 × 当前工程全量对账（发布出口） | **已补** Audit_CommittedBaseline_MatchesCurrentDeclaration（判据同玩家构建预处理器 Audit，随 L1 全量执行；假类型变异致红实证） | L1 |
 | 存档序列化后端取用与往返（源生成注册、IL2CPP 下生效） | **已补** SaveBackendRoundtripTests（按产品程序集 ISaveSerializer 扫描逐后端往返；编辑器 PlayMode 亦执行，IL2CPP 结论以 L3 玩家报告为准） | L3 |

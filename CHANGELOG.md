@@ -213,7 +213,8 @@
 #### 文档
 
 - 修正 Install.md 的 .NET 版本要求（.NET 4.x → .NET Standard 2.1）、README 目录名漂移（Resource/Pooling → Asset/ObjectPool）、源生成器 README 的 MA2001/MA2002 严重级别标注，以及规范层四处悬空路径指针。
-- 随包 AI 命令的死 API 全面改为现行面：`/add-event` 改 `EventBus` + struct `IGameEvent`，`/migrate`、`/optimize` 同步，`/new-ui` 改静态门面 `UIService.X()` 并移除 `ShowUISync`/`UIAccess`，贡献指南与 Kernel/Input 文档同步；`config-surface-debt.json` 对应死 API 登记清零、自检对照改 `EventBus`。
+- 随包 AI 命令的死 API 全面改为现行面：`/add-event` 改 `EventBus` + struct `IGameEvent`，`/migrate`、`/optimize` 同步，`/new-ui` 改静态门面 `UIService.X()` 并移除 `ShowUISync`/`UIAccess`，贡献指南、编码规范与 Kernel/Input 文档同步（模态联动改述 `InputService.RefreshUIModal`）；`config-surface-debt.json` 对应死 API 登记清零、自检对照改 `EventBus`。
+- ⚠ 删除全程 `[Obsolete]` 且零引用的 `EncryptionUtility`（799 行）：API 已由 `XorCipher` 全量承接，Testing 文档同步；外部若仍引用旧类请改用 `XorCipher` 同名方法。
 
 #### Editor
 

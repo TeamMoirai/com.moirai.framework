@@ -59,7 +59,7 @@
 ## 快速上手
 
 ```csharp
-// 1. 业务代码通过静态外观访问框架服务（UI 为实例服务，见 Documentation~/UI.md）
+// 1. 业务代码通过静态门面访问框架服务（UI 同样走 UIService 静态门面，见 Documentation~/UI.md）
 TimerService.Delay(1f, () => Debug.Log("1s"));
 AssetService.LoadAsset<Sprite>("Assets/AssetRaw/UI/icon.png");
 

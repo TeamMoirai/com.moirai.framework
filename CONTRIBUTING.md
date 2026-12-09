@@ -30,7 +30,7 @@ config.m_MaxChannelCeiling = 4096;
 - **事件命名走 `onMainSceneChanged`／`onProcedureChanged` 这类形状**（`on` + PascalCase，与 `Client.sln.DotSettings` 的 Events 规则同口径）。生命周期覆写点是另一档：`protected virtual On*`（`OnInit`/`OnShutdown`），别混用。
 - **序列化字段同样适用**：`internal` 不影响 Unity 序列化（`[SerializeField]` 不要求 `private`），命名前缀仍按 `m_` / `s_` / `_` 的私有家族口径走。
 - **已有窄接缝的不放开字段**：换入/换出服务后端一律走 `ProviderHandlerHostGenerator` 生成的 `XxxService.Internal_PeekHandler()`（只读窥视）/ `Internal_UseHandler(next)`（替换默认世界的 App 绑定并返回旧绑定，桩须派生 `ServiceBase`；用法见 `Tests/EditorMode/Service/Kernel/ServiceHostFixture.cs`）。服务门面没有 `s_Handler` 槽，工具处理器宿主的 `s_Handler` 保持 `private`。
-- **`UIService` 是实例服务**（`ServiceBase`，无静态门面）：由 `UIServiceHost` 懒装配或组合根经 `UIServiceBuilder` 注册；测试经 `ServiceHostFixture.WithAppService<IUIService>(…)` 或 `GameServices.RegisterService(App, typeof(IUIService), …)` 换入契约实现。
+- **`UIService` 是静态门面**（`[ProviderHandlerHost(typeof(IUIService))]`，业务代码统一 `UIService.X()`）：后端由 `UIServiceBuilder` 装配并经容器注册；测试经 `UIService.Internal_UseHandler(next)` 换入桩后端（须派生 `ServiceBase`）。
 
 完整的分层归属、用例规范与覆盖率门禁见 **[Testing 文档](Documentation~/Testing.md)**。
 
