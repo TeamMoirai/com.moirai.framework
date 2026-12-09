@@ -65,9 +65,11 @@ namespace Moirai.Atropos.SourceGenerators
 
             context.RegisterSourceOutput(provider, static (spc, info) =>
             {
-                spc.AddSource(
-                    $"{info.ClassName}.g.cs",
-                    GenerateCode(in info));
+                // hint name 带命名空间：同一编译内两个不同命名空间下的同名宿主不再撞 hint（Roslyn 会因重复 hint 丢生成）。
+                var hint = string.IsNullOrEmpty(info.Namespace)
+                    ? $"{info.ClassName}.g.cs"
+                    : $"{info.Namespace}.{info.ClassName}.g.cs";
+                spc.AddSource(hint, GenerateCode(in info));
             });
         }
 
