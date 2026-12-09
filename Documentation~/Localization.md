@@ -200,6 +200,7 @@ string detail = LocalizationService.GetPluralTextFromId("quest.items", count, pl
 - 词条约定：基础 ID + 类别后缀 `id#zero|one|two|few|many|other`，回落 `id#other` → 裸 key；全链落空按基础 key 计入缺译巡检
 - 规则内置：中/日/韩/越/泰/印尼无形态，英/德/西/意/荷/葡/挪/瑞/丹/芬/希/两形态（one 当且仅当 n==1），法/印地/波斯/阿塞拜疆 0..1 为 one，斯拉夫族（ru/uk/be/hr/bs/sr）、波兰、捷克/斯洛伐克、犹太（he）、罗马尼亚、立陶宛、拉脱维亚、阿拉伯六形态；未收录语言一律「仅 other」
 - 占位符约定：`{0}` 自动放数量，调用方参数从 `{1}` 起；格式化文化跟随当前语言
+- 与 `GetTextFromId` 同构：arity 1~4 有 `GetPluralTextFromId<T…>` 强类型重载，底层 `StringUtility.Format<T…>` 走 ZString 零装箱快路径（前提是装了 ZString）；未装时退化到 `StringBuilder.AppendFormat` 仍会装箱。需要严格文化感知或参数超过 4 个时用 `params` 重载，文化边界见「带参取文（不装箱路径）」节
 
 ## 构建期渠道默认语言
 

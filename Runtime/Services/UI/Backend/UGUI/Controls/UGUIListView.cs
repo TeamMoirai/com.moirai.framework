@@ -26,6 +26,9 @@ namespace Moirai.Atropos.UI.UGUI.Controls
         /// <summary>旧模式下的占位项池。</summary>
         private readonly List<Transform> _items = new List<Transform>(16);
 
+        /// <summary>可见区刷新时收集过期索引的复用缓冲（LateUpdate 热路径零分配）。</summary>
+        private readonly List<int> _staleScratch = new List<int>(16);
+
         /// <summary>虚拟化模式下当前激活的索引 → 实例。</summary>
         private readonly Dictionary<int, RectTransform> _active = new Dictionary<int, RectTransform>(32);
 
@@ -392,7 +395,8 @@ namespace Moirai.Atropos.UI.UGUI.Controls
 
             var firstIndex = firstRow * columns;
             var lastIndex = Mathf.Min(count - 1, (lastRow + 1) * columns - 1);
-            var stale = new List<int>(_active.Count);
+            var stale = _staleScratch;
+            stale.Clear();
             foreach (var pair in _active)
             {
                 if (pair.Key < firstIndex || pair.Key > lastIndex)
@@ -405,6 +409,7 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             {
                 Release(stale[i]);
             }
+            stale.Clear();
 
             for (var index = firstIndex; index <= lastIndex; index++)
             {

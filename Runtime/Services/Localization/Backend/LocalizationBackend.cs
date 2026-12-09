@@ -1366,30 +1366,16 @@ namespace Moirai.Atropos.Localization
         /// <param name="id">复数词条基础 ID。</param>
         /// <param name="count">数量（决定 CLDR 类别，同时作为 <c>{0}</c>）。</param>
         /// <param name="p">附加格式化参数（对应 <c>{1}</c> 起的占位符）。</param>
-        [SuppressMessage("Performance", "MA6000", Justification = "string.Format params 契约装箱，复数为低频路径")]
         public string GetPluralTextFromId(string id, long count, params object[] p)
         {
-            EnsureLocalizedStringsLoaded();
-
-            if (string.IsNullOrEmpty(id)) return id;
-
-            var category = LocalizationPluralRules.ResolveCategory(_currentLanguage?.Code, count);
-            // 复数回落链的分支候选不算缺译——只有全链（类别→other→裸 key）都落空才计一次
-            var text = ResolveRawUntracked(StringUtility.Concat(id, "#", category), _currentLanguage)
-                       ?? (category == "other" ? null : ResolveRawUntracked(StringUtility.Concat(id, "#", "other"), _currentLanguage))
-                       ?? ResolveRawUntracked(id, _currentLanguage);
-
-            if (text == null)
-            {
-                if (_dataLoaded) TrackMissingKey(id, _currentLanguage);
-                return id;
-            }
+            var text = ResolvePluralText(id, count);
+            if (text == null) return id;
 
             if (p is not { Length: > 0 })
             {
                 try
                 {
-                    return string.Format(FormatCulture, text, count);
+                    return StringUtility.Format(text, count);
                 }
                 catch (FormatException)
                 {
@@ -1397,7 +1383,7 @@ namespace Moirai.Atropos.Localization
                 }
             }
 
-            // {0} = 数量，调用方参数整体后移一位（一次装箱数组，复数属低频路径，不为省这一次分配把签名复杂化）
+            // {0} = 数量，调用方参数整体后移一位（params 签名本身即装箱边界，见泛型重载）
             var args = new object[p.Length + 1];
             args[0] = count;
             Array.Copy(p, 0, args, 1, p.Length);
@@ -1411,6 +1397,94 @@ namespace Moirai.Atropos.Localization
                 LogFormatError(id, text, args.Length);
                 return text;
             }
+        }
+
+        /// <summary>取复数文本（单参强类型重载，走 ZString 零装箱快路径）。</summary>
+        /// <remarks>装箱与文化边界见 <see cref="GetTextFromId{T1}(string,T1)"/>。</remarks>
+        public string GetPluralTextFromId<T1>(string id, long count, T1 arg1)
+        {
+            var text = ResolvePluralText(id, count);
+            if (text == null) return id;
+
+            try
+            {
+                return StringUtility.Format(text, count, arg1);
+            }
+            catch (FormatException)
+            {
+                LogFormatError(id, text, 2);
+                return text;
+            }
+        }
+
+        /// <summary>取复数文本（双参强类型重载，走 ZString 零装箱快路径）。</summary>
+        public string GetPluralTextFromId<T1, T2>(string id, long count, T1 arg1, T2 arg2)
+        {
+            var text = ResolvePluralText(id, count);
+            if (text == null) return id;
+
+            try
+            {
+                return StringUtility.Format(text, count, arg1, arg2);
+            }
+            catch (FormatException)
+            {
+                LogFormatError(id, text, 3);
+                return text;
+            }
+        }
+
+        /// <summary>取复数文本（三参强类型重载，走 ZString 零装箱快路径）。</summary>
+        public string GetPluralTextFromId<T1, T2, T3>(string id, long count, T1 arg1, T2 arg2, T3 arg3)
+        {
+            var text = ResolvePluralText(id, count);
+            if (text == null) return id;
+
+            try
+            {
+                return StringUtility.Format(text, count, arg1, arg2, arg3);
+            }
+            catch (FormatException)
+            {
+                LogFormatError(id, text, 4);
+                return text;
+            }
+        }
+
+        /// <summary>取复数文本（四参强类型重载，走 ZString 零装箱快路径）。</summary>
+        public string GetPluralTextFromId<T1, T2, T3, T4>(string id, long count, T1 arg1, T2 arg2, T3 arg3, T4 arg4)
+        {
+            var text = ResolvePluralText(id, count);
+            if (text == null) return id;
+
+            try
+            {
+                return StringUtility.Format(text, count, arg1, arg2, arg3, arg4);
+            }
+            catch (FormatException)
+            {
+                LogFormatError(id, text, 5);
+                return text;
+            }
+        }
+
+        /// <summary>
+        /// 复数词条解析：按 CLDR 类别回落取文，全链落空按基础 key 计一次缺译。
+        /// </summary>
+        private string ResolvePluralText(string id, long count)
+        {
+            EnsureLocalizedStringsLoaded();
+
+            if (string.IsNullOrEmpty(id)) return null;
+
+            var category = LocalizationPluralRules.ResolveCategory(_currentLanguage?.Code, count);
+            // 复数回落链的分支候选不算缺译——只有全链（类别→other→裸 key）都落空才计一次
+            var text = ResolveRawUntracked(StringUtility.Concat(id, "#", category), _currentLanguage)
+                       ?? (category == "other" ? null : ResolveRawUntracked(StringUtility.Concat(id, "#", "other"), _currentLanguage))
+                       ?? ResolveRawUntracked(id, _currentLanguage);
+
+            if (text == null && _dataLoaded) TrackMissingKey(id, _currentLanguage);
+            return text;
         }
 
         /// <summary>

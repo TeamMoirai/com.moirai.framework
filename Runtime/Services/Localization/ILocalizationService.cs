@@ -156,6 +156,26 @@ namespace Moirai.Atropos.Localization
         /// </summary>
         string GetPluralTextFromId(string id, long count, params object[] p);
 
+        /// <summary>
+        /// 取复数文本（单参强类型重载，不装箱路径）。
+        /// </summary>
+        string GetPluralTextFromId<T1>(string id, long count, T1 arg1);
+
+        /// <summary>
+        /// 取复数文本（双参强类型重载，不装箱路径）。
+        /// </summary>
+        string GetPluralTextFromId<T1, T2>(string id, long count, T1 arg1, T2 arg2);
+
+        /// <summary>
+        /// 取复数文本（三参强类型重载，不装箱路径）。
+        /// </summary>
+        string GetPluralTextFromId<T1, T2, T3>(string id, long count, T1 arg1, T2 arg2, T3 arg3);
+
+        /// <summary>
+        /// 取复数文本（四参强类型重载，不装箱路径）。
+        /// </summary>
+        string GetPluralTextFromId<T1, T2, T3, T4>(string id, long count, T1 arg1, T2 arg2, T3 arg3, T4 arg4);
+
         #endregion 文本查询 [TEXT QUERIES]
 
         #region 缺失键统计 [MISSING KEYS]

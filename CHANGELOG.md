@@ -53,6 +53,7 @@
 - 内置补间改绝对时间求值，新增序列与寻址：`TweenUtility.Sequence()` 构建器（Append/Join/Insert/AppendInterval）、`Seek`（任意时刻前后拨动，拨进延迟期或序列成员未开始段钉在起点值，暂停中拨到结尾停在终帧）、`GetTotalDuration`；推进改读 `GameTime`，随手动驱动走字；`TweenEngine` 基类补三个 `virtual`，第三方后端未覆写时抛 `GameException`。
 - `LogUtility.onFatalLogged` 公共遥测接缝：Fatal 级日志通过过滤后触发，供宿主接崩溃/异常上报；订阅方异常就地隔离不影响日志管线。
 - 任务完成派发监听器快照改借 `UnityEngine.Pool.ListPool`：稳态零分配，替代每次完成的 `ToArray`；补 L3 0-GC 用例。
+- `UGUIListView.RefreshVisible` 收集过期索引改复用字段缓冲：滚动期可见区变化时不再逐次 `new List<int>`。
 
 #### Asset
 
@@ -156,6 +157,7 @@
 #### Localization
 
 - 门面静态债务迁入域内容器：构建期渠道语言缓存归 `LocalizationSettingsPolicy`，挂起本地化器队列归 `LocalizerBase`，`LocalizationService` 不再持有业务静态字段。
+- `GetPluralTextFromId` 新增 arity 1~4 强类型重载，走 `StringUtility.Format<T…>` 的 ZString 零装箱快路径（装了 ZString 时）；数量与附加参数不再经 `object[]` 装箱，MA6000 压制相应移除。文化敏感或超过 4 参继续用 `params` 重载。
 
 #### 命名（可替换后端）
 

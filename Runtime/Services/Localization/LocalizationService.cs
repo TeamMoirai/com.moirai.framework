@@ -451,6 +451,34 @@ namespace Moirai.Atropos.Localization
         public static string GetPluralTextFromId(string id, long count, params object[] p) =>
             Internal_PeekHandler()?.GetPluralTextFromId(id, count, p) ?? id;
 
+        /// <summary>
+        /// 取复数词条（单参强类型重载，走 ZString 零装箱快路径）。
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static string GetPluralTextFromId<T1>(string id, long count, T1 arg1) =>
+            Internal_PeekHandler()?.GetPluralTextFromId(id, count, arg1) ?? id;
+
+        /// <summary>
+        /// 取复数词条（双参强类型重载，走 ZString 零装箱快路径）。
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static string GetPluralTextFromId<T1, T2>(string id, long count, T1 arg1, T2 arg2) =>
+            Internal_PeekHandler()?.GetPluralTextFromId(id, count, arg1, arg2) ?? id;
+
+        /// <summary>
+        /// 取复数词条（三参强类型重载，走 ZString 零装箱快路径）。
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static string GetPluralTextFromId<T1, T2, T3>(string id, long count, T1 arg1, T2 arg2, T3 arg3) =>
+            Internal_PeekHandler()?.GetPluralTextFromId(id, count, arg1, arg2, arg3) ?? id;
+
+        /// <summary>
+        /// 取复数词条（四参强类型重载，走 ZString 零装箱快路径）。
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static string GetPluralTextFromId<T1, T2, T3, T4>(string id, long count, T1 arg1, T2 arg2, T3 arg3, T4 arg4) =>
+            Internal_PeekHandler()?.GetPluralTextFromId(id, count, arg1, arg2, arg3, arg4) ?? id;
+
         #endregion
 
         #region 本地化器 [LOCALIZERS]
