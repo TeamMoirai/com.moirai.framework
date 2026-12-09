@@ -138,22 +138,8 @@ namespace Moirai.Atropos.UI.Editor.BuildPipeline
         /// </summary>
         /// <param name="report">本次构建报告；未设环境变量时必填。</param>
         /// <returns>开严为真。</returns>
-        internal static bool IsStrictMode(BuildReport report)
-        {
-            var value = Environment.GetEnvironmentVariable(STRICT_ENVIRONMENT_VARIABLE);
-            if (!string.IsNullOrEmpty(value))
-            {
-                return value != "0";
-            }
-
-            if (report == null)
-            {
-                throw new ArgumentNullException(nameof(report),
-                    "Build report is required when the strict-mode override variable is unset (the verdict reads the Development bit).");
-            }
-
-            return (report.summary.options & BuildOptions.Development) == 0;
-        }
+        internal static bool IsStrictMode(BuildReport report) =>
+            BuildStrictModePolicy.IsActive(report, STRICT_ENVIRONMENT_VARIABLE);
 
         /// <summary>
         /// 只读地取设置资产，资产缺失时不创建。

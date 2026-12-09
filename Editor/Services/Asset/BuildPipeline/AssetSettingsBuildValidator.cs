@@ -68,15 +68,7 @@ namespace Moirai.Atropos.Asset
         /// <remarks>
         /// 判据取自本次构建的 <see cref="BuildOptions"/>（<c>Development</c> 位），不读编辑器全局态。
         /// </remarks>
-        private static bool IsStrictMode(BuildReport report)
-        {
-            string value = Environment.GetEnvironmentVariable(STRICT_ENVIRONMENT_VARIABLE);
-            if (!string.IsNullOrEmpty(value))
-            {
-                return value != "0";
-            }
-
-            return (report.summary.options & BuildOptions.Development) == 0;
-        }
+        private static bool IsStrictMode(BuildReport report) =>
+            BuildStrictModePolicy.IsActive(report, STRICT_ENVIRONMENT_VARIABLE);
     }
 }

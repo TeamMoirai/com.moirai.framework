@@ -98,16 +98,8 @@ namespace Moirai.Atropos.Audio
         /// <remarks>
         /// 判据取自本次构建的 <see cref="BuildOptions"/>（<c>Development</c> 位），不读编辑器全局态。
         /// </remarks>
-        internal static bool IsStrictMode(BuildReport report)
-        {
-            string value = Environment.GetEnvironmentVariable(StrictEnvironmentVariable);
-            if (!string.IsNullOrEmpty(value))
-            {
-                return value != "0";
-            }
-
-            return (report.summary.options & BuildOptions.Development) == 0;
-        }
+        internal static bool IsStrictMode(BuildReport report) =>
+            BuildStrictModePolicy.IsActive(report, StrictEnvironmentVariable);
 
         /// <summary>
         /// 只读地取设置资产，资产缺失时不创建。

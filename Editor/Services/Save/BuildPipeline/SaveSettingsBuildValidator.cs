@@ -97,22 +97,8 @@ namespace Moirai.Atropos.Save
         /// 判据取自本次构建的 <see cref="BuildOptions"/>（<c>Development</c> 位），不读编辑器全局态—— <br />
         /// 编辑器进程里 <c>Debug.isDebugBuild</c> 反映的是 Editor 的 Development Override，不是本次目标包的构建档。
         /// </remarks>
-        internal static bool IsStrictMode(BuildReport report)
-        {
-            string value = Environment.GetEnvironmentVariable(STRICT_ENVIRONMENT_VARIABLE);
-            if (!string.IsNullOrEmpty(value))
-            {
-                return value != "0";
-            }
-
-            if (report == null)
-            {
-                throw new ArgumentNullException(nameof(report),
-                    "Build report is required when the strict-mode override variable is unset (the verdict reads the Development bit).");
-            }
-
-            return (report.summary.options & BuildOptions.Development) == 0;
-        }
+        internal static bool IsStrictMode(BuildReport report) =>
+            BuildStrictModePolicy.IsActive(report, STRICT_ENVIRONMENT_VARIABLE);
 
         /// <summary>
         /// 只读地取设置资产，资产缺失时不创建。
