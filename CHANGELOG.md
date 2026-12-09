@@ -171,6 +171,7 @@
 - 服务模块目录随命名统一：可换后端目录 `Handler/` 改为 `Backend/`（12 个服务模块 + 7 个工具族 + `Kernel/GameSettings/`，共 20 处），模块根只留门面件 + 主契约 `IXxxService` + 政策容器；UI 的 `Contracts/` + `Core/` 拆为 `Models/` / `Objects/` / `Internal/`，两支内置后端与假后端族进 `Backend/`（`UGUI`/`UITK` 各自成目），`Binding`/`Dialogs`/`Toast`/`Loading`/`Lists`/`Widgets` 保留为域目录（边界声明见 `UI.md`）；ObjectPool / Asset / Save / Localization 的模块根散件按词表归位。命名空间与程序集不变，移动均为 `git mv`，GUID 与 `[SerializeReference]` 资产引用不受影响。
 - `UIHandlerAssembly` → `UIBackendAssembly`、`TimerHandlerTypes` → `TimerBackendTypes`；Asset 门面就绪判据改经 `IAssetServiceBackend` 能力契约（不再按 `AssetBackend` 谱系判型），门面接缝守卫（`check_facade_seams.py`）射程同步到 `Models/` 新路径。
 - 文档：删除 `BackendNamingGate` / `BackendNamingInventory` / `BackendNamingRollout` 三份推进过程文档；规范正文（`backend-naming.md`）与守卫脚本保留。
+- 后端命名规范补两层词汇：服务模块主契约是 `IXxxService`（settings 直选后端、无 Descriptor），`IXxxBackend` + `XxxBackendDescriptor` 适用于工具族与插件桥接；A3 描述符守卫只对后者成立，与现行代码一致。
 
 ### Fixed
 

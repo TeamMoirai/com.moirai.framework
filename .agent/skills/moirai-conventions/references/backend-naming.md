@@ -33,7 +33,7 @@
 |---|---|
 | P1 | 名字描述实体，不描述装配关系 |
 | P2 | 一个角色一个后缀，不得复用；同一类型不得承担两个角色 |
-| P3 | 一个模块只有一条主契约 `IXxxBackend`，它是消费方唯一依赖 |
+| P3 | 两层词汇：服务模块主契约是 `IXxxService`（配 `XxxServiceSettings` 经 `[SerializeReference]` 直选后端，无 Descriptor）；工具族主契约是 `IXxxBackend`（配 `XxxBackendDescriptor`） |
 | P4 | 可选能力走独立接口按 `is` 探测，不进主契约 |
 | P5 | 技术名只出现在实现类名，契约与描述符名保持技术中立 |
 | P6 | 描述符负责「声明与创建」，实例负责「行为与生命周期」，两者不合并 |
@@ -43,6 +43,8 @@
 ### 4.1 能力边界 `IXxxBackend`
 
 格式：`I` + 模块名 + `Backend`，例如 `IAudioBackend`、`IUIBackend`、`ISaveBackend`。
+
+> **两层词汇**：服务模块（Audio/UI/Save/Timer…）的主契约按服务三件套口径是 `IXxxService`——静态门面 `XxxService` 面向业务代码、后端契约 `IXxxService` 面向容器与替换点、选型经 `XxxServiceSettings` 的 `[SerializeReference]` 直选，**不设 Descriptor**。本节 `IXxxBackend` + `XxxBackendDescriptor` 描述的是工具族（日志/JSON/字符串/补间…）与插件桥接的装配形态。A3「每个契约须有描述符」只对 `IXxxBackend` 成立，不覆盖 `IXxxService`。
 
 必须：
 
