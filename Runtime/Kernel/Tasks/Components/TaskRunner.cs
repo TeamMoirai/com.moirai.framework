@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.Pool;
 using System.Runtime.CompilerServices;
 #if R3_INSTALLED
 using Moirai.Atropos.R3;
@@ -165,12 +166,24 @@ namespace Moirai.Atropos.Tasks
 
         private static void OnTaskComplete(TaskCompleteEvent evt)
         {
-            foreach (var task in evt.Listeners.ToArray())
+            // 快照派发：监听器可能在 task.Run() 里通过 UnregisterPrerequisite 改动 evt.Listeners。
+            // 借 UnityEngine.Pool.ListPool 取快照——稳态零分配，替代每次完成的 ToArray（框架既有池设施，不另造轮子）。
+            var snapshot = ListPool<TaskBase>.Get();
+            try
             {
-                if (task.ReleasePrerequisite(evt) && !task.HasPrerequisite())
+                snapshot.AddRange(evt.Listeners);
+                for (int i = 0; i < snapshot.Count; i++)
                 {
-                    task.Run();
+                    var task = snapshot[i];
+                    if (task.ReleasePrerequisite(evt) && !task.HasPrerequisite())
+                    {
+                        task.Run();
+                    }
                 }
+            }
+            finally
+            {
+                ListPool<TaskBase>.Release(snapshot);
             }
         }
     }
