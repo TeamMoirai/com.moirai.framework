@@ -209,14 +209,73 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 格式化字符串并返回结果（0GC）。
+        /// 格式化字符串（0GC 快路径 + 通用回退）。
         /// </summary>
+        /// <remarks>
+        /// 通用 <c>AppendFormat(format, arg)</c> 把 arg 当 object 传递——值类型实参装箱。
+        /// 最常见形态——单个裸 <c>{0}</c> 占位符（本地化文案 "A:{0}" / "Price: {0}" 一类）——
+        /// 走快路径：按 arg 的实际类型分派到既有类型化 <c>Append</c>，绕开 AppendFormat 的
+        /// 参数数组与格式解析（值类型在类型分派处是否装箱取决于 JIT 对泛型 pattern match 的优化，
+        /// 本后端不承诺绝对零装箱——需绝对零装箱请装 ZString 插件走 ZStringHandler）。
+        /// 占位符带格式说明/对齐（如 <c>{0:N2}</c>、<c>{0,5}</c>）时回退 AppendFormat 保持语义。
+        /// </remarks>
         public string Format<T>(string format, T arg)
         {
             if (string.IsNullOrEmpty(format)) return string.Empty;
             builder.Clear();
+
+            if (TryAppendSingleSimplePlaceholder(format, arg))
+            {
+                return builder.ToString();
+            }
+
             builder.AppendFormat(format, arg);
             return builder.ToString();
+        }
+
+        /// <summary>
+        /// 单裸占位符快路径：格式串仅含一个 <c>{0}</c>（可带前后字面文本），把值类型实参不经 object 直接 Append。
+        /// </summary>
+        /// <returns>已写入构建器返回 true；格式串含格式说明/对齐/多占位符时返回 false 交回退。</returns>
+        private bool TryAppendSingleSimplePlaceholder<T>(string format, T arg)
+        {
+            // 定位唯一占位符；出现 ':' 或 ',' 说明带格式说明/对齐，交给 AppendFormat 保持语义。
+            int open = format.IndexOf('{');
+            if (open < 0) return false;
+            int close = format.IndexOf('}', open + 1);
+            if (close < 0) return false;
+            if (format.IndexOf('{', open + 1) >= 0 || format.IndexOf('}', close + 1) >= 0) return false;
+
+            string slot = format.Substring(open, close - open + 1);
+            if (!string.Equals(slot, "{0}", StringComparison.Ordinal)) return false;
+
+            // 先判类型是否可走快路径：default 必须在写入任何字节前返回，否则回退 AppendFormat 会重复前缀。
+            bool supported = arg is int || arg is long || arg is float || arg is double || arg is bool
+                || arg is char || arg is uint || arg is ulong || arg is byte || arg is short
+                || arg is decimal || arg is string;
+            if (!supported) return false;
+
+            if (open > 0) builder.Append(format, 0, open);
+
+            // 按实参实际类型分派到既有类型化 Append，绕开 AppendFormat 的参数数组与格式解析。
+            switch (arg)
+            {
+                case int i: builder.Append(i); break;
+                case long l: builder.Append(l); break;
+                case float f: builder.Append(f); break;
+                case double d: builder.Append(d); break;
+                case bool b: builder.Append(b); break;
+                case char c: builder.Append(c); break;
+                case uint ui: builder.Append(ui); break;
+                case ulong ul: builder.Append(ul); break;
+                case byte by: builder.Append(by); break;
+                case short s: builder.Append(s); break;
+                case decimal dec: builder.Append(dec); break;
+                case string str: builder.Append(str); break;
+            }
+
+            if (close + 1 < format.Length) builder.Append(format, close + 1, format.Length - close - 1);
+            return true;
         }
 
         /// <summary>

@@ -124,6 +124,28 @@ namespace Foundation.Utility
         }
 
         [Test]
+        public void Format_OneArg_WithSpecifierOrAlignment_FallsBackToAppendFormat()
+        {
+            var adapter = StringUtility.CreateStringBuilder();
+            Assert.AreEqual(string.Format("N={0:N2}", 1234.5),
+                adapter.Format("N={0:N2}", 1234.5), "带格式说明的占位符须保留 AppendFormat 语义");
+            Assert.AreEqual(string.Format("[{0,5}]", 7),
+                adapter.Format("[{0,5}]", 7), "带对齐的占位符须保留 AppendFormat 语义");
+            Assert.AreEqual(string.Format("{0}-{1}", 1, 2),
+                adapter.Format("{0}-{1}", 1, 2), "多占位符须走通用回退");
+            adapter.Dispose();
+        }
+
+        [Test]
+        public void Format_OneArg_SinglePlaceholder_PreservesLiteralBraces()
+        {
+            var adapter = StringUtility.CreateStringBuilder();
+            Assert.AreEqual(string.Format("{{ok}} {0}", 9),
+                adapter.Format("{{ok}} {0}", 9), "转义花括号须交给 AppendFormat 处理");
+            adapter.Dispose();
+        }
+
+        [Test]
         public void Format_TwoArgs_FormatsCorrectly()
         {
             var adapter = StringUtility.CreateStringBuilder();

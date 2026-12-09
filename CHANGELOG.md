@@ -54,6 +54,7 @@
 - `LogUtility.onFatalLogged` 公共遥测接缝：Fatal 级日志通过过滤后触发，供宿主接崩溃/异常上报；订阅方异常就地隔离不影响日志管线。
 - 任务完成派发监听器快照改借 `UnityEngine.Pool.ListPool`：稳态零分配，替代每次完成的 `ToArray`；补 L3 0-GC 用例。
 - `UGUIListView.RefreshVisible` 收集过期索引改复用字段缓冲：滚动期可见区变化时不再逐次 `new List<int>`。
+- `DefaultStringBuilder.Format<T>` 为单裸 `{0}` 占位符（本地化文案常见形态）加快路径，绕开 `AppendFormat` 的参数数组与格式解析；带格式说明/对齐/转义花括号仍回退 `AppendFormat`。需绝对零装箱请装 ZString 插件。
 
 #### Asset
 
