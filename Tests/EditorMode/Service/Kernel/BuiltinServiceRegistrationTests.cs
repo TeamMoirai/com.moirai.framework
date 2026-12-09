@@ -42,7 +42,7 @@ namespace Service.Kernel
             // warm 链经 GameServices.RegisterService 静态投影注册，目标恒为默认世界——
             // 隔离世界收不到预热产物（生成代码的组合根语义），诊断必须对 Default 收集
             var world = GameServices.Default;
-            BuiltinServiceRegistration.RegisterAll(world);
+            BuiltinServiceRegistration.RegisterAll();
 
             var infos = new List<GameServices.DiagnosticInfo>();
             world.CollectDiagnosticInfo(infos);

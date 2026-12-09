@@ -8,7 +8,7 @@ namespace Moirai.Atropos.SourceGenerators
 {
     /// <summary>
     /// 服务后端宿主预热源生成器：收集标记 <c>[ProviderHandlerHost]</c> 的 <b>static</b> 接口契约宿主， <br />
-    /// 生成程序集级 internal 清单类 <c>BuiltinServiceRegistration.RegisterAll(ServiceWorld)</c>，逐宿主发射 <c>WarmHandler</c> 预热。
+    /// 生成程序集级 internal 清单类 <c>BuiltinServiceRegistration.RegisterAll()</c>，逐宿主发射 <c>WarmHandler</c> 预热。
     /// </summary>
     /// <remarks>
     /// 预热与运行期懒链同一条装配序列（settings 解析 → 注册进容器 → 缓存回填），先入图参与初始化拓扑排序； <br />
@@ -110,10 +110,10 @@ namespace Moirai.Atropos.SourceGenerators
             sb.AppendLine("    internal static class BuiltinServiceRegistration");
             sb.AppendLine("    {");
             sb.AppendLine("        /// <summary>");
-            sb.AppendLine("        /// 将全部服务后端宿主预热到指定世界（settings 解析 → 注册进容器 → 缓存回填；仅入图，OnInit 由世界初始化拓扑统一驱动）。");
+            sb.AppendLine("        /// 将全部服务后端宿主预热到默认世界（settings 解析 → 注册进容器 → 缓存回填；仅入图，OnInit 由世界初始化拓扑统一驱动）。");
             sb.AppendLine("        /// </summary>");
-            sb.AppendLine("        /// <param name=\"world\">目标服务世界。</param>");
-            sb.AppendLine("        internal static void RegisterAll(ServiceWorld world)");
+            sb.AppendLine("        /// <remarks>预热恒走 GameServices 默认世界投影（WarmHandler 内部注册），不接收 world 参数——隔离世界不参与本清单。</remarks>");
+            sb.AppendLine("        internal static void RegisterAll()");
             sb.AppendLine("        {");
             sb.AppendLine("            // 服务后端宿主预热（懒链同一路径：settings 解析 → 注册进容器 → 缓存回填；先入图参与拓扑排序）");
             for (var idx = 0; idx < warmHosts.Count; idx++)

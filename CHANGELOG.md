@@ -122,6 +122,7 @@
 
 #### Kernel
 
+- ⚠ 生成的 `BuiltinServiceRegistration.RegisterAll(ServiceWorld)` 去掉未使用的 `world` 参数：预热恒走 `GameServices` 默认世界投影，隔离世界不参与清单；调用点去掉实参，语义不变。
 - ⚠ 异步关闭带预算：`GameAppSettings` 新增单作用域总预算（默认 5 秒）与单服务预算（默认 2 秒），`ShutdownAsync` / `DisposeAsync` 超时记 Fatal 后放行同步兜底，服务不得自行约定预算。
 - 服务异步关闭阶段结束后容器冲刷 `MainThreadDispatcher` 积压（新增 `FlushPending`）：在途操作入队的主线程回调先于同步 `OnShutdown` 派发，不再出现关闭后回调。
 - 新增 `GameApp.ShutdownAsync()` / `GameApp.QuitAsync()` 优雅退出入口；`Application.quitting` 无法等待，仍走同步兜底。

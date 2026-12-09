@@ -26,7 +26,7 @@ namespace Moirai.Atropos
                     GameServices.Shutdown();
 
                     // 第一阶段：仅入图，顺序无关（UI 门面与其余静态宿主同列，生成器按 [ProviderHandlerHost] 发射预热）
-                    BuiltinServiceRegistration.RegisterAll(GameServices.Default);
+                    BuiltinServiceRegistration.RegisterAll();
 
                     // 项目侧扩展点：此时入图的服务与内置服务一并参与拓扑排序
                     GameApp.InvokeServicesComposing();
