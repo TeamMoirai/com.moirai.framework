@@ -333,8 +333,8 @@ namespace Moirai.Atropos
                     "validation. Derive it from ServiceBase (pure C#) or ServiceMono<TScope> (MonoBehaviour).",
                     service.GetType().FullName));
             }
-            if (_disposed)
-                throw new GameException("ServiceWorld has been disposed; registration is rejected.");
+            if (_disposed || _shuttingDown)
+                throw new GameException("ServiceWorld has been disposed or is shutting down; registration is rejected.");
 
             ServiceScope targetScope = EnsureScope(scope);
 
@@ -989,6 +989,9 @@ namespace Moirai.Atropos
             _interceptors.Clear();
             _dependencyCache.Clear();
             _initialized = false;
+            // 版本递增：门面读面（AppServiceCache）按版本判失效，绕过 GameServices.Shutdown 直接 Dispose
+            // 默认世界时也必须让缓存看到绑定已变，否则会继续投影已关停的后端。
+            AppBindingVersion++;
             _disposed = true;
         }
 
@@ -1026,6 +1029,7 @@ namespace Moirai.Atropos
             _interceptors.Clear();
             _dependencyCache.Clear();
             _initialized = false;
+            AppBindingVersion++;
             _disposed = true;
         }
 

@@ -76,6 +76,23 @@ namespace Kernel
         }
 
         [Test]
+        public void DirectWorldDispose_InvalidatesFacadeCache_RejectsLateRegistration()
+        {
+            var world = GameServices.Default;
+            int baseline = world.AppBindingVersion;
+            var probe = new AppProbeServiceA();
+            GameServices.RegisterService(EServiceScopeKind.App, typeof(IAppProbeContract), probe);
+            Assert.AreSame(probe, AppServiceCache<IAppProbeContract>.GetOrNull(), "前提：缓存命中绑定实例");
+
+            // 绕过 GameServices.Shutdown 直接 Dispose：版本必须递增，缓存不得再投影已关停后端。
+            world.Dispose();
+            Assert.AreEqual(baseline + 2, world.AppBindingVersion, "世界销毁须递增版本令门面缓存失效");
+            Assert.IsNull(AppServiceCache<IAppProbeContract>.GetOrNull(), "已销毁世界的后端不得被门面缓存返回");
+            Assert.Throws<GameException>(() =>
+                world.Register(EServiceScopeKind.App, typeof(IAppProbeContract), new AppProbeServiceB()));
+        }
+
+        [Test]
         public void GameplayOverride_DoesNotAffectAppOnlyResolution()
         {
             var world = GameServices.Default;

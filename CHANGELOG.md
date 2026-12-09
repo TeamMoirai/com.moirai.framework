@@ -204,6 +204,7 @@
 - 服务轮询异常日志限流：同一服务同一轮询类别仅首错 Fatal 带栈记录，后续失败静默计数，熔断摘除仍汇总告警一次——连续故障不再逐帧刷屏。
 - 熔断外显：服务诊断信息新增 `TrippedFromPoll` 标记，服务内核调试窗口的服务行以 `T` 标志展示——「在位但停转」对排障者可见。
 - 遥测契约移除对 Save 域 `SaveError` 的跨层 `<see cref>`（Kernel→Services 越界），层界守卫恢复全绿。
+- `ServiceWorld.Dispose`/`DisposeAsync` 递增 `AppBindingVersion`：绕过 `GameServices.Shutdown` 直接销毁默认世界时门面缓存不再投影已关停后端；关闭中的世界拒绝新注册。
 
 #### 文档
 
