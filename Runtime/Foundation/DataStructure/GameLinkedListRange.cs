@@ -1,8 +1,5 @@
-using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.InteropServices;
-using System.Runtime.CompilerServices;
-using System.Diagnostics.CodeAnalysis;
 
 namespace Moirai.Atropos
 {
@@ -11,7 +8,7 @@ namespace Moirai.Atropos
     /// </summary>
     /// <typeparam name="T">指定链表范围的元素类型。</typeparam>
     [StructLayout(LayoutKind.Auto)]
-    public readonly struct GameLinkedListRange<T> : IEnumerable<T>, IEnumerable
+    public readonly struct GameLinkedListRange<T>
     {
         private readonly LinkedListNode<T> _first;
         private readonly LinkedListNode<T> _terminal;
@@ -90,32 +87,10 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 返回循环访问集合的枚举数。
-        /// </summary>
-        /// <returns>循环访问集合的枚举数。</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        [SuppressMessage("Performance", "MA6000", Justification = "非泛型 IEnumerable/IEnumerator 接口契约，枚举器装箱为契约固有开销")]
-        IEnumerator<T> IEnumerable<T>.GetEnumerator()
-        {
-            return GetEnumerator();
-        }
-
-        /// <summary>
-        /// 返回循环访问集合的枚举数。
-        /// </summary>
-        /// <returns>循环访问集合的枚举数。</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        [SuppressMessage("Performance", "MA6000", Justification = "非泛型 IEnumerable/IEnumerator 接口契约，枚举器装箱为契约固有开销")]
-        IEnumerator IEnumerable.GetEnumerator()
-        {
-            return GetEnumerator();
-        }
-
-        /// <summary>
         /// 循环访问集合的枚举数。
         /// </summary>
         [StructLayout(LayoutKind.Auto)]
-        public struct Enumerator : IEnumerator<T>, IEnumerator
+        public struct Enumerator
         {
             private readonly GameLinkedListRange<T> _gameLinkedListRange;
             private LinkedListNode<T> _current;
@@ -135,9 +110,6 @@ namespace Moirai.Atropos
 
             /// <summary>获取当前结点。</summary>
             public T Current => _currentValue;
-
-            /// <summary>获取当前的枚举数。</summary>
-            object IEnumerator.Current => _currentValue;
 
             /// <summary>
             /// 清理枚举数。
@@ -160,15 +132,6 @@ namespace Moirai.Atropos
                 _currentValue = _current.Value;
                 _current = _current.Next;
                 return true;
-            }
-
-            /// <summary>
-            /// 重置枚举数。
-            /// </summary>
-            void IEnumerator.Reset()
-            {
-                _current = _gameLinkedListRange._first;
-                _currentValue = default(T);
             }
         }
     }

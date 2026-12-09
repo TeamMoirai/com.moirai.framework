@@ -118,6 +118,7 @@
 #### Foundation
 
 - `AssemblyUtility` 程序集清单改为实时枚举（热更后加载的程序集可见），类型查找带界缓存并新增 `InvalidateTypeCache()`；类型扫描入口与 `ReflectionUtility.ResolveImplType` 标记过时，只供编辑器与诊断使用。
+- ⚠ `GameLinkedListRange<T>` / `GameMultiDictionary<TKey,TValue>` / `SparseArray<T>` / `SequenceTask` 移除 `IEnumerable<T>` 与 `IEnumerable` 实现，消除接口遍历的枚举器装箱；公开 `GetEnumerator()` 改返回值类型枚举器（struct），`foreach` 用法不变。迁移：需要 LINQ 或接口多态遍历时先手动物化（如复制到 `List<T>`），不能直接把这四个类型传给 `IEnumerable<T>` 参数或 LINQ 算子。
 
 #### Kernel
 
@@ -185,6 +186,7 @@
 
 - ⚠ 出包前占位存档密钥与默认序列化后端配置检查改为发布构建（非 Development 包）默认开严——配置瑕疵直接挡包（破坏性行为变更：CI 出包未显式设置 `MOIRAI_SAVE_SETTINGS_STRICT=0` 时，占位密钥或后端配错将从警告升级为构建失败；升级后首次出包前请先替换存档密钥或在 CI 显式关严）。开发构建保持只告警；环境变量为显式覆写通道：1 强制开严、0 强制关严。
 - `JsonSaveSerializer` 补 `[Serializable]`：经 `[SerializeReference]` 序列化时不再每次落盘告警。
+- ⚠ `DeleteBlock`/`DeleteBlockAsync` 改走 `RequireHandler` fail-fast：处理器未就绪时不再静默"删除成功"，与 `Save`/`DeleteSave` 写路径同口径；需要降级语义请改用 `Try*` 系列。
 
 #### Asset
 

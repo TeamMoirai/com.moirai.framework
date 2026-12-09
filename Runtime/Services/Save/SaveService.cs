@@ -280,7 +280,7 @@ namespace Moirai.Atropos.Save
         /// 异步删除存档文件中的指定数据块（删除最后一个块时整档移除）。
         /// </summary>
         /// <remarks>
-        /// IO 在工作线程执行；失败抛 <see cref="GameException"/>，处理器未就绪时静默降级为空任务。
+        /// IO 在工作线程执行；失败抛 <see cref="GameException"/>，处理器未就绪时 fail-fast（写路径不静默跳过）。
         /// </remarks>
         /// <param name="fileName">文件名（自动追加配置的扩展名）。</param>
         /// <param name="key">数据块键。</param>
@@ -289,17 +289,17 @@ namespace Moirai.Atropos.Save
         /// <returns>删除完成的异步任务。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask DeleteBlockAsync(string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
-            Internal_PeekHandler()?.DeleteBlockAsync(fileName, key, folderName, cancellationToken) ?? UniTask.CompletedTask;
+            RequireHandler().DeleteBlockAsync(fileName, key, folderName, cancellationToken);
 
         /// <summary>
-        /// 从存档文件中删除指定数据块（在调用线程执行，阻塞直至完成；处理器未就绪时静默降级为空操作）。
+        /// 从存档文件中删除指定数据块（在调用线程执行，阻塞直至完成；处理器未就绪时 fail-fast）。
         /// </summary>
         /// <param name="fileName">文件名（自动追加配置的扩展名）。</param>
         /// <param name="key">数据块键。</param>
         /// <param name="folderName">文件夹名称。</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void DeleteBlock(string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
-            Internal_PeekHandler()?.DeleteBlock(fileName, key, folderName);
+            RequireHandler().DeleteBlock(fileName, key, folderName);
 
         /// <summary>
         /// 同步枚举存档文件内的全部数据块（含保留块）。

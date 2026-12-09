@@ -1,8 +1,6 @@
 #pragma warning disable CS9258
 using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.Diagnostics.CodeAnalysis;
 
 namespace Moirai.Atropos.Collections
 {
@@ -11,7 +9,7 @@ namespace Moirai.Atropos.Collections
     /// </summary>
     /// <remarks>类似于 UE TSparseArray</remarks>
     /// <example>大部分元素为同一值时，可用稀疏数组存储以节省空间。</example>
-    public class SparseArray<T> : IEnumerable<T>
+    public class SparseArray<T>
     {
         private struct FreeListLink
         {
@@ -198,17 +196,12 @@ namespace Moirai.Atropos.Collections
             return allocationFlags[index];
         }
 
-        public IEnumerator<T> GetEnumerator()
+        public Enumerator GetEnumerator()
         {
             return new Enumerator(this);
         }
 
-        [SuppressMessage("Performance", "MA6000", Justification = "非泛型 IEnumerable/IEnumerator 接口契约，枚举器装箱为契约固有开销")]
-        IEnumerator IEnumerable.GetEnumerator()
-        {
-            return new Enumerator(this);
-        }
-        private struct Enumerator : IEnumerator<T>
+        public struct Enumerator
         {
             private SparseArray<T> _sparseArray;
             private int currentIndex;
@@ -226,8 +219,6 @@ namespace Moirai.Atropos.Collections
                     return _sparseArray.data[currentIndex].value;
                 }
             }
-
-            readonly object IEnumerator.Current => Current;
 
             public bool MoveNext()
             {

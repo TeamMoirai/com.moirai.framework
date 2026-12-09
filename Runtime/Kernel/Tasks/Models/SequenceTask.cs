@@ -1,15 +1,12 @@
 using System;
-using System.Collections;
 using System.Collections.Generic;
-using System.Runtime.CompilerServices;
-using System.Diagnostics.CodeAnalysis;
 
 namespace Moirai.Atropos.Tasks
 {
     /// <summary>
     /// 按顺序执行复合任务。
     /// </summary>
-    public class SequenceTask : PooledTaskBase<SequenceTask>, IEnumerable<TaskBase>
+    public class SequenceTask : PooledTaskBase<SequenceTask>
     {
         private readonly Queue<TaskBase> _tasks = new Queue<TaskBase>();
         
@@ -102,14 +99,11 @@ namespace Moirai.Atropos.Tasks
             }
         }
         
-        public IEnumerator<TaskBase> GetEnumerator()
-        {
-            return _tasks.GetEnumerator();
-        }
-        
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        [SuppressMessage("Performance", "MA6000", Justification = "非泛型 IEnumerable/IEnumerator 接口契约，枚举器装箱为契约固有开销")]
-        IEnumerator IEnumerable.GetEnumerator()
+        /// <summary>
+        /// 返回按序访问任务的枚举数（值类型，零装箱）。
+        /// </summary>
+        /// <returns>队列枚举数。</returns>
+        public Queue<TaskBase>.Enumerator GetEnumerator()
         {
             return _tasks.GetEnumerator();
         }

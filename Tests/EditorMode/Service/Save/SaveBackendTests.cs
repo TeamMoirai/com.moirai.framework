@@ -633,6 +633,31 @@ namespace Service.Save
             Assert.Throws<GameException>(() => SaveService.SaveMetadata(new SaveMetadata(), "slot", TestFolder));
         }
 
+        [Test]
+        public void Facade_HandlerNotReady_DeleteBlock_ThrowsGameException()
+        {
+            // 块删除同为写 API：未就绪必须 fail-fast，与 Save/DeleteSave 同口径，不得静默成功
+            SetHandler(null);
+
+            Assert.Throws<GameException>(() => SaveService.DeleteBlock("slot", "stats", TestFolder));
+        }
+
+        [UnityTest]
+        public IEnumerator Facade_HandlerNotReady_DeleteBlockAsync_ThrowsGameException()
+        {
+            // 异步块删除同为写 API：未就绪的异常须经 UniTask 暴露，不得静默完成
+            SetHandler(null);
+
+            Task deletion = SaveService.DeleteBlockAsync("slot", "stats", TestFolder).AsTask();
+            while (!deletion.IsCompleted)
+            {
+                yield return null;
+            }
+
+            Assert.IsTrue(deletion.IsFaulted && deletion.Exception.InnerException is GameException,
+                "异步删除写路径在处理器未就绪时必须 fail-fast");
+        }
+
         #endregion
 
         #region 路径参数校验 [ARGUMENT VALIDATION]
