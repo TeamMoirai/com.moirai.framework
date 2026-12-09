@@ -10,6 +10,7 @@ using Moirai.Atropos.Debugger;
 using UnityEngine;
 using System.Runtime.CompilerServices;
 using System.Threading;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Moirai.Atropos.Localization
 {
@@ -1365,6 +1366,7 @@ namespace Moirai.Atropos.Localization
         /// <param name="id">复数词条基础 ID。</param>
         /// <param name="count">数量（决定 CLDR 类别，同时作为 <c>{0}</c>）。</param>
         /// <param name="p">附加格式化参数（对应 <c>{1}</c> 起的占位符）。</param>
+        [SuppressMessage("Performance", "MA6000", Justification = "string.Format params 契约装箱，复数为低频路径")]
         public string GetPluralTextFromId(string id, long count, params object[] p)
         {
             EnsureLocalizedStringsLoaded();

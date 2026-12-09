@@ -258,7 +258,7 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
         /// <remarks>仅列入的条目生成 [Bind]/[Command] 特性；其余契约成员供窗口手写绑定（每后端绑定方式按设计而定，不强行统一）。
         /// </remarks>
         private static readonly Dictionary<string, Dictionary<string, BindingOverride>>
-            BindingNameOverrides = new(StringComparer.Ordinal)
+            s_BindingNameOverrides = new(StringComparer.Ordinal)
             {
                 ["ConfirmDialogBinder"] = new(StringComparer.Ordinal)
                 {
@@ -345,7 +345,7 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
         private static BindingOverride ResolveBindingOverride(string binderName,
             UIBindData entry)
         {
-            if (BindingNameOverrides.TryGetValue(binderName, out var map)
+            if (s_BindingNameOverrides.TryGetValue(binderName, out var map)
                 && map.TryGetValue(entry.FieldName, out var binding))
             {
                 return binding;
@@ -377,7 +377,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
 
         private static GameObject ResolveGenerationTarget()
         {
+#pragma warning disable CS0618 // InstanceID→EntityId 迁移未做，暂留旧桥接
             var instance = EditorUtility.InstanceIDToObject(EditorPrefs.GetInt(INSTANCE_ID_KEY, -1));
+#pragma warning restore CS0618
             if (instance != null)
             {
                 return instance as GameObject;

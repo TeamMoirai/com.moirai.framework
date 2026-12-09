@@ -144,7 +144,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             var view = new GeneratedBindingProbeView();
             using var context = new BindingContext();
             var eventCount = 0;
-            view.ItemsViewChanged += change => eventCount++;
+            view.onItemsViewChanged += change => eventCount++;
 
             view.BindCollections(context, viewModel);
             viewModel.Items.Add(1);
@@ -216,7 +216,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             var view = new GeneratedBindingProbeView();
             using var context = new BindingContext();
             CollectionChange<int> lastChange = default;
-            view.ItemsViewChanged += change => lastChange = change;
+            view.onItemsViewChanged += change => lastChange = change;
 
             view.BindCollections(context, viewModel);
 

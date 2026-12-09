@@ -2,6 +2,7 @@ using System;
 using System.Collections;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Moirai.Atropos.UI.Binding
 {
@@ -18,7 +19,7 @@ namespace Moirai.Atropos.UI.Binding
         private readonly List<T> _items = new List<T>(16);
 
         /// <summary>集合结构化变更事件。</summary>
-        public event Action<CollectionChange<T>> CollectionChanged;
+        public event Action<CollectionChange<T>> onCollectionChanged;
 
         /// <summary>获取当前项数量。</summary>
         public int Count => _items.Count;
@@ -188,6 +189,7 @@ namespace Moirai.Atropos.UI.Binding
         /// </summary>
         /// <returns>枚举器。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [SuppressMessage("Performance", "MA6000", Justification = "非泛型 IEnumerable/IEnumerator 接口契约，枚举器装箱为契约固有开销")]
         IEnumerator IEnumerable.GetEnumerator()
         {
             return _items.GetEnumerator();
@@ -257,7 +259,7 @@ namespace Moirai.Atropos.UI.Binding
         /// <param name="change">变更载荷。</param>
         private void Notify(CollectionChange<T> change)
         {
-            CollectionChanged?.Invoke(change);
+            onCollectionChanged?.Invoke(change);
         }
     }
 }

@@ -34,7 +34,7 @@ namespace Moirai.Atropos.UI.Binding
     public sealed class ObservableList<T>
     {
         public int Count { get; }
-        public event System.Action<CollectionChange<T>> CollectionChanged;
+        public event System.Action<CollectionChange<T>> onCollectionChanged;
     }
     public readonly struct CollectionChange<T> { }
     public interface ILocalizationProvider { string Get(string key); }
@@ -274,6 +274,9 @@ namespace Moirai.Atropos.UI.Binding
             AssertGenerated(generated, "BindCommands", "missing generated BindCommands");
             AssertGenerated(generated, "view.IsInteractable = canExecute", "missing generated command apply");
             AssertGenerated(generated, "BindCollections", "missing generated BindCollections");
+            AssertGenerated(generated, "onItemsViewChanged", "missing generated collection change event");
+            AssertGenerated(generated, "ForwardItemsViewChanged",
+                "missing generated collection forward method");
             AssertGenerated(generated, "AddValueChangedListener", "missing generated two-way input listener");
             AssertGenerated(generated, "ConvertBack(value)", "missing generated converter reverse path");
             AssertGenerated(generated, "OneTimeLabel.SetText", "missing generated one-time write");

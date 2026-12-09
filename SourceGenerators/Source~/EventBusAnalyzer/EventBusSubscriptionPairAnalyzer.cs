@@ -19,6 +19,7 @@ namespace Moirai.EventBus.Roslyn.Analyzers;
 /// EventBus 的对称 API 没有订阅句柄、没有 BeginScope 批量退订；退订靠 Delegate.Equals 值等价匹配
 /// （同方法同目标）。因此按「事件类型 + 处理器符号」在同一宿主类型（含 partial 分部）内做多集配对，
 /// 多出来的 Subscribe 报 Warning。匿名处理器由 MA7000 单独负责，此处跳过避免重复报警。
+/// 测试程序集整体跳过（测试里的订阅多为一次性装配，不按生产泄漏计）。
 /// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class EventBusSubscriptionPairAnalyzer : DiagnosticAnalyzer
@@ -47,6 +48,9 @@ public sealed class EventBusSubscriptionPairAnalyzer : DiagnosticAnalyzer
 
     private static void OnCompilationStart(CompilationStartAnalysisContext context)
     {
+        // 测试程序集不参与；生产程序集（含 platformer/juice/gameplay）照旧全局生效
+        if (EventBusFacts.IsTestAssembly(context.Compilation.Assembly.Name)) return;
+
         // 语法树分析阶段收集，符号分析阶段按宿主类型配对上报；partial 分部归一到同一符号。
         var sitesByOwner = new ConcurrentDictionary<INamedTypeSymbol, ConcurrentBag<CallSite>>(
             SymbolEqualityComparer.Default);

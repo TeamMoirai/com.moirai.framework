@@ -106,7 +106,8 @@ namespace Moirai.Atropos
                 return StringUtility.Format("<color={0}>{1}</color>", color, logStr);
             }
 
-            return StringUtility.GetString(sb =>
+            var sb = StringUtility.CreateStringBuilder(logStr.Length + 32);
+            try
             {
                 int start = 0;
 
@@ -132,7 +133,13 @@ namespace Moirai.Atropos
                         .Append(logStr, start, logStr.Length - start)
                         .Append("</color>");
                 }
-            });
+
+                return sb.ToString();
+            }
+            finally
+            {
+                sb.Dispose();
+            }
         }
     }
 }

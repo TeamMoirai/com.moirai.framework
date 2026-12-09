@@ -21,7 +21,7 @@ Moirai Framework
 ### ✨ 核心特性
 
 - **契约化服务架构** — 每个服务以唯一 `I*Service` 接口对外，后端直接实现契约并注册进服务世界（绑定即注册，拓扑驱动生命周期）；空壳抽象 Handler 基类已删除，有真实共享实现的家族基座保留。静态门面缓存容器实例并提供高层封装；设置与测试均按接口类型持有，换后端不改消费方。默认语义走接口默认方法（DIM），因此 API Compatibility Level 为 .NET Standard 2.1。
-- **源生成器接线** — 5 个预编译生成器分担重复代码：`ProviderHandlerHost` 生成门面懒加载与 Provider 下拉绑定，`ServiceDependency` 生成依赖注册，`SaveServiceCodegen` 生成存档 schema 与迁移骨架，`UIWindowCodegen` 生成 UI 绑定，`HotPathAnalyzer` 在编译期标注热路径。
+- **源生成器接线** — 5 个预编译生成器分担重复代码：`ProviderHandlerHost` 生成门面懒加载与 Provider 下拉绑定，`ServiceDependency` 生成依赖注册，`SaveServiceCodegen` 生成存档 schema 与迁移骨架，`UIWindowCodegen` 生成 UI 绑定，`HotPathAnalyzer` 在编译期校验 0-Alloc 面（服务/处理器家族）的装箱与匿名函数。
 - **服务世界与作用域** — `ServiceWorld` 可构造隔离世界供测试/沙盒使用；`App / Scene / Gameplay` 三级作用域决定生命周期，场景卸载时自动清理对应服务；依赖以特性声明，两阶段初始化按依赖图拓扑驱动 `OnInit`。
 - **零 GC 内存池** — 页式内存池配非托管元数据，按在用量抬升空闲水位线；空闲超时后分 Gameplay / Background / LowMemory 三档预算驱逐，兼顾峰值吞吐与常驻占用。
 - **异常分级与故障隔离** — 订阅、派发、任务、服务 Tick、池回调统一按构建分级：Editor / Development 上抛 fail-fast 暴露缺陷，发布构建记录后隔离续跑；生命周期广播等例外无条件隔离，避免漏掉释放与存档。

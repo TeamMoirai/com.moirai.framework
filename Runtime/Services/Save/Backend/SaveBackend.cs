@@ -6,6 +6,7 @@ using Cysharp.Threading.Tasks;
 using Moirai.Atropos.Debugger;
 using UnityEngine;
 using System.Runtime.CompilerServices;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Moirai.Atropos.Save
 {
@@ -205,6 +206,7 @@ namespace Moirai.Atropos.Save
             => SaveBlock(data, fileName, key, folderName, backend, dataVersion);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         UniTask ISaveBackendEntityRestoreCapability.RestoreEntitiesTrackedAsync(string fileName, string folderName, CancellationToken cancellationToken)
             => RunTrackedAsync("RestoreEntities", cancellationToken,
                 linked => RestoreEntitiesCoreAsync(fileName, folderName, linked));

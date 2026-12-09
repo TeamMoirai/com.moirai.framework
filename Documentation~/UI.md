@@ -361,6 +361,7 @@ view.UnbindAll(context);                   // = context.Dispose()
 ```
 
 - `BindingContext` 随窗口打开创建、关闭/停放成对解绑；Dispose 幂等。
+- 集合绑定在视图上生成转发事件 `on{成员名}Changed`（如 `onItemsViewChanged`），按 `CollectionChange<TItem>` 发布结构化增量；`UnbindAll` 后不再转发。
 - `AsyncUICommand`：防重入、`Cancel()`、运行态参与 `CanExecute` 并触发 `CanExecuteChanged`；命令另有启用/停用门卫（`UICommand.SetEnabled`）。
 - `IBindingConverter<TSource,TTarget>` 允许源与目标类型不同（经 `BindAttribute.ConverterType` 声明）；生成器走强类型双值重载，稳态更新不装箱。
 - `Localized`：仅支持 OneWay/OneTime 且源与目标都为字符串；生产 `BindingContext` 默认接入 Moirai 本地化服务。
@@ -447,7 +448,7 @@ list.ItemBinder = (index, item) =>
 };
 list.onLoadMoreRequested += () => controller.LoadMoreAsync().Forget();
 controller.onStateChanged += list.SetState;                 // 状态视图
-controller.Items.CollectionChanged += change => dispatcher.Apply(list, controller.Items, change);
+controller.Items.onCollectionChanged += change => dispatcher.Apply(list, controller.Items, change);
 
 await controller.RefreshAsync(ct);
 dispatcher.Reset(list, controller.Items);

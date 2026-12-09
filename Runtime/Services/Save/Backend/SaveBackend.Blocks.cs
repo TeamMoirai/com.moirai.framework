@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Moirai.Atropos.Save
 {
@@ -31,6 +32,7 @@ namespace Moirai.Atropos.Save
         /// <param name="dataVersion">数据块模式版本。</param>
         /// <param name="cancellationToken">取消令牌（协作式：在序列化前后与替换前检查）。</param>
         /// <returns>写入完成的异步任务；失败抛出 <see cref="GameException"/>（含路径上下文）。</returns>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         public UniTask SaveBlockAsync<T>(T data, string fileName, string key, string folderName = DEFAULT_FOLDER_NAME, ushort backend = SaveBackendIds.JSON, int dataVersion = 1, CancellationToken cancellationToken = default)
         {
             ValidateBlockData(data);
@@ -42,6 +44,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 持串行门执行块写入（先排队后进线程池；取消发生在排队期时不持门）。
         /// </summary>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         private async UniTask SaveBlockWithGateAsync<T>(SavePaths paths, string key, T data, ushort backend, int dataVersion, CancellationToken linkedToken)
         {
             GateScope gate = GateScope.EnterFile(paths);
@@ -68,6 +71,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称；空串表示存档数据根目录。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>反序列化后的块数据；失败返回默认值。</returns>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         public UniTask<T> LoadBlockAsync<T>(string fileName, string key, string folderName = DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
             ValidateBlockKey(key);
@@ -78,6 +82,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 持串行门执行块读取（与写路径互斥：不读到读-改-写进行中的旧档）。
         /// </summary>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         private async UniTask<T> LoadBlockWithGateAsync<T>(SavePaths paths, string key, CancellationToken linkedToken)
         {
             GateScope gate = GateScope.EnterFile(paths);
@@ -101,6 +106,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称；空串表示存档数据根目录。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>加载结果（区分无档/无块/损坏/解密失败等错误类别）。</returns>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         public UniTask<SaveResult<T>> TryLoadBlockAsync<T>(string fileName, string key, string folderName = DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
             ValidateBlockKey(key);
@@ -111,6 +117,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 持串行门执行块读取（错误判别版）。
         /// </summary>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         private async UniTask<SaveResult<T>> TryLoadBlockWithGateAsync<T>(SavePaths paths, string key, CancellationToken linkedToken)
         {
             GateScope gate = GateScope.EnterFile(paths);

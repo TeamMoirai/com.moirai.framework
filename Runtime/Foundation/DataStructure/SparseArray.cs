@@ -2,6 +2,7 @@
 using System;
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Moirai.Atropos.Collections
 {
@@ -202,6 +203,7 @@ namespace Moirai.Atropos.Collections
             return new Enumerator(this);
         }
 
+        [SuppressMessage("Performance", "MA6000", Justification = "非泛型 IEnumerable/IEnumerator 接口契约，枚举器装箱为契约固有开销")]
         IEnumerator IEnumerable.GetEnumerator()
         {
             return new Enumerator(this);

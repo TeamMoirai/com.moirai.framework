@@ -12,8 +12,8 @@ using Moirai.Atropos.SourceGenerators;
 namespace Moirai.HotPath.Roslyn.Probe;
 
 /// <summary>
-/// HotPathAnalyzer 自检 Probe：以内存编译验证 MA6002（转发方法缺显式内联）的触发面与排除面。
-/// 通过标准：每个用例的诊断计数精确匹配、诊断落点为方法标识符、描述符属性符合约定。
+/// HotPathAnalyzer 自检 Probe：以内存编译验证 MA6000（值类型装箱）、MA6001（匿名函数）、MA6002（转发方法缺显式内联）的触发面与排除面。
+/// 通过标准：每个用例的诊断计数精确匹配、诊断落点为方法标识符（可选）、描述符属性符合约定。
 /// </summary>
 internal static class Program
 {
@@ -114,9 +114,12 @@ namespace Game
 
     private static readonly List<string> Failures = new List<string>();
 
+    private static int s_CaseCount;
+
     public static int Main()
     {
         CheckDescriptor();
+        CheckHotPathDescriptors();
 
         // —— 任务书要求的 8 条 ——
         Check(1, "门面静态类转发（*Service static）", Expect.Hit("X"), @"
@@ -403,7 +406,7 @@ namespace Other.Package
         public static void X() => Handler.M();
     }
 }
-", "Other.Package");
+", assemblyName: "Other.Package");
 
         Check(20, "本包测试程序集不参与", Expect.None(), @"
 using Moirai.Atropos;
@@ -415,7 +418,157 @@ namespace Game
         public static void X() => Handler.M();
     }
 }
-", "Moirai.Atropos.Tests.EditorMode");
+", assemblyName: "Moirai.Atropos.Tests.EditorMode");
+
+        // —— MA6000 值类型装箱 ——
+        Check(21, "enum 实参 → System.Enum 形参（装箱）", Expect.Hit("EKey.A"), @"
+using Moirai.Atropos;
+
+namespace Game
+{
+    public enum EKey { A, B }
+
+    public static class ParameterSink
+    {
+        public static void Add(System.Enum key, object value) { }
+    }
+
+    public class KeyService : ServiceBase
+    {
+        public void Configure() => ParameterSink.Add(EKey.A, null);
+    }
+}
+", new HotPathAnalyzer(), "MA6000");
+
+        Check(22, "int 实参 → object 形参（装箱）", Expect.Hit("42"), @"
+using Moirai.Atropos;
+
+namespace Game
+{
+    public static class ObjectSink
+    {
+        public static void Take(object value) { }
+    }
+
+    public class BoxService : ServiceBase
+    {
+        public void Write() => ObjectSink.Take(42);
+    }
+}
+", new HotPathAnalyzer(), "MA6000");
+
+        Check(23, "int 实参 → 接口形参（装箱）", Expect.Hit("42"), @"
+using Moirai.Atropos;
+
+namespace Game
+{
+    public static class ComparableSink
+    {
+        public static void Take(System.IComparable value) { }
+    }
+
+    public class InterfaceBoxService : ServiceBase
+    {
+        public void Write() => ComparableSink.Take(42);
+    }
+}
+", new HotPathAnalyzer(), "MA6000");
+
+        Check(24, "泛型类型参数 → object（不报）", Expect.None(), @"
+using Moirai.Atropos;
+
+namespace Game
+{
+    public static class ObjectSink
+    {
+        public static void Take(object value) { }
+    }
+
+    public class GenericBoxService<T> : ServiceBase where T : struct
+    {
+        public void Write(T value) => ObjectSink.Take(value);
+    }
+}
+", new HotPathAnalyzer(), "MA6000");
+
+        Check(25, "引用类型实参 → object（不装箱）", Expect.None(), @"
+using Moirai.Atropos;
+
+namespace Game
+{
+    public static class ObjectSink
+    {
+        public static void Take(object value) { }
+    }
+
+    public class RefBoxService : ServiceBase
+    {
+        public void Write(string value) => ObjectSink.Take(value);
+    }
+}
+", new HotPathAnalyzer(), "MA6000");
+
+        Check(26, "非宿主类型里的装箱", Expect.None(), @"
+namespace Game
+{
+    public static class ObjectSink
+    {
+        public static void Take(object value) { }
+    }
+
+    public class PlainBox
+    {
+        public void Write() => ObjectSink.Take(42);
+    }
+}
+", new HotPathAnalyzer(), "MA6000");
+
+        // —— MA6001 匿名函数 ——
+        Check(27, "宿主方法内的 lambda", Expect.HitCount(1), @"
+using Moirai.Atropos;
+
+namespace Game
+{
+    public class LambdaService : ServiceBase
+    {
+        public void Run()
+        {
+            System.Action action = () => { };
+            action();
+        }
+    }
+}
+", new HotPathAnalyzer(), "MA6001");
+
+        Check(28, "非宿主类型里的 lambda", Expect.None(), @"
+namespace Game
+{
+    public class PlainLambda
+    {
+        public void Run()
+        {
+            System.Action action = () => { };
+            action();
+        }
+    }
+}
+", new HotPathAnalyzer(), "MA6001");
+
+        Check(29, "捕获变量的闭包", Expect.HitCount(1), @"
+using Moirai.Atropos;
+
+namespace Game
+{
+    public class ClosureService : ServiceBase
+    {
+        public void Run(int seed)
+        {
+            System.Action action = () => { int copy = seed; };
+            action();
+        }
+    }
+}
+", new HotPathAnalyzer(), "MA6001");
 
         return Report();
     }
@@ -439,8 +592,43 @@ namespace Game
             "SupportedDiagnostics 只应暴露 MA6002，实际 " + analyzer.SupportedDiagnostics.Length);
     }
 
+    private static void CheckHotPathDescriptors()
+    {
+        var analyzer = new HotPathAnalyzer();
+
+        Record(analyzer.SupportedDiagnostics.Length == 2,
+            "HotPathAnalyzer 只应暴露 MA6000/MA6001，实际 " + analyzer.SupportedDiagnostics.Length);
+
+        CheckHotPathDescriptor(HotPathAnalyzer.BoxingRule, "MA6000", 3);
+        CheckHotPathDescriptor(HotPathAnalyzer.AnonymousFunctionRule, "MA6001", 1);
+    }
+
+    private static void CheckHotPathDescriptor(DiagnosticDescriptor descriptor, string id, int placeholderCount)
+    {
+        Record(descriptor.Id == id, "ID 期望 " + id + "，实际 " + descriptor.Id);
+        Record(descriptor.Category == "Performance",
+            id + " category 期望 Performance，实际 " + descriptor.Category);
+        Record(descriptor.DefaultSeverity == DiagnosticSeverity.Warning,
+            id + " defaultSeverity 期望 Warning，实际 " + descriptor.DefaultSeverity);
+        Record(descriptor.IsEnabledByDefault, id + " isEnabledByDefault 期望 true");
+        Record(!(descriptor.CustomTags ?? ImmutableArray<string>.Empty).Contains(WellKnownDiagnosticTags.NotConfigurable),
+            id + " 不应带 NotConfigurable（与 MA6002 同口径：性能告警可调级/关闭）");
+
+        var messageFormat = descriptor.MessageFormat.ToString();
+        Record(!messageFormat.Contains("热路径"),
+            id + " messageFormat 不应再称「热路径」：命中的是声明类型的 0-Alloc 面，不测调用频率");
+        Record(messageFormat.Contains("0-Alloc"),
+            id + " messageFormat 应以「0-Alloc 面」表述命中判据");
+
+        for (var i = 0; i < placeholderCount; i++)
+        {
+            Record(messageFormat.Contains("{" + i + "}"),
+                id + " messageFormat 缺占位符 {" + i + "}");
+        }
+    }
+
     private static void Check(int number, string label, Expect expect, string caseSource,
-        string assemblyName = null)
+        DiagnosticAnalyzer? analyzer = null, string diagnosticId = "MA6002", string? assemblyName = null)
     {
         var parseOptions = new CSharpParseOptions(LanguageVersion.Latest);
         var caseTree = SyntaxFactory.ParseSyntaxTree(caseSource, parseOptions, path: "Case.cs");
@@ -472,9 +660,9 @@ namespace Game
         }
 
         var diagnostics = compilation
-            .WithAnalyzers(ImmutableArray.Create<DiagnosticAnalyzer>(new ForwardingInliningAnalyzer()))
+            .WithAnalyzers(ImmutableArray.Create(analyzer ?? new ForwardingInliningAnalyzer()))
             .GetAnalyzerDiagnosticsAsync().GetAwaiter().GetResult()
-            .Where(d => d.Id == "MA6002")
+            .Where(d => d.Id == diagnosticId)
             .ToList();
 
         var pass = diagnostics.Count == expect.Count;
@@ -498,21 +686,24 @@ namespace Game
     }
 
     private static void Print(int number, string label, bool pass, string detail)
-        => Console.WriteLine($"{(pass ? "PASS" : "FAIL")}  #{number} {label} —— {detail}");
+    {
+        s_CaseCount++;
+        Console.WriteLine($"{(pass ? "PASS" : "FAIL")}  #{number} {label} —— {detail}");
+    }
 
     private static int Report()
     {
         if (Failures.Count > 0)
         {
-            Console.Error.WriteLine("==== HotPathAnalyzer.Probe (MA6002) 失败 ====");
+            Console.Error.WriteLine("==== HotPathAnalyzer.Probe (MA6000/MA6001/MA6002) 失败 ====");
             foreach (var failure in Failures)
                 Console.Error.WriteLine(" - " + failure);
 
             return 1;
         }
 
-        Console.WriteLine("==== HotPathAnalyzer.Probe (MA6002) 全部通过：20 个用例 ====");
-        Console.WriteLine("判据：单一转发命中，AggressiveInlining/逻辑块体/赋值/async/Unity 消息/非宿主类型均不命中");
+        Console.WriteLine($"==== HotPathAnalyzer.Probe (MA6000/MA6001/MA6002) 全部通过：{s_CaseCount} 个用例 ====");
+        Console.WriteLine("判据：装箱/匿名函数限 0-Alloc 面（声明类型命中面），转发内联限本包程序集；三条规则均为可配置 Warning");
         return 0;
     }
 
@@ -558,6 +749,8 @@ namespace Game
         public string? Identifier { get; }
 
         public static Expect Hit(string identifier) => new Expect(1, identifier);
+
+        public static Expect HitCount(int count) => new Expect(count, null);
 
         public static Expect None() => new Expect(0, null);
     }

@@ -91,7 +91,7 @@ namespace Kernel
         {
             const BindingFlags flags = BindingFlags.Instance | BindingFlags.Public | BindingFlags.NonPublic | BindingFlags.DeclaredOnly;
 
-            for (Type? t = serviceType; t != null && t != typeof(object); t = t.BaseType)
+            for (Type t = serviceType; t != null && t != typeof(object); t = t.BaseType)
             {
                 // 到服务基座为止：基座自身的字段（状态机等）不算服务私有实现
                 if (t == typeof(ServiceBase) || t == typeof(HandlerBase)) break;

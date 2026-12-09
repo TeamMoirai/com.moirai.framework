@@ -263,7 +263,9 @@ namespace Foundation.Utility
             List<Type> handlerTypes;
             try
             {
+#pragma warning disable CS0618 // 基准测试直接测过时 API 本身
                 handlerTypes = AssemblyUtility.GetRuntimeTypes(typeof(MoiraiJsonSerializer));
+#pragma warning restore CS0618
             }
             catch (Exception e)
             {
@@ -277,7 +279,9 @@ namespace Foundation.Utility
                 {
                     // ResolveImplType 走 AssemblyUtility.GetType + Activator（GameAppSettings 同款解析链路）
                     MoiraiJsonSerializer handler = null;
+#pragma warning disable CS0618 // 基准测试直接测过时 API 本身
                     ReflectionUtility.ResolveImplType(ref handler, type.FullName, typeof(DefaultJsonSerializer));
+#pragma warning restore CS0618
                     discovered.Add((type.Name, handler));
                 }
                 catch (Exception e)

@@ -97,7 +97,7 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UGUI
                 Assert.Less(index, controller.Items.Count, "绑定索引必须落在当前数据内。");
             };
             controller.onStateChanged += list.SetState;
-            controller.Items.CollectionChanged += change => dispatcher.Apply(list, controller.Items, change);
+            controller.Items.onCollectionChanged += change => dispatcher.Apply(list, controller.Items, change);
 
             Assert.IsTrue(await controller.RefreshAsync());
             dispatcher.Reset(list, controller.Items);

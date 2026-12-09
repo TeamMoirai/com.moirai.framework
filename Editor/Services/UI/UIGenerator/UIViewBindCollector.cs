@@ -481,6 +481,8 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
                 return direct;
             }
 
+            // 生成器的类型回退扫描（过时说明允许的编辑器场景）
+#pragma warning disable CS0618
             return AssemblyUtility.GetTypes()
                 .Where(type => type != null && !type.IsAbstract && !type.IsInterface)
                 .Where(type => typeof(Component).IsAssignableFrom(type))
@@ -490,6 +492,7 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
                 .ThenBy(type => string.Equals(type.Namespace, "UnityEngine.UI", StringComparison.Ordinal) ? 0 : 1)
                 .ThenBy(type => type.FullName, StringComparer.Ordinal)
                 .FirstOrDefault();
+#pragma warning restore CS0618
         }
 
         /// <summary>

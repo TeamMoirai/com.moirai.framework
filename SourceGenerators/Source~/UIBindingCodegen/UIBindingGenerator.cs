@@ -18,6 +18,7 @@ namespace Moirai.Atropos.UI.SourceGenerators
     public sealed class UIBindingGenerator : IIncrementalGenerator
     {
         private const string BINDING_NAMESPACE = "Moirai.Atropos.UI.Binding";
+        private const string COLLECTION_CHANGED_EVENT = "onCollectionChanged";
 
         /// <inheritdoc />
         public void Initialize(IncrementalGeneratorInitializationContext context)
@@ -349,6 +350,7 @@ namespace Moirai.Atropos.UI.SourceGenerators
             BindingMemberModel member)
         {
             var nestedIndent = indent + "    ";
+            var forwardMethodName = member.ForwardMethodName;
             builder.Append(indent).Append("private sealed class ").Append(member.MemberName)
                 .AppendLine("Binding : global::System.IDisposable");
             builder.Append(indent).AppendLine("{");
@@ -382,7 +384,8 @@ namespace Moirai.Atropos.UI.SourceGenerators
             builder.Append(nestedIndent).Append("    if (_dispatcher != null) _dispatcher.Reset(this._view, _source);")
                 .AppendLine();
             builder.Append(nestedIndent).Append("    else _view.SetItemCount(_source.Count);").AppendLine();
-            builder.Append(nestedIndent).Append("    _source.CollectionChanged += _onChanged;").AppendLine();
+            builder.Append(nestedIndent).Append("    _source.").Append(COLLECTION_CHANGED_EVENT)
+                .AppendLine(" += _onChanged;");
             builder.Append(nestedIndent).AppendLine("}");
             builder.Append(nestedIndent).Append("private void Apply(global::Moirai.Atropos.UI.Binding.CollectionChange<")
                 .Append(member.ItemType).AppendLine("> change)");
@@ -393,14 +396,14 @@ namespace Moirai.Atropos.UI.SourceGenerators
             builder.Append(nestedIndent).Append("        else _view.SetItemCount(_source.Count);").AppendLine();
             builder.Append(nestedIndent).AppendLine("    if (_forwardChanges)");
             builder.Append(nestedIndent).AppendLine("    {");
-            builder.Append(nestedIndent).Append("        _owner.Forward").Append(member.ChangeEventName)
+            builder.Append(nestedIndent).Append("        _owner.").Append(forwardMethodName)
                 .AppendLine("(change);");
             builder.Append(nestedIndent).AppendLine("    }");
             builder.Append(nestedIndent).AppendLine("}");
-            builder.Append(nestedIndent).AppendLine(
-                "public void Dispose() => _source.CollectionChanged -= _onChanged;");
+            builder.Append(nestedIndent).Append("public void Dispose() => _source.").Append(COLLECTION_CHANGED_EVENT)
+                .AppendLine(" -= _onChanged;");
             builder.Append(indent).AppendLine("}");
-            builder.Append(indent).Append("private void Forward").Append(member.ChangeEventName)
+            builder.Append(indent).Append("private void ").Append(forwardMethodName)
                 .Append("(global::Moirai.Atropos.UI.Binding.CollectionChange<").Append(member.ItemType)
                 .AppendLine("> change)");
             builder.Append(indent).Append("{").AppendLine();
@@ -691,7 +694,7 @@ namespace Moirai.Atropos.UI.SourceGenerators
 
             model.Collections.Add(new BindingMemberModel(memberName, collectionName,
                 itemType.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat), itemControlDisplay,
-                memberName + "Changed", model.OwnerType, isArray));;
+                BindingMemberModel.BuildChangeEventName(memberName), model.OwnerType, isArray));
         }
 
         private static int ReadMode(AttributeData attribute)
@@ -937,6 +940,8 @@ namespace Moirai.Atropos.UI.SourceGenerators
 
     internal sealed class BindingMemberModel
     {
+        private const string CHANGE_EVENT_SUFFIX = "Changed";
+
         public readonly string MemberName;
         public readonly string SourceExpression;
         public readonly string ValueType;
@@ -950,6 +955,17 @@ namespace Moirai.Atropos.UI.SourceGenerators
         public readonly string OwnerType;
         public readonly bool IsArray;
         public readonly bool IsLocalized;
+
+        /// <summary>集合变更转发方法名：仅在生成视图内部使用。</summary>
+        public string ForwardMethodName => "Forward" + MemberName + CHANGE_EVENT_SUFFIX;
+
+        /// <summary>按成员名构造集合变更事件名：on + 成员名 + Changed。</summary>
+        /// <param name="memberName">视图成员名。</param>
+        /// <returns>事件名。</returns>
+        public static string BuildChangeEventName(string memberName)
+        {
+            return "on" + memberName + CHANGE_EVENT_SUFFIX;
+        }
 
         private BindingMemberModel(string memberName, string sourceExpression, string valueType,
             string targetType, string controlType, string applyExpression, int mode, string converterType,

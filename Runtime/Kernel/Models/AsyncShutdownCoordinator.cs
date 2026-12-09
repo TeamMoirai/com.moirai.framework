@@ -41,7 +41,7 @@ namespace Moirai.Atropos
         public InFlightScope BeginOperation(string operationName)
         {
             Interlocked.Increment(ref _inFlight);
-            if (Volatile.Read(ref _shutdownRequested))
+            if (_shutdownRequested)
             {
                 Interlocked.Decrement(ref _inFlight);
                 throw new GameException(StringUtility.Format(

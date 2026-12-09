@@ -7,6 +7,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using System.Runtime.CompilerServices;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Moirai.Atropos.Save
 {
@@ -57,6 +58,7 @@ namespace Moirai.Atropos.Save
         /// <param name="paths">已解析的路径集合。</param>
         /// <param name="blocks">数据块列表。</param>
         /// <param name="cancellationToken">取消令牌。</param>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         private void WriteContainerFile(SavePaths paths, List<SaveBlockEntry> blocks, CancellationToken cancellationToken)
         {
             // 版本化激活时盖章当前数据版本（任何落盘文件均为当前版本——写入自愈封闭性）

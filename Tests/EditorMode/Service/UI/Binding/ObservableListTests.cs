@@ -13,7 +13,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             var changes = new List<CollectionChange<int>>();
             int changeCount = 0;
             int batchSize = 0;
-            list.CollectionChanged += c =>
+            list.onCollectionChanged += c =>
             {
                 changeCount++;
                 batchSize = c.NewItems.Count;
@@ -32,7 +32,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             var list = new ObservableList<int>();
             var indices = new List<int>();
             var items = new List<int>();
-            list.CollectionChanged += c =>
+            list.onCollectionChanged += c =>
             {
                 indices.Add(c.NewIndex);
                 items.Add(c.NewItems[0]);
@@ -52,7 +52,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             var changes = new List<CollectionChange<int>>();
             int insertIndex = -1;
             int insertedValue = 0;
-            list.CollectionChanged += c =>
+            list.onCollectionChanged += c =>
             {
                 insertIndex = c.NewIndex;
                 insertedValue = c.NewItems[0];
@@ -73,7 +73,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             int type = -1;
             int oldIndex = -1;
             int oldValue = 0;
-            list.CollectionChanged += c =>
+            list.onCollectionChanged += c =>
             {
                 type = (int)c.Type;
                 oldIndex = c.OldIndex;
@@ -92,7 +92,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
         {
             var list = new ObservableList<int> { 1, 2, 3 };
             var changes = new List<CollectionChange<int>>();
-            list.CollectionChanged += changes.Add;
+            list.onCollectionChanged += changes.Add;
 
             list.RemoveAt(0);
 
@@ -109,7 +109,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             int newIndex = -1;
             int newValue = 0;
             int oldValue = 0;
-            list.CollectionChanged += c =>
+            list.onCollectionChanged += c =>
             {
                 type = (int)c.Type;
                 newIndex = c.NewIndex;
@@ -130,7 +130,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
         {
             var list = new ObservableList<int> { 1, 2, 3, 4 };
             var changes = new List<CollectionChange<int>>();
-            list.CollectionChanged += changes.Add;
+            list.onCollectionChanged += changes.Add;
 
             list.Move(0, 3);
 
@@ -148,7 +148,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             var changes = new List<CollectionChange<int>>();
             int type = -1;
             int oldCount = 0;
-            list.CollectionChanged += c =>
+            list.onCollectionChanged += c =>
             {
                 type = (int)c.Type;
                 oldCount = c.OldItems.Count;
@@ -166,7 +166,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
         {
             var list = new ObservableList<int>();
             var changes = new List<CollectionChange<int>>();
-            list.CollectionChanged += c =>
+            list.onCollectionChanged += c =>
             {
                 changes.Add(c);
                 if (changes.Count == 1 && c.NewItems[0] == 1)

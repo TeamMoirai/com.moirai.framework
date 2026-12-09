@@ -72,7 +72,7 @@ namespace Moirai.Atropos.Tasks
         
         private void Awake()
         {
-            EventBus.Subscribe<TaskCompleteEventMessage>(static (in TaskCompleteEventMessage msg) => OnTaskComplete(msg.Event));
+            EventBus.Subscribe<TaskCompleteEventMessage>(OnTaskCompleteEvent);
         }
         
         private void Update()
@@ -82,6 +82,7 @@ namespace Moirai.Atropos.Tasks
 
         private void OnDestroy()
         {
+            EventBus.Unsubscribe<TaskCompleteEventMessage>(OnTaskCompleteEvent);
             ReleaseAllTasks();
 
             if (s_Instance == this)
@@ -159,6 +160,9 @@ namespace Moirai.Atropos.Tasks
             }
         }
         
+        /// <summary>任务完成事件的具名处理器：EventBus 订阅/退订需要同方法同目标才能配对。</summary>
+        private static void OnTaskCompleteEvent(in TaskCompleteEventMessage msg) => OnTaskComplete(msg.Event);
+
         private static void OnTaskComplete(TaskCompleteEvent evt)
         {
             foreach (var task in evt.Listeners.ToArray())

@@ -13,7 +13,7 @@ namespace Moirai.Atropos.SourceGenerators
     /// <remarks>
     /// MA6002（Warning）：方法体只有一次转发动作（调用另一成员或读取另一成员，允许一层 <c>?.</c>/<c>??</c>/三元/强转包装），
     /// 且方法本身未标 <c>AggressiveInlining</c>——JIT 对跨方法调用没有内联承诺，薄包装会保留成一次额外栈帧与参数搬运。 <br />
-    /// 分析范围收敛在框架热路径宿主（见 <see cref="AnalyzerScope"/>）：<c>HandlerBase</c>/<c>ServiceBase</c>/
+    /// 分析范围收敛在框架 0-Alloc 面宿主（见 <see cref="AnalyzerScope"/>）：<c>HandlerBase</c>/<c>ServiceBase</c>/
     /// <c>ServiceMono&lt;T&gt;</c> 派生类型、<c>IService</c> 实现、<c>*Service</c> 静态门面，以及任意类型里的显式接口实现。 <br />
     /// 属性/事件/索引器与访问器、构造函数、运算符、析构函数、局部函数、lambda、抽象/extern/partial 声明、<c>async</c> 方法、迭代器、
     /// 已标 <c>AggressiveInlining</c> 的方法和接口成员声明均不参与判定；Unity 消息按方法名排除。
@@ -94,7 +94,7 @@ namespace Moirai.Atropos.SourceGenerators
                     method.ContainingAssembly, context.Options.AnalyzerConfigOptionsProvider, context.Node.SyntaxTree))
                 return;
 
-            if (!AnalyzerScope.IsHotHost(method))
+            if (!AnalyzerScope.IsAnalyzedHost(method))
                 return;
 
             if (HasAggressiveInlining(method))

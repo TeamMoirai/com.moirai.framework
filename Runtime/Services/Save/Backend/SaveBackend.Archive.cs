@@ -7,6 +7,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using System.Runtime.CompilerServices;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Moirai.Atropos.Save
 {
@@ -194,6 +195,7 @@ namespace Moirai.Atropos.Save
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>目标先前存在并已删除返回 <c>true</c>；本不存在返回 <c>false</c>。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         public UniTask<bool> TryDeleteSaveAsync(string fileName, string folderName = DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
             return RunTrackedAsync("TryDeleteSave", cancellationToken, linked => TryDeleteSaveCoreAsync(fileName, folderName, linked));
@@ -202,6 +204,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 持分层门执行异步删除（在途登记与令牌链接由入口收口）。
         /// </summary>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         private async UniTask<bool> TryDeleteSaveCoreAsync(string fileName, string folderName, CancellationToken linkedToken)
         {
             SavePaths paths = ResolveSavePaths(fileName, folderName);
@@ -264,6 +267,7 @@ namespace Moirai.Atropos.Save
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>目录先前存在并已删除返回 <c>true</c>；本不存在返回 <c>false</c>。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         public UniTask<bool> TryDeleteSaveFolderAsync(string folderName = DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
             return RunTrackedAsync("TryDeleteSaveFolder", cancellationToken, linked => TryDeleteSaveFolderCoreAsync(folderName, linked));
@@ -272,6 +276,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 持分层门执行异步目录删除（参数校验留在异步段，拒绝形态不变）。
         /// </summary>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         private async UniTask<bool> TryDeleteSaveFolderCoreAsync(string folderName, CancellationToken linkedToken)
         {
             ValidateFolderName(folderName);
@@ -331,6 +336,7 @@ namespace Moirai.Atropos.Save
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>目录先前存在并已删除返回 <c>true</c>；本不存在返回 <c>false</c>。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         public UniTask<bool> TryDeleteAllSaveFilesAsync(CancellationToken cancellationToken = default)
         {
             return RunTrackedAsync("TryDeleteAllSaveFiles", cancellationToken, linked => TryDeleteAllSaveFilesCoreAsync(linked));
@@ -339,6 +345,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 持根级门执行异步清档（在途登记与令牌链接由入口收口）。
         /// </summary>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         private async UniTask<bool> TryDeleteAllSaveFilesCoreAsync(CancellationToken linkedToken)
         {
             string rootDirectory = BuildDataRootDirectory();

@@ -5,6 +5,7 @@ using UnityEngine;
 using UnityEngine.Audio;
 using UnityEngine.SceneManagement;
 using System.Runtime.CompilerServices;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Moirai.Atropos.Audio.Middleware
 {
@@ -1061,6 +1062,7 @@ namespace Moirai.Atropos.Audio.Middleware
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [SuppressMessage("Performance", "MA6001", Justification = "音频淡入淡出转发冷路径，按次分配非逐帧成本")]
         public void StopByID(int id, float fadeoutDuration = 0f)
         {
             // 冷路径：设置面板/分层替换，lambda 分配可忽略
@@ -1136,6 +1138,7 @@ public void FadeAudio(ulong handle, float duration, float initialVolume, float f
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [SuppressMessage("Performance", "MA6001", Justification = "音频淡入淡出转发冷路径，按次分配非逐帧成本")]
         public void PlayFadeByID(int id, float duration, float finalVolume, TweenEase ease)
         {
             _handles.ForEachHandleByUser(id, handle =>

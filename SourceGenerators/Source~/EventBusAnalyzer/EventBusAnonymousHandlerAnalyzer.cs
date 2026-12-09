@@ -12,7 +12,7 @@ namespace Moirai.EventBus.Roslyn.Analyzers;
 /// </summary>
 /// <remarks>
 /// 匿名委托每次转换生成新实例，Unsubscribe 的值等价匹配（同方法同目标）永不命中——订阅无法退订即泄漏。
-/// 命名方法方法组转换不受影响。
+/// 命名方法方法组转换不受影响。测试程序集整体跳过（测试里的匿名订阅是一次性写法，不构成生产泄漏）。
 /// </remarks>
 [DiagnosticAnalyzer(LanguageNames.CSharp)]
 public sealed class EventBusAnonymousHandlerAnalyzer : DiagnosticAnalyzer
@@ -24,6 +24,14 @@ public sealed class EventBusAnonymousHandlerAnalyzer : DiagnosticAnalyzer
     {
         context.ConfigureGeneratedCodeAnalysis(GeneratedCodeAnalysisFlags.None);
         context.EnableConcurrentExecution();
+        context.RegisterCompilationStartAction(OnCompilationStart);
+    }
+
+    private static void OnCompilationStart(CompilationStartAnalysisContext context)
+    {
+        // 测试程序集不参与；生产程序集（含 platformer/juice/gameplay）照旧全局生效
+        if (EventBusFacts.IsTestAssembly(context.Compilation.Assembly.Name)) return;
+
         context.RegisterSyntaxNodeAction(AnalyzeInvocation, SyntaxKind.InvocationExpression);
     }
 

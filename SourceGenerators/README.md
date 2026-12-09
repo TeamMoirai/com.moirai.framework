@@ -26,7 +26,7 @@
 | | | 1 | 二进制后端键序冻结校验（SaveSchemaAnalyzer） | 00–01 |
 | 4 | _（预留：随 Save 归并释放，后续模块可复用）_ | | | |
 | 5 | UIWindowCodegen | 0 | UI 窗口注册/绑定 | 00–03 |
-| 6 | HotPathAnalyzer | 0 | 热路径宿主纪律（装箱/匿名函数/转发内联；作用域经 .editorconfig 可配） | 00–02 |
+| 6 | HotPathAnalyzer | 0 | 0-Alloc 面纪律（装箱/匿名函数/转发内联；作用域经 .editorconfig 可配） | 00–02 |
 | 7 | EventBusAnalyzer | 0 | EventBus 订阅规范（纯分析器，无胶水生成） | 00–06 |
 | 8+ | 未分配 | | | |
 
@@ -48,9 +48,8 @@
   - B=1 架构校验：`MA3100` 键序重排（Warning）· `MA3101` 成员删除缺迁移钩子（Warning）
 - **A=5 UIWindowCodegen**
   - `MA5000` [Window] 非 UIWindow 派生 · `MA5001` 缺公共无参构造 · `MA5002` 抽象/泛型 · `MA5003` 嵌套在私有类型内（均 Error）
-- **A=6 HotPathAnalyzer**（分析范围：`moirai_analyzed_assemblies` 配置的程序集，未配置默认 `Moirai.Atropos*`；命中面收敛在服务门面/服务与处理器家族及显式接口实现，不再依赖 `[HotPath]` 标注）
-  - `MA6000` 热路径值类型装箱（Warning）
-  - `MA6001` 热路径匿名函数（Warning）
+- **A=6 HotPathAnalyzer**（分析范围：`moirai_analyzed_assemblies` 配置的程序集，未配置默认 `Moirai.Atropos*`；命中面收敛在服务门面/服务与处理器家族及显式接口实现，不再依赖 `[HotPath]` 标注；判据是声明类型的命中面，不测方法实际调用频率——初始化期方法同样计入）
+  - `MA6000` 0-Alloc 面值类型装箱（Warning）· `MA6001` 0-Alloc 面匿名函数（Warning）：与 `MA6002` 同口径，均可配置——不设 `NotConfigurable`，`.editorconfig` / `#pragma` 可调级或关闭
   - `MA6002` 转发方法缺显式内联（Warning）：方法体只有一次转发（调用/成员读，允许一层 `?.`/`??`/三元/强转），且未标 `[MethodImpl(AggressiveInlining)]`；只约束本包程序集（`Moirai.Atropos*`），测试程序集与下游包不参与
 - **A=7 EventBusAnalyzer**（纯分析器，不产出任何生成代码；Subscribe/Unsubscribe 由用户自行编写）
   - `MA7000` 禁止匿名函数订阅/退订 EventBus（Warning）

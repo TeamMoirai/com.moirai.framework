@@ -103,21 +103,21 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             public int DeactivatedCount { get; private set; }
 
             /// <inheritdoc />
-            public void OnActivated()
+            protected override void OnActivated()
             {
                 ActivatedCount++;
                 ViewModel.Activate();
             }
 
             /// <inheritdoc />
-            public void OnDeactivated()
+            protected override void OnDeactivated()
             {
                 DeactivatedCount++;
                 ViewModel.Deactivate();
             }
 
             /// <inheritdoc />
-            public void OnWindowDisposed()
+            protected override void OnWindowDisposed()
             {
                 ViewModel.Dispose();
             }

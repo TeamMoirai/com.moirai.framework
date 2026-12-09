@@ -1,5 +1,3 @@
-using UnityEngine;
-
 namespace Moirai.Atropos.Audio.Middleware
 {
     /// <summary>

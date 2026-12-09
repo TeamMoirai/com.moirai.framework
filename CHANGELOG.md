@@ -89,6 +89,7 @@
 - ⚠ UITK/FairyGUI 宿主接入模式默认由 `OwnRoot` 改为 `Auto`（此前配置写 `OwnRoot` 而宿主仍挂场景根）：`Auto` 挂 UI 根并在缺根时兜底新建，`OwnRoot` 才保持独立顶层根。
 - ⚠ UITK 宿主新增 UI 层与共享 `PanelSettings` 配置：宿主/文档壳默认放到 `UI(5)` 层（须被 UI 相机 culling mask 包含），`PanelSettings` 须带主题样式表，否则运行期不渲染。
 - ⚠ UI 层收敛为 `UIServiceSettings.UILayer` 统一配置（默认 `UI(5)`）：服务在下发后统一设置 UGUI 宿主/安全区/视图预制体与 UITK 宿主/文档壳；`UGUIBackendHandler`/`UITKBackendHandler` 不再各自持有层字段。
+- ⚠ 集合绑定的生成事件改名为 `on{成员名}Changed`（原 `{成员名}Changed`，如 `ItemsViewChanged` → `onItemsViewChanged`），内部转发方法同步改为 `Forward{成员名}Changed`；绑定入口 `BindCollections` 签名不变，事件订阅方需同步改名。
 
 #### Editor
 
@@ -136,11 +137,13 @@
 - 外部 asmdef 可用 `[ProviderHandlerHost]`：生成代码直呼的框架面放宽为 public（`AppServiceCache<T>` 读/失效面、`GameServices.SetAppServiceForTests` / `EnsureFacadeAssemblyAllowed`、`HandlerBase.InitializationLock`、`FrameworkHandler.Internal_Init` / `Internal_Shutdown`；业务代码仍不得直呼，门面 API 是唯一入口），新增无 IVT 样例程序集 `Tests/ExternalHostSample` 常驻编译与行为用例作门禁——游戏侧自定义服务宿主不再报 CS0122。
 - 转发层内联补齐：按《转发层内联（Mandatory）》为 422 处纯转发薄成员补 `[MethodImpl(MethodImplOptions.AggressiveInlining)]`（服务门面 one-liner、后端与设置存储的显式接口转发、内存池/任务/事件/主线程分发内核转发族），行为与公共 API 不变。
 - 新增分析器 `MA2003`（服务依赖存在循环）：按 `[ServiceDependency]` 声明图在编译期报出初始化顺序死锁（运行期 `ServiceWorld.Initialize` 仍 fail-fast），每环报一次、落点在环上规范成员声明处；只看类型自身声明，与运行期 `inherit: false` 同语义。
-- 新增分析器 `MA6002`（转发方法缺显式内联）：只约束本包程序集（`Moirai.Atropos*`），测试程序集与下游包不参与；两个分析器各带内存编译自检 Probe（`ServiceDependency.Probe` 10 例、`HotPathAnalyzer.Probe` 20 例）。
+- 新增分析器 `MA6002`（转发方法缺显式内联）：只约束本包程序集（`Moirai.Atropos*`），测试程序集与下游包不参与；两个分析器各带内存编译自检 Probe（`ServiceDependency.Probe` 10 例、`HotPathAnalyzer.Probe` 29 例，MA6000/MA6001/MA6002 全覆盖）。
 - ⚠ `IAsyncShutdownService.OnShutdownAsync()` → `OnShutdownAsync(CancellationToken)`（旧无参重载不保留）：令牌由容器按该服务预算创建，预算耗尽即取消，在途 await 据此协作退出（实现方与自有服务令牌链接）；因它抛出的 `OperationCanceledException` 按预期路径收口、不记错误。迁移：实现者加参数并把令牌传给在途等待。
 - `ServiceWorld` 新增 `PollExceptionHandler`：轮询异常逐次回调宿主（服务、方法名、异常），先记日志与回调、再计数与熔断，回调自身抛出只记日志；未设置时零调用开销。`AsyncShutdownCoordinator.WaitDrainAsync` 增加预算令牌参数（令牌取消即停止等待）。
 - `MemoryPoolSetting` 新增 UniTask 承诺缓存每类型上限（默认 1024，0 = 不干预；UniTask 默认全缓存，随并发峰值单调上涨）与退出 Play 泄漏检查豁免名单；新增编辑器退出 Play 的 `MemoryPoolLeakChecker`（仍有在外对象的内存池汇总告警一次，零运行时足迹）。
-- ⚠ 删除 `HotPathAttribute`（含全部标注）：热路径分析改为**不靠标注**的自动判定——分析范围经 `GameAppSettings` 「静态分析」分组写入项目根 `.editorconfig` 的 `moirai_analyzed_assemblies`（默认 `Moirai.Atropos*`，分号分隔，`*` 结尾按前缀匹配），命中面收敛在服务门面/服务与处理器家族及显式接口实现；MA6000/MA6001 随同不再按标注选面（引擎内部件改由 L3 0-GC 与 L4 基准覆盖）。迁移：删掉残留的 `[HotPath]` 引用即可，无兼容层。
+- ⚠ 删除 `HotPathAttribute`（含全部标注）：0-Alloc 面分析改为**不靠标注**的自动判定——分析范围经 `GameAppSettings` 「静态分析」分组写入项目根 `.editorconfig` 的 `moirai_analyzed_assemblies`（默认 `Moirai.Atropos*`，分号分隔，`*` 结尾按前缀匹配），命中面收敛在服务门面/服务与处理器家族及显式接口实现；MA6000/MA6001 随同不再按标注选面（引擎内部件改由 L3 0-GC 与 L4 基准覆盖）。迁移：删掉残留的 `[HotPath]` 引用即可，无兼容层。
+- `MA6000` / `MA6001` 去掉 `NotConfigurable`：与 `MA6002` 同口径，`.editorconfig` / `#pragma` 可调级或关闭——绑定第三方 `AddParameter(Enum, object)` 这类无法改签名的一次性装箱可定点压制，不必整体关规则。
+- `MA6000` / `MA6001` 诊断文案对齐判据：「热路径」改为「0-Alloc 面」——命中按声明类型（服务门面/服务与处理器家族/`IService`/显式接口实现）判定，不测方法实际调用频率，初始化期方法同样计入；ID 与检测行为不变。
 
 #### Audio
 

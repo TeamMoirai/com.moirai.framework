@@ -348,7 +348,7 @@ namespace Moirai.Atropos.UI.Binding
                 _list = list;
                 _apply = apply;
                 _diagnostics = diagnostics;
-                _list.CollectionChanged += OnChanged;
+                _list.onCollectionChanged += OnChanged;
             }
 
             /// <summary>
@@ -356,7 +356,7 @@ namespace Moirai.Atropos.UI.Binding
             /// </summary>
             public void Dispose()
             {
-                _list.CollectionChanged -= OnChanged;
+                _list.onCollectionChanged -= OnChanged;
             }
 
             /// <summary>

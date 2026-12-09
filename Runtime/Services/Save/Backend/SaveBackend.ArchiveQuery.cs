@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Moirai.Atropos.Save
 {
@@ -21,6 +22,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称；空串表示存档数据根目录。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>存档元数据数组（按最后写入时间倒序）；文件夹不存在时为空数组。</returns>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         public UniTask<SaveFileInfo[]> GetSaveFilesAsync(string folderName = DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
             ValidateFolderName(folderName);

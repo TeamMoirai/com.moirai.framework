@@ -1,10 +1,7 @@
 using System;
 using System.Collections.Generic;
-using Moirai.Atropos;
 using Moirai.Atropos.Asset;
-using Moirai.Atropos;
 using Moirai.Atropos.Debugger;
-using Moirai.Atropos;
 using Moirai.Atropos.Timer;
 using UnityEngine;
 using UnityEngine.Audio;
@@ -12,6 +9,7 @@ using UnityEngine.SceneManagement;
 #if UNITY_EDITOR
 using System.Reflection;
 using System.Runtime.CompilerServices;
+using System.Diagnostics.CodeAnalysis;
 #endif
 
 namespace Moirai.Atropos.Audio
@@ -1097,6 +1095,7 @@ namespace Moirai.Atropos.Audio
         }
 
         /// <inheritdoc />
+        [SuppressMessage("Performance", "MA6001", Justification = "音频淡入淡出转发冷路径，按次分配非逐帧成本")]
         public void StopByID(int id, float fadeoutDuration = 0f)
         {
             if (_unityAudioDisabled) return;
@@ -1168,6 +1167,7 @@ public void FadeAudio(ulong handle, float duration, float initialVolume, float f
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [SuppressMessage("Performance", "MA6001", Justification = "音频淡入淡出转发冷路径，按次分配非逐帧成本")]
         public void PlayFadeByID(int id, float duration, float finalVolume, TweenEase ease)
         {
             // 冷路径：UI 淡入淡出

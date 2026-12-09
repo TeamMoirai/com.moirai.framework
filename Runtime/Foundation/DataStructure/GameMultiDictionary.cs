@@ -1,5 +1,6 @@
 using System.Collections;
 using System.Collections.Generic;
+using System.Diagnostics.CodeAnalysis;
 using System.Runtime.InteropServices;
 using System.Runtime.CompilerServices;
 
@@ -191,6 +192,7 @@ namespace Moirai.Atropos
         /// </summary>
         /// <returns>循环访问集合的枚举数。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [SuppressMessage("Performance", "MA6000", Justification = "非泛型 IEnumerable/IEnumerator 接口契约，枚举器装箱为契约固有开销")]
         IEnumerator<KeyValuePair<TKey, GameLinkedListRange<TValue>>> IEnumerable<KeyValuePair<TKey, GameLinkedListRange<TValue>>>.GetEnumerator()
         {
             return GetEnumerator();
@@ -201,6 +203,7 @@ namespace Moirai.Atropos
         /// </summary>
         /// <returns>循环访问集合的枚举数。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [SuppressMessage("Performance", "MA6000", Justification = "非泛型 IEnumerable 契约：枚举器装箱为接口固有开销，代码侧不可消除")]
         IEnumerator IEnumerable.GetEnumerator()
         {
             return GetEnumerator();
@@ -228,6 +231,7 @@ namespace Moirai.Atropos
             public KeyValuePair<TKey, GameLinkedListRange<TValue>> Current => _enumerator.Current;
 
             /// <summary>获取当前的枚举数。</summary>
+            [SuppressMessage("Performance", "MA6000", Justification = "非泛型 IEnumerable/IEnumerator 接口契约，枚举器装箱为契约固有开销")]
             object IEnumerator.Current => _enumerator.Current;
 
             /// <summary>
@@ -251,6 +255,7 @@ namespace Moirai.Atropos
             /// 重置枚举数。
             /// </summary>
             [MethodImpl(MethodImplOptions.AggressiveInlining)]
+            [SuppressMessage("Performance", "MA6000", Justification = "非泛型 IEnumerable/IEnumerator 接口契约，枚举器装箱为契约固有开销")]
             void IEnumerator.Reset()
             {
                 ((IEnumerator<KeyValuePair<TKey, GameLinkedListRange<TValue>>>)_enumerator).Reset();

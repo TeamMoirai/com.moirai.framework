@@ -6,6 +6,7 @@ using System.Security.Cryptography;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Moirai.Atropos.Save
 {
@@ -24,6 +25,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称；空串表示存档数据根目录。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>删除完成的异步任务；失败抛出 <see cref="GameException"/>。</returns>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         public UniTask DeleteBlockAsync(string fileName, string key, string folderName = DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
             ValidateBlockKey(key);
@@ -34,6 +36,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 持串行门执行块删除。
         /// </summary>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         private async UniTask DeleteBlockWithGateAsync(SavePaths paths, string key, CancellationToken linkedToken)
         {
             GateScope scope = GateScope.EnterFile(paths);

@@ -144,7 +144,7 @@ namespace Moirai.Atropos
                     catch (Exception e)
                     {
                         // 异常分级（与 EventDispatchPolicy 同口径）：RETHROW 门控开=开发期上抛（调试器断在抛点）；关=发布期隔离（逐回调记日志不中断其他订阅者）
-                        if (EventDispatchPolicy.RETHROW_DISPATCH_EXCEPTIONS) throw;
+                        if (EventDispatchPolicy.RethrowDispatchExceptions) throw;
                         Debug.LogException(e);
                     }
                 }

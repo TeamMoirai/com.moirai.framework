@@ -7,6 +7,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using System.Runtime.CompilerServices;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Moirai.Atropos.Save
 {
@@ -53,6 +54,7 @@ namespace Moirai.Atropos.Save
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>迁移结果（错误码）。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         public UniTask<SaveError> MigrateSaveAsync(string fileName, string folderName = DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
             return RunTrackedAsync("MigrateSave", cancellationToken,
@@ -62,6 +64,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 持串行门执行显式迁移。
         /// </summary>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         private async UniTask<SaveError> MigrateSaveWithGateAsync(SavePaths paths, CancellationToken linkedToken)
         {
             GateScope scope = GateScope.EnterFile(paths);
@@ -232,6 +235,7 @@ namespace Moirai.Atropos.Save
         /// <param name="pngBytes">PNG 编码字节。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>写入完成的异步任务。</returns>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         internal UniTask WriteScreenshotAsync(SavePaths paths, byte[] pngBytes, CancellationToken cancellationToken)
         {
             string screenshotPath = ResolveScreenshotPath(paths);

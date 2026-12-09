@@ -7,6 +7,7 @@ using UnityEngine.UI;
 using UObject = UnityEngine.Object;
 using Moirai.Atropos;
 using System.Runtime.CompilerServices;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Moirai.Atropos
 {
@@ -837,6 +838,7 @@ namespace Moirai.Atropos
 
         #region 自定义补间 [CUSTOM]
 
+        [SuppressMessage("Performance", "MA6001", Justification = "泛型适配回调写不进非泛型 TweenState；零分配入口走 object 重载，由调用方选择")]
         public override long Custom<T>(T target, Vector3 startValue, Vector3 endValue, float duration, Action<T, Vector3> onValueChange,
             TweenEase ease = default, int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart,
             float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
@@ -851,6 +853,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [SuppressMessage("Performance", "MA6001", Justification = "泛型适配回调写不进非泛型 TweenState；零分配入口走 object 重载，由调用方选择")]
         public override long Custom<T>(T target, int startValue, int endValue, float duration, Action<T, int> onValueChange,
             TweenEase ease = default, int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart,
             float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
@@ -864,6 +867,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [SuppressMessage("Performance", "MA6001", Justification = "泛型适配回调写不进非泛型 TweenState；零分配入口走 object 重载，由调用方选择")]
         public override long Custom<T>(T target, long startValue, long endValue, float duration, Action<T, long> onValueChange,
             TweenEase ease = default, int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart,
             float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
@@ -877,6 +881,7 @@ namespace Moirai.Atropos
             return TweenTask.Create(in state);
         }
 
+        [SuppressMessage("Performance", "MA6001", Justification = "泛型适配回调写不进非泛型 TweenState；零分配入口走 object 重载，由调用方选择")]
         public override long Custom<T>(T target, float startValue, float endValue, float duration, Action<T, float> onValueChange,
             TweenEase ease = default, int cycles = 1, TweenUtility.ECycleMode cycleMode = TweenUtility.ECycleMode.Restart,
             float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)

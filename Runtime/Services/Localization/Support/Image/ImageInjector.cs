@@ -55,7 +55,7 @@ namespace Moirai.Atropos.Localization
 			if (reference == null) return;
 
 			DestroyConvertedSprite();
-			reference.SetSprite(_image, allowNull: false);
+			reference.SetSprite(_image, allowNull: false).Forget();
 		}
 
 		/// <inheritdoc/>

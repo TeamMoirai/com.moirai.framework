@@ -90,6 +90,9 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>绑定作用域工厂。</summary>
         private readonly Func<IBindingScope> _bindingScopeFactory;
 
+        /// <summary>集合绑定增量落地器（生产绑定作用域的构造参数）。</summary>
+        private readonly ICollectionBindDispatcher _collectionDispatcher;
+
         /// <summary>默认后端标识；空表示取初始化顺序首个后端。</summary>
         private readonly string _defaultBackendId;
 
@@ -157,11 +160,8 @@ namespace Moirai.Atropos.UI.Runtime
             }
 
             _defaultBackendId = defaultBackendId;
-            _bindingScopeFactory = bindingScopeFactory ?? (() => new BindingContext
-            {
-                Localization = new MoiraiLocalizationProvider(this),
-                CollectionDispatcher = collectionDispatcher
-            });
+            _bindingScopeFactory = bindingScopeFactory ?? CreateBindingScope;
+            _collectionDispatcher = collectionDispatcher;
             _safeAreaController = new UISafeAreaController(_backends);
             _dialogs = new UIDialogService(dialogPresenter);
             _toast = new UIToastService(toastPresenter, toastMaxOnScreen, toastDefaultDuration);
@@ -171,8 +171,19 @@ namespace Moirai.Atropos.UI.Runtime
             _closeCoordinator = new UICloseCoordinator(_ledger, _diagnostics, ClearFocusFor,
                 _transitionTimeout);
             _navigation = new UINavigationService(new ServiceNavigationOpener(this), null, _diagnostics);
-            _inputCoordinator = new UIInputCoordinator(_focusCoordinator, () => _ledger.GetTopWindow());
+            _inputCoordinator = new UIInputCoordinator(_focusCoordinator, GetTopWindowForInput);
         }
+
+        /// <summary>生产绑定作用域（方法组替代 lambda，避免构造期生成展示类）。</summary>
+        private IBindingScope CreateBindingScope() => new BindingContext
+        {
+            Localization = new MoiraiLocalizationProvider(this),
+            CollectionDispatcher = _collectionDispatcher
+        };
+
+        /// <summary>输入仲裁取栈顶窗口（方法组，供 <see cref="UIInputCoordinator"/> 每帧轮询）。</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private UIWindow GetTopWindowForInput() => _ledger.GetTopWindow();
 
         #region 公开访问 [ACCESSORS]
 

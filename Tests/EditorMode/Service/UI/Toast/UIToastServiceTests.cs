@@ -41,7 +41,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Toast
         }
 
         [UnityTest]
-        public IEnumerator Tick注入假时间_到期自动消失且不依赖真实时钟() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Tick注入假时间_到期自动消失且不依赖真实时钟() => UniTask.ToCoroutine(() =>
         {
             _service.Toast.Show(new UIToastRequest("提示", "key-a", duration: 2f));
             Assert.AreEqual(1, _presenter.ShownCount);
@@ -54,10 +54,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Toast
             _service.Tick(0f, 1.5f);
             Assert.AreEqual(0, _service.Toast.ActiveCount, "到期必须消失。");
             CollectionAssert.AreEqual(new[] { 1 }, _presenter.DismissedIds);
+            return UniTask.CompletedTask;
         });
 
         [UnityTest]
-        public IEnumerator 同Key合并刷新_结构不变_文案与时长更新() => UniTask.ToCoroutine(async () =>
+        public IEnumerator 同Key合并刷新_结构不变_文案与时长更新() => UniTask.ToCoroutine(() =>
         {
             _service.Toast.Show(new UIToastRequest("第一条", "key-a", duration: 2f));
             _service.Toast.Show(new UIToastRequest("第一条·刷新", "key-a", duration: 5f));
@@ -71,10 +72,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Toast
             Assert.AreEqual(1, _service.Toast.ActiveCount, "合并刷新时长必须生效。");
             _service.Tick(0f, 1.5f);
             Assert.AreEqual(0, _service.Toast.ActiveCount);
+            return UniTask.CompletedTask;
         });
 
         [UnityTest]
-        public IEnumerator 同屏满时排队_到期后按FIFO提升() => UniTask.ToCoroutine(async () =>
+        public IEnumerator 同屏满时排队_到期后按FIFO提升() => UniTask.ToCoroutine(() =>
         {
             _service.Toast.Show(new UIToastRequest("一", duration: 10f));
             _service.Toast.Show(new UIToastRequest("二", duration: 10f));
@@ -87,10 +89,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Toast
             Assert.AreEqual(1, _service.Toast.ActiveCount, "到期后等位 Toast 提升补位。");
             Assert.AreEqual(2, _presenter.DismissedIds.Count);
             Assert.IsNotNull(_presenter.FindText("三"), "等位 Toast 提升上屏。");
+            return UniTask.CompletedTask;
         });
 
         [UnityTest]
-        public IEnumerator 优先级竞争_同屏满时低优先级被挤占() => UniTask.ToCoroutine(async () =>
+        public IEnumerator 优先级竞争_同屏满时低优先级被挤占() => UniTask.ToCoroutine(() =>
         {
             _service.Toast.Show(new UIToastRequest("低", duration: 10f, priority: 1));
             _service.Toast.Show(new UIToastRequest("高", duration: 10f, priority: 5));
@@ -101,10 +104,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Toast
             Assert.IsNull(_presenter.FindText("低"), "被挤占者不得仍在屏。");
             Assert.IsNotNull(_presenter.FindText("高"));
             Assert.IsNotNull(_presenter.FindText("更高"));
+            return UniTask.CompletedTask;
         });
 
         [UnityTest]
-        public IEnumerator DismissAll按作用域_作用域外保留() => UniTask.ToCoroutine(async () =>
+        public IEnumerator DismissAll按作用域_作用域外保留() => UniTask.ToCoroutine(() =>
         {
             var ownerA = new object();
             var ownerB = new object();
@@ -123,10 +127,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Toast
             _service.Toast.Dismiss(EUIToastDismissScope.Screen);
             Assert.AreEqual(0, _service.Toast.ActiveCount);
             Assert.IsNull(_presenter.FindText("B"));
+            return UniTask.CompletedTask;
         });
 
         [UnityTest]
-        public IEnumerator 主场景切换后_新Toast仍可展示_关停后拒绝() => UniTask.ToCoroutine(async () =>
+        public IEnumerator 主场景切换后_新Toast仍可展示_关停后拒绝() => UniTask.ToCoroutine(() =>
         {
             _service.Toast.Show(new UIToastRequest("A", duration: 100f));
             _service.Tick(0f, 1f);
@@ -146,10 +151,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Toast
             Assert.IsNull(_presenter.FindText("C"), "关停必须清空在屏 Toast。");
             _service.Toast.Show(new UIToastRequest("D", duration: 100f));
             Assert.AreEqual(0, _service.Toast.ActiveCount, "关停后不得再展示新 Toast。");
+            return UniTask.CompletedTask;
         });
 
         [UnityTest]
-        public IEnumerator 应用暂停_计时冻结不漂移() => UniTask.ToCoroutine(async () =>
+        public IEnumerator 应用暂停_计时冻结不漂移() => UniTask.ToCoroutine(() =>
         {
             _service.OnApplicationPause(true);
 
@@ -160,6 +166,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Toast
             _service.OnApplicationPause(false);
             _service.Tick(0f, 2f);
             Assert.AreEqual(0, _service.Toast.ActiveCount, "恢复后按剩余时长结算。");
+            return UniTask.CompletedTask;
         });
 
         /// <summary>

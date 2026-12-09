@@ -25,6 +25,24 @@ internal static class EventBusFacts
         RegexOptions.Compiled | RegexOptions.CultureInvariant);
 
     /// <summary>
+    /// 是否为测试程序集：程序集名任一段等于 Test/Tests（序数忽略大小写）。
+    /// 口径照 HotPathAnalyzer 的 <c>AnalyzerScope.IsTestAssembly</c>（复制，不跨 DLL 引用）。
+    /// </summary>
+    public static bool IsTestAssembly(string? assemblyName)
+    {
+        if (assemblyName is null) return false;
+
+        foreach (var segment in assemblyName.Split('.'))
+        {
+            if (segment.Equals("Test", StringComparison.OrdinalIgnoreCase)
+                || segment.Equals("Tests", StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+
+        return false;
+    }
+
+    /// <summary>
     /// 是否为 EventBus.Subscribe / EventBus.Unsubscribe 方法符号。
     /// </summary>
     public static bool IsSubscribeOrUnsubscribe(IMethodSymbol? method)

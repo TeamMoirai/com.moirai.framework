@@ -41,10 +41,13 @@ namespace Moirai.Atropos.Procedure
 
         private static string[] GetProcedureTypeNames()
         {
+            // 仅设置资产 Reset 时枚举流程类型（过时说明允许的编辑器场景）
+#pragma warning disable CS0618
             return AssemblyUtility.GetRuntimeTypes(typeof(ProcedureBase))
                 .Where(t => Attribute.IsDefined(t, typeof(ProcedureLauncherAttribute)))
                 .Select(t => t.FullName)
                 .ToArray();
+#pragma warning restore CS0618
         }
 
 #endif

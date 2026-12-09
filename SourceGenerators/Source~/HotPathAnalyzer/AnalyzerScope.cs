@@ -5,7 +5,7 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace Moirai.Atropos.SourceGenerators
 {
     /// <summary>
-    /// 分析器共享的作用域判定：被分析程序集（可配置）、测试程序集与「热路径宿主」家族。
+    /// 分析器共享的作用域判定：被分析程序集（可配置）、测试程序集与「0-Alloc 面宿主」家族。
     /// </summary>
     /// <remarks>
     /// 被分析程序集经 <c>.editorconfig</c> 的 <c>moirai_analyzed_assemblies</c> 配置（分号或逗号分隔，条目以 <c>*</c> 结尾按前缀匹配），
@@ -58,9 +58,9 @@ namespace Moirai.Atropos.SourceGenerators
         }
 
         /// <summary>
-        /// 是否热路径宿主上的方法：服务/处理器家族、门面静态类，或任意类型里的显式接口实现。
+        /// 是否 0-Alloc 面宿主上的方法：服务/处理器家族、门面静态类，或任意类型里的显式接口实现（按声明类型判定，不看方法实际调用频率）。
         /// </summary>
-        internal static bool IsHotHost(IMethodSymbol method)
+        internal static bool IsAnalyzedHost(IMethodSymbol method)
         {
             if (method.MethodKind == MethodKind.ExplicitInterfaceImplementation
                 || method.ExplicitInterfaceImplementations.Length > 0)

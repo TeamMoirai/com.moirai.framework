@@ -14,6 +14,7 @@ namespace Moirai.EventBus.Roslyn.Probe;
 
 /// <summary>
 /// EventBusAnalyzer 自检 Probe：以内存编译验证四条诊断（MA7000–MA7003）。
+/// 另含作用域自检：MA7000/MA7003 在测试程序集名下静默、在生产程序集名下照旧告警。
 /// 通过标准：诊断计数精确匹配 + 程序集内不含任何 Source Generator（不再产出胶水代码）。
 /// </summary>
 internal static class Program
@@ -158,6 +159,25 @@ namespace Game
 }
 ";
 
+    // 作用域自检：同一段代码在不同程序集名下结果应不同（测试程序集 0 条；生产 1 条 MA7000 + 1 条 MA7003）
+    // 样例用单个未配对的 lambda 订阅：MA7000 报 1 条，MA7003 也把 lambda 当处理器报 1 条（既有行为，本次不改）
+    private const string ScopeSource = @"
+using Moirai.Atropos;
+
+namespace ScopeProbe
+{
+    public readonly struct ScopeEvent : IGameEvent { }
+
+    public class ScopeSystem
+    {
+        public void Wire()
+        {
+            EventBus.Subscribe<ScopeEvent>((in ScopeEvent e) => { });   // 匿名订阅 → MA7000×1 + MA7003×1
+        }
+    }
+}
+";
+
     public static int Main()
     {
         var failures = new List<string>();
@@ -231,6 +251,21 @@ namespace Game
         Record(failures, unpaired.All(d => d.GetMessage().Contains("EventBus.Subscribe")),
             "MA7003 应报告在订阅点：" + string.Join(" | ", unpaired.Select(d => d.GetMessage())));
 
+        // —— 作用域自检：MA7000/MA7003 跳过测试程序集，生产程序集照旧 ——
+        var testScope = AnalyzeScope("Moirai.Atropos.Tests.EditorMode", ScopeSource, parseOptions, references);
+        var testMa7000 = testScope.Count(d => d.Id == "MA7000");
+        var testMa7003 = testScope.Count(d => d.Id == "MA7003");
+        Record(failures, testMa7000 == 0 && testMa7003 == 0,
+            $"测试程序集 Moirai.Atropos.Tests.EditorMode 下应为 MA7000×0、MA7003×0，实际 MA7000×{testMa7000}、MA7003×{testMa7003}"
+            + (testMa7000 + testMa7003 == 0 ? "" : " → " + string.Join(" | ", testScope.Select(d => d.ToString()))));
+
+        var productionScope = AnalyzeScope("Moirai.Atropos", ScopeSource, parseOptions, references);
+        var productionMa7000 = productionScope.Count(d => d.Id == "MA7000");
+        var productionMa7003 = productionScope.Count(d => d.Id == "MA7003");
+        Record(failures, productionMa7000 == 1 && productionMa7003 == 1,
+            $"生产程序集 Moirai.Atropos 下应为 MA7000×1、MA7003×1，实际 MA7000×{productionMa7000}、MA7003×{productionMa7003}"
+            + (productionMa7000 == 1 && productionMa7003 == 1 ? "" : " → " + string.Join(" | ", productionScope.Select(d => d.ToString()))));
+
         if (failures.Count > 0)
         {
             Console.Error.WriteLine("==== EventBusAnalyzer.Probe 失败 ====");
@@ -240,6 +275,7 @@ namespace Game
 
         Console.WriteLine("==== EventBusAnalyzer.Probe 全部通过 ====");
         Console.WriteLine("MA 诊断计数：" + string.Join(", ", moi.GroupBy(d => d.Id).Select(g => g.Key + "×" + g.Count())));
+        Console.WriteLine($"作用域自检：测试程序集 MA7000×{testMa7000}、MA7003×{testMa7003}；生产程序集 MA7000×{productionMa7000}、MA7003×{productionMa7003}");
         Console.WriteLine("源生成器数量：0（胶水代码不再生成，订阅由用户自管）");
         return 0;
     }
@@ -247,6 +283,36 @@ namespace Game
     private static void Record(List<string> failures, bool pass, string detail)
     {
         if (!pass) failures.Add(detail);
+    }
+
+    /// <summary>
+    /// 以指定程序集名编译同一段作用域样例，返回 MA7000 / MA7003 诊断（验证测试程序集过滤）。
+    /// </summary>
+    private static List<Diagnostic> AnalyzeScope(
+        string assemblyName,
+        string scopeSource,
+        CSharpParseOptions parseOptions,
+        List<MetadataReference> references)
+    {
+        var compilation = CSharpCompilation.Create(
+            assemblyName,
+            new[]
+            {
+                SyntaxFactory.ParseSyntaxTree(FrameworkSource, parseOptions, path: "Framework.g.cs"),
+                SyntaxFactory.ParseSyntaxTree(scopeSource, parseOptions, path: "Scope.cs"),
+            },
+            references,
+            new CSharpCompilationOptions(OutputKind.DynamicallyLinkedLibrary));
+
+        var analyzers = ImmutableArray.Create<DiagnosticAnalyzer>(
+            new EventBusAnonymousHandlerAnalyzer(),
+            new EventBusSubscriptionPairAnalyzer());
+
+        return compilation
+            .WithAnalyzers(analyzers)
+            .GetAllDiagnosticsAsync(CancellationToken.None).Result
+            .Where(d => d.Id is "MA7000" or "MA7003")
+            .ToList();
     }
 
     private static List<MetadataReference> BuildReferences(List<string> failures)

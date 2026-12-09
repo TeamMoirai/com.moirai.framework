@@ -414,11 +414,15 @@ namespace Moirai.Atropos.Asset
             IBundleDecryptor bundleDecryptor = EncryptorHandler?.CreateDecryptor();
             if (bundleDecryptor == null) return;
 
+#pragma warning disable MA6000
             fileSystemParameters.AddParameter(EFileSystemParameter.AssetBundleDecryptor, bundleDecryptor);
+#pragma warning restore MA6000
             IBundleMemoryDecryptor fallbackDecryptor = EncryptorHandler.CreateMemoryDecryptor();
             if (fallbackDecryptor != null)
             {
+#pragma warning disable MA6000
                 fileSystemParameters.AddParameter(EFileSystemParameter.AssetBundleFallbackDecryptor, fallbackDecryptor);
+#pragma warning restore MA6000
             }
         }
 
@@ -430,7 +434,9 @@ namespace Moirai.Atropos.Asset
             IBundleMemoryDecryptor memoryDecryptor = EncryptorHandler?.CreateMemoryDecryptor();
             if (memoryDecryptor == null) return;
 
+#pragma warning disable MA6000
             fileSystemParameters.AddParameter(EFileSystemParameter.AssetBundleDecryptor, memoryDecryptor);
+#pragma warning restore MA6000
         }
 
         /// <inheritdoc />

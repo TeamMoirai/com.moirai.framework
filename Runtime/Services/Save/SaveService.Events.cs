@@ -1,3 +1,5 @@
+using System.Runtime.CompilerServices;
+
 namespace Moirai.Atropos.Save
 {
     /// <summary>
@@ -34,7 +36,7 @@ namespace Moirai.Atropos.Save
         internal static void RaiseSlotChanged(SaveSlotChangedEvent.ESaveSlotChangeKind kind, string fileName, string folderName)
         {
             var evt = new SaveSlotChangedEvent(kind, fileName, folderName);
-            MainThreadDispatcher.Send(evt, static e => EventBus.Publish(in e));
+            MainThreadDispatcher.Send(evt, PublishEvent);
         }
 
         /// <summary>
@@ -48,7 +50,7 @@ namespace Moirai.Atropos.Save
         internal static void RaiseBlockSaved(string fileName, string folderName, string key, ushort backend, int sizeBytes)
         {
             var evt = new SaveBlockChangedEvent(SaveBlockChangedEvent.ESaveBlockChangeKind.Saved, fileName, folderName, key, backend, sizeBytes);
-            MainThreadDispatcher.Send(evt, static e => EventBus.Publish(in e));
+            MainThreadDispatcher.Send(evt, PublishEvent);
         }
 
         /// <summary>
@@ -62,7 +64,7 @@ namespace Moirai.Atropos.Save
         internal static void RaiseBlockDeleted(string fileName, string folderName, string key, ushort backend, int sizeBytes)
         {
             var evt = new SaveBlockChangedEvent(SaveBlockChangedEvent.ESaveBlockChangeKind.Deleted, fileName, folderName, key, backend, sizeBytes);
-            MainThreadDispatcher.Send(evt, static e => EventBus.Publish(in e));
+            MainThreadDispatcher.Send(evt, PublishEvent);
         }
 
         /// <summary>
@@ -75,7 +77,7 @@ namespace Moirai.Atropos.Save
         internal static void RaiseSaveProgress(string fileName, string folderName, int completed, int total)
         {
             var evt = new SaveProgressEvent(SaveProgressEvent.ESaveProgressKind.Save, fileName, folderName, completed, total);
-            MainThreadDispatcher.Send(evt, static e => EventBus.Publish(in e));
+            MainThreadDispatcher.Send(evt, PublishEvent);
         }
 
         /// <summary>
@@ -88,7 +90,7 @@ namespace Moirai.Atropos.Save
         internal static void RaiseLoadProgress(string fileName, string folderName, int completed, int total)
         {
             var evt = new SaveProgressEvent(SaveProgressEvent.ESaveProgressKind.Load, fileName, folderName, completed, total);
-            MainThreadDispatcher.Send(evt, static e => EventBus.Publish(in e));
+            MainThreadDispatcher.Send(evt, PublishEvent);
         }
 
         /// <summary>
@@ -100,7 +102,7 @@ namespace Moirai.Atropos.Save
         internal static void RaiseEntityRestored(string entityId, string prefabKey, UnityEngine.GameObject instance)
         {
             var evt = new SaveEntityRestoredEvent(entityId, prefabKey, instance);
-            MainThreadDispatcher.Send(evt, static e => EventBus.Publish(in e));
+            MainThreadDispatcher.Send(evt, PublishEvent);
         }
 
         /// <summary>
@@ -114,7 +116,7 @@ namespace Moirai.Atropos.Save
         internal static void RaiseSaveFailed(string fileName, string folderName, string key, SaveFailedEvent.ESaveFailureStage stage, SaveError error)
         {
             var evt = new SaveFailedEvent(SaveFailedEvent.ESaveFailureOperation.Save, fileName, folderName, key, stage, error);
-            MainThreadDispatcher.Send(evt, static e => EventBus.Publish(in e));
+            MainThreadDispatcher.Send(evt, PublishEvent);
         }
 
         /// <summary>
@@ -128,7 +130,7 @@ namespace Moirai.Atropos.Save
         internal static void RaiseLoadFailed(string fileName, string folderName, string key, SaveFailedEvent.ESaveFailureStage stage, SaveError error)
         {
             var evt = new SaveFailedEvent(SaveFailedEvent.ESaveFailureOperation.Load, fileName, folderName, key, stage, error);
-            MainThreadDispatcher.Send(evt, static e => EventBus.Publish(in e));
+            MainThreadDispatcher.Send(evt, PublishEvent);
         }
 
         /// <summary>
@@ -142,7 +144,14 @@ namespace Moirai.Atropos.Save
         internal static void RaiseScreenshotCaptured(string fileName, string folderName, string screenshotFileName, int width, int height)
         {
             var evt = new SaveScreenshotEvent(fileName, folderName, screenshotFileName, width, height);
-            MainThreadDispatcher.Send(evt, static e => EventBus.Publish(in e));
+            MainThreadDispatcher.Send(evt, PublishEvent);
+        }
+
+        /// <summary>事件派发的具名处理器：方法组不产生匿名委托，订阅侧也能做值等价配对。</summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private static void PublishEvent<TEvent>(TEvent evt) where TEvent : struct, IGameEvent
+        {
+            EventBus.Publish(in evt);
         }
 
         #endregion

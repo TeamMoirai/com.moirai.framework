@@ -3,8 +3,6 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 
-using Moirai.Atropos.UI.Editor.UIGenerator;
-
 namespace Moirai.Atropos.UI.Tests.EditorMode.UIGenerator
 {
     /// <summary>

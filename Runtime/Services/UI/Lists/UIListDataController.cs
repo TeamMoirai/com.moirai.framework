@@ -74,7 +74,7 @@ namespace Moirai.Atropos.UI.Lists
             _itemIdSelector = itemIdSelector;
             _templateSelector = templateSelector;
             Items = new ObservableList<TItem>();
-            Items.CollectionChanged += OnItemsChanged;
+            Items.onCollectionChanged += OnItemsChanged;
             State = EUIListState.Empty;
         }
 
@@ -310,7 +310,7 @@ namespace Moirai.Atropos.UI.Lists
             }
 
             _isDisposed = true;
-            Items.CollectionChanged -= OnItemsChanged;
+            Items.onCollectionChanged -= OnItemsChanged;
             _refreshCancellation?.Cancel();
             _refreshCancellation?.Dispose();
             _refreshCancellation = null;

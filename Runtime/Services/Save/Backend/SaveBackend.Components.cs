@@ -7,6 +7,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using System.Runtime.CompilerServices;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Moirai.Atropos.Save
 {
@@ -24,6 +25,7 @@ namespace Moirai.Atropos.Save
         /// <param name="additions">组件捕获条目（键 = 块键，载荷 = KVT 字节，后端 = <see cref="SaveBackendIds.KEY_VALUE"/>）。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>写入完成的异步任务；失败抛出 <see cref="GameException"/>。</returns>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         internal UniTask UpsertRawBlocksAsync(SavePaths paths, List<SaveBlockEntry> additions, CancellationToken cancellationToken)
         {
             if (additions.Count == 0)
@@ -37,6 +39,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 持串行门执行组件块合并写回。
         /// </summary>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         private async UniTask UpsertRawBlocksWithGateAsync(SavePaths paths, List<SaveBlockEntry> additions, CancellationToken linkedToken)
         {
             GateScope scope = GateScope.EnterFile(paths);
@@ -79,6 +82,7 @@ namespace Moirai.Atropos.Save
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>键 → 块载荷字典；缺档/损坏（已记录日志）返回空字典。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         internal UniTask<Dictionary<string, byte[]>> ReadRawBlocksAsync(SavePaths paths, CancellationToken cancellationToken)
         {
             return RunTrackedAsync("ReadRawBlocks", cancellationToken, linked => ReadRawBlocksWithGateAsync(paths, linked));
@@ -138,6 +142,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 持串行门执行组件块读取。
         /// </summary>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         private async UniTask<Dictionary<string, byte[]>> ReadRawBlocksWithGateAsync(SavePaths paths, CancellationToken linkedToken)
         {
             GateScope scope = GateScope.EnterFile(paths);
@@ -191,6 +196,7 @@ namespace Moirai.Atropos.Save
         /// <param name="keys">块键集合。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>删除完成的异步任务。</returns>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         internal UniTask DeleteRawBlocksAsync(SavePaths paths, List<string> keys, CancellationToken cancellationToken)
         {
             if (keys.Count == 0)
@@ -204,6 +210,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 持串行门执行组件块删除。
         /// </summary>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         private async UniTask DeleteRawBlocksWithGateAsync(SavePaths paths, List<string> keys, CancellationToken linkedToken)
         {
             GateScope scope = GateScope.EnterFile(paths);
@@ -268,6 +275,7 @@ namespace Moirai.Atropos.Save
         /// <param name="removalResolver">读档后删除集解析委托（入参为档内健康块键→载荷；<c>null</c> = 无）。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>写入完成的异步任务；失败抛出 <see cref="GameException"/>。</returns>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         internal UniTask MergeRawBlocksAsync(SavePaths paths, List<SaveBlockEntry> additions, List<string> removals, Func<Dictionary<string, byte[]>, List<string>> removalResolver, CancellationToken cancellationToken)
         {
             bool hasAdditions = additions != null && additions.Count > 0;
@@ -283,6 +291,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 持串行门执行单趟合并写回（读档 → 迁移 → 双通道删除 → upsert → 写回；整档事件序列与分步管线语义对齐）。
         /// </summary>
+        [SuppressMessage("Performance", "MA6001", Justification = "存档 I/O 冷路径，闭包按操作一次分配；随 Save 重构改委托形态")]
         private async UniTask MergeRawBlocksWithGateAsync(SavePaths paths, List<SaveBlockEntry> additions, List<string> removals, Func<Dictionary<string, byte[]>, List<string>> removalResolver, CancellationToken linkedToken)
         {
             GateScope scope = GateScope.EnterFile(paths);

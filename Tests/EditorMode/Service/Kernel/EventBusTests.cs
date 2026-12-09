@@ -95,7 +95,7 @@ namespace Moirai.Atropos.Tests.EditorMode.Service.Kernel
             EventBus.Subscribe<Ping>((in Ping _) => received++);
 
             // 异常分级与 EventDispatchPolicy 同口径：开发期（Editor/DevBuild）RETHROW 上抛快速失败；发布期逐回调隔离
-            if (EventDispatchPolicy.RETHROW_DISPATCH_EXCEPTIONS)
+            if (EventDispatchPolicy.RethrowDispatchExceptions)
             {
                 Assert.Throws<InvalidOperationException>(() => EventBus.Publish(new Ping()),
                     "RETHROW 门控开：回调异常直接上抛（调试器断在抛点）");

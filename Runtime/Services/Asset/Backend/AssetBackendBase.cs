@@ -6,6 +6,7 @@ using UnityEngine;
 using UObject = UnityEngine.Object;
 using static Moirai.Atropos.LogSink;
 using System.Runtime.CompilerServices;
+using System.Diagnostics.CodeAnalysis;
 
 namespace Moirai.Atropos.Asset
 {
@@ -32,6 +33,7 @@ namespace Moirai.Atropos.Asset
 
         /// <summary>记录内核；懒建，默认包名活读当前配置。</summary>
         /// <remarks>保持内部：内核是框架的机制类，装配外的派生后端只经下面的接缝成员用它。</remarks>
+        [SuppressMessage("Performance", "MA6001", Justification = "Store 懒初始化冷路径")]
         internal AssetRecordStore Store => _store ??= new AssetRecordStore(this, () => DefaultPackageName);
 
         /// <summary>在途去重槽数量——测试观测点。</summary>

@@ -129,24 +129,24 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.Binding
             Binder.BindCommands(context, ViewModel);
         }
 
-        public void OnOpened()
+        protected override void OnOpened()
         {
         }
 
-        public void OnClosing()
+        protected override void OnClosing()
         {
         }
 
-        public void OnParked()
+        protected override void OnParked()
         {
         }
 
-        public void OnDestroyed()
+        protected override void OnDestroyed()
         {
             Binder = null;
         }
 
-        public void OnOpenFailed()
+        protected override void OnOpenFailed()
         {
             Binder = null;
         }
