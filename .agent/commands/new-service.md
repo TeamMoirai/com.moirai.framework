@@ -93,7 +93,7 @@ namespace Moirai.Atropos.<Module>
         /// <inheritdoc />
         protected override void OnInit()
         {
-            // 走到此处时依赖已按声明图初始化：Context.GetRequiredService<IAssetService>()
+            // 走到此处时依赖已按声明图初始化：IServiceContext.GetRequiredService<IAssetService>() 经 Context 取用
         }
 
         /// <inheritdoc />
@@ -132,9 +132,9 @@ namespace Moirai.Atropos.<Module>
 ## 要点
 
 - **静态门面不派生任何基座**：只是绑定声明 + API 面，不是注册实体，`ServiceBase` 由后端继承。
-  入图来路是组合根的 `BuiltinServiceRegistration.RegisterAll` 逐宿主发射 `WarmHandler`（settings 解析 → 注册，读面经 `AppServiceCache` 可见）。
-- 生成成员**不要手写**（写了就是重复定义）：`Handler` / `IsValid` / `RequireHandler` /
-  `CreateDefaultHandler` / `WarmHandler` / `InvalidateHandler` /
+  入图来路是组合根的 `BuiltinServiceRegistration.RegisterAll` 逐宿主发射 `WarmHandler()`（settings 解析 → 注册，读面经 `AppServiceCache` 可见）。
+- 生成成员**不要手写**（写了就是重复定义）：`Handler()` / `IsValid()` / `RequireHandler()` /
+  `CreateDefaultHandler()` / `WarmHandler()` / `InvalidateHandler()` /
   `Internal_PeekHandler()`（读侧窥视，只读缓存、不触发装配；服务门面不再有未就绪读告警——
   门面读路径的降级站点请走它）/ `Internal_UseHandler(next)`（换后端的测试接缝）都由 `ProviderHandlerHostGenerator` 发出。
 - `[ServiceDependency]` 声明的是**契约接口**（`typeof(IAssetService)`），不是具体门面类：static 门面既不实现 `IService`

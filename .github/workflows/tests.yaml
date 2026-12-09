@@ -47,14 +47,18 @@ jobs:
         with:
           fetch-depth: 1
 
-      # 三条可执行守卫在 PR 上先行：层界棘轮（check_layer_edges.py）、门面接缝（check_facade_seams.py）。
-      # config-surface 守卫的 B/C/D 段需要命令文件装配前端，CI 无前端环境取不到声明集（exit 2 量不出来），
-      # 上 CI 会恒红——它由本地跑继续承担；E/F 两段在 CI 环境可跑，单独以 section 选择性执行留待量具支持。
+      # 四条可执行守卫在 PR 上先行：层界棘轮（check_layer_edges.py）、门面接缝（check_facade_seams.py）、
+      # 配置面（check_config_surface.py）、后端命名（check_backend_naming.py）。
+      # config-surface 的声明集直接读 Runtime/Editor 下源码、命令集读 .agent/commands，无需前端，
+      # 自检对照 EventBus 修复后 B/C/D 段已能全量跑（退出码 2 = 量不出来，仍按失败阻断）。
       - name: Run layer-edges guard
         run: python3 .agent/skills/moirai-conventions/scripts/check_layer_edges.py --root .
 
       - name: Run facade-seams guard
         run: python3 .agent/skills/moirai-conventions/scripts/check_facade_seams.py --root .
+
+      - name: Run config-surface guard
+        run: python3 .agent/skills/moirai-conventions/scripts/check_config_surface.py --root .
 
       # 可替换后端命名守卫：P4 已清空基线，等效 error 级全量门禁（A1–A10）。
       - name: Run backend-naming guard

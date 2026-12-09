@@ -58,13 +58,14 @@ public class OldService : MonoBehaviour
     void OnDestroy() { }
 }
 
-// 新代码
-[Service]
-public class NewService : Service
+// 新代码：静态门面 + 可替换后端（后端派生 ServiceBase，OnInit 驱动）
+[ProviderHandlerHost(typeof(I<Module>Service), typeof(Default<Module>Backend))]
+public static partial class <Module>Service { }
+
+internal sealed class Default<Module>Backend : ServiceBase, I<Module>Service
 {
     protected override void OnInit() { }
-    protected override void OnUpdate() { }
-    protected override void OnDestroy() { }
+    protected override void OnShutdown() { }
 }
 ```
 
@@ -82,11 +83,13 @@ public class OldEventSystem
     }
 }
 
-// 新代码
-public class NewEvent : IEvent { }
+// 新代码：struct 事件 + EventBus（in 参数零拷贝，订阅/退订成对）
+[GameEvent]
+public struct <EVENT>Event : IGameEvent { }
 
-EventSystem.Instance.Subscribe<NewEvent>(OnEvent);
-EventSystem.Instance.Publish(new NewEvent());
+EventBus.Subscribe<<EVENT>Event>(On<EVENT>);
+EventBus.Publish(new <EVENT>Event());
+EventBus.Unsubscribe<<EVENT>Event>(On<EVENT>);
 ```
 
 ### 3. 资源管理迁移
@@ -110,16 +113,17 @@ public class OldUI : MonoBehaviour
     void Hide() { }
 }
 
-// 新代码
-[Window(EUILayer.UI, "UI/NewUI")]
-public class NewUI : UGUIWindow
+// 新代码：派生 UIWindow + [Window]，生命周期钩子按 IUIWindowLifecycle 实现
+[Window(EUILayer.UI)]
+public sealed class NewUI : UIWindow
 {
-    protected override void OnCreate() { }      // 实例化后一次
-    protected override void OnRefresh() { }     // 每次打开
-    protected override void OnClose() { }
+    public void OnOpened() { }      // 开启完成或停放复用后
+    public void OnParked() { }      // 停放、绑定解绑后
+    public void OnDestroyed() { }   // 视图与绑定释放后
 }
 
-// 打开：UIService.ShowUIAsync<NewUI>();  关闭：UIService.CloseUI<NewUI>();
+// 打开：await UIService.OpenAsync<NewUI, UIEmptyArgs>("NewUI");
+// 关闭：UIService.Close("NewUI");
 ```
 
 ## 版本迁移指南

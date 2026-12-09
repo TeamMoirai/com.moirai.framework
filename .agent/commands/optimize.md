@@ -56,16 +56,18 @@ void Update()
     }
 }
 
-// 优化方案2：使用事件驱动
+// 优化方案2：使用事件驱动（struct 事件 + in 回调，零拷贝派发）
 private void OnEnable()
 {
-    EventSystem.Subscribe<SomeEvent>(OnSomeEvent);
+    EventBus.Subscribe<SomeEvent>(OnSomeEvent);
 }
 
 private void OnDisable()
 {
-    EventSystem.Unsubscribe<SomeEvent>(OnSomeEvent);
+    EventBus.Unsubscribe<SomeEvent>(OnSomeEvent);
 }
+
+private static void OnSomeEvent(in SomeEvent evt) { }
 ```
 
 ### 2. 字符串优化

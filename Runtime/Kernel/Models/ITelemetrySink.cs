@@ -11,7 +11,7 @@ namespace Moirai.Atropos
         /// <summary>服务异步关闭超预算（<see cref="TelemetryEvent.ContractFullName"/> = 实现类型全名；DetailCode 预留）。</summary>
         ServiceShutdownTimeout = 1,
 
-        /// <summary>存档迁移结果（<see cref="TelemetryEvent.ContractFullName"/> = 域标识 <c>SaveService.Migration</c>；DetailCode = <see cref="Save.SaveError"/> 值，0 = 成功）。</summary>
+        /// <summary>存档迁移结果（<see cref="TelemetryEvent.ContractFullName"/> = 域标识 <c>SaveService.Migration</c>；DetailCode = Save 域 <c>SaveError</c> 值，0 = 成功）。</summary>
         SaveMigrationResult = 2,
     }
 

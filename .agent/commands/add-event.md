@@ -27,103 +27,62 @@ public class {EVENT_NAME}EventArgs : EventArgs
 }
 ```
 
-### 3. 创建事件管理器
+### 3. 定义事件类型（struct，零拷贝）
 
-> 包内的事件一律走第 6 节的池化派发（`EventBase<T>` + `EventManager`），不要在这里另立一条总线；本节只用于包外的纯 C# 场景。
+> 包内事件一律走 `EventBus` 的 struct 事件通道（`IGameEvent` + `[GameEvent]`），发布期零分配；不要另立总线。
 
 ```csharp
-// 事件管理器
-public static class {EVENT_NAME}Event
+// 事件必须是 struct 且实现 IGameEvent；[GameEvent] 交给 EventBusAnalyzer 编译期校验。
+[GameEvent]
+public struct {EVENT_NAME}Event : IGameEvent
 {
-    // 事件定义
-    public static event EventHandler<{EVENT_NAME}EventArgs> On{EVENT_NAME};
+    public {PAYLOAD_TYPE} Payload;
+}
+```
 
-    // 触发事件
-    public static void Raise({EVENT_NAME}EventArgs args)
+### 4. 订阅与退订（成对，具名方法）
+
+```csharp
+// 订阅/退订收在所属类型的生命周期里；回调签名固定为 in 参数。
+public sealed class {MODULE}Listener
+{
+    public void Subscribe()
     {
-        On{EVENT_NAME}?.Invoke(null, args);
+        EventBus.Subscribe<{EVENT_NAME}Event>(On{EVENT_NAME});
     }
 
-    // 订阅事件
-    public static void Subscribe(EventHandler<{EVENT_NAME}EventArgs> handler)
+    public void Unsubscribe()
     {
-        On{EVENT_NAME} += handler;
+        EventBus.Unsubscribe<{EVENT_NAME}Event>(On{EVENT_NAME});
     }
 
-    // 取消订阅
-    public static void Unsubscribe(EventHandler<{EVENT_NAME}EventArgs> handler)
+    private static void On{EVENT_NAME}(in {EVENT_NAME}Event evt)
     {
-        On{EVENT_NAME} -= handler;
+        // 处理事件：evt.Payload
     }
 }
 ```
 
-### 4. 注册事件
+- 带 `ServiceWorld` 的隔离世界用 `EventBus.SubscribeScoped`，台账随世界销毁清理，避免跨世界串扰。
+
+### 5. 发布
+
 ```csharp
-// 在服务中注册事件
-public class SomeService : Service
-{
-    protected override void OnInit()
-    {
-        base.OnInit();
-        {EVENT_NAME}Event.Subscribe(On{EVENT_NAME});
-    }
+// 有负载：in 参数零拷贝。
+EventBus.Publish(new {EVENT_NAME}Event { Payload = payload });
 
-    protected override void OnDestroy()
-    {
-        {EVENT_NAME}Event.Unsubscribe(On{EVENT_NAME});
-        base.OnDestroy();
-    }
+// 无字段空事件：直接按类型发布。
+EventBus.Publish<{EVENT_NAME}Event>();
 
-    private void On{EVENT_NAME}(object sender, {EVENT_NAME}EventArgs e)
-    {
-        // 处理事件
-    }
-}
+// 需要脱离当前调用栈/从工作线程回调：排队到主线程泵送派发。
+EventBus.Publish(in evt, EDispatchMode.Queued);
 ```
 
-### 5. 触发事件
-```csharp
-// 在适当的地方触发事件
-public class SomeClass
-{
-    public void DoSomething()
-    {
-        // 执行操作
+### 6. 事件设计要点
 
-        // 触发事件
-        {EVENT_NAME}Event.Raise(new {EVENT_NAME}EventArgs(/* 参数 */));
-    }
-}
-```
-
-### 6. 事件总线集成（可选）
-```csharp
-// 池化事件：派生 EventBase<T>，构造与派发收在静态入口里（框架里没有 IEvent / EventSystem）
-public interface I{MODULE}Event { }                 // 标记接口，供按类别过滤订阅
-
-public class {EVENT_NAME}Event : EventBase<{EVENT_NAME}Event>, I{MODULE}Event
-{
-    public {PAYLOAD_TYPE} Payload { get; private set; }
-
-    private static {EVENT_NAME}Event GetPooled({PAYLOAD_TYPE} payload)
-    {
-        var evt = GetPooled();
-        evt.Payload = payload;
-        return evt;
-    }
-
-    public static void Trigger({PAYLOAD_TYPE} payload)
-    {
-        using var evt = GetPooled(payload);
-        EventManager.SendEvent(evt);
-    }
-}
-
-// 订阅与退订
-EventManager.RegisterCallback<{EVENT_NAME}Event>(On{EVENT_NAME});
-EventManager.UnregisterCallback<{EVENT_NAME}Event>(On{EVENT_NAME});
-```
+- 事件是**值类型数据包**，只携带数据，不放方法/事件等有状态行为字段。
+- 大块引用负载可放进 struct 的引用字段（仍是 `in` 零拷贝）；需要树形传播（TrickleDown/BubbleUp）的 UI 事件走 UI 绑定体系，不进总线。
+- 订阅/退订必须成对；编辑器下 Domain Reload 关闭时用 `SubscribeScoped` 或自行在销毁回调退订。
 
 ## 事件设计原则
 

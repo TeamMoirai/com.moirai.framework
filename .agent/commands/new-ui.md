@@ -1,6 +1,6 @@
 # 创建新 UI
 
-在 Moirai Framework 的 UI 服务（实例服务 `UIService`，命名空间 `Moirai.Atropos.UI.*`）中新建一个窗口（派生 `UIWindow`）或可复用控件。
+在 Moirai Framework 的 UI 服务（静态门面 `UIService`，命名空间 `Moirai.Atropos.UI.*`）中新建一个窗口（派生 `UIWindow`）或可复用控件。
 
 ## 参数
 - $UI_NAME: UI 名称（如 `MainMenu`、`SettingsPanel`、`BattleHUD`）
@@ -37,7 +37,7 @@ public sealed class <UI_NAME> : UIWindow, IUIWindow<<UI_NAME>Args>
 public readonly struct <UI_NAME>Args : IUIParameterSet { /* 只读开窗参数 */ }
 ```
 
-- 生命周期钩子名以 `Runtime/Services/UI/Contracts/IUIWindowLifecycle.cs` 与 `IUIWindow.cs` 为准——框架里没有 `UIForm`/`UIFormLogic`，也没有旧 UI 的 `UGUIWindow`/`UIWidget`/`OnCreate`/`OnUpdate` 一族。
+- 生命周期钩子名以 `Runtime/Services/UI/Objects/IUIWindowLifecycle.cs` 与 `IUIWindow.cs` 为准，别沿用旧 UI 的 `OnCreate`/`OnUpdate` 钩子名。
 - 无参数窗口可不实现 `IUIWindow<TArgs>`，只派生 `UIWindow`（开窗用 `UIEmptyArgs`）。
 - `BindView` 里把 `scope` 断言为 `BindingContext` 后调用生成绑定入口（见下）。
 
@@ -88,23 +88,23 @@ public void BindView(IUIView view, IBindingScope scope)
 
 ```csharp
 // 异步开窗：结构化结果，预期失败不抛异常。
-UIOpenResult result = await service.OpenAsync<<UI_NAME>, <UI_NAME>Args>("<ui_name>", args, default, ct);
+UIOpenResult result = await UIService.OpenAsync<<UI_NAME>, <UI_NAME>Args>("<ui_name>", args, default, ct);
 if (result.IsSuccess) { UIWindowHandle handle = result.WindowHandle; }
 
-// 同步开窗（要求后端同步完成装载；假后端/已缓存窗口满足）。
-UIWindowHandle handle = service.ShowUISync<<UI_NAME>, <UI_NAME>Args>("<ui_name>", args);
+// 同步关闭（开窗只有异步入口 OpenAsync；已开窗按 id 同步关闭）。
+UIService.Close("<ui_name>");
 
-await service.CloseAsync(handle, default, ct);   // 永久停放档（cacheTimeToDestroy < 0）保留实例，重开零装载
+await UIService.CloseAsync(handle, default, ct);   // 永久停放档（cacheTimeToDestroy < 0）保留实例，重开零装载
 ```
 
-- 服务经 `UIServiceBuilder` 组装后注册进 `GameServices`（组合根 `GameApp.onServicesComposing`）；跨模块便利查询走 `UIAccess`（`UIAccess.Close("id")` / `UIAccess.IsInteractionBlockedByModal` 等）。
-- `[Window]` 决定层级、全屏、模态档与缓存时长；查询走 `service.HasWindow("id")` / `GetWindow("id")` / `GetTopWindow()`。
+- 服务经 `UIServiceBuilder` 组装后注册进 `GameServices`（组合根 `GameApp.onServicesComposing`）；业务代码统一走静态门面 `UIService.X()`，交互裁决读 `UIService.IsUIObjectInteractable` / `UIService.IsBlockedByModal`。
+- `[Window]` 决定层级、全屏、模态档与缓存时长；查询走 `UIService.HasWindow("id")` / `GetWindow("id")` / `GetTopWindow()`。
 
 ## 要点
 
 - 组件引用不手写 `transform.Find`（按名/按路径查找 API 已从框架删除）：一切节点引用走 Binder 生成面（收集器见 `Runtime/Services/UI/UGUI/Binding/UIBindDataCollector.cs`）。
-- 模态与交互压制读 `service.CurrentModal` / `UIAccess.IsBlockedByModal(gameObject)`，不要另立一套「锁屏」标志。
-- 系统返回（返回键/ESC）每帧调一次 `service.HandleSystemBack()`：先关顶层非路由模态，再导航 Back。
+- 模态与交互压制读 `UIService.CurrentModal` / `UIService.IsBlockedByModal(gameObject)`，不要另立一套「锁屏」标志。
+- 系统返回（返回键/ESC）每帧调一次 `UIService.HandleSystemBack()`：先关顶层非路由模态，再导航 Back。
 - 动到 UI 公开面时同步 `Documentation~/UI.md` 与 `CHANGELOG.md`，口径见 `AGENTS.md` 的「提交时的文档与 CHANGELOG」。
 
 请告诉我要创建什么界面，我按上面的形状生成窗口类、生命周期钩子与预制体侧的节点命名清单。

@@ -200,10 +200,12 @@
 - 服务 `OnInit` 抛异常时立即摘出轮询列表再上抛，未完成初始化的服务不再被逐帧驱动；世界销毁时未激活桶兜底关闭语义保持不变。
 - 服务轮询异常日志限流：同一服务同一轮询类别仅首错 Fatal 带栈记录，后续失败静默计数，熔断摘除仍汇总告警一次——连续故障不再逐帧刷屏。
 - 熔断外显：服务诊断信息新增 `TrippedFromPoll` 标记，服务内核调试窗口的服务行以 `T` 标志展示——「在位但停转」对排障者可见。
+- 遥测契约移除对 Save 域 `SaveError` 的跨层 `<see cref>`（Kernel→Services 越界），层界守卫恢复全绿。
 
 #### 文档
 
 - 修正 Install.md 的 .NET 版本要求（.NET 4.x → .NET Standard 2.1）、README 目录名漂移（Resource/Pooling → Asset/ObjectPool）、源生成器 README 的 MA2001/MA2002 严重级别标注，以及规范层四处悬空路径指针。
+- 随包 AI 命令的死 API 全面改为现行面：`/add-event` 改 `EventBus` + struct `IGameEvent`，`/migrate`、`/optimize` 同步，`/new-ui` 改静态门面 `UIService.X()` 并移除 `ShowUISync`/`UIAccess`，贡献指南与 Kernel/Input 文档同步；`config-surface-debt.json` 对应死 API 登记清零、自检对照改 `EventBus`。
 
 #### Editor
 
@@ -217,4 +219,4 @@
 
 ### CI
 
-- PR 门禁新增 convention-guards 作业：层界棘轮与门面接缝两条可执行守卫进 CI（config-surface 守卫的 B/C/D 段量具在无前端装配的环境取不到声明集，暂不上 CI，本地跑继续承担）。
+- PR 门禁 convention-guards 作业纳全四条可执行守卫：层界棘轮、门面接缝、配置面（声明集直接读源码，自检对照 `EventBus` 修复后 B/C/D 全量可跑）、后端命名；config-surface 退出码 2（量不出来）按失败阻断。

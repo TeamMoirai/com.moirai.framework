@@ -67,7 +67,7 @@ TYPE_SUFFIXES = (
 DECLARED_ROOTS = ("Runtime", "Editor")
 # 量具自检 = 规模下限 + 三条必然非零对照；只查规模会让一个抓漏一半的抽取给出看着可信的假绿
 DECLARED_MIN = 600
-DECLARED_CONTROLS = ("ServiceBase", "UIWindow", "EventManager")
+DECLARED_CONTROLS = ("ServiceBase", "UIWindow", "EventBus")
 
 # 示例占位形态（系统性书写，不是对本包类型的断言）：CamelCase 首段命中即归一化丢掉
 PLACEHOLDER_HEAD_STEMS = ("Some", "Any", "Foo", "Xxx", "My", "Sample", "New", "Old")
