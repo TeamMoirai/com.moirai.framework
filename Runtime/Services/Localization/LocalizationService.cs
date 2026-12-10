@@ -152,7 +152,7 @@ namespace Moirai.Atropos.Localization
         }
 
         /// <summary>
-        /// 检测链本身：命令行 → 编辑器设置 → 本地存档 → 渠道烘焙 → 系统语言。
+        /// 检测链本身：命令行 → 编辑器设置 → 本地存档 → 系统语言。
         /// </summary>
         private static (string Raw, string Source) DetectPreference()
         {
@@ -161,7 +161,7 @@ namespace Moirai.Atropos.Localization
             if (!string.IsNullOrEmpty(commandLine)) return (commandLine, "CommandLine");
 
 #if UNITY_EDITOR
-            // 空串与未选哨兵都不算「选了语言」：否则一个空值会把存档、渠道烘焙、系统语言整条链跳掉
+            // 空串与未选哨兵都不算「选了语言」：否则一个空值会把存档、系统语言整条链跳掉
             var editorLanguage = LocalizationSettingsPolicy.EditorLanguage;
             if (!string.IsNullOrEmpty(editorLanguage) && !IsEditorLanguageUnspecified(editorLanguage))
             {
@@ -169,16 +169,11 @@ namespace Moirai.Atropos.Localization
             }
 #endif
 
-            // 用户显式切换过的语言优先于渠道烘焙与系统语言；空值不算写过，整条链照旧往下走
+            // 用户显式切换过的语言优先于系统语言；空值不算写过，整条链照旧往下走
             if (LocalizationSettingsPolicy.TryLoad(out var savedLanguage))
             {
                 return (savedLanguage, "SavedSetting");
             }
-
-#if !UNITY_EDITOR
-            // 构建期渠道默认语言：先于系统语言生效（玩家改过语言后存档仍优先）
-            if (LocalizationSettingsPolicy.TryGetBakedChannelLanguage(out var baked)) return (baked, "ChannelBake");
-#endif
 
             // 否则，使用系统语言；未区分简繁时按简体中文
             var systemLanguage = Application.systemLanguage;
@@ -439,45 +434,6 @@ namespace Moirai.Atropos.Localization
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static List<string> GetAllIds() => Internal_PeekHandler()?.GetAllIds();
-
-        /// <summary>
-        /// 取复数词条（未就绪时返回 ID 原文）：按当前语言的 CLDR 规则选中 <c>id#类别</c>，回落 <c>id#other</c> 与裸 key。
-        /// </summary>
-        /// <remarks>占位符约定：<c>{0}</c> = 数量，<c>{1..}</c> = 调用方参数；格式化文化跟随当前语言。</remarks>
-        /// <param name="id">复数词条基础 ID。</param>
-        /// <param name="count">数量（决定 CLDR 类别，同时作为 <c>{0}</c>）。</param>
-        /// <param name="p">附加格式化参数。</param>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string GetPluralTextFromId(string id, long count, params object[] p) =>
-            Internal_PeekHandler()?.GetPluralTextFromId(id, count, p) ?? id;
-
-        /// <summary>
-        /// 取复数词条（单参强类型重载，走 ZString 零装箱快路径）。
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string GetPluralTextFromId<T1>(string id, long count, T1 arg1) =>
-            Internal_PeekHandler()?.GetPluralTextFromId(id, count, arg1) ?? id;
-
-        /// <summary>
-        /// 取复数词条（双参强类型重载，走 ZString 零装箱快路径）。
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string GetPluralTextFromId<T1, T2>(string id, long count, T1 arg1, T2 arg2) =>
-            Internal_PeekHandler()?.GetPluralTextFromId(id, count, arg1, arg2) ?? id;
-
-        /// <summary>
-        /// 取复数词条（三参强类型重载，走 ZString 零装箱快路径）。
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string GetPluralTextFromId<T1, T2, T3>(string id, long count, T1 arg1, T2 arg2, T3 arg3) =>
-            Internal_PeekHandler()?.GetPluralTextFromId(id, count, arg1, arg2, arg3) ?? id;
-
-        /// <summary>
-        /// 取复数词条（四参强类型重载，走 ZString 零装箱快路径）。
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string GetPluralTextFromId<T1, T2, T3, T4>(string id, long count, T1 arg1, T2 arg2, T3 arg3, T4 arg4) =>
-            Internal_PeekHandler()?.GetPluralTextFromId(id, count, arg1, arg2, arg3, arg4) ?? id;
 
         #endregion
 

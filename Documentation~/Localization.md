@@ -89,7 +89,7 @@ string hint = LocalizationService.Localize("按 {l10n:btn_confirm} 继续");
 
 ### 偏好交接与存档写入
 
-- 检测链（命令行 → 编辑器语言 → 本地存档 → 渠道烘焙 → 系统语言）只在 `LocalizationService` 这一侧走：服务在每次取用处理器之前，把「原值 + 来源」交接给当前处理器（`ApplyPreference(rawValue, source)`）。处理器不向外询问偏好，也没有跨会话的静态注册点
+- 检测链（命令行 → 编辑器语言 → 本地存档 → 系统语言）只在 `LocalizationService` 这一侧走：服务在每次取用处理器之前，把「原值 + 来源」交接给当前处理器（`ApplyPreference(rawValue, source)`）。处理器不向外询问偏好，也没有跨会话的静态注册点
 - 没被交接过的处理器把当前语言报成 `Language.Unspecified`。`ApplyPreference` 是 `internal`，只对包内以及编进 `Moirai.Atropos` 的补丁代码可见：自建处理器实例（包内自定义数据源、测试替身）要读语言，得先由调用方交接一次
 - 语言配置的键名与读写口径定义在 `LocalizationSettingsPolicy`，**写入点只有服务的显式切换入口**：直接调 `handler.ChangeLanguage(...)` 换语言不写配置项；首启检测链给出的语言也不写，免得把系统语言固化成用户选择；数据未就绪时的显式切换按处理器记下的切换意图当场写
 - 诊断用的读数是 `LocalizationService.LastLanguageSource`：它记的是最近一次走检测链的来路，与「谁在用这份读数」无关
@@ -188,28 +188,6 @@ public sealed class RemoteLocalizationHandler : LocalizationBackend
 - `Language.IsRightToLeft` 按 Code 白名单识别阿拉伯语（ar）与希伯来语（he）两个，不从语族或文字系统推断；外观 `LocalizationService.IsCurrentLanguageRightToLeft` 读取当前语言方向。`TextLocalizer` 在目标为 TMP 时自动把该值写入 `isRightToLeftText`
 - `TextLocalizer` 两个可选数组按「当前语言列下标」换字体：`m_TmpFontAssets`（TMP_FontAsset[]）与 `m_UguiFonts`（Font[]）——与 `ImageLocalizer`/`AudioLocalizer` 数组同一约定，越界或空元素保持原字体
 - UGUI Text 与 TextMesh 无 RTL 排版能力（只有 TMP 这条路）
-
-## 复数词条（CLDR cardinal）
-
-```csharp
-// 表内：quest.items#one / quest.items#few / quest.items#other（按语言配需要的形态）
-string text = LocalizationService.GetPluralTextFromId("quest.items", count);
-string detail = LocalizationService.GetPluralTextFromId("quest.items", count, playerName); // {0}=数量 {1}=playerName
-```
-
-- 词条约定：基础 ID + 类别后缀 `id#zero|one|two|few|many|other`，回落 `id#other` → 裸 key；全链落空按基础 key 计入缺译巡检
-- 规则内置：中/日/韩/越/泰/印尼无形态，英/德/西/意/荷/葡/挪/瑞/丹/芬/希/两形态（one 当且仅当 n==1），法/印地/波斯/阿塞拜疆 0..1 为 one，斯拉夫族（ru/uk/be/hr/bs/sr）、波兰、捷克/斯洛伐克、犹太（he）、罗马尼亚、立陶宛、拉脱维亚、阿拉伯六形态；未收录语言一律「仅 other」
-- 占位符约定：`{0}` 自动放数量，调用方参数从 `{1}` 起；格式化文化跟随当前语言
-- 与 `GetTextFromId` 同构：arity 1~4 有 `GetPluralTextFromId<T…>` 强类型重载，底层 `StringUtility.Format<T…>` 走 ZString 零装箱快路径（前提是装了 ZString）；未装时退化到 `StringBuilder.AppendFormat` 仍会装箱。需要严格文化感知或参数超过 4 个时用 `params` 重载，文化边界见「带参取文（不装箱路径）」节
-
-## 构建期渠道默认语言
-
-多渠道出包各带默认语言（首启未改语言的玩家落在渠道语言）：
-
-- 检测链顺序：命令行 → 编辑器语言 → 本地存档 → **烘焙渠道语言** → 系统语言；玩家改过语言后存档仍优先
-- CI：出包参数加 `localizationLanguage=xx`（如 `-CustomArgs:platform=Android;localizationLanguage=en`），构建钩子自动烘焙 `Assets/Resources/LocalizationBuildConfig.asset`；未给参数则不动产物
-- 手动：`Tools/Config/烘焙渠道默认语言` 窗口烘焙/清除；窗口候选即 `LocalizationService.ExportedLanguages`（表里没有的语言不进候选），烘焙资产里写的是语言 Code。`LocalizationBuildBaker.BakeLanguage` 收 Name 或 Code，认不出直接抛异常不让坏值进包
-- 仅播放器消费该资产；编辑器与 Play 预览按编辑器设置链走，不受烘焙影响
 
 ## 编辑器内预览
 

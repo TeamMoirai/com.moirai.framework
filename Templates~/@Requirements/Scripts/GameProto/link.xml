@@ -1,0 +1,3 @@
+<linker>
+  <assembly fullname="Moirai.GameProto" preserve="all"/>
+</linker>

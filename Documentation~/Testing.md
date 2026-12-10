@@ -254,7 +254,6 @@ long allocs = AllocationCapture.MeasureManaged("cached-play-stop", 200,
 3. **不要自己 `BuildPipeline.BuildPlayer` 搭测试玩家**。玩家里的测试入口不是 `-runTests` 参数，而是构建期注入的引导场景（`CreateBootstrapSceneTask` 生成挂 `PlaymodeTestsController` 的 `Assets/InitTestScene<guid>.unity`）；手搓玩家没有这个场景，`-runTests` 什么也不会发生。且玩家**自己不写结果 XML**——结果经 `RemoteTestResultSender` 走 PlayerConnection 回传编辑器，由编辑器落盘（CLI 模式由 UTF 写入 `-testResults`）。
 4. **`Tests/Player/PlayerTestBootstrap.cs` 是必需前置**：玩家默认自动启动框架（`GameApp.AutoBoot` 默认 true），测试玩家跑的是空场景，UI 后端等不到 `UIRootBinding` 登记，启动链在 `UGUIBackend` 报出「UI 根尚未绑定」后停住，测试运行永远轮不到。Bootstrap 在 `AfterAssembliesLoaded` 把 `AutoBoot` 置 false——**仅玩家域生效（`#if !UNITY_EDITOR`）**，编辑器 PlayMode 测试域依赖自动启动链（L2 门禁前提），绝不能在编辑器里掐。
 5. **0-GC 真计量走 GC.Alloc 采样**：`AllocationCapture` 以 `GC.Alloc` 采样事件数计量（UTF 官方 AllocatingGCMemory 同机制、同款 API）；采样探不到的运行时整组 Ignore。字节口径 GC 计数 API 在 Unity 内无实现（`GetAllocatedBytesForCurrentThread` 在编辑器 Mono、Mono 玩家、IL2CPP 玩家三处实测恒 0，`GetTotalAllocatedBytes` 在 Unity profile 不存在）。Standalone 测试玩家后端按发布目标取——IL2CPP 增量缓存已建，改一个程序集后的测试玩家构建约 3.5 分钟。
-6. **钩子与取参**：`LocalizationChannelBuildHook` 在无 `-CustomArgs:` 前缀时按「缺省不动」早退；CI 出包仍按约定传 `-CustomArgs:platform=X;localizationLanguage=Y`，前缀在而键缺失照样响亮报错。
 
 ### IL2CPP 玩家的验证判据
 

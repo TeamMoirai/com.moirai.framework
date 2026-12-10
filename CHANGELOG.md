@@ -158,8 +158,9 @@
 
 #### Localization
 
-- 门面静态债务迁入域内容器：构建期渠道语言缓存归 `LocalizationSettingsPolicy`，挂起本地化器队列归 `LocalizerBase`，`LocalizationService` 不再持有业务静态字段。
-- `GetPluralTextFromId` 新增 arity 1~4 强类型重载，走 `StringUtility.Format<T…>` 的 ZString 零装箱快路径（装了 ZString 时）；数量与附加参数不再经 `object[]` 装箱，MA6000 压制相应移除。文化敏感或超过 4 参继续用 `params` 重载。
+- 门面静态债务迁入域内容器：挂起本地化器队列归 `LocalizerBase`，`LocalizationService` 不再持有业务静态字段。
+- ⚠ 删除 `GetPluralTextFromId` 族与 CLDR 复数规则（无兼容层）：`id#类别` 回落链、`LocalizationPluralRules`、强类型重载与复数用例一并移除；复数文案改由调用方自行拼，或拆成多条 key 走 `GetTextFromId`。
+- ⚠ 删除构建期渠道默认语言（无兼容层）：`LocalizationBuildConfig`、`LocalizationBuildBaker`、`LocalizationChannelBuildHook`、烘焙窗口与检测链的 `ChannelBake` 档一并移除，首启语言只余「命令行 → 编辑器语言 → 本地存档 → 系统语言」。迁移：不再传 `localizationLanguage` 出包参数与烘焙产物；渠道默认语言改用命令行 `-force-language`，或在首启前显式切换。
 
 #### 命名（可替换后端）
 

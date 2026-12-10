@@ -6,7 +6,7 @@ using NUnit.Framework;
 namespace Service.Localization
 {
     /// <summary>
-    /// 导出语言自报的门禁：语言选择面由数据源决定，编辑器候选与渠道烘焙候选同源。
+    /// 导出语言自报的门禁：语言选择面由数据源决定，编辑器候选只取数据源自报。
     /// </summary>
     /// <remarks>
     /// 「未自报即只剩哨兵」那一格用包内兜底后端 <c>DefaultConfigTableBackend</c> 造：本装配不建
@@ -80,7 +80,7 @@ namespace Service.Localization
         {
             LocalizationServiceSettings.EditorLanguage = string.Empty;
 
-            // 空值必须继续往下走存档/渠道烘焙/系统语言，而不是当"用户选了空串"提前返回
+            // 空值必须继续往下走存档/系统语言，而不是当"用户选了空串"提前返回
             Assert.AreNotEqual("EditorSetting", LocalizationService.CapturePreference().Source,
                 "空字符串不是语言选择：它曾把整条检测链跳掉，最终静默落成默认语言");
         }

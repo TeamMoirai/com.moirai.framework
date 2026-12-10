@@ -33,7 +33,7 @@ namespace Moirai.Atropos.Localization
         /// </summary>
         /// <remarks>
         /// 取 <see cref="LocalizationService.ExportedLanguages"/>（已去空码与去重码）而不是原样自报序列：候选里出现空串会被检测链
-        /// 当成「用户选了一门语言」，从而把存档、渠道烘焙、系统语言整条链跳掉。
+        /// 当成「用户选了一门语言」，从而把存档、系统语言整条链跳掉。
         /// 数据源没有自报语言时只剩哨兵那一个候选：选择面由数据源决定，不回落内置语言全集。
         /// </remarks>
         internal static IReadOnlyList<string> GetLanguageCandidateCodes()
