@@ -799,7 +799,8 @@ namespace Moirai.Atropos
             bindings.Set(scope.Kind, service);
             _bindingsByContract[handle] = bindings;
 
-            if (changed && scope.Kind == EServiceScopeKind.App)
+            // 关停期不逐条递增：整个世界的绑定即将作废，逐条递增只是噪声；Dispose 收尾统一递增一次即可让门面缓存失效
+            if (changed && scope.Kind == EServiceScopeKind.App && !_shuttingDown)
             {
                 AppBindingVersion++;
             }
@@ -816,7 +817,8 @@ namespace Moirai.Atropos
             else
                 _bindingsByContract[handle] = bindings;
 
-            if (changed && scope.Kind == EServiceScopeKind.App)
+            // 关停期不逐条递增：整个世界的绑定即将作废，逐条递增只是噪声；Dispose 收尾统一递增一次即可让门面缓存失效
+            if (changed && scope.Kind == EServiceScopeKind.App && !_shuttingDown)
             {
                 AppBindingVersion++;
             }

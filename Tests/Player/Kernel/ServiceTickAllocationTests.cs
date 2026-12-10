@@ -23,7 +23,7 @@ namespace Service.Kernel
         /// <summary>构造依赖外部世界的轮询服务：类型名 → 原因。</summary>
         private static readonly Dictionary<string, string> s_WorldBound = new Dictionary<string, string>
         {
-            { "UIService", "Tick 体为空，构造需要后端工厂" },
+            { "DefaultUIBackend", "构造需要后端工厂集合与宿主装配（无无参构造），脱容器直驱会改变语义" },
         };
 
         public static IEnumerable<TestCaseData> Sources()

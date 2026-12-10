@@ -13,6 +13,8 @@ namespace Service.Audio
     /// 两个后端只在 <see cref="IAudioFadeTarget.ApplyFade"/> 的落点上分岔，用例量的就是这个落点。 <br />
     /// 不经 <c>Tick</c> 推进，而是按给定时刻直推 internal 过渡表（测试程序集在 <c>InternalsVisibleTo</c> 白名单内），
     /// 故结论不依赖 <c>GameTime.unscaledTime</c> 是否被驱动。 <br />
+    /// 终点推进取「越过终点」而非精确等于：过渡登记时刻取的是调度器内部的 <c>GameTime.unscaledTime</c>，
+    /// 与用例先读到的那次采样不保证逐位相同，精确相等会让断言在刻度边界上抖动。 <br />
     /// 中间件一侧用本文件的本地夹具（<see cref="ParityHandler"/> / <see cref="ParityBridge"/>）：FMOD / Wwise 后端已外置到插件装配， <br />
     /// 本用例锁的是框架契约基类的过渡语义，与具体 SDK 无关，故夹具留在框架、断言与期望值一字未动。
     /// </remarks>
@@ -106,7 +108,7 @@ namespace Service.Audio
             unity._fades.Update(start + Duration * 0.5f, unity);
             Assert.AreEqual(0.5f, unity.MasterVolume, 0.02f, "中点应在线性过渡的一半");
 
-            unity._fades.Update(start + Duration, unity);
+            unity._fades.Update(start + Duration + 1f, unity);
             Assert.AreEqual(1f, unity.MasterVolume, 1e-4f, "到点必须写终值而不是曲线值");
             Assert.IsFalse(unity._fades.IsFading(AudioFadeScheduler.MASTER_FADE_HANDLE), "完成后没让位");
 
@@ -119,7 +121,7 @@ namespace Service.Audio
             Assert.AreEqual(0.5f, middleware.MasterVolume, 0.02f, "中点与 Unity 侧不同值");
             Assert.AreEqual(0.5f, stub.GetBusVolume("bus:/Master"), 0.02f, "getter 报回的数必须就是总线上的数");
 
-            middleware._fades.Update(start + Duration, middleware.Internal_PeekFadeTarget());
+            middleware._fades.Update(start + Duration + 1f, middleware.Internal_PeekFadeTarget());
             Assert.AreEqual(1f, stub.GetBusVolume("bus:/Master"), 1e-4f);
             Assert.IsFalse(middleware._fades.IsFading(AudioFadeScheduler.MASTER_FADE_HANDLE));
         }
@@ -159,7 +161,7 @@ namespace Service.Audio
             unity.FadeMasterTrack(Duration, 0f, 1f);
             unity.FadeMasterTrack(Duration, 0.2f, 0.6f);
             Assert.AreEqual(1, unity._fades.Count, "同一条总线排了两条过渡——后一次没顶掉前一次");
-            unity._fades.Update(start + Duration, unity);
+            unity._fades.Update(start + Duration + 1f, unity);
             Assert.AreEqual(0.6f, unity.MasterVolume, 1e-4f, "终值应来自后一次请求");
 
             var stub = new ParityBridge();
@@ -168,7 +170,7 @@ namespace Service.Audio
             middleware.FadeMasterTrack(Duration, 0f, 1f);
             middleware.FadeMasterTrack(Duration, 0.2f, 0.6f);
             Assert.AreEqual(1, middleware._fades.Count);
-            middleware._fades.Update(start + Duration, middleware.Internal_PeekFadeTarget());
+            middleware._fades.Update(start + Duration + 1f, middleware.Internal_PeekFadeTarget());
             Assert.AreEqual(0.6f, stub.GetBusVolume("bus:/Master"), 1e-4f);
         }
 
@@ -184,7 +186,7 @@ namespace Service.Audio
             middleware.FadeTrack(EAudioTrack.Ambience, Duration, 0f, 1f);
             Assert.AreEqual(2, middleware._fades.Count, "两条音轨过渡挤成了同一条");
 
-            middleware._fades.Update(start + Duration, middleware.Internal_PeekFadeTarget());
+            middleware._fades.Update(start + Duration + 1f, middleware.Internal_PeekFadeTarget());
 
             Assert.AreEqual(0f, stub.GetBusVolume("bus:/Music"), 1e-4f, "Music 淡出没走完");
             Assert.AreEqual(1f, stub.GetBusVolume("bus:/Ambience"), 1e-4f, "Ambience 淡入没走完");

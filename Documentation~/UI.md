@@ -101,6 +101,14 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 | `UIServiceSettings` | 框架配置资产（`FrameworkSettings<UIServiceSettings>`，统一由 `Assets/Settings/Framework/Resources/UIServiceSettings.asset` 加载）：启用清单、内置资源窗父目录、统一 UI 层（`UILayer`，默认 UI(5)）；不另设默认后端字段 |
 | `UIFakeBackend` / `UIFakeBackendFactory` / `UIFakeView` | 假后端测试替身：可注入能力矩阵与装载失败 |
 
+#### 过渡（契约在内核，实现不入框架）
+
+开/关窗过渡的**契约**在 Core：`IUITransition`（`Play(open, ct)` / `Snap(open)`）与 `IUITransitionProvider`（窗口实现它即启用过渡，不实现即瞬时档）。契约后端无关，协调器只按接口探测。
+
+**框架不自带过渡实现**。预设档、缓动编排、预制体组件属项目侧选择（且强依赖具体后端：UGUI 用 `RectTransform`+`CanvasGroup`，UITK 用 `style.opacity/translate/scale`，FairyGUI 用 `GObject.alpha/xy/scale`）。
+
+参考实现见示例包：`Samples~/UITransitionPreset/`（UGUI 版，含档位表与换后端的改写要点）。导入方式见该目录 `README.md`。
+
 #### 列表（`Moirai.Atropos.UI.Lists`）
 
 | 类型 | 说明 |

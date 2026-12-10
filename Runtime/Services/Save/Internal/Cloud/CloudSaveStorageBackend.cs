@@ -1119,7 +1119,7 @@ namespace Moirai.Atropos.Save
             }
             catch (Exception exception)
             {
-                LogUtility.Warning("[SaveService] Cloud backfill interrupted (retries on next cloud operation), exception: {0}.", exception.GetType().Name);
+                LogUtility.Warning("[SaveService] Cloud backfill interrupted (retries on next cloud operation), exception: {0}: {1}.", exception.GetType().Name, exception.Message);
             }
             finally
             {

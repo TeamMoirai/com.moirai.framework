@@ -8,7 +8,7 @@ using UnityEngine.Scripting.APIUpdating;
 
 namespace Moirai.Atropos.UI.Editor.UIGenerator
 {
-    [FrameworkSetting("[框架]UI 绑定生成", "自动生成组件绑定代码设置", -459,
+    [FrameworkSetting("[框架]UI 绑定生成", "自动生成组件绑定代码设置", -469,
         "Assets/Settings/Framework/Editor/")]
     [MovedFrom(true, "Moirai.Atropos.UGUIGenerator", null, "UGUIGeneratorSettings")]
     public sealed class UIBindGeneratorSettings : FrameworkSettings<UIBindGeneratorSettings>

@@ -280,16 +280,17 @@ namespace Moirai.Atropos.Save
         /// 异步删除存档文件中的指定数据块（删除最后一个块时整档移除）。
         /// </summary>
         /// <remarks>
-        /// IO 在工作线程执行；失败抛 <see cref="GameException"/>，处理器未就绪时 fail-fast（写路径不静默跳过）。
+        /// IO 在工作线程执行；处理器未就绪与 IO 失败一律经返回的任务暴露（写路径不静默跳过，也不在调用点同步抛出）。
         /// </remarks>
         /// <param name="fileName">文件名（自动追加配置的扩展名）。</param>
         /// <param name="key">数据块键。</param>
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
-        /// <returns>删除完成的异步任务。</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static UniTask DeleteBlockAsync(string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
-            RequireHandler().DeleteBlockAsync(fileName, key, folderName, cancellationToken);
+        /// <returns>删除完成的异步任务；处理器未就绪时任务以 <see cref="GameException"/> 失败。</returns>
+        public static async UniTask DeleteBlockAsync(string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
+        {
+            await RequireHandler().DeleteBlockAsync(fileName, key, folderName, cancellationToken);
+        }
 
         /// <summary>
         /// 从存档文件中删除指定数据块（在调用线程执行，阻塞直至完成；处理器未就绪时 fail-fast）。

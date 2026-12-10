@@ -27,6 +27,7 @@
 - 子视图/页签内核：`UIWidget`、`UIWidgetTree`、`UITabWidget` 统一窗口内子视图的创建、激活/停用与级联销毁；`IUIWidgetHost` 由后端实现（UGUI `UGUIHost.CreateWidgetAsync`），模板与挂载槽位经 `UIWidgetLoadRequest` 表达；Tab 支持懒加载、KeepAlive 与 `MaxCachedTabs` 最久未用淘汰，装载中父销毁的迟到视图一律丢弃；`UIWindowContext` 追加 `WidgetHost` 与 `LifetimeToken`（仅最终销毁取消，停放不取消），`EUIBackendCapability` 追加 `Widget`。
 - Toast 服务 `IUIToastService`：同 Key 合并刷新、同屏上限、优先级挤占与排队；DismissAll 按作用域（Screen/Layer/Owner）；到期计时随 UI 服务 `Tick`（暂停冻结、假时间可注入），主场景切换/关停清空全部；展示经 `IUIToastPresenter` 能力缝。
 - 对话框服务 `IUIDialogService`：Alert/Confirm/Prompt 经 `ShowAsync(UIDialogRequest)` 表达，Stack/Queue/Replace 三策略与系统返回消费（`AllowBackCancel`）；按钮/Back/Shutdown 三路结果恰好完成一次；展示经 `IUIDialogPresenter` 能力缝（Core 无视觉资源，视觉由应用/Samples 提供）；`EUIErrorCode` 追加 `Shutdown/Unsupported`。
+- 开/关窗过渡契约 `IUITransition`/`IUITransitionProvider` 的 UGUI 预设实现下沉 `Samples~/UITransitionPreset/`，框架不绑定具体 UI 后端。
 
 #### Procedure
 
@@ -37,6 +38,7 @@
 - 序列化身份守卫：`serialization-manifest.baseline.json` 固定 `[SerializeReference]` 可达类型清单（含处理器内嵌持有的后端），`SerializationBaselineBuildValidator` 在发布构建中阻断未带 `[MovedFrom]` 的类型消失与设置资产必填后端引用为 null（开发构建告警，`MOIRAI_SERIALIZATION_STRICT` 覆写）。
 - AOT 覆盖门禁：`SerializationAotCoverageValidator` 核对基线候选类型所在程序集是否被有效 link.xml 覆盖，`.backup` / `.bak` 等非生效文件不计。
 - 存档回归语料 `Tests/Fixtures~/Save/v1`（明文 / 加密压缩 / 含迁移历史 / 截断 / 坏块 / 未知后端 / 未知压缩标识）与只读回归用例；重建走 `SaveCorpusGeneratorTests` 显式执行。
+- 新增工程模板部署器：预览差异后按跳过/覆盖/备份策略把 `Templates~/@Requirements` 铺进 `Assets/`，清单落 `ProjectSettings/MoiraiFrameworkTemplate.json`。
 
 #### 文档
 
@@ -185,6 +187,10 @@
 
 ### Fixed
 
+#### Kernel
+
+- 服务世界关停期不再逐条递增 `AppBindingVersion`，由 `Dispose`/`DisposeAsync` 统一递增，避免缓存失效噪声。
+
 #### UI
 
 - UGUI 后端描述符补齐 `Widget` 能力位：此前宿主已实现 `IUIWidgetHost` 但未声明，声明该能力的窗口会被误判 `BackendCapabilityMissing`；顺带删除 `UGUIListView` 里未使用的销毁助手（消除 CS0108）。
@@ -203,6 +209,8 @@
 - ⚠ 出包前占位存档密钥与默认序列化后端配置检查改为发布构建（非 Development 包）默认开严——配置瑕疵直接挡包（破坏性行为变更：CI 出包未显式设置 `MOIRAI_SAVE_SETTINGS_STRICT=0` 时，占位密钥或后端配错将从警告升级为构建失败；升级后首次出包前请先替换存档密钥或在 CI 显式关严）。开发构建保持只告警；环境变量为显式覆写通道：1 强制开严、0 强制关严。
 - `JsonSaveSerializer` 补 `[Serializable]`：经 `[SerializeReference]` 序列化时不再每次落盘告警。
 - ⚠ `DeleteBlock`/`DeleteBlockAsync` 改走 `RequireHandler` fail-fast：处理器未就绪时不再静默"删除成功"，与 `Save`/`DeleteSave` 写路径同口径；需要降级语义请改用 `Try*` 系列。
+- `DeleteBlockAsync` 处理器未就绪的 `GameException` 改由返回任务暴露，调用点不再同步抛出。
+- 云同步合并窗与退避等待改 `DelayType.Realtime`，不受时间缩放拉伸；回填异常日志补错误详情。
 
 #### Asset
 

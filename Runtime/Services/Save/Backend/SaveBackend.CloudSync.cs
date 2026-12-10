@@ -80,7 +80,7 @@ namespace Moirai.Atropos.Save
             {
                 if (CloudSyncMergeWindow > TimeSpan.Zero)
                 {
-                    await UniTask.Delay(CloudSyncMergeWindow, cancellationToken: linkedToken, cancelImmediately: true).SuppressCancellationThrow();
+                    await UniTask.Delay(CloudSyncMergeWindow, DelayType.Realtime, cancellationToken: linkedToken, cancelImmediately: true).SuppressCancellationThrow();
                 }
 
                 await RunCloudSyncLoopAsync(linkedToken);
@@ -253,7 +253,7 @@ namespace Moirai.Atropos.Save
 
                 if (backoff > TimeSpan.Zero)
                 {
-                    await UniTask.Delay(backoff, cancellationToken: token, cancelImmediately: true).SuppressCancellationThrow();
+                    await UniTask.Delay(backoff, DelayType.Realtime, cancellationToken: token, cancelImmediately: true).SuppressCancellationThrow();
                 }
 
                 backoff = TimeSpan.FromTicks(Math.Min(backoff.Ticks * 2, CloudSyncRetryBackoffMax.Ticks));
