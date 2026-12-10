@@ -2,7 +2,6 @@ using System;
 using Cysharp.Threading.Tasks;
 using Sirenix.OdinInspector;
 using UnityEngine;
-using Moirai.Atropos;
 
 namespace Moirai.Atropos
 {
@@ -105,8 +104,6 @@ namespace Moirai.Atropos
             Time.timeScale = Instance.m_GameSpeed;
             Application.runInBackground = Instance.m_RunInBackground;
             Screen.sleepTimeout = Instance.m_NeverSleep ? SleepTimeout.NeverSleep : SleepTimeout.SystemSetting;
-
-            if (GameApp.AutoBoot) GameApp.Boot();
         }
 
         /// <summary>

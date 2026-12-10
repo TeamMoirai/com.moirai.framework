@@ -1,5 +1,4 @@
 using Cysharp.Threading.Tasks;
-using Moirai.Atropos;
 
 namespace Moirai.Atropos
 {
@@ -11,8 +10,7 @@ namespace Moirai.Atropos
         /// <remarks>
         /// 三步固定序：内置清单入图（生成器按 <see cref="ProviderHandlerHostAttribute"/> 发射 <c>WarmHandler</c> 预热） <br />
         /// → <see cref="GameApp.onServicesComposing"/> 交回项目侧注册 → 提交 <see cref="ServiceWorld"/> 的第二阶段。 <br />
-        /// 初始化顺序由 <see cref="ServiceDependencyAttribute"/> 拓扑决定、与注册顺序无关，缺失与循环依赖 fail-fast。 <br />
-        /// 由 <see cref="GameApp.Boot"/> 在 <c>BeforeSceneLoad</c> 相位调用。
+        /// 初始化顺序由 <see cref="ServiceDependencyAttribute"/> 拓扑决定、与注册顺序无关，缺失与循环依赖 fail-fast。
         /// </remarks>
         internal static partial UniTaskVoid InitializeAppServices()
         {

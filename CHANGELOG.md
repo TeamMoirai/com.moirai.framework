@@ -103,6 +103,7 @@
 #### Procedure
 
 - ⚠ `ProcedureServiceSettings` 流程清单改为 `[SerializeReference]` 实例 + 入口下标，运行期不再按类型名反射构造；升级后须在设置面板扫描填充并重新指定入口。
+- 内置流程启动器 `BuildInProcedureStarter` 由 `Awake` 改为 `Start` 并等一帧，流程入口固定排在框架自启动之后。
 
 #### Editor
 
@@ -160,6 +161,7 @@
 - ⚠ 删除 `HotPathAttribute`（含全部标注）：0-Alloc 面分析改为**不靠标注**的自动判定——分析范围经 `GameAppSettings` 「静态分析」分组写入项目根 `.editorconfig` 的 `moirai_analyzed_assemblies`（默认 `Moirai.Atropos*`，分号分隔，`*` 结尾按前缀匹配），命中面收敛在服务门面/服务与处理器家族及显式接口实现；MA6000/MA6001 随同不再按标注选面（引擎内部件改由 L3 0-GC 与 L4 基准覆盖）。迁移：删掉残留的 `[HotPath]` 引用即可，无兼容层。
 - `MA6000` / `MA6001` 去掉 `NotConfigurable`：与 `MA6002` 同口径，`.editorconfig` / `#pragma` 可调级或关闭——绑定第三方 `AddParameter(Enum, object)` 这类无法改签名的一次性装箱可定点压制，不必整体关规则。
 - `MA6000` / `MA6001` 诊断文案对齐判据：「热路径」改为「0-Alloc 面」——命中按声明类型（服务门面/服务与处理器家族/`IService`/显式接口实现）判定，不测方法实际调用频率，初始化期方法同样计入；ID 与检测行为不变。
+- ⚠ 框架启动改为 `AfterSceneLoad` 自动入口（`internal GameApp.Boot`）：`GameApp.AutoBoot` 开关与返回布尔值的公开 `Boot()` 一并移除，启动时机不再可配；项目侧删掉对 `AutoBoot` 的赋值即可，编辑态仍由 PlayerLoop Debugger 的 `Run In Editor` 手动拉起。
 
 #### Audio
 

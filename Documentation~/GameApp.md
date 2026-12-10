@@ -18,7 +18,7 @@
 - 协程托管：`GameApp.StartCoroutine` / `StopCoroutine` / `StopAllCoroutines`
 - 帧更新注入：`GameApp.AddUpdateListener`（Action）与 `GameApp.AddUpdateHandler` / `AddFrameHandler`（接口式，支持 `IPlayerLoopPriority`）均 **同步** 写入驱动注册表
 - 驱动模式：`GameApp.DriveMode` 切到 `EDriveMode.Manual` 后环境泵空转，由 `GameApp.StepFrame(deltaTime)` 按可控时钟逐帧推进，详见[驱动模式](PlayerLoopDriver.md#驱动模式)
-- 编辑态运行：`GameApp.Boot()` 可在编辑态启动整个框架（`GameApp.IsEditorDriven` 为真），帧由编辑器更新泵推进；进 Play 与脚本重载前自动关停，详见[编辑态运行](PlayerLoopDriver.md#编辑态运行)
+- 编辑态运行：PlayerLoop Debugger 的 `Run In Editor`（内部走 `GameApp.Boot()`）可在编辑态启动整个框架（`GameApp.IsEditorDriven` 为真），帧由编辑器更新泵推进；进 Play 与脚本重载前自动关停，详见[编辑态运行](PlayerLoopDriver.md#编辑态运行)
 - 帧时间线回放：`ReplayTimeline` 录制参与者状态快照与每步输入，支持寻址（Scrub）、倒放与循环重演，详见[帧时间线回放](PlayerLoopDriver.md#帧时间线回放)
 - Unity 事件：`AddDestroyListener`（Shutdown 时广播）、`AddOnApplicationPauseListener`、Gizmos 相关；对焦与退出是两个公共静态事件——`GameApp.onApplicationFocus`（形参 `bool`，`true` 为回焦）与 `GameApp.onApplicationQuit`（无负载，先广播再关停），由 `GameApp` 直订 `Application.focusChanged` / `Application.quitting` 后逐项隔离转发
 - 运行态开关：`FrameRate` / `GameSpeed` / `RunInBackground` / `NeverSleep` 承载引擎实况（`GameAppSettings` 只作开机默认值），暂停是引用计数的 `PauseGame` / `ResumeGame`，详见[暂停与速度语义](#暂停与速度语义)

@@ -1,37 +1,25 @@
 using System;
 using UnityEngine;
-using Moirai.Atropos;
 
 namespace Moirai.Atropos
 {
     /// <summary>
-    /// <see cref="GameApp"/> 的启动控制面：自动启动开关、手动启动入口、组合根扩展点与启动失败上报。
+    /// <see cref="GameApp"/> 的启动控制面：自启动入口、组合根扩展点与启动失败上报。
     /// </summary>
     public partial class GameApp
     {
         #region 启动控制 [BOOT CONTROL]
-
-        /// <summary>是否由包内的 <c>RuntimeInitializeOnLoadMethod</c> 自动完成启动。</summary>
-        /// <remarks>
-        /// 置 <c>false</c> 可自建闪屏或等热更程序集装载完再拉起服务。 <br />
-        /// 必须在 <c>AfterAssembliesLoaded</c> 或更早设置；包内读取点在 <c>BeforeSceneLoad</c>，同阶段顺序不受保证。
-        /// </remarks>
-        public static bool AutoBoot { get; set; } = true;
 
 #if UNITY_EDITOR
         /// <summary>
         /// 重置启动控制面静态状态：兼容关闭 Domain Reload 的编辑器工作流。
         /// </summary>
         /// <remarks>
-        /// <see cref="AutoBoot"/> 复位为声明默认值（声明处初始化在无域重载下不会重跑）； <br />
-        /// 组合根与启动失败广播在 Shutdown 之外无清空路径，异常退出时订阅者会跨 Play 会话残留并重复回调，此处整批摘除。 <br />
-        /// 仅编辑器生效，避免与用户在更早钩子里写入的 <see cref="AutoBoot"/> 竞争。
+        /// 组合根与启动失败广播在 Shutdown 之外无清空路径，异常退出时订阅者会跨 Play 会话残留并重复回调，此处整批摘除。
         /// </remarks>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetBootStatics()
         {
-            AutoBoot = true;
-
             onServicesComposing = null;
             onBootFailed = null;
         }
@@ -40,11 +28,14 @@ namespace Moirai.Atropos
         /// <summary>
         /// 启动框架：生命周期初始化 + 组合根。
         /// </summary>
-        /// <remarks>幂等：已在线时返回 <c>false</c> 且不重复装配，<see cref="Shutdown"/> 后可再次启动。</remarks>
-        /// <returns>本次调用是否真正执行了启动。</returns>
-        public static bool Boot()
+        /// <remarks>
+        /// 自动入口：<c>AfterSceneLoad</c> 相位触发，玩家与编辑器 Play 走同一条路径（编辑态不触发，改经 PlayerLoop Debugger 手动调用）。 <br />
+        /// 幂等：已在线时直接返回，不重复装配；<see cref="Shutdown"/> 后可再次启动。
+        /// </remarks>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
+        internal static void Boot()
         {
-            if (!IsShutdown) return false;
+            if (!IsShutdown) return;
 
             Initialize();
 
@@ -54,7 +45,6 @@ namespace Moirai.Atropos
 
             // 组合根：App 作用域服务创建与构建（异步第二阶段，失败经 BootFailed 上报）
             GameAppSettings.InitializeAppServices().Forget();
-            return true;
         }
 
         #endregion

@@ -92,9 +92,9 @@ GameApp.DriveMode = EDriveMode.Auto;   // 换回原时间源，环境泵恢复
 
 ## 编辑态运行
 
-整个 `GameApp`（含服务世界）可以在编辑态启动，帧由编辑器更新泵推进；进 Play 时编辑态实例先关停，Play 会话照常由 `AutoBoot` 重新启动。
+整个 `GameApp`（含服务世界）可以在编辑态启动，帧由编辑器更新泵推进；进 Play 时编辑态实例先关停，Play 会话照常由 `AfterSceneLoad` 的自动入口重新启动。
 
-- **启动**：`GameApp.Boot()`，或 PlayerLoop Debugger 的 `Run In Editor`。`RuntimeInitializeOnLoadMethod` 在编辑态不触发，`GameAppSettings.Initiation` 的引擎默认值（帧率 / 速度等）不会被推送
+- **启动**：PlayerLoop Debugger 的 `Run In Editor`（内部调 `GameApp.Boot()`；该方法已收为 `internal`，其 `AfterSceneLoad` 自动入口在编辑态不触发）。`GameAppSettings.Initiation` 的引擎默认值（帧率 / 速度等）不会被推送
 - **推进**：`EDriveMode.Auto` 下按 `EditorApplication.update` 逐拍推进；切 `Manual` 后点 `Step` 或调 `GameApp.StepFrame` 单步
 - **关停**：`GameApp.Shutdown()`；进 Play（`ExitingEditMode`）与脚本重载前自动关停，正常广播 Destroy
 - **边界**：编辑态没有 PlayerLoop 与 MonoBehaviour 消息，`[GameAppHost]` 只查找不创建，协程、Gizmos、`ApplicationPause` 转发不可用；服务世界按设置照常装配，依赖运行态引擎设施的服务（场景加载、输入等）自行按 `Application.isPlaying` 判定

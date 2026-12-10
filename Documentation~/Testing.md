@@ -82,7 +82,6 @@ Tests/
 │   │   └── Tasks/
 │   └── Service/<模块>/
 └── Player/                      # L3
-    ├── PlayerTestBootstrap.cs   # 关掉 GameApp.AutoBoot（基础设施）
     └── Service/<模块>/
 ```
 
@@ -252,7 +251,7 @@ long allocs = AllocationCapture.MeasureManaged("cached-play-stop", 200,
 1. **玩家测试收录以编辑器可见性为前提**：UTF 玩家测试运行（GUI 与 CLI 同机制，构建带 `BuildOptions.IncludeTestAssemblies`）只收录编辑器可见的测试程序集——`!UNITY_EDITOR` 约束的程序集永远不进玩家测试包。「编辑器不编译 + Run all in Player」的组合在任何环境都不执行。
 2. **发起通道二选一**：Test Runner 窗口 PlayMode 页签 → `Run all in Player`（可用搜索框把范围缩到目标夹具，结论以玩家侧报告为准）；或 CLI `Unity -batchmode -projectPath <工程> -runTests -testPlatform StandaloneOSX -testResults <xml> -logFile <log>`（退出码 0=全过 / 2=测试失败 / 3=RunError / 4=平台名错；前提是 GUI 编辑器已关——工程锁互斥）。两条通道走同一 `PlayerLauncher` 机制。
 3. **不要自己 `BuildPipeline.BuildPlayer` 搭测试玩家**。玩家里的测试入口不是 `-runTests` 参数，而是构建期注入的引导场景（`CreateBootstrapSceneTask` 生成挂 `PlaymodeTestsController` 的 `Assets/InitTestScene<guid>.unity`）；手搓玩家没有这个场景，`-runTests` 什么也不会发生。且玩家**自己不写结果 XML**——结果经 `RemoteTestResultSender` 走 PlayerConnection 回传编辑器，由编辑器落盘（CLI 模式由 UTF 写入 `-testResults`）。
-4. **`Tests/Player/PlayerTestBootstrap.cs` 是必需前置**：玩家默认自动启动框架（`GameApp.AutoBoot` 默认 true），测试玩家跑的是空场景，UI 后端等不到 `UIRootBinding` 登记，启动链在 `UGUIBackend` 报出「UI 根尚未绑定」后停住，测试运行永远轮不到。Bootstrap 在 `AfterAssembliesLoaded` 把 `AutoBoot` 置 false——**仅玩家域生效（`#if !UNITY_EDITOR`）**，编辑器 PlayMode 测试域依赖自动启动链（L2 门禁前提），绝不能在编辑器里掐。
+4. **玩家域没有收回自动启动的开关**：框架在 `AfterSceneLoad` 固定自启（`GameApp.Boot` 是唯一自动入口，编辑态另由 PlayerLoop Debugger 手动拉起），早前在 `AfterAssembliesLoaded` 掐 `GameApp.AutoBoot` 的 `PlayerTestBootstrap` 已随开关一并删除。玩家测试因此始终跑在框架自启的宿主里：空场景仍会遇到 UI 后端等不到 `UIRootBinding` 登记的启动失败（经 `onBootFailed` 上报），需要框架就绪的 L3 用例必须自备场景与后端依赖。
 5. **0-GC 真计量走 GC.Alloc 采样**：`AllocationCapture` 以 `GC.Alloc` 采样事件数计量（UTF 官方 AllocatingGCMemory 同机制、同款 API）；采样探不到的运行时整组 Ignore。字节口径 GC 计数 API 在 Unity 内无实现（`GetAllocatedBytesForCurrentThread` 在编辑器 Mono、Mono 玩家、IL2CPP 玩家三处实测恒 0，`GetTotalAllocatedBytes` 在 Unity profile 不存在）。Standalone 测试玩家后端按发布目标取——IL2CPP 增量缓存已建，改一个程序集后的测试玩家构建约 3.5 分钟。
 
 ### IL2CPP 玩家的验证判据

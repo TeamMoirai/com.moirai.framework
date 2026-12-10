@@ -2,12 +2,12 @@
 
 > 自包含的游戏流程管理：把启动、热更、预加载等阶段建模为一个个可切换的流程状态。
 
-Procedure 服务（`ProcedureService`）是一台自包含的状态机——内部维护状态字典与当前状态，不依赖任何外部状态机服务。每个游戏阶段（启动、检查更新、下载资源、加载程序集、预加载等）都是一个 `ProcedureBase` 状态。可用流程与入口流程由 `ProcedureServiceSettings` 配置，启动场景里的 `GameEntry` 预制体上挂着 `BuildInProcedureStarter`，它在 `Awake` 读取该配置里的流程实例并启动（运行期不做类型名反射、不用 `Activator`），无需手写引导代码。通过 `ProcedureService` 静态外观访问。
+Procedure 服务（`ProcedureService`）是一台自包含的状态机——内部维护状态字典与当前状态，不依赖任何外部状态机服务。每个游戏阶段（启动、检查更新、下载资源、加载程序集、预加载等）都是一个 `ProcedureBase` 状态。可用流程与入口流程由 `ProcedureServiceSettings` 配置，启动场景里的 `GameEntry` 预制体上挂着 `BuildInProcedureStarter`，它在 `Start` 里等一帧后读取该配置里的流程实例并启动（运行期不做类型名反射、不用 `Activator`），无需手写引导代码。通过 `ProcedureService` 静态外观访问。
 
 ## 核心特性
 
 - 自包含状态机：`ProcedureService` 内部维护 `Dictionary<Type, ProcedureBase>` 状态字典，自行驱动 `Tick` 轮询，不依赖外部 FSM 服务
-- 实例化配置：`ProcedureServiceSettings` 以 `[SerializeReference]` 直接持有流程清单与入口下标，`BuildInProcedureStarter` 在 `Awake` 读取清单启动——改类名、挪程序集都不会在玩家设备上炸，流程类型也不会被 IL2CPP 裁掉
+- 实例化配置：`ProcedureServiceSettings` 以 `[SerializeReference]` 直接持有流程清单与入口下标，`BuildInProcedureStarter` 在 `Start` 等一帧后读取清单启动（排在框架自启动之后）——改类名、挪程序集都不会在玩家设备上炸，流程类型也不会被 IL2CPP 裁掉
 - `[ProcedureLauncher]` 标记：只有标记该 Attribute 的 `ProcedureBase` 子类才会被 `ProcedureServiceSettings` 扫描收录（编辑器 Reset 时自动扫描，默认以名称含 `ProcedureLaunch` 的流程作为入口）
 - 双套切换入口：流程内部可用基类 `ChangeState<T>()`（无参，通过内部 `Owner` 引用）；外部（如热更层）可用 `ProcedureService.ChangeState<T>()`
 - 支持运行时重建：`RestartProcedure` 清理旧状态后按新流程列表重建并以第一个流程启动
@@ -116,7 +116,7 @@ bool ok = ProcedureService.RestartProcedure(
 
 ## 注意事项
 
-- 使用流程前必须先 `Initialize`，否则直接调用后端（`DefaultProcedureBackend`）的 `StartProcedure` / `ChangeState` 等会抛出 `GameException("You must initialize procedure first.")`（经 `ProcedureService` 门面调用则忽略并告警）；常规项目由 `BuildInProcedureStarter` 在 `Awake` 自动完成。
+- 使用流程前必须先 `Initialize`，否则直接调用后端（`DefaultProcedureBackend`）的 `StartProcedure` / `ChangeState` 等会抛出 `GameException("You must initialize procedure first.")`（经 `ProcedureService` 门面调用则忽略并告警）；常规项目由 `BuildInProcedureStarter` 在 `Start` 里等一帧后自动完成。
 - 引导失败 fail-fast：`BuildInProcedureStarter.StartProcedure()` 在流程服务未注册、类型解析失败或入口流程无效时抛出 `GameException`（经 UniTask 未观察异常通道输出错误日志）——启动链配置错误属发布级缺陷，静默吞掉会让玩家面对永久黑屏，不要在调用侧捕获吞掉。
 - 异常回滚语义：`ChangeState` / `StartProcedure` 中目标流程 `OnEnter` 抛异常时异常上抛并回滚——`ChangeState` 回滚到切出流程（恢复其驻留时长，轮询安全），`StartProcedure` 回滚到未启动态（修复后可重试）；若 `OnEnter` 内已完成嵌套重定向，保留嵌套终态不回滚。失败的切换不写入切换历史。
 - 关停异常隔离：服务关闭时逐流程隔离 `OnLeave(true)` / `OnDestroy` 异常（记 Error 日志后继续），单个坏流程不阻断其余流程的销毁回调；关停切换记录在 finally 保证下仍写入。
