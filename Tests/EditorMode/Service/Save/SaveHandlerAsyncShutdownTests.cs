@@ -62,8 +62,15 @@ namespace Service.Save
         {
             await _handler.OnShutdownAsync(CancellationToken.None);
 
-            Assert.ThrowsAsync<GameException>(async () =>
-                await _handler.SaveBlockAsync(new ShutdownProbeData { Value = 1 }, "slot", "key"));
+            try
+            {
+                await _handler.SaveBlockAsync(new ShutdownProbeData { Value = 1 }, "slot", "key");
+                Assert.Fail("关闭后写入应当抛出 GameException");
+            }
+            catch (GameException)
+            {
+                // 预期路径：NUnit 3.5 无 ThrowsAsync，以 try/catch 复刻断言
+            }
         }
 
         [Test]

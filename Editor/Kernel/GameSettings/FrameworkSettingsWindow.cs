@@ -120,7 +120,7 @@ namespace Moirai.Atropos.FrameworkSetting
             [ShowInInspector, LabelText("期望路径 [PATH]"), ReadOnly]
             private string PathLabel => _entry.AssetPath;
 
-            [ShowInInspector, LabelText("已找到配置 [FOUND]"), ReadOnly, Multiline(3), ShowIf(nameof(HasCandidates))]
+            [ShowInInspector, LabelText("已找到配置 [FOUND]"), ReadOnly, MultiLineProperty(3), ShowIf(nameof(HasCandidates))]
             private string CandidatesLabel => FrameworkSettingsAssetResolver.Describe(_entry.candidatePaths);
 
             [InfoBox("$GetInfoText", InfoMessageType.None)]

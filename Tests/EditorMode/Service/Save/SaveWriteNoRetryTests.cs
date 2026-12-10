@@ -80,13 +80,20 @@ namespace Service.Save
         }
 
         [Test]
-        public void SaveBlockAsync_WhenStorageWriteFails_ThrowsWithoutRetry()
+        public async Task SaveBlockAsync_WhenStorageWriteFails_ThrowsWithoutRetry()
         {
             var storage = new FlakyStorageBackend(2);
             _handler.StorageBackend = storage;
 
-            Assert.ThrowsAsync<GameException>(async () =>
-                await _handler.SaveBlockAsync(new ProbeData { Value = 1 }, FILE_NAME, KEY));
+            try
+            {
+                await _handler.SaveBlockAsync(new ProbeData { Value = 1 }, FILE_NAME, KEY);
+                Assert.Fail("存储写失败时应当抛出 GameException");
+            }
+            catch (GameException)
+            {
+                // 预期路径：NUnit 3.5 无 ThrowsAsync，以 try/catch 复刻断言
+            }
 
             Assert.AreEqual(1, storage.WriteAttempts, "失败的写入不得被自动重放");
         }
@@ -98,7 +105,15 @@ namespace Service.Save
             _handler.StorageBackend = storage;
             var data = new ProbeData { Value = 7 };
 
-            Assert.ThrowsAsync<GameException>(async () => await _handler.SaveBlockAsync(data, FILE_NAME, KEY));
+            try
+            {
+                await _handler.SaveBlockAsync(data, FILE_NAME, KEY);
+                Assert.Fail("存储写失败时应当抛出 GameException");
+            }
+            catch (GameException)
+            {
+                // 预期路径：NUnit 3.5 无 ThrowsAsync，以 try/catch 复刻断言
+            }
             Assert.AreEqual(1, storage.WriteAttempts, "失败的写入不得被自动重放");
 
             await _handler.SaveBlockAsync(data, FILE_NAME, KEY);
