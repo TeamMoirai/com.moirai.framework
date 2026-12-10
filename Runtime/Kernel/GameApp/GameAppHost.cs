@@ -1,5 +1,4 @@
-using UnityEngine;
-using Moirai.Atropos;
+using UnityEngine;
 
 namespace Moirai.Atropos
 {

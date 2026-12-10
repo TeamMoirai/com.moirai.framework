@@ -107,7 +107,7 @@ namespace Moirai.Atropos.Procedure
         public static event Action<ProcedureTransitionRecord> onProcedureChanged;
 
         /// <summary>
-        /// 由 <see cref="ProcedureServiceHandler.RecordTransition"/> 调用的内部广播入口——逐订阅者隔离异常。
+        /// 由 <see cref="ProcedureBackendPolicy.RecordTransition"/> 调用的内部广播入口——逐订阅者隔离异常。
         /// </summary>
         internal static void Internal_RaiseProcedureChanged(in ProcedureTransitionRecord record)
         {

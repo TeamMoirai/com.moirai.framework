@@ -4,7 +4,6 @@ using System.Runtime.CompilerServices;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
 using UnityEngine.Assertions;
-using Moirai.Atropos;
 
 namespace Moirai.Atropos
 {

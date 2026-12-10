@@ -2,8 +2,7 @@ using System;
 using System.Collections;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
-using UnityEngine.SceneManagement;
-using Moirai.Atropos;
+using UnityEngine.SceneManagement;
 
 namespace Moirai.Atropos
 {
@@ -60,7 +59,7 @@ namespace Moirai.Atropos
         /// <remarks>
         /// 运行态字段在 <see cref="Initialize"/> 里由 <see cref="SeedRuntimeFromEngine"/> 重新播种，此处仅归位声明默认值， <br />
         /// 避免异常退出（未经 <see cref="Shutdown"/>）时 <see cref="IsShutdown"/> 与生命周期广播跨 Play 会话残留。 <br />
-        /// 仅编辑器生效：Player 构建进程生命周期与会话一致，且不得与用户在更早钩子里写入的 <c>AutoBoot</c> 等配置竞争。
+        /// 仅编辑器生效：Player 构建进程生命周期与会话一致，且不得与用户在更早钩子里写入的运行期配置竞争。
         /// </remarks>
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetStatics()

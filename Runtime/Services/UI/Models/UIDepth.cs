@@ -1,5 +1,4 @@
-using System;
-using Moirai.Atropos;
+using System;
 
 namespace Moirai.Atropos.UI.Contracts
 {

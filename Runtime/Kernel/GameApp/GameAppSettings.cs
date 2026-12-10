@@ -1,7 +1,7 @@
 using System;
 using Cysharp.Threading.Tasks;
 using Sirenix.OdinInspector;
-using UnityEngine;
+using UnityEngine;
 using Moirai.Atropos;
 
 namespace Moirai.Atropos

@@ -1,8 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Unity.Profiling;
-using UnityEngine;
-using Moirai.Atropos;
+using UnityEngine;
 
 namespace Moirai.Atropos
 {
