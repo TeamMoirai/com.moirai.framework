@@ -24,8 +24,18 @@ namespace Moirai.GameMain
         private readonly Dictionary<string, bool> _loadedFlag = new Dictionary<string, bool>();
 
         // 无预加载时的假加载进度
-        private float _fakeProgress = 0f;
+        [NonSerialized] private float _fakeProgress = 0f;
         
+        /// <inheritdoc />
+        protected override void OnInit()
+        {
+            base.OnInit();
+
+            // 流程实例存在设置资产里、同域内跨多次启动复用：运行期状态必须在此复位
+            _fakeProgress = 0f;
+            _loadedFlag.Clear();
+        }
+
         protected override void OnEnter()
         {
             base.OnEnter();

@@ -15,10 +15,10 @@ namespace Moirai.GameMain
     {
         public override bool UseNativeDialog { get; }
 
-        private IAssetDownloader _downloader;
-        private float _lastUpdateDownloadedSize;
-        private float _totalSpeed;
-        private int _speedSampleCount;
+        [NonSerialized] private IAssetDownloader _downloader;
+        [NonSerialized] private float _lastUpdateDownloadedSize;
+        [NonSerialized] private float _totalSpeed;
+        [NonSerialized] private int _speedSampleCount;
 
         private float CurrentSpeed
         {
@@ -34,6 +34,18 @@ namespace Moirai.GameMain
                 _speedSampleCount++;
                 return _totalSpeed / _speedSampleCount;
             }
+        }
+
+        /// <inheritdoc />
+        protected override void OnInit()
+        {
+            base.OnInit();
+
+            // 流程实例存在设置资产里、同域内跨多次启动复用：运行期状态必须在此复位
+            _downloader = null;
+            _lastUpdateDownloadedSize = 0f;
+            _totalSpeed = 0f;
+            _speedSampleCount = 0;
         }
 
         protected override void OnEnter()

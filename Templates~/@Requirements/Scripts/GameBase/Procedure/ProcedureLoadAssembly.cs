@@ -19,21 +19,41 @@ namespace Moirai.GameMain
     [Serializable]
     public class ProcedureLoadAssembly : ProcedurePremainBase
     {
+        /// <summary>是否走 Addressables 加载路径（固定默认值，非运行期状态）。</summary>
         private bool _enableAddressable = true;
-        private int _loadAssetCount;
-        private int _loadMetadataAssetCount;
-        private int _failureAssetCount;
-        private int _failureMetadataAssetCount;
-        private bool _loadAssemblyComplete;
-        private bool _loadMetadataAssemblyComplete;
-        private bool _loadAssemblyWait;
+
+        [NonSerialized] private int _loadAssetCount;
+        [NonSerialized] private int _loadMetadataAssetCount;
+        [NonSerialized] private int _failureAssetCount;
+        [NonSerialized] private int _failureMetadataAssetCount;
+        [NonSerialized] private bool _loadAssemblyComplete;
+        [NonSerialized] private bool _loadMetadataAssemblyComplete;
+        [NonSerialized] private bool _loadAssemblyWait;
 #pragma warning disable CS0414
-        private bool _loadMetadataAssemblyWait;
+        [NonSerialized] private bool _loadMetadataAssemblyWait;
 #pragma warning restore CS0414
-        private Assembly _mainLogicAssembly;
-        private List<Assembly> _hotfixAssemblyList;
+        [NonSerialized] private Assembly _mainLogicAssembly;
+        [NonSerialized] private List<Assembly> _hotfixAssemblyList;
 
         public override bool UseNativeDialog => true;
+
+        /// <inheritdoc />
+        protected override void OnInit()
+        {
+            base.OnInit();
+
+            // 流程实例存在设置资产里、同域内跨多次启动复用：运行期状态必须在此复位
+            _loadAssetCount = 0;
+            _loadMetadataAssetCount = 0;
+            _failureAssetCount = 0;
+            _failureMetadataAssetCount = 0;
+            _loadAssemblyComplete = false;
+            _loadMetadataAssemblyComplete = false;
+            _loadAssemblyWait = false;
+            _loadMetadataAssemblyWait = false;
+            _mainLogicAssembly = null;
+            _hotfixAssemblyList = null;
+        }
 
         protected override void OnEnter()
         {
