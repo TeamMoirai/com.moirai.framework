@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos;
 using Moirai.Atropos.Asset;
@@ -10,6 +10,7 @@ namespace Moirai.GameMain
     /// 流程 => 下载文件
     /// </summary>
     // ReSharper disable once ClassNeverInstantiated.Global
+    [Serializable]
     public class ProcedureDownloadFile : ProcedurePremainBase
     {
         public override bool UseNativeDialog { get; }

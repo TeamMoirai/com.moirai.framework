@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos;
@@ -13,6 +13,7 @@ namespace Moirai.GameMain
     /// 流程 => 预加载
     /// </summary>
     // ReSharper disable once ClassNeverInstantiated.Global
+    [Serializable]
     public class ProcedurePreload : ProcedurePremainBase
     {
         public override bool UseNativeDialog => true;

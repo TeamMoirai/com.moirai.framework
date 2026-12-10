@@ -1,3 +1,4 @@
+using System;
 using Moirai.Atropos;
 using Moirai.Atropos.Procedure;
 
@@ -7,6 +8,7 @@ namespace Moirai.GameMain
     /// 流程 => 启动器
     /// </summary>
     // ReSharper disable once ClassNeverInstantiated.Global
+    [Serializable]
     public class ProcedureLaunch : ProcedurePremainBase
     {
         public override bool UseNativeDialog => true;

@@ -1,9 +1,12 @@
+using System;
+
 namespace Moirai.GameMain
 {
     /// <summary>
     /// 流程 => 闪屏。
     /// </summary>
     // ReSharper disable once ClassNeverInstantiated.Global
+    [Serializable]
     public class ProcedureSplash : ProcedurePremainBase
     {
         public override bool UseNativeDialog => true;

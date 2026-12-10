@@ -28,6 +28,10 @@
 - Toast 服务 `IUIToastService`：同 Key 合并刷新、同屏上限、优先级挤占与排队；DismissAll 按作用域（Screen/Layer/Owner）；到期计时随 UI 服务 `Tick`（暂停冻结、假时间可注入），主场景切换/关停清空全部；展示经 `IUIToastPresenter` 能力缝。
 - 对话框服务 `IUIDialogService`：Alert/Confirm/Prompt 经 `ShowAsync(UIDialogRequest)` 表达，Stack/Queue/Replace 三策略与系统返回消费（`AllowBackCancel`）；按钮/Back/Shutdown 三路结果恰好完成一次；展示经 `IUIDialogPresenter` 能力缝（Core 无视觉资源，视觉由应用/Samples 提供）；`EUIErrorCode` 追加 `Shutdown/Unsupported`。
 
+#### Procedure
+
+- 新增 `AsyncProcedureBase`：`RunAsync` + 令牌取消 + `RetryAsync`，离开流程时在途操作收口，替代协程加完成旗标。
+
 #### Editor
 
 - 序列化身份守卫：`serialization-manifest.baseline.json` 固定 `[SerializeReference]` 可达类型清单（含处理器内嵌持有的后端），`SerializationBaselineBuildValidator` 在发布构建中阻断未带 `[MovedFrom]` 的类型消失与设置资产必填后端引用为 null（开发构建告警，`MOIRAI_SERIALIZATION_STRICT` 覆写）。
@@ -93,6 +97,10 @@
 - ⚠ UITK 宿主新增 UI 层与共享 `PanelSettings` 配置：宿主/文档壳默认放到 `UI(5)` 层（须被 UI 相机 culling mask 包含），`PanelSettings` 须带主题样式表，否则运行期不渲染。
 - ⚠ UI 层收敛为 `UIServiceSettings.UILayer` 统一配置（默认 `UI(5)`）：服务在下发后统一设置 UGUI 宿主/安全区/视图预制体与 UITK 宿主/文档壳；`UGUIBackendHandler`/`UITKBackendHandler` 不再各自持有层字段。
 - ⚠ 集合绑定的生成事件改名为 `on{成员名}Changed`（原 `{成员名}Changed`，如 `ItemsViewChanged` → `onItemsViewChanged`），内部转发方法同步改为 `Forward{成员名}Changed`；绑定入口 `BindCollections` 签名不变，事件订阅方需同步改名。
+
+#### Procedure
+
+- ⚠ `ProcedureServiceSettings` 流程清单改为 `[SerializeReference]` 实例 + 入口下标，运行期不再按类型名反射构造；升级后须在设置面板扫描填充并重新指定入口。
 
 #### Editor
 

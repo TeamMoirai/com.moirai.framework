@@ -1,3 +1,7 @@
 <linker>
-  <assembly fullname="Moirai.Main" preserve="all"/>
+  <!-- 流程实例经 [SerializeReference] 存在 ProcedureServiceSettings 里，具体类型编译进 Assembly-CSharp；
+       IL2CPP 必须保留这些类型，否则裁剪后设置资产里的引用会变成 null（序列化基线审计硬门禁）。 -->
+  <assembly fullname="Assembly-CSharp">
+    <type fullname="Moirai.GameMain.*" preserve="all"/>
+  </assembly>
 </linker>

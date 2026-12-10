@@ -2,12 +2,12 @@
 
 > 自包含的游戏流程管理：把启动、热更、预加载等阶段建模为一个个可切换的流程状态。
 
-Procedure 服务（`ProcedureService`）是一台自包含的状态机——内部维护状态字典与当前状态，不依赖任何外部状态机服务。每个游戏阶段（启动、检查更新、下载资源、加载程序集、预加载等）都是一个 `ProcedureBase` 状态。可用流程与入口流程由 `ProcedureServiceSettings` 配置，启动场景里的 `GameEntry` 预制体上挂着 `BuildInProcedureStarter`，它在 `Awake` 读取该配置反射实例化并启动，无需手写引导代码。通过 `ProcedureService` 静态外观访问。
+Procedure 服务（`ProcedureService`）是一台自包含的状态机——内部维护状态字典与当前状态，不依赖任何外部状态机服务。每个游戏阶段（启动、检查更新、下载资源、加载程序集、预加载等）都是一个 `ProcedureBase` 状态。可用流程与入口流程由 `ProcedureServiceSettings` 配置，启动场景里的 `GameEntry` 预制体上挂着 `BuildInProcedureStarter`，它在 `Awake` 读取该配置里的流程实例并启动（运行期不做类型名反射、不用 `Activator`），无需手写引导代码。通过 `ProcedureService` 静态外观访问。
 
 ## 核心特性
 
 - 自包含状态机：`ProcedureService` 内部维护 `Dictionary<Type, ProcedureBase>` 状态字典，自行驱动 `Tick` 轮询，不依赖外部 FSM 服务
-- 配置化启动：`ProcedureServiceSettings` 记录可用流程类型与入口流程，`BuildInProcedureStarter` 在 `Awake` 读取这些类型名完成实例化与启动
+- 实例化配置：`ProcedureServiceSettings` 以 `[SerializeReference]` 直接持有流程清单与入口下标，`BuildInProcedureStarter` 在 `Awake` 读取清单启动——改类名、挪程序集都不会在玩家设备上炸，流程类型也不会被 IL2CPP 裁掉
 - `[ProcedureLauncher]` 标记：只有标记该 Attribute 的 `ProcedureBase` 子类才会被 `ProcedureServiceSettings` 扫描收录（编辑器 Reset 时自动扫描，默认以名称含 `ProcedureLaunch` 的流程作为入口）
 - 双套切换入口：流程内部可用基类 `ChangeState<T>()`（无参，通过内部 `Owner` 引用）；外部（如热更层）可用 `ProcedureService.ChangeState<T>()`
 - 支持运行时重建：`RestartProcedure` 清理旧状态后按新流程列表重建并以第一个流程启动
@@ -22,7 +22,8 @@ Procedure 服务（`ProcedureService`）是一台自包含的状态机——内�
 | `IProcedureService` | 流程服务契约（实现类 `: ServiceBase`）；`ProcedureBase` 子类经内部 `Owner` 引用回调本处理器 |
 | `DefaultProcedureBackend` | 默认实现（`: ServiceBase, IServiceTickable, IProcedureService`），内置状态字典与轮询驱动 |
 | `ProcedureBase` | 流程基类（独立抽象类），提供 `OnInit / OnEnter / OnUpdate / OnLeave / OnDestroy` 无参生命周期与 `ChangeState<T>()` 切换 |
-| `ProcedureServiceSettings` | 框架设置（面板名「流程设置」）：序列化可用流程类型名列表与入口流程类型名，供 `BuildInProcedureStarter` 反射建流 |
+| `AsyncProcedureBase` | 异步流程基类：`RunAsync(CancellationToken)` + `TryChangeState<T>(token)` + `RetryAsync`（默认 3 次 / 3 秒，用尽停在本步），接管 `OnEnter/OnLeave/OnDestroy` 的取消与清理 |
+| `ProcedureServiceSettings` | 框架设置（面板名「流程设置」）：`[SerializeReference]` 流程清单 + 入口下标（运行期只认这一份配置） |
 | `ProcedureLauncherAttribute` | 类标记 Attribute，标记可被流程系统收录的 `ProcedureBase` 子类 |
 | `IProcedureEvent` / `ProcedureTransitionKind` / `ProcedureTransitionRecord` | 流程域事件标记接口（`public interface IProcedureEvent { }`）与切换记录（`ProcedureService.onProcedureChanged` 的广播载荷、`TransitionHistory` 的历史条目） |
 
@@ -120,9 +121,9 @@ bool ok = ProcedureService.RestartProcedure(
 - 异常回滚语义：`ChangeState` / `StartProcedure` 中目标流程 `OnEnter` 抛异常时异常上抛并回滚——`ChangeState` 回滚到切出流程（恢复其驻留时长，轮询安全），`StartProcedure` 回滚到未启动态（修复后可重试）；若 `OnEnter` 内已完成嵌套重定向，保留嵌套终态不回滚。失败的切换不写入切换历史。
 - 关停异常隔离：服务关闭时逐流程隔离 `OnLeave(true)` / `OnDestroy` 异常（记 Error 日志后继续），单个坏流程不阻断其余流程的销毁回调；关停切换记录在 finally 保证下仍写入。
 - `Initialize` 部分失败：任一流程 `OnInit` 抛出即整体 fail-fast（`IsStateReady` 保持 false），已完成 `OnInit` 的流程不做回收（保留现场供诊断），调用方应丢弃整批流程实例后重建传入。
-- 入口流程在编辑器侧由 Reset 逻辑选取「名称包含 `ProcedureLaunch` 的第一个类型」，重命名入口流程类时需在 `ProcedureServiceSettings` 面板 Reset 刷新。
-- 流程类需要无参构造（`ProcedureServiceSettings` 通过 `Activator.CreateInstance` 反射实例化），不要在流程类中做构造器注入。
-- 流程实例由 `ProcedureService` 持有并长期存活，不要在其中缓存短生命周期对象；需要每帧逻辑写在 `OnUpdate`，耗时异步操作建议在 `OnEnter` 启动、在 `OnUpdate` 轮询完成标记（参考模板 `_initResourcesComplete` 的写法）。
+- 入口流程按「清单下标」指定：在设置面板的 Entrance Procedure 下拉里选，重命名流程类不影响配置；下标越界在启动时 fail-fast。
+- 流程实例直接序列化在设置资产里并跨多次启动复用：运行期状态一律写 `[NonSerialized]` 字段并在 `OnInit` 复位，只有可配置项才用 `[SerializeField]`；流程类仍需无参构造（编辑器扫描/迁移时要实例化）。
+- 异步流程继承 `AsyncProcedureBase`：在 `RunAsync(CancellationToken)` 里串行 await，离开流程时在途操作被取消，推进用 `TryChangeState<T>(token)`（取消后的续体不再切状态机），失败重试交给 `RetryAsync`。不要再写「协程 + 完成旗标 + OnUpdate 轮询」那一套（参考模板 `ProcedureClearCache` / `ProcedureInitResources` / `ProcedureCreateDownloader`）。
 - `ProcedureBase.OnUpdate` 含两个时间参数（`elapseSeconds` / `realElapseSeconds`），重写时注意保持签名一致。
 - `ChangeState<T>()` 是无参方法——通过 `ProcedureBase` 内部持有的 `Owner`（`IProcedureService` 实现）引用委托切换，无需在调用时传递服务实例。
 

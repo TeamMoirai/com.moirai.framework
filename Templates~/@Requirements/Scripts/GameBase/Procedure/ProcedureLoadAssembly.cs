@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.IO;
 using System.Reflection;
@@ -16,6 +16,7 @@ namespace Moirai.GameMain
     /// 流程 => 代码初始化
     /// </summary>
     // ReSharper disable once ClassNeverInstantiated.Global
+    [Serializable]
     public class ProcedureLoadAssembly : ProcedurePremainBase
     {
         private bool _enableAddressable = true;

@@ -6,23 +6,27 @@ using UnityEngine;
 namespace Moirai.Atropos.Procedure
 {
     /// <summary>
-    /// 内置流程启动器，在 Awake 阶段启动 <see cref="ProcedureServiceSettings"/> 中配置的默认流程。
+    /// 内置流程启动器，在 Awake 阶段启动 <see cref="ProcedureServiceSettings"/> 中配置的流程清单。
     /// </summary>
+    /// <remarks>
+    /// 流程实例由设置资产直接持有（<c>[SerializeReference]</c>），本类只做「解析清单 → 初始化 → 启动入口」三步， <br />
+    /// 运行期不做类型名反射与 <c>Activator</c> 构造：配置错误在启动前即 fail-fast，且不会被 IL2CPP 裁剪掉未被引用的流程类型。
+    /// </remarks>
     public class BuildInProcedureStarter : MonoBehaviour
     {
         private void Awake()
         {
             StartProcedure().Forget();
         }
-        
+
         /// <summary>
         /// 启动流程（引导入口，失败 fail-fast）。
         /// </summary>
         /// <remarks>
-        /// 流程服务未注册、类型解析失败或入口流程无效时抛出 <see cref="GameException"/>——启动链配置错误属发布级缺陷，静默吞掉会让玩家面对永久黑屏； <br />
-        /// 异常经 <c>Forget()</c> 转为 <c>UniTaskScheduler.UnobservedTaskException</c> 输出错误日志，调用方不应捕获吞掉。
+        /// 流程服务未注册、清单为空、清单含空项或入口下标越界时抛出 <see cref="GameException"/>——启动链配置错误属发布级缺陷， <br />
+        /// 静默吞掉会让玩家面对永久黑屏；异常经 <c>Forget()</c> 转为 <c>UniTaskScheduler.UnobservedTaskException</c> 输出错误日志，调用方不应捕获吞掉。
         /// </remarks>
-        /// <param name="cancellationToken">取消令牌（由 <see cref="BuildInProcedureStarter"/> 传入宿主销毁令牌，避免退出播放/应用后让帧续体撞上域拆除）。</param>
+        /// <param name="cancellationToken">取消令牌（避免退出播放/应用后让帧续体撞上域拆除）。</param>
         private static async UniTask StartProcedure(CancellationToken cancellationToken = default)
         {
             if (!ProcedureService.IsValid)
@@ -32,37 +36,7 @@ namespace Moirai.Atropos.Procedure
                     "ensure GameApp has initialized the service world before ProcedureStarter awakes.");
             }
 
-            var availableProcedureTypeNames = ProcedureServiceSettings.AvailableProcedureTypeNames;
-            var entranceProcedureTypeName = ProcedureServiceSettings.EntranceProcedureTypeName;
-            
-            ProcedureBase[] procedures = new ProcedureBase[availableProcedureTypeNames.Length];
-            ProcedureBase entranceProcedure = null;
-            for (int i = 0; i < availableProcedureTypeNames.Length; i++)
-            {
-                Type procedureType = AssemblyUtility.GetType(availableProcedureTypeNames[i]);
-                if (procedureType == null)
-                {
-                    throw new GameException(StringUtility.Format(
-                        "Can not find procedure type '{0}'.", availableProcedureTypeNames[i]));
-                }
-
-                procedures[i] = (ProcedureBase)Activator.CreateInstance(procedureType);
-                if (procedures[i] == null)
-                {
-                    throw new GameException(StringUtility.Format(
-                        "Can not create procedure instance '{0}'.", availableProcedureTypeNames[i]));
-                }
-
-                if (entranceProcedureTypeName == availableProcedureTypeNames[i])
-                {
-                    entranceProcedure = procedures[i];
-                }
-            }
-
-            if (entranceProcedure == null)
-            {
-                throw new GameException("Entrance procedure is invalid.");
-            }
+            ProcedureBase[] procedures = ProcedureServiceSettings.ResolveBootList(out ProcedureBase entranceProcedure);
 
             ProcedureService.Initialize(procedures);
 
@@ -71,6 +45,6 @@ namespace Moirai.Atropos.Procedure
             await UniTask.Yield(cancellationToken);
 
             ProcedureService.StartProcedure(entranceProcedure.GetType());
-        }        
+        }
     }
 }

@@ -1,7 +1,6 @@
-﻿#if UNITY_EDITOR
+#if UNITY_EDITOR
 using System;
 using System.Collections.Generic;
-using System.Linq;
 using Sirenix.OdinInspector;
 using Sirenix.Utilities.Editor;
 using UnityEditor;
@@ -11,117 +10,65 @@ namespace Moirai.Atropos.Procedure
 {
     public sealed partial class ProcedureServiceSettings
     {
-        [NonSerialized] private string[] _procedureTypeNames;
-        [NonSerialized] private List<string> _currentAvailableProcedureTypeNames;
-        [NonSerialized] private int _entranceProcedureIndex = -1;
-        [NonSerialized] private bool _editorInitialized;
-        [NonSerialized] private bool _resetSubscribed;
-
-        // ─────────────────────── 事件 ───────────────────────
-
-        private void OnEnable()
-        {
-            // 订阅放在引擎生命周期回调而非 OnInspectorGUI——绘制期副作用且永不退订属反模式
-            if (!_resetSubscribed)
-            {
-                onSettingsReset += OnSettingsResetEvent;
-                _resetSubscribed = true;
-            }
-        }
-
-        private void OnSettingsResetEvent()
-        {
-            _editorInitialized = false;
-        }
+        [NonSerialized] private int _entrancePopupIndex = -1;
 
         // ─────────────────────── Odin 绘制 ───────────────────────
 
+        /// <summary>
+        /// 设置面板补充区：入口流程选择、清单扫描填充、运行期当前流程。
+        /// </summary>
+        /// <remarks>
+        /// 流程清单本身是 <c>[SerializeReference] List&lt;ProcedureBase&gt;</c>，由 Odin 默认绘制（含类型下拉）；
+        /// 本方法只画清单之外的操作面，不重画列表。
+        /// </remarks>
         [OnInspectorGUI]
         private void DrawProcedureServiceSettings()
         {
-            // 域重载或 Reset 后自动重建
-            if (!_editorInitialized)
-            {
-                _editorInitialized = true;
-                RefreshTypeNames();
-            }
+            EditorGUILayout.HelpBox(
+                "只有带 [ProcedureLauncher] 标记的流程类才会被「扫描填充」收录；流程实例直接存在本资产里，运行期不再按类型名反射构造。",
+                MessageType.Info);
 
-            EditorGUILayout.HelpBox("只有使用 [ProcedureLauncher] 标识的流程或其子类才会被识别。", MessageType.Info);
-            EditorGUILayout.Space(12f);
-
-            // ① 入口校验 / 运行时状态
-            if (string.IsNullOrEmpty(m_EntranceProcedureTypeName))
+            bool isEmpty = m_Procedures == null || m_Procedures.Count == 0;
+            if (isEmpty)
             {
-                EditorGUILayout.HelpBox("Entrance procedure is invalid.", MessageType.Error);
+                EditorGUILayout.HelpBox(
+                    "流程清单为空：启动会 fail-fast。点下方「扫描填充缺失流程」，或在清单里手动添加流程实例。",
+                    MessageType.Error);
             }
             else if (EditorApplication.isPlaying)
             {
-                // 守卫处理器未就绪（状态机未 Initialize）——CurrentProcedure 内部会 fail-fast
                 EditorGUILayout.LabelField("Current Procedure",
                     !ProcedureService.IsStateReady || ProcedureService.CurrentProcedure == null
                         ? "None"
                         : ProcedureService.CurrentProcedure.GetType().ToString());
             }
 
-            // ② 可用流程勾选列表
             EditorGUI.BeginDisabledGroup(EditorApplication.isPlayingOrWillChangePlaymode);
             {
-                GUILayout.Label("Available Procedures", EditorStyles.boldLabel);
-
-                if (_procedureTypeNames is { Length: > 0 })
+                SirenixEditorGUI.BeginBox();
                 {
-                    SirenixEditorGUI.BeginBox();
+                    DrawEntrancePopup();
+
+                    EditorGUILayout.Space(4f);
+
+                    if (GUILayout.Button("扫描填充缺失流程"))
                     {
-                        foreach (string procedureTypeName in _procedureTypeNames)
+                        FillMissingProcedures();
+                    }
+
+                    using (new EditorGUI.DisabledScope(isEmpty))
+                    {
+                        if (GUILayout.Button("清空流程清单"))
                         {
-                            bool selected = _currentAvailableProcedureTypeNames.Contains(procedureTypeName);
-                            bool newSelected = EditorGUILayout.ToggleLeft(procedureTypeName, selected);
-
-                            if (newSelected == selected) continue;
-
-                            Undo.RecordObject(this, "Toggle Procedure");
-
-                            if (newSelected)
-                            {
-                                _currentAvailableProcedureTypeNames.Add(procedureTypeName);
-                            }
-                            else if (procedureTypeName != m_EntranceProcedureTypeName)
-                            {
-                                _currentAvailableProcedureTypeNames.Remove(procedureTypeName);
-                            }
-
-                            WriteAvailableProcedureTypeNames();
+                            Undo.RecordObject(this, "Clear Procedures");
+                            m_Procedures.Clear();
+                            m_EntranceIndex = 0;
+                            _entrancePopupIndex = -1;
+                            EditorUtility.SetDirty(this);
                         }
                     }
-                    SirenixEditorGUI.EndBox();
                 }
-                else
-                {
-                    EditorGUILayout.HelpBox("There is no available procedure.", MessageType.Warning);
-                }
-
-                // ③ 入口流程下拉
-                if (_currentAvailableProcedureTypeNames.Count > 0)
-                {
-                    EditorGUILayout.Separator();
-
-                    int selectedIndex = EditorGUILayout.Popup(
-                        "Entrance Procedure",
-                        _entranceProcedureIndex,
-                        _currentAvailableProcedureTypeNames.ToArray());
-
-                    if (selectedIndex != _entranceProcedureIndex)
-                    {
-                        Undo.RecordObject(this, "Change Entrance Procedure");
-                        _entranceProcedureIndex = selectedIndex;
-                        m_EntranceProcedureTypeName = _currentAvailableProcedureTypeNames[selectedIndex];
-                        EditorUtility.SetDirty(this);
-                    }
-                }
-                else
-                {
-                    EditorGUILayout.HelpBox("Select available procedures first.", MessageType.Info);
-                }
+                SirenixEditorGUI.EndBox();
             }
             EditorGUI.EndDisabledGroup();
 
@@ -132,53 +79,97 @@ namespace Moirai.Atropos.Procedure
             }
         }
 
-        // ─────────────────────── 类型刷新 ───────────────────────
-
-        private void RefreshTypeNames()
+        /// <summary>
+        /// 入口流程下拉：直接写清单下标。
+        /// </summary>
+        private void DrawEntrancePopup()
         {
-            _procedureTypeNames = GetProcedureTypeNames();
-            ReadAvailableProcedureTypeNames();
-
-            int oldCount = _currentAvailableProcedureTypeNames.Count;
-            _currentAvailableProcedureTypeNames =
-                _currentAvailableProcedureTypeNames.Where(x => _procedureTypeNames.Contains(x)).ToList();
-
-            if (_currentAvailableProcedureTypeNames.Count != oldCount)
+            if (m_Procedures == null || m_Procedures.Count == 0)
             {
-                WriteAvailableProcedureTypeNames();
+                return;
             }
-            else if (!string.IsNullOrEmpty(m_EntranceProcedureTypeName))
+
+            var names = new string[m_Procedures.Count];
+            for (var i = 0; i < names.Length; i++)
             {
-                _entranceProcedureIndex = _currentAvailableProcedureTypeNames.IndexOf(m_EntranceProcedureTypeName);
-                if (_entranceProcedureIndex < 0)
-                {
-                    m_EntranceProcedureTypeName = null;
-                }
+                names[i] = m_Procedures[i] != null ? m_Procedures[i].GetType().Name : "(空)";
             }
+
+            // 缓存弹出下标：资产被外部改动（列表增删）时按当前入口下标重算一次
+            if (_entrancePopupIndex < 0 || _entrancePopupIndex >= names.Length)
+            {
+                _entrancePopupIndex = Mathf.Clamp(m_EntranceIndex, 0, names.Length - 1);
+            }
+
+            int selected = EditorGUILayout.Popup("Entrance Procedure", _entrancePopupIndex, names);
+            if (selected == _entrancePopupIndex)
+            {
+                return;
+            }
+
+            Undo.RecordObject(this, "Change Entrance Procedure");
+            _entrancePopupIndex = selected;
+            m_EntranceIndex = selected;
+            EditorUtility.SetDirty(this);
         }
 
-        private void ReadAvailableProcedureTypeNames()
-        {
-            _currentAvailableProcedureTypeNames = m_AvailableProcedureTypeNames != null
-                ? new List<string>(m_AvailableProcedureTypeNames)
-                : new List<string>();
-        }
+        // ─────────────────────── 清单操作 ───────────────────────
 
-        private void WriteAvailableProcedureTypeNames()
+        /// <summary>
+        /// 把工程内尚未加入清单的 <see cref="ProcedureLauncherAttribute"/> 流程补进清单尾部。
+        /// </summary>
+        private void FillMissingProcedures()
         {
-            _currentAvailableProcedureTypeNames?.Sort();
-            m_AvailableProcedureTypeNames = _currentAvailableProcedureTypeNames?.ToArray();
+            m_Procedures ??= new List<ProcedureBase>();
 
-            if (!string.IsNullOrEmpty(m_EntranceProcedureTypeName))
+            var added = 0;
+            Undo.RecordObject(this, "Fill Missing Procedures");
+
+            foreach (Type procedureType in GetLauncherTypes())
             {
-                _entranceProcedureIndex = _currentAvailableProcedureTypeNames.IndexOf(m_EntranceProcedureTypeName);
-                if (_entranceProcedureIndex < 0)
+                if (ContainsProcedureType(m_Procedures, procedureType))
                 {
-                    m_EntranceProcedureTypeName = null;
+                    continue;
                 }
+
+                if (!TryCreateProcedure(procedureType, out ProcedureBase procedure))
+                {
+                    continue;
+                }
+
+                m_Procedures.Add(procedure);
+                added++;
+            }
+
+            if (added == 0)
+            {
+                Debug.Log("[ProcedureServiceSettings] 工程内的 [ProcedureLauncher] 流程已全部在清单中，无需补充。");
+                return;
+            }
+
+            // 原本为空清单时，顺手按命名约定选入口
+            if (m_Procedures.Count == added)
+            {
+                m_EntranceIndex = FindEntranceIndex(m_Procedures);
+                _entrancePopupIndex = -1;
             }
 
             EditorUtility.SetDirty(this);
+            Debug.Log($"[ProcedureServiceSettings] 已补充 {added} 个流程，当前清单共 {m_Procedures.Count} 项。");
+        }
+
+        private static bool ContainsProcedureType(List<ProcedureBase> procedures, Type procedureType)
+        {
+            for (var i = 0; i < procedures.Count; i++)
+            {
+                ProcedureBase procedure = procedures[i];
+                if (procedure != null && procedure.GetType() == procedureType)
+                {
+                    return true;
+                }
+            }
+
+            return false;
         }
     }
 }

@@ -1,3 +1,4 @@
+using System;
 using Moirai.Atropos;
 using Moirai.Atropos.Asset;
 using Moirai.GameMain.UI;
@@ -8,6 +9,7 @@ namespace Moirai.GameMain
     /// 流程 => 下载完成
     /// </summary>
     // ReSharper disable once ClassNeverInstantiated.Global
+    [Serializable]
     public class ProcedureDownloadOver : ProcedurePremainBase
     {
         public override bool UseNativeDialog { get; }
