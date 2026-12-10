@@ -1,15 +1,17 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Threading;
-using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos;
 using Moirai.Atropos.ConfigTable;
+using Moirai.Atropos.Tests.EditorMode;
 using Moirai.Atropos.UI;
 using Moirai.Atropos.UI.Core;
 using Moirai.Atropos.UI.Runtime;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.TestTools;
 
 namespace Service.Kernel
 {
@@ -109,15 +111,15 @@ namespace Service.Kernel
             AssertLateAssemblyRejected(probe);
         }
 
-        [Test]
-        public async Task ShutdownAsync_LazyAssemblyFromOnShutdown_IsRejected()
+        [UnityTest]
+        public IEnumerator ShutdownAsync_LazyAssemblyFromOnShutdown_IsRejected() => AsyncTestSupport.WaitForTask(async () =>
         {
             var probe = RegisterShutdownProbe();
 
             await GameServices.ShutdownAsync();
 
             AssertLateAssemblyRejected(probe);
-        }
+        });
 
         [Test]
         public void ShutdownSceneScope_WorldStaysAlive_LazyAssemblyAllowed()

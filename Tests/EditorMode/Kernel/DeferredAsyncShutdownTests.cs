@@ -1,7 +1,9 @@
-using System.Threading.Tasks;
+using System.Collections;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos;
+using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
+using UnityEngine.TestTools;
 using System.Threading;
 
 namespace Kernel
@@ -65,8 +67,8 @@ namespace Kernel
             }
         }
 
-        [Test]
-        public async Task DisposeAsync_FromTick_ExecutesAsyncShutdownPhase()
+        [UnityTest]
+        public IEnumerator DisposeAsync_FromTick_ExecutesAsyncShutdownPhase() => AsyncTestSupport.WaitForTask(async () =>
         {
             var world = new ServiceWorld();
             var service = new TickTriggeredShutdownService(world);
@@ -78,10 +80,10 @@ namespace Kernel
 
             Assert.IsTrue(service.AsyncShutdownRan, "迭代中触发的异步关闭必须在帧末执行 OnShutdownAsync");
             Assert.IsTrue(service.SyncShutdownRan, "异步排空后仍须执行同步 OnShutdown 兜底");
-        }
+        });
 
-        [Test]
-        public async Task ConcurrentShutdownAsync_WaitsForSameDrain()
+        [UnityTest]
+        public IEnumerator ConcurrentShutdownAsync_WaitsForSameDrain() => AsyncTestSupport.WaitForTask(async () =>
         {
             GameServices.Shutdown();
             var service = new GatedShutdownService();
@@ -98,6 +100,6 @@ namespace Kernel
             await UniTask.WhenAll(first, second);
 
             Assert.AreEqual(1, service.AsyncShutdownCalls, "同一轮关闭只排空一次");
-        }
+        });
     }
 }

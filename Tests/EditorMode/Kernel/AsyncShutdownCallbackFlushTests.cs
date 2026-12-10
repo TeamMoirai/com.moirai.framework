@@ -1,8 +1,11 @@
+using System.Collections;
 using System.Threading;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos;
+using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
+using UnityEngine.TestTools;
 
 namespace Kernel
 {
@@ -44,8 +47,8 @@ namespace Kernel
             }
         }
 
-        [Test]
-        public async Task DisposeAsync_CallbackQueuedDuringShutdown_DispatchedBeforeSyncShutdown()
+        [UnityTest]
+        public IEnumerator DisposeAsync_CallbackQueuedDuringShutdown_DispatchedBeforeSyncShutdown() => AsyncTestSupport.WaitForTask(async () =>
         {
             var world = new ServiceWorld();
             var service = new QueueingShutdownService();
@@ -55,6 +58,6 @@ namespace Kernel
             await world.DisposeAsync();
 
             Assert.AreEqual(1, service.CallbackCountAtSyncShutdown, "异步排空后入队的回调须在同步 OnShutdown 之前派发");
-        }
+        });
     }
 }

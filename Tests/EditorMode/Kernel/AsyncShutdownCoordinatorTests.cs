@@ -1,9 +1,11 @@
 using System;
+using System.Collections;
 using System.Threading;
-using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos;
+using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
+using UnityEngine.TestTools;
 
 namespace Kernel
 {
@@ -34,8 +36,8 @@ namespace Kernel
             Assert.AreEqual(0, coordinator.InFlightCount, "释放后在途数归零");
         }
 
-        [Test]
-        public async Task WaitDrainAsync_DrainedWithinBudget_ReturnsTrue()
+        [UnityTest]
+        public IEnumerator WaitDrainAsync_DrainedWithinBudget_ReturnsTrue() => AsyncTestSupport.WaitForTask(async () =>
         {
             var coordinator = new AsyncShutdownCoordinator();
             var scope = coordinator.BeginOperation("LongWrite");
@@ -46,10 +48,10 @@ namespace Kernel
             scope.Dispose();
 
             Assert.IsTrue(await drain, "预算内排空应返回 true");
-        }
+        });
 
-        [Test]
-        public async Task WaitDrainAsync_Timeout_ReturnsFalse()
+        [UnityTest]
+        public IEnumerator WaitDrainAsync_Timeout_ReturnsFalse() => AsyncTestSupport.WaitForTask(async () =>
         {
             var coordinator = new AsyncShutdownCoordinator();
             var scope = coordinator.BeginOperation("StuckWrite");
@@ -59,7 +61,7 @@ namespace Kernel
             scope.Dispose();
 
             Assert.IsFalse(drained, "超时应返回 false 而不是死等");
-        }
+        });
 
         [Test]
         public void RequestShutdown_CancelsTokenAndIsIdempotent()

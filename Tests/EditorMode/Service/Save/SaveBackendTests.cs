@@ -643,20 +643,15 @@ namespace Service.Save
         }
 
         [UnityTest]
-        public IEnumerator Facade_HandlerNotReady_DeleteBlockAsync_ThrowsGameException()
+        public IEnumerator Facade_HandlerNotReady_DeleteBlockAsync_ThrowsGameException() => AsyncTestSupport.WaitForTask(async () =>
         {
-            // 异步块删除同为写 API：未就绪的异常须经 UniTask 暴露，不得静默完成
+            // 异步块删除入口刻意保持非 async：处理器未就绪须同步 fail-fast，不得返回一个「已完成」的空任务。
+            // 拒绝发生在同步段，ThrowsAsync 的调用同样落在 try 内，异常照常被捕获。
             SetHandler(null);
 
-            Task deletion = SaveService.DeleteBlockAsync("slot", "stats", TestFolder).AsTask();
-            while (!deletion.IsCompleted)
-            {
-                yield return null;
-            }
-
-            Assert.IsTrue(deletion.IsFaulted && deletion.Exception.InnerException is GameException,
-                "异步删除写路径在处理器未就绪时必须 fail-fast");
-        }
+            await AsyncTestSupport.ThrowsAsync<GameException>(
+                () => SaveService.DeleteBlockAsync("slot", "stats", TestFolder));
+        });
 
         #endregion
 

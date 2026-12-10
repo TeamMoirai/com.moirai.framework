@@ -1,11 +1,12 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.Diagnostics;
-using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos;
 using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
+using UnityEngine.TestTools;
 using static Moirai.Atropos.LogSink;
 using System.Threading;
 
@@ -43,8 +44,8 @@ namespace Kernel
             return _capturedLogs.FindAll(l => l.Level == ELogLevel.Fatal && l.Message.Contains("budget")).Count;
         }
 
-        [Test]
-        public async Task DisposeAsync_ServiceExceedsPerServiceBudget_LogsFatalAndRunsSyncShutdown()
+        [UnityTest]
+        public IEnumerator DisposeAsync_ServiceExceedsPerServiceBudget_LogsFatalAndRunsSyncShutdown() => AsyncTestSupport.WaitForTask(async () =>
         {
             UtfLogExpect.Error();
             var world = new ServiceWorld
@@ -62,10 +63,10 @@ namespace Kernel
             Assert.IsTrue(stuck.SyncShutdownRan, "超时后仍须执行同步 OnShutdown 兜底");
             Assert.Less(stopwatch.ElapsedMilliseconds, 3000, "单项预算耗尽后不得继续等待");
             Assert.AreEqual(1, CountFatalBudgetLogs(), "单项超时应记一次 Fatal");
-        }
+        });
 
-        [Test]
-        public async Task DisposeAsync_ScopeBudgetExhausted_RemainingServicesNotAwaited()
+        [UnityTest]
+        public IEnumerator DisposeAsync_ScopeBudgetExhausted_RemainingServicesNotAwaited() => AsyncTestSupport.WaitForTask(async () =>
         {
             UtfLogExpect.Error();
             UtfLogExpect.Error();
@@ -86,10 +87,10 @@ namespace Kernel
             Assert.IsTrue(second.AsyncShutdownRan, "作用域预算耗尽时仍须调用 OnShutdownAsync（放弃等待而非跳过调用）");
             Assert.Less(stopwatch.ElapsedMilliseconds, 3000, "作用域预算耗尽后不得按单项预算继续等待");
             Assert.AreEqual(2, CountFatalBudgetLogs(), "两个超时各记一次 Fatal");
-        }
+        });
 
-        [Test]
-        public async Task DisposeAsync_ServiceCompletesWithinBudget_NoFatal()
+        [UnityTest]
+        public IEnumerator DisposeAsync_ServiceCompletesWithinBudget_NoFatal() => AsyncTestSupport.WaitForTask(async () =>
         {
             var world = new ServiceWorld { ShutdownBudget = ShutdownBudget.Default };
             var fast = new FastShutdownService();
@@ -100,7 +101,7 @@ namespace Kernel
 
             Assert.IsTrue(fast.AsyncShutdownRan && fast.SyncShutdownRan);
             Assert.AreEqual(0, CountFatalBudgetLogs(), "预算内完成不得记 Fatal");
-        }
+        });
 
         [Test]
         public void GameAppSettings_DefaultBudget_MatchesPlan()
@@ -111,8 +112,8 @@ namespace Kernel
             Assert.AreEqual(TimeSpan.FromSeconds(2), budget.PerService, "单服务预算初值 2 秒");
         }
 
-        [Test]
-        public async Task GameServices_ShutdownAsync_AppliesConfiguredBudget()
+        [UnityTest]
+        public IEnumerator GameServices_ShutdownAsync_AppliesConfiguredBudget() => AsyncTestSupport.WaitForTask(async () =>
         {
             UtfLogExpect.Error();
             GameAppSettings.s_ShutdownTimeoutForTests = TimeSpan.FromSeconds(5);
@@ -129,10 +130,10 @@ namespace Kernel
             Assert.IsTrue(stuck.SyncShutdownRan, "默认世界的关闭同样必须走完同步兜底");
             Assert.Less(stopwatch.ElapsedMilliseconds, 3000, "默认世界应按 GameAppSettings 的预算等待，而非无限等待");
             Assert.AreEqual(1, CountFatalBudgetLogs());
-        }
+        });
 
-        [Test]
-        public async Task DisposeAsync_PerServiceBudgetExpires_CancelsBudgetToken()
+        [UnityTest]
+        public IEnumerator DisposeAsync_PerServiceBudgetExpires_CancelsBudgetToken() => AsyncTestSupport.WaitForTask(async () =>
         {
             UtfLogExpect.Error();
             var world = new ServiceWorld
@@ -148,7 +149,7 @@ namespace Kernel
             Assert.IsTrue(probe.TokenObserved, "OnShutdownAsync 必须收到预算令牌");
             Assert.IsTrue(probe.TokenCancelled, "预算耗尽后令牌必须取消，让在途 await 协作退出而非只能被放弃等待");
             Assert.IsTrue(probe.SyncShutdownRan, "令牌取消后仍须执行同步 OnShutdown 兜底");
-        }
+        });
 
         /// <summary>
         /// 永不完成异步关闭的探针服务（无 <c>[Serializable]</c>，避免进 ProviderDropdown 候选）。

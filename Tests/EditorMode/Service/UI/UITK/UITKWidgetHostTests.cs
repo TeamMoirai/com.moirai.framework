@@ -3,6 +3,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos.UI.Contracts;
 using Moirai.Atropos.UI.UITK;
+using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
 using UnityEngine.TestTools;
 using UnityEngine.UIElements;
@@ -58,8 +59,8 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UITK
                 var host = CreateHost();
                 var request = new UIWidgetLoadRequest("probe", "Assets/Probe.uxml");
 
-                var exception = await AsyncAssert.ThrowsAsync<UIException>(
-                    async () => await host.CreateWidgetAsync(request, CancellationToken.None));
+                var exception = await AsyncTestSupport.ThrowsAsync<UIException>(
+                    () => host.CreateWidgetAsync(request, CancellationToken.None));
 
                 Assert.AreEqual(EUIErrorCode.InvalidRequest, exception.ErrorCode);
             });
@@ -70,34 +71,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UITK
                 new UITKBackendDescriptor(),
                 (request, ct) => UniTask.FromResult(new VisualElement()),
                 null);
-        }
-    }
-
-    /// <summary>
-    /// UniTask 版异步断言助手。
-    /// </summary>
-    internal static class AsyncAssert
-    {
-        /// <summary>
-        /// 断言异步委托抛出指定异常并返回该异常。
-        /// </summary>
-        /// <typeparam name="TException">期望异常类型。</typeparam>
-        /// <param name="action">待执行委托。</param>
-        /// <returns>捕获到的异常。</returns>
-        public static async UniTask<TException> ThrowsAsync<TException>(Func<UniTask> action)
-            where TException : Exception
-        {
-            try
-            {
-                await action();
-            }
-            catch (TException exception)
-            {
-                return exception;
-            }
-
-            Assert.Fail("期望抛出 " + typeof(TException).Name + "，但未抛出。");
-            return null;
         }
     }
 }

@@ -76,7 +76,7 @@
 
 - 随机必须定种；禁跨用例共享可变静态；禁依赖用例执行顺序（单跑绿与整套绿必须同时成立）。
 
-- `Assert.ThrowsAsync<T>` 对 async lambda 会因 `TaskCanceledException` 精确类型不匹配而失败——用 `task.GetAwaiter().GetResult()`。
+- Unity2022 NUnit 3.5 无 `Assert.ThrowsAsync`，也不等待返回 `Task` 的测试方法：异步用例写 `[UnityTest]` + `AsyncTestSupport.WaitForTask`，异常断言用 `AsyncTestSupport.ThrowsAsync<T>`（同步路径可 `task.GetAwaiter().GetResult()`）。
 
 - 异常断言沿 `InnerException`/`AggregateException` 链判定；`SaveResult<T>` 等值类型结果先取 `.Error` 字段再断言。
 

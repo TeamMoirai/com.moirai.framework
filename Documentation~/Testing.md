@@ -193,7 +193,7 @@ public abstract class XxxFixture
 - **随机必须定种**。`RandomSource` / `RandomUtility` 的用例固定种子；禁止依赖默认随机。
 - **禁止跨用例共享可变静态**。需要共享的只读数据用 `static readonly`。
 - **禁止依赖用例执行顺序**。整套跑绿 ≠ 单跑绿；两者都必须绿。
-- **`Assert.ThrowsAsync<T>` 对 async lambda 会因 `TaskCanceledException` 精确类型不匹配而失败**——用 `task.GetAwaiter().GetResult()` 取原始异常类型。
+- **Unity2022 NUnit 3.5 没有 `Assert.ThrowsAsync`，也不等待返回 `Task` 的测试方法**——`[Test] async Task` 会在返回值校验期直接判红（"Method has non-void return value, but no result is expected"），`async void` 则立即返回、断言永不成判据。异步用例一律写 `[UnityTest]` + `AsyncTestSupport.WaitForTask`（`Tests/EditorMode/Support/AsyncTestSupport.cs`），异常断言用 `AsyncTestSupport.ThrowsAsync<T>`；同步判定抛异常的路径可用 `task.GetAwaiter().GetResult()` 取原始异常类型。违规写法由守卫用例 `AsyncTestContractTests` 扫程序集报出。
 - **异常断言沿 `InnerException` / `AggregateException` 链判定**，不用 `Assert.Throws<T>` 硬匹配（泛型 `new T()` 实走 `Activator.CreateInstance<T>()`，原始异常会被包装）。
 - **断言值类型结果先取字段**：`TryLoadBlock` 返回 `SaveResult<T>` 时写 `Assert.AreEqual(SaveError.None, result.Error)`，直接比较会报全限定类型名而非枚举值。
 

@@ -1,13 +1,14 @@
 using System;
+using System.Collections;
 using System.Collections.Generic;
 using System.IO;
 using System.Threading;
-using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos;
 using Moirai.Atropos.Save;
 using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
+using UnityEngine.TestTools;
 using static Moirai.Atropos.LogSink;
 
 namespace Service.Save
@@ -57,24 +58,17 @@ namespace Service.Save
             _capturedLogs.Add((level, message));
         }
 
-        [Test]
-        public async Task SaveBlockAsync_AfterShutdownRequest_Throws()
+        [UnityTest]
+        public IEnumerator SaveBlockAsync_AfterShutdownRequest_Throws() => AsyncTestSupport.WaitForTask(async () =>
         {
             await _handler.OnShutdownAsync(CancellationToken.None);
 
-            try
-            {
-                await _handler.SaveBlockAsync(new ShutdownProbeData { Value = 1 }, "slot", "key");
-                Assert.Fail("关闭后写入应当抛出 GameException");
-            }
-            catch (GameException)
-            {
-                // 预期路径：NUnit 3.5 无 ThrowsAsync，以 try/catch 复刻断言
-            }
-        }
+            await AsyncTestSupport.ThrowsAsync<GameException>(
+                () => _handler.SaveBlockAsync(new ShutdownProbeData { Value = 1 }, "slot", "key"));
+        });
 
-        [Test]
-        public async Task OnShutdownAsync_CompletesAfterPendingWriteDrains()
+        [UnityTest]
+        public IEnumerator OnShutdownAsync_CompletesAfterPendingWriteDrains() => AsyncTestSupport.WaitForTask(async () =>
         {
             // 预热一个短写入：登记在途后立刻关闭，排空后关闭完成且令牌取消
             var coordinator = _handler.ShutdownCoordinatorForTests;
@@ -86,7 +80,7 @@ namespace Service.Save
 
             await _handler.OnShutdownAsync(CancellationToken.None);
             Assert.IsTrue(coordinator.Token.IsCancellationRequested, "关闭完成后服务令牌必须取消");
-        }
+        });
 
         private sealed class TelemetrySink : ITelemetrySink
         {
@@ -94,8 +88,8 @@ namespace Service.Save
             public void Report(in TelemetryEvent telemetryEvent) => Events.Add(telemetryEvent);
         }
 
-        [Test]
-        public async Task OnShutdownAsync_InnerDrainTimeout_ReportsTelemetry()
+        [UnityTest]
+        public IEnumerator OnShutdownAsync_InnerDrainTimeout_ReportsTelemetry() => AsyncTestSupport.WaitForTask(async () =>
         {
             UtfLogExpect.Error();
             GameAppSettings.s_ServiceShutdownTimeoutForTests = TimeSpan.FromMilliseconds(30);
@@ -116,10 +110,10 @@ namespace Service.Save
             {
                 GameServices.SetTelemetrySink(null);
             }
-        }
+        });
 
-        [Test]
-        public async Task OnShutdownAsync_Timeout_LogsFatalOnce()
+        [UnityTest]
+        public IEnumerator OnShutdownAsync_Timeout_LogsFatalOnce() => AsyncTestSupport.WaitForTask(async () =>
         {
             GameAppSettings.s_ServiceShutdownTimeoutForTests = TimeSpan.FromMilliseconds(30);
             UtfLogExpect.Error();
@@ -133,7 +127,7 @@ namespace Service.Save
             Assert.AreEqual(1, _capturedLogs.FindAll(l => l.Level == ELogLevel.Fatal &&
                     l.Message.Contains("drain budget")).Count,
                 "超时兜底应记一次 Fatal");
-        }
+        });
 
         [Test]
         public void SyncShutdown_ClosesCoordinatorAndCancelsToken()
@@ -159,8 +153,8 @@ namespace Service.Save
                 "实体恢复全链须在读块前同步拒绝，不得靠分段读块间接拦住");
         }
 
-        [Test]
-        public async Task Initialize_AfterAsyncShutdown_AsyncOperationsWorkAgain()
+        [UnityTest]
+        public IEnumerator Initialize_AfterAsyncShutdown_AsyncOperationsWorkAgain() => AsyncTestSupport.WaitForTask(async () =>
         {
             await _handler.OnShutdownAsync(CancellationToken.None);
             var lifecycle = (IServiceLifecycle)_handler;
@@ -169,7 +163,7 @@ namespace Service.Save
 
             await _handler.SaveBlockAsync(new ShutdownProbeData { Value = 7 }, "slot", "key");
             Assert.AreEqual(7, _handler.LoadBlock<ShutdownProbeData>("slot", "key").Value, "复活后的异步写入必须落地");
-        }
+        });
 
         [TestCase("SaveBlock")]
         [TestCase("LoadBlock")]
