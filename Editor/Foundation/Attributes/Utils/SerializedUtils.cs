@@ -314,10 +314,10 @@ namespace Moirai.Atropos.Attributes.Editor.Utils
         /// 获取序列化属性的唯一标识，由目标对象实例 ID 与属性路径拼接而成。
         /// </summary>
         /// <param name="property">目标序列化属性。</param>
-        /// <returns>格式为「实例ID.属性路径」的唯一字符串。</returns>
+        /// <returns>格式为「对象实体 ID.属性路径」的唯一字符串。</returns>
         public static string GetUniqueId(SerializedProperty property)
         {
-            return $"{property.serializedObject.targetObject.GetInstanceID()}.{property.propertyPath}";
+            return $"{UnityUtility.GetObjectEntityId(property.serializedObject.targetObject)}.{property.propertyPath}";
         }
 
     }

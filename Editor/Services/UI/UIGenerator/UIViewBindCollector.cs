@@ -207,7 +207,7 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
                 return;
             }
 
-            var groupKey = root.GetInstanceID() + "::" + groupName;
+            var groupKey = UnityUtility.GetObjectEntityId(root) + "::" + groupName;
             if (!s_ArrayGroups.Add(groupKey))
             {
                 return;

@@ -263,7 +263,7 @@ namespace Moirai.Atropos.Audio
             // 症状为"播到某首就没声音了"且无任何提示。
             if (clip == null)
             {
-                AudioWarnOnce.Warning($"bgm-playlist:null-track:{GetInstanceID()}",
+                AudioWarnOnce.Warning($"bgm-playlist:null-track:{UnityUtility.GetObjectEntityId(this)}",
                     "[BgmPlaylist] 下标 {0} 的曲目为空，播放列表停止。", _index);
                 Stop();
                 return;
@@ -302,7 +302,7 @@ namespace Moirai.Atropos.Audio
             if (!_playing)
             {
                 // 取不到通道/后端未就绪时旧行为是静默停止推进，表现为"BGM 莫名没了"
-                AudioWarnOnce.Warning($"bgm-playlist:no-voice:{GetInstanceID()}",
+                AudioWarnOnce.Warning($"bgm-playlist:no-voice:{UnityUtility.GetObjectEntityId(this)}",
                     "[BgmPlaylist] 曲目 {0} 播放失败（无可用通道、音轨暂停或后端未初始化），列表停止推进。", _index);
             }
         }

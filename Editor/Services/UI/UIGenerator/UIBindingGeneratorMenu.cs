@@ -370,16 +370,27 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
         {
             var generationRoot = GetGenerationRootTransform(root);
             EditorPrefs.SetString(TYPE_NAME_KEY, binderName);
+#if UNITY_6000_5_OR_NEWER
+            // EditorPrefs 没有 ulong 存取口，实体 ID 以十进制字符串暂存，读取时用 EntityId.FromULong 还原
+            EditorPrefs.SetString(INSTANCE_ID_KEY, EntityId.ToULong(root.GetEntityId()).ToString());
+#else
             EditorPrefs.SetInt(INSTANCE_ID_KEY, root.GetInstanceID());
+#endif
             EditorPrefs.SetString(ASSET_PATH_KEY, assetPath ?? string.Empty);
             EditorPrefs.SetString(HIERARCHY_PATH_KEY, GetHierarchyPath(root.transform, generationRoot));
         }
 
         private static GameObject ResolveGenerationTarget()
         {
+#if UNITY_6000_5_OR_NEWER
+            var instance = ulong.TryParse(EditorPrefs.GetString(INSTANCE_ID_KEY, string.Empty), out var storedEntityId)
+                ? EditorUtility.EntityIdToObject(EntityId.FromULong(storedEntityId))
+                : null;
+#else
 #pragma warning disable CS0618 // InstanceID→EntityId 迁移未做，暂留旧桥接
             var instance = EditorUtility.InstanceIDToObject(EditorPrefs.GetInt(INSTANCE_ID_KEY, -1));
 #pragma warning restore CS0618
+#endif
             if (instance != null)
             {
                 return instance as GameObject;
