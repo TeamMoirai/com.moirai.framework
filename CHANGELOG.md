@@ -191,6 +191,8 @@
 
 #### Kernel
 
+- 内存池漏还检查改在 `EnteredEditMode` 取快照：原先 `ExitingPlayMode` 时订阅早于 `GameApp.Shutdown`，会把服务尚未归还的缓冲误报成漏还。
+
 - 服务世界关停期不再逐条递增 `AppBindingVersion`，由 `Dispose`/`DisposeAsync` 统一递增，避免缓存失效噪声。
 
 #### UI

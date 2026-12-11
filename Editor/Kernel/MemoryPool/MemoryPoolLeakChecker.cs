@@ -8,7 +8,7 @@ namespace Moirai.Atropos
     /// 退出 Play 时的内存池泄漏检查：仍持有在外对象的池汇总告警一次。
     /// </summary>
     /// <remarks>
-    /// 仅编辑器加载（Editor 程序集），零运行时足迹；<see cref="PlayModeStateChange.ExitingPlayMode"/> 时读一次快照。 <br />
+    /// 仅编辑器加载（Editor 程序集），零运行时足迹；<see cref="PlayModeStateChange.EnteredEditMode"/> 时读一次快照。 <br />
     /// 判据是 <see cref="MemoryPoolInfo.UsingCount"/> &gt; 0：MemoryObject 由调用方 Acquire/Release 配对，退出时未归零即漏还。 <br />
     /// 豁免名单在 <see cref="MemoryPoolSetting.LeakCheckIgnoreTypes"/>（全名或短名，序数比较）；不确定是否漏还时先看峰值。
     /// </remarks>
@@ -25,7 +25,11 @@ namespace Moirai.Atropos
 
         private static void OnPlayModeStateChanged(PlayModeStateChange state)
         {
-            if (state != PlayModeStateChange.ExitingPlayMode) return;
+            // 检查点必须在框架关停之后：本类是 [InitializeOnLoad]，订阅早于 GameApp.Initialize，
+            // 同一事件的订户按订阅顺序派发，ExitingPlayMode 时先于 GameApp.Shutdown 取快照，
+            // 会把服务尚未归还的缓冲（如 DebuggerLogCapture 的日志环）误报成漏还。
+            // EnteredEditMode 时 ExitingPlayMode 的全部订户（含服务世界关闭）均已执行完。
+            if (state != PlayModeStateChange.EnteredEditMode) return;
 
             try
             {
