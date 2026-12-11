@@ -172,7 +172,7 @@ namespace Moirai.Atropos.Audio
             float maxDistance = m_MaxDistance >= m_MinDistance ? m_MaxDistance : m_MinDistance;
 
             var options = AudioPlayOptions.Create(m_AudioTrack);
-            options.ID = m_UserId != 0 ? m_UserId : GetInstanceID();
+            options.ID = m_UserId != 0 ? m_UserId : UnityUtility.GetObjectEntityId(this);
             options.Volume = m_Volume;
             options.Loop = m_Loop;
             options.Persistent = true;

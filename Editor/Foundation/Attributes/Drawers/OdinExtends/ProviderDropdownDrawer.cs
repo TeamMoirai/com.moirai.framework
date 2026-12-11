@@ -240,7 +240,7 @@ namespace Moirai.Atropos
         /// foldout 键：对象实例 ID + 属性路径，避免不同对象的相同属性路径互相干扰。
         /// </summary>
         private static string FoldoutKey(SerializedProperty property) =>
-            property.serializedObject.targetObject.GetInstanceID() + property.propertyPath;
+            UnityUtility.GetObjectEntityId(property.serializedObject.targetObject) + property.propertyPath;
 
         /// <summary>
         /// 集合根的 foldout 键：有 Unity 属性时与单元素同款（实例 ID + 路径），否则退化为 Odin 树哈希 + 路径。
