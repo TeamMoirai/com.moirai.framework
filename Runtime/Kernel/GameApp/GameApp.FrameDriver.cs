@@ -1,13 +1,10 @@
 using System;
-using System.Collections;
-using UnityEngine;
 
 namespace Moirai.Atropos
 {
     /// <summary>
     /// 帧与 Unity 事件订阅：帧逻辑走 PlayerLoopDriver 静态表，订阅句柄 Subscription 定义于此。
     /// </summary>
-    /// <remarks>partial 拆分自 <see cref="GameApp"/>——公共 API 零变化（验收：单一职责 < 400 行）。</remarks>
     public partial class GameApp
     {
 

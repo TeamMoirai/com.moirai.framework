@@ -1,4 +1,3 @@
-using System;
 using System.Collections;
 using UnityEngine;
 
@@ -7,7 +6,6 @@ namespace Moirai.Atropos
     /// <summary>
     /// 协程控制：协程宿主为 GameAppHost（MonoBehaviour 派发），本文件仅静态门面转发。
     /// </summary>
-    /// <remarks>partial 拆分自 <see cref="GameApp"/>——公共 API 零变化（验收：单一职责 < 400 行）。</remarks>
     public partial class GameApp
     {
 

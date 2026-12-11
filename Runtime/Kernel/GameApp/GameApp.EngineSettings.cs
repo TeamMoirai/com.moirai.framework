@@ -7,7 +7,6 @@ namespace Moirai.Atropos
     /// <summary>
     /// 引擎参数外观：FrameRate/GameSpeed/Pause/RunInBackground/NeverSleep（Application/Time 包装）。
     /// </summary>
-    /// <remarks>partial 拆分自 <see cref="GameApp"/>——公共 API 零变化（验收：单一职责 < 400 行）。</remarks>
     public partial class GameApp
     {
 
