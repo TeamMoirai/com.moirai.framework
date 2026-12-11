@@ -205,6 +205,7 @@
 - Toast 清空与关停语义分离：主场景切换/低内存只清空在屏 Toast、服务仍可展示；关停才永久拒绝新展示（此前切场景后 Toast 静默失效）。
 - 对话框与 Loading 的取消源在服务侧释放路径成对 Dispose：排队中未展示的对话框、超时/级联/关停释放的 Loading 租约不再长期持有 CancellationTokenSource 与取消注册。
 - 页签共享装载改绑定容器寿命令牌：任一等待者取消不再连带取消其余等待者共享的内容页装载。
+- 模态窗不再置 `InputService.PreventInteractionUI`：此前 UI 输入模块与输入后端共用动作资产，置位会禁用 UI Map，模态窗自身也收不到输入而无法关闭。
 
 #### Save
 

@@ -307,7 +307,7 @@ Loading -> Ready -> Opening -> Opened -> Closing -> Parked / Destroyed
 
 - 层级（`EUILayer`）：`Bottom`（HUD，非模态）、`UI`（全屏，模态）、`Popup`（非全屏，模态）、`Tips`（Tooltip，非模态）、`System`（系统级，模态）。
 - 模态档（`EUIModal`）：`Modal`/`NonModal` 直接生效；`Inherit` 按层级派生（UI/Popup/System 为模态层）。
-- 交互策略：自顶向下「上方存在模态即压制」；每次栈变动后重算并同步模态租约持有者与后端级压制位（`InputService.PreventInteractionUI`/`RefreshUIModal` 直连）。
+- 交互策略：自顶向下「上方存在模态即压制」；每次栈变动后重算并同步模态租约持有者与后端级压制位（模态位经 `IInputService.SetUIModal` 直连，不置 `PreventInteractionUI`）。
 - `UIInteractionLease` 只管压制纪律（持有者/释放权）：模态总是取得并取代；非模态不抢占在持模态；只有持有者能释放（陈旧句柄释放被拒）。
 - 系统返回：先关顶层非路由模态（导航历史判定），再导航 Back；空栈返回假。
 

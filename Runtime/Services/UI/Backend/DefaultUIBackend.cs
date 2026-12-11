@@ -808,19 +808,20 @@ namespace Moirai.Atropos.UI.Runtime
         }
 
         /// <summary>
-        /// 模态租约仲裁后同步全局压制位与后端级压制：有模态即压制，无模态即放开（对齐旧 UIWindow Lock/Unlock 语义）。
+        /// 模态租约仲裁后同步后端级压制与输入模态位：有模态即压制下层，无模态即放开（对齐旧 UIWindow Lock/Unlock 语义）。
         /// </summary>
         /// <remarks>
         /// <see cref="Overlay"/> 后端不受模态压制（只叠渲染），其余后端在压制位翻转时收到一次
         /// <see cref="IUIBackend.SetInteractionBlocked"/>，用于压制账本之外的后端自有元素。
-        /// 直连输入服务契约：同步交互压制位与输入处理器模态状态，未注册时静默忽略。
+        /// 输入侧只同步模态位（<see cref="IInputService.SetUIModal"/>），不置 <see cref="IInputService.PreventInteractionUI"/>：
+        /// UI 输入模块与输入后端共用动作资产，置位会禁用 UI Map，模态自身也收不到输入而无法关闭；
+        /// 下层交互由账本逐窗 SetInteractable 压制。
         /// </remarks>
         private void SynchronizeModalSuppression()
         {
             var isBlocked = _ledger.CurrentModal != null;
             if (_input != null)
             {
-                _input.PreventInteractionUI = isBlocked;
                 _input.SetUIModal(isBlocked);
             }
             if (isBlocked == _isInteractionBlocked)
