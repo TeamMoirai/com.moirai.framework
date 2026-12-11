@@ -38,6 +38,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
         /// <summary>是否附加 <c>[DisallowMultipleComponent]</c>。</summary>
         public bool IncludeDisallowMultipleComponent { get; set; }
 
+        /// <summary>是否发射控件契约成员、绑定特性与适配器初始化；关闭时只生成序列化组件字段与原始访问器。</summary>
+        public bool EmitControlContracts { get; set; } = true;
+
         /// <summary>绑定特性发射回调：入参为 Binder 类型名与条目，返回整行特性（如 <c>[Bind("Title")]</c>）；返回空表示不发射。</summary>
         public Func<string, UIBindData, string> AttributeLineResolver { get; set; }
 
@@ -79,8 +82,11 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             builder.AppendLine();
             builder.AppendLine("#nullable disable");
             builder.AppendLine("using UnityEngine;");
-            builder.AppendLine("using Moirai.Atropos.UI.Binding;");
-            builder.AppendLine("using Moirai.Atropos.UI.Controls;");
+            if (options.EmitControlContracts)
+            {
+                builder.AppendLine("using Moirai.Atropos.UI.Binding;");
+                builder.AppendLine("using Moirai.Atropos.UI.Controls;");
+            }
             builder.AppendLine();
 
             if (string.IsNullOrEmpty(options.Namespace))
@@ -146,7 +152,7 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
 
                 body.AppendLine($"\t[SerializeField] private {FormatType(entry.SerializedType)} m_{entry.FieldName};");
                 body.AppendLine($"\tpublic {FormatType(entry.SerializedType)} {AccessorName(entry)} => m_{entry.FieldName};");
-                if (entry.IsWidget || entry.ControlType == null)
+                if (!options.EmitControlContracts || entry.IsWidget || entry.ControlType == null)
                 {
                     continue;
                 }
@@ -163,7 +169,9 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             body.AppendLine();
             body.AppendLine("\t#endregion");
 
-            var bindable = ordered.Where(entry => !entry.IsWidget && entry.ControlType != null).ToArray();
+            var bindable = options.EmitControlContracts
+                ? ordered.Where(entry => !entry.IsWidget && entry.ControlType != null).ToArray()
+                : System.Array.Empty<UIBindData>();
             if (bindable.Length > 0)
             {
                 body.AppendLine();

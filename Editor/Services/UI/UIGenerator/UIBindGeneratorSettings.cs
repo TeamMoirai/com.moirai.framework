@@ -98,6 +98,12 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
         /// <summary>宿主追加的控件适配器映射。</summary>
         public static List<UIBinderAdapterMapping> BinderAdapterMappings => Instance.m_BinderAdapterMappings;
 
+        /// <summary>是否生成控件契约成员与适配器；关闭后 Binder 只暴露原始组件字段，交互由用户代码管理。</summary>
+        [SerializeField] internal bool m_EmitControlContracts = true;
+
+        /// <summary>是否发射控件契约成员与适配器初始化。</summary>
+        public static bool EmitControlContracts => Instance.m_EmitControlContracts;
+
         internal void Reset()
         {
             m_UIScriptGenerateConfigs = new List<UIScriptGenerateData>

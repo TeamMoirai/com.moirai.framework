@@ -31,11 +31,14 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
         /// <summary>数组分隔符（配置驱动，默认 *）。</summary>
         public readonly string ArraySplit;
 
+        /// <summary>是否发射控件契约成员与适配器初始化；关闭时只产结构字段。</summary>
+        public readonly bool EmitControlContracts;
+
         /// <summary>
         /// 创建生成上下文。
         /// </summary>
         public UIGenerationContext(string ns, string outputDirectory, string projectName, bool fromResources,
-            string componentSplit, string componentEnd, string arraySplit)
+            string componentSplit, string componentEnd, string arraySplit, bool emitControlContracts = true)
         {
             Namespace = ns;
             OutputDirectory = outputDirectory;
@@ -44,6 +47,7 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             ComponentSplit = string.IsNullOrEmpty(componentSplit) ? "#" : componentSplit;
             ComponentEnd = string.IsNullOrEmpty(componentEnd) ? "@" : componentEnd;
             ArraySplit = string.IsNullOrEmpty(arraySplit) ? "*" : arraySplit;
+            EmitControlContracts = emitControlContracts;
         }
 
         /// <summary>全局命名空间默认上下文（保持既有生成契约）。</summary>
@@ -119,7 +123,7 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             }
 
             return new UIGenerationContext(ns, outputDirectory, projectName, fromResources,
-                componentSplit, componentEnd, arraySplit);
+                componentSplit, componentEnd, arraySplit, UIBindGeneratorSettings.EmitControlContracts);
         }
 
         /// <summary>

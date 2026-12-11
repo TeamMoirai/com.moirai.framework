@@ -68,8 +68,16 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
                     ? UIBindGeneratorSettings.IdentifierFormatter.GetClassName(root)
                     : SanitizeTypeName(root.name);
                 var binderName = viewName + "Binder";
+                var legacyPath = Path.Combine(outputDirectory, binderName + ".g.cs").Replace('\\', '/');
+                if (File.Exists(legacyPath)
+                    && File.ReadAllText(legacyPath).Contains("partial class " + viewName, StringComparison.Ordinal))
+                {
+                    Debug.LogWarning(
+                        $"UIBINDGENMENU: 检测到旧范式组合生成文件 '{legacyPath}'（含窗口 partial），新版发射器不会覆盖它；已跳过生成。");
+                    return;
+                }
                 Directory.CreateDirectory(outputDirectory);
-                var outputPath = Path.Combine(outputDirectory, binderName + ".g.cs").Replace('\\', '/');
+                var outputPath = Path.Combine(outputDirectory, binderName + ".cs").Replace('\\', '/');
 
                 File.WriteAllText(outputPath, Emit(root, viewName, generation), new UTF8Encoding(false));
                 RememberGenerationContext(root, assetPath, binderName);
@@ -153,13 +161,7 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
                 Namespace = generation.Namespace,
                 IncludeDisallowMultipleComponent = true,
                 AdapterTypes = UIBinderAdapterCatalog.Resolve(),
-                AttributeLineResolver = (binderName, entry) =>
-                {
-                    var binding = ResolveBindingOverride(binderName, entry);
-                    return string.IsNullOrEmpty(binding.Kind)
-                        ? null
-                        : $"[{binding.Kind}({binding.FormatArguments()})]";
-                },
+                EmitControlContracts = generation.EmitControlContracts,
             };
 
             var unmapped = new HashSet<string>(StringComparer.Ordinal);
@@ -253,107 +255,6 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
                 CleanupGenerationContext();
             }
         }
-
-        /// <summary>声明式绑定成员名覆盖表：Binder 类型名 → 字段名 → 绑定特性描述。</summary>
-        /// <remarks>仅列入的条目生成 [Bind]/[Command] 特性；其余契约成员供窗口手写绑定（每后端绑定方式按设计而定，不强行统一）。
-        /// </remarks>
-        private static readonly Dictionary<string, Dictionary<string, BindingOverride>>
-            s_BindingNameOverrides = new(StringComparer.Ordinal)
-            {
-                ["ConfirmDialogBinder"] = new(StringComparer.Ordinal)
-                {
-                    ["LabelTitle"] = new BindingOverride("Bind", "Title"),
-                    ["LabelDesc"] = new BindingOverride("Bind", "Description"),
-                    ["SuperBtnSubmit"] = new BindingOverride("Command", "SubmitCommand"),
-                    ["SuperBtnCancel"] = new BindingOverride("Command", "CancelCommand"),
-                },
-                ["QuantitySelectorBinder"] = new(StringComparer.Ordinal)
-                {
-                    ["TmpItemName"] = new BindingOverride("Bind", "Prompt"),
-                    ["TmpCountInfo"] = new BindingOverride("Bind", "CountText"),
-                    ["SuperBtnSubmit"] = new BindingOverride("Command", "ConfirmCommand"),
-                    ["SuperBtnClose"] = new BindingOverride("Command", "CancelCommand"),
-                },
-                ["RenameWindowBinder"] = new(StringComparer.Ordinal)
-                {
-                    ["TmpInputName"] = new BindingOverride("Bind", "DraftName", "TwoWay"),
-                    ["SuperBtnSubmit"] = new BindingOverride("Command", "ConfirmCommand"),
-                    ["SuperBtnClose"] = new BindingOverride("Command", "CancelCommand"),
-                },
-            };
-
-        /// <summary>
-        /// 声明式绑定特性描述：特性种类、ViewModel 成员名与可选模式/转换器。
-        /// </summary>
-        private readonly struct BindingOverride
-        {
-            /// <summary>特性种类（Bind/Command）。</summary>
-            public readonly string Kind;
-
-            /// <summary>ViewModel 成员名。</summary>
-            public readonly string Member;
-
-            /// <summary>绑定模式；为空走默认。</summary>
-            public readonly string Mode;
-
-            /// <summary>值转换器类型全名；为空不发射。</summary>
-            public readonly string ConverterType;
-
-            /// <summary>
-            /// 构造绑定特性描述。
-            /// </summary>
-            /// <param name="kind">特性种类。</param>
-            /// <param name="member">ViewModel 成员名。</param>
-            /// <param name="mode">绑定模式。</param>
-            /// <param name="converterType">值转换器类型全名。</param>
-            public BindingOverride(string kind, string member, string mode = null,
-                string converterType = null)
-            {
-                Kind = kind;
-                Member = member;
-                Mode = mode;
-                ConverterType = converterType;
-            }
-
-            /// <summary>
-            /// 发射特性参数串（不含特性名与括号）。
-            /// </summary>
-            /// <returns>参数串。</returns>
-            public string FormatArguments()
-            {
-                var arguments = "\"" + Member + "\"";
-                if (!string.IsNullOrEmpty(Mode))
-                {
-                    arguments += ", BindingMode." + Mode;
-                }
-
-                if (!string.IsNullOrEmpty(ConverterType))
-                {
-                    arguments += ", ConverterType = typeof(" + ConverterType + ")";
-                }
-
-                return arguments;
-            }
-        }
-
-        /// <summary>
-        /// 解析条目的声明式绑定覆盖；未列入返回空描述。
-        /// </summary>
-        /// <param name="binderName">Binder 类型名。</param>
-        /// <param name="entry">绑定数据。</param>
-        /// <returns>绑定特性描述。</returns>
-        private static BindingOverride ResolveBindingOverride(string binderName,
-            UIBindData entry)
-        {
-            if (s_BindingNameOverrides.TryGetValue(binderName, out var map)
-                && map.TryGetValue(entry.FieldName, out var binding))
-            {
-                return binding;
-            }
-
-            return default;
-        }
-
 
         /// <summary>
         /// 按生成设置收集绑定数据：元素前缀、分隔符、排除词与数组规则均来自配置。

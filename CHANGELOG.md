@@ -18,6 +18,7 @@
 - 绑定收集改由 `UIViewBindCollector` 承担，沿用生成设置里的元素前缀/分隔符/排除词与标识符格式化器；`UIBindingValidator` 增加类名与输出目录校验。
 - 适配器映射设置 `Reset` 预置两条宿主控件示例（组件类型名 → 适配器类型全名），新建设置时可直接照着改。
 - ⚠ `UGUIGeneratorSettings` 更名为 `UIBindGeneratorSettings`，编辑侧目录与命名空间统一为 `Moirai.Atropos.UI.Editor.UIGenerator`；设置资产同步改名（GUID 不变），标识符格式化器/资源路径解析器/代码发射器/文件写入器四项宿主扩展设置保留。
+- Binder 生成新增 `UIBindGeneratorSettings.EmitControlContracts`（默认开）：关闭后只发射序列化组件字段与原始访问器，不发契约成员、`Awake` 适配器初始化与绑定特性。
 - 发布硬化：新增 `UISettingsBuildValidator`（出包前核对后端启用清单的空清单/空槽位/重复标识/描述符与工厂抬错，`MOIRAI_UI_SETTINGS_STRICT` 可显式开严或关严）；`GameProfiler` 采样补齐 `UI.Open`/`UI.Close`/`UI.Navigate`（`UI.Tick` 既有）；Player 量具新增停放重开零事件与导航往返预算，并补快速开关、系统返回逐层关闭、低内存、关停四个运行期场景。
 - 列表拖拽排序与下拉刷新：`UGUIListDragReorder`（长按进入、插入指示、边缘自动滚动、`IUIListReorderHandler` 裁决与提交/回滚）与 `UGUIListPullRefresh`（顶部下拉阈值触发、阻尼距离回调）两个可挂载组件；`UGUIListView` 增补 `IndexAtContentPoint`/`GetRowTop`/拖拽偏移与插入指示定位。
 - 诊断快照与调试面板：`IUIService.CaptureSnapshot()` 返回只读 `UISnapshot`（窗口身份/状态/层级/深度/停放剩余/导航归属/绑定、导航当前页、模态/栈顶/焦点、Loading/Toast、累计计数与最近开窗失败）；`UIDiagnostics` 增有界事件环（32 条，编辑器/开发构建）与最近错误；游戏内调试器与菜单 `Moirai/UI/UI 诊断` 共用只读渲染，Close/Close All/Trim Cache/System Back 走正式 API（`TrimCache` 提为公开操作）。
@@ -99,6 +100,7 @@
 - ⚠ UITK 宿主新增 UI 层与共享 `PanelSettings` 配置：宿主/文档壳默认放到 `UI(5)` 层（须被 UI 相机 culling mask 包含），`PanelSettings` 须带主题样式表，否则运行期不渲染。
 - ⚠ UI 层收敛为 `UIServiceSettings.UILayer` 统一配置（默认 `UI(5)`）：服务在下发后统一设置 UGUI 宿主/安全区/视图预制体与 UITK 宿主/文档壳；`UGUIBackendHandler`/`UITKBackendHandler` 不再各自持有层字段。
 - ⚠ 集合绑定的生成事件改名为 `on{成员名}Changed`（原 `{成员名}Changed`，如 `ItemsViewChanged` → `onItemsViewChanged`），内部转发方法同步改为 `Forward{成员名}Changed`；绑定入口 `BindCollections` 签名不变，事件订阅方需同步改名。
+- ⚠ Binder 生成器不再内置 `ConfirmDialogBinder`/`QuantitySelectorBinder`/`RenameWindowBinder` 的 `[Bind]`/`[Command]` 覆盖表：绑定特性改由宿主经 `UIBinderEmitOptions.AttributeLineResolver` 追加，或改用代码手工绑定。
 
 #### Procedure
 
