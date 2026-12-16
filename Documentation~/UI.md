@@ -396,9 +396,9 @@ Kind 命中但节点缺对应组件 → 该节点跳过；未知 Kind → 跳过
 
 选中 Prefab 资产、Prefab 模式的内容根或场景实例根 → 菜单 **GameObject/UI Binding/Generate or Refresh**：
 
-- 生成 `<ViewName>Binder.cs` 到生成配置的 `GenerateHolderCodePath`（不是 Prefab 目录）：partial 类（派生 `UIBindComponent`）+ 具体组件 `SerializeField`（`m_` 字段 + 公共访问器）+ 契约字段 + `Awake` 适配器初始化（`EmitControlContracts` 关闭时只剩字段与原始访问器）。
+- 生成 `<ViewName>Binder.g.cs` 到生成配置的 `GenerateHolderCodePath`（不是 Prefab 目录）：partial 类（派生 `UIBindComponent`）+ 具体组件 `SerializeField`（`m_` 字段 + 公共访问器）+ 契约字段 + `Awake` 适配器初始化（`EmitControlContracts` 关闭时只剩字段与原始访问器）。
 - **前置条件**：Prefab 路径必须命中 `UIBindGeneratorSettings.UIScriptGenerateConfigs` 的 `UIPrefabRootPath`（最长前缀匹配）；未命中则拒绝生成；命名空间取命中配置的 `NameSpace`。
-- **刷新只覆盖 Binder 文件**——窗口逻辑写在窗口文件中，永不丢失；需要手写声明式绑定时，放同名 partial 的独立文件（可选第三文件），不要写进生成的 Binder。
+- 生成文件以 `.g.cs` 结尾，表示由生成器产出、不要手动修改；**刷新只覆盖 `<ViewName>Binder.g.cs`**——窗口逻辑写在窗口文件中，永不丢失；需要手写声明式绑定或额外成员时，放同名 partial 的独立 `.cs` 文件（如 `<ViewName>Binder.cs`），不要写进生成的 `.g.cs`。
 - `[ViewModel(typeof(...))]` 由用户补在同名 partial 类上；补齐后 `UIBindingCodegen` 编译期产出四段绑定入口。
 - 脚本重载后自动把 Binder 挂到目标根节点，并按节点序号回写单控件、数组与 Widget 序列化引用；重复刷新不会重复挂载。
 - 生成前经 `UIBindingValidator` 校验类名、输出目录、重复字段、缺失序列化类型、空来源与数组空元素。

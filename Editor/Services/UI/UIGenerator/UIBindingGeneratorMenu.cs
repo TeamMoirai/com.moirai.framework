@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Reflection;
 using System.Text;
+using System.Text.RegularExpressions;
 using Moirai.Atropos.UI.UGUI;
 using Moirai.Atropos.UI.UGUI.Binding;
 using UnityEditor;
@@ -68,16 +69,20 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
                     ? UIBindGeneratorSettings.IdentifierFormatter.GetClassName(root)
                     : SanitizeTypeName(root.name);
                 var binderName = viewName + "Binder";
-                var legacyPath = Path.Combine(outputDirectory, binderName + ".g.cs").Replace('\\', '/');
-                if (File.Exists(legacyPath)
-                    && File.ReadAllText(legacyPath).Contains("partial class " + viewName, StringComparison.Ordinal))
+                var outputPath = GetBinderOutputPath(outputDirectory, binderName);
+                var legacyCombinedPath = Path.Combine(outputDirectory, viewName + ".g.cs").Replace('\\', '/');
+                var conflictPath = IsLegacyCombinedGeneratedFile(outputPath, viewName)
+                    ? outputPath
+                    : IsLegacyCombinedGeneratedFile(legacyCombinedPath, viewName)
+                        ? legacyCombinedPath
+                        : null;
+                if (conflictPath != null)
                 {
                     Debug.LogWarning(
-                        $"UIBINDGENMENU: 检测到旧范式组合生成文件 '{legacyPath}'（含窗口 partial），新版发射器不会覆盖它；已跳过生成。");
+                        $"UIBINDGENMENU: 检测到旧范式组合生成文件 '{conflictPath}'（含窗口 partial），新版发射器不会覆盖它；已跳过生成。");
                     return;
                 }
                 Directory.CreateDirectory(outputDirectory);
-                var outputPath = Path.Combine(outputDirectory, binderName + ".cs").Replace('\\', '/');
 
                 File.WriteAllText(outputPath, Emit(root, viewName, generation), new UTF8Encoding(false));
                 RememberGenerationContext(root, assetPath, binderName);
@@ -474,6 +479,47 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             EditorPrefs.DeleteKey(INSTANCE_ID_KEY);
             EditorPrefs.DeleteKey(ASSET_PATH_KEY);
             EditorPrefs.DeleteKey(HIERARCHY_PATH_KEY);
+        }
+
+        /// <summary>生成 Binder 文件路径：以 .g.cs 结尾，标识为生成代码、不可手动修改。</summary>
+        /// <param name="outputDirectory">输出目录（Assets 相对）。</param>
+        /// <param name="binderName">Binder 类型名。</param>
+        /// <returns>规范化后的生成文件路径。</returns>
+        internal static string GetBinderOutputPath(string outputDirectory, string binderName)
+        {
+            return Path.Combine(outputDirectory, binderName + ".g.cs").Replace('\\', '/');
+        }
+
+        /// <summary>判断已有 .g.cs 文件是否为旧范式的组合生成文件（同时含 Binder 与视图 partial）；不存在或仅含 Binder 返回假。</summary>
+        /// <param name="filePath">候选文件路径。</param>
+        /// <param name="viewName">视图类型名（不含 Binder 后缀）。</param>
+        /// <returns>旧范式组合文件返回真。</returns>
+        internal static bool IsLegacyCombinedGeneratedFile(string filePath, string viewName)
+        {
+            return File.Exists(filePath)
+                && IsLegacyCombinedGeneratedContent(File.ReadAllText(filePath), viewName);
+        }
+
+        /// <summary>按内容判断是否为旧范式的组合生成文件（同时含 Binder 与视图 partial）；新范式 Binder 单文件返回假。</summary>
+        /// <param name="content">文件内容。</param>
+        /// <param name="viewName">视图类型名（不含 Binder 后缀）。</param>
+        /// <returns>旧范式组合文件返回真。</returns>
+        internal static bool IsLegacyCombinedGeneratedContent(string content, string viewName)
+        {
+            if (string.IsNullOrEmpty(content) || string.IsNullOrEmpty(viewName))
+            {
+                return false;
+            }
+
+            return ContainsPartialClass(content, viewName + "Binder")
+                && ContainsPartialClass(content, viewName);
+        }
+
+        private static bool ContainsPartialClass(string content, string typeName)
+        {
+            return Regex.IsMatch(content,
+                @"\bpartial\s+class\s+" + Regex.Escape(typeName) + @"(?!\w)",
+                RegexOptions.CultureInvariant);
         }
 
         private static string SanitizeTypeName(string raw)

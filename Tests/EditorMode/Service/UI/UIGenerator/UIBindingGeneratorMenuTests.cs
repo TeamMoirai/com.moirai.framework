@@ -116,6 +116,27 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UIGenerator
             }
         }
 
+        [Test]
+        public void GetBinderOutputPath_生成文件_以g_cs结尾()
+        {
+            var outputPath = UIBindingGeneratorMenu.GetBinderOutputPath("Assets/Scripts/GameLogic/Runtime/UI/Window", "DemoBinder");
+
+            Assert.AreEqual("Assets/Scripts/GameLogic/Runtime/UI/Window/DemoBinder.g.cs", outputPath);
+        }
+
+        [Test]
+        public void IsLegacyCombinedGeneratedContent_新范式Binder单文件_不判为旧组合文件()
+        {
+            const string binderOnly = "namespace Demo { partial class DemoBinder : UIBindComponent { } }";
+            const string legacyCombined =
+                "namespace Demo { partial class DemoBinder : UIBindComponent { } partial class Demo { } }";
+
+            Assert.IsFalse(UIBindingGeneratorMenu.IsLegacyCombinedGeneratedContent(binderOnly, "Demo"),
+                "仅含 Binder partial 的生成文件不得被误判为旧组合文件（否则无法刷新）。");
+            Assert.IsTrue(UIBindingGeneratorMenu.IsLegacyCombinedGeneratedContent(legacyCombined, "Demo"),
+                "同时含 Binder 与视图 partial 的旧组合文件必须被识别。");
+        }
+
         private static GameObject MakeChild<TComponent>(GameObject parent, string name)
             where TComponent : Component
         {
