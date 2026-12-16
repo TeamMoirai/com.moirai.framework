@@ -60,8 +60,8 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
     /// 绝不让生成器因设置资产问题崩溃。
     /// </summary>
     /// <remarks>
-    /// 复用项：UIScriptGenerateConfigs（输出目录/命名空间/资源档）、三个命名分隔符、ExcludeKeywords、UIEventBindingConfigs。
-    /// 新控件契约（ITextView 等）由生成器自身决定，事件配置只用于抬错提示与触发名校验，不改写绑定成员名。
+    /// 复用项：UIScriptGenerateConfigs（输出目录/命名空间/资源档）、三个命名分隔符、ExcludeKeywords。
+    /// 新控件契约（ITextView 等）由生成器自身决定，不改写绑定成员名。
     /// </remarks>
     public static class UIGeneratorSettingsAdapter
     {
@@ -159,42 +159,6 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
             }
 
             return false;
-        }
-
-        /// <summary>
-        /// 按组件类型查找事件触发名；未配置时返回空串。
-        /// </summary>
-        public static string ResolveTriggerName(Type componentType)
-        {
-            if (componentType == null)
-            {
-                return string.Empty;
-            }
-
-            try
-            {
-                var configs = UIBindGeneratorSettings.UIEventBindingConfigs;
-                if (configs == null)
-                {
-                    return string.Empty;
-                }
-
-                var fullName = componentType.FullName;
-                for (var i = 0; i < configs.Count; i++)
-                {
-                    var config = configs[i];
-                    if (config != null && string.Equals(config.ComponentType, fullName, StringComparison.Ordinal))
-                    {
-                        return config.TriggerName ?? string.Empty;
-                    }
-                }
-            }
-            catch (Exception)
-            {
-                // 设置读取失败不阻断生成。
-            }
-
-            return string.Empty;
         }
 
         private static string NormalizeDirectory(string path)

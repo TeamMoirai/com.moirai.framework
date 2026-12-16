@@ -28,11 +28,10 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UIGenerator
         }
 
         [Test]
-        public void Defaults_新建设置_四项策略均为内置实现()
+        public void Defaults_新建设置_三项策略均为内置实现()
         {
             Assert.IsInstanceOf<DefaultUIIdentifierFormatter>(_settings.m_UIIdentifierFormatter);
             Assert.IsInstanceOf<DefaultUIResourcePathResolver>(_settings.m_UIResourcePathResolver);
-            Assert.IsInstanceOf<DefaultUIScriptCodeEmitter>(_settings.m_UIScriptCodeEmitter);
             Assert.IsInstanceOf<DefaultUIScriptFileWriter>(_settings.m_UIScriptFileWriter);
         }
 
@@ -59,7 +58,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UIGenerator
 
                 Assert.IsInstanceOf<DefaultUIIdentifierFormatter>(restored.m_UIIdentifierFormatter);
                 Assert.IsInstanceOf<DefaultUIResourcePathResolver>(restored.m_UIResourcePathResolver);
-                Assert.IsInstanceOf<DefaultUIScriptCodeEmitter>(restored.m_UIScriptCodeEmitter);
                 Assert.IsInstanceOf<DefaultUIScriptFileWriter>(restored.m_UIScriptFileWriter);
             }
             finally

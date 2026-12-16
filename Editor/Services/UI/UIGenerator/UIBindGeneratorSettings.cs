@@ -55,12 +55,6 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
         public static IUIResourcePathResolver ResourcePathResolver => Instance.m_UIResourcePathResolver;
         
         [TabGroup(GENERAL_GROUP)]
-        [ProviderDropdown(typeof(IUIScriptCodeEmitter), "ScriptCode Emitter")]
-        [SerializeReference] internal IUIScriptCodeEmitter m_UIScriptCodeEmitter = new DefaultUIScriptCodeEmitter();
-        /// <summary>脚本代码生成器。</summary>
-        public static IUIScriptCodeEmitter ScriptCodeEmitter => Instance.m_UIScriptCodeEmitter;
-        
-        [TabGroup(GENERAL_GROUP)]
         [ProviderDropdown(typeof(IUIScriptFileWriter), "ScriptFile Writer")]
         [SerializeReference] internal IUIScriptFileWriter m_UIScriptFileWriter = new DefaultUIScriptFileWriter();
         /// <summary>脚本文件写入器。</summary>
@@ -83,12 +77,6 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
         [TableList(AlwaysExpanded = true, ShowPaging = true)]
         [SerializeField] private List<UIElementRegexData> m_UIElementRegexConfigs;
         public static List<UIElementRegexData> UIElementRegexConfigs => Instance.m_UIElementRegexConfigs;
-
-        [Header("事件绑定规则（根据组件类型匹配）")]
-        [TabGroup(ELEMENT_MAPPING_GROUP)]
-        [TableList(AlwaysExpanded = true, ShowPaging = true)]
-        [SerializeField] private List<UIEventBindingConfig> m_UIEventBindingConfigs;
-        public static List<UIEventBindingConfig> UIEventBindingConfigs => Instance.m_UIEventBindingConfigs;
 
         [Header("宿主控件适配器（组件类型名 → 适配器类型全名）")]
         [TabGroup(ELEMENT_MAPPING_GROUP)]
@@ -184,27 +172,6 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
 
             };
 
-            m_UIEventBindingConfigs = new List<UIEventBindingConfig>
-            {
-                // 系统组件
-                new UIEventBindingConfig("UnityEngine.UI.Button", "onClick", "Click", ""),
-                new UIEventBindingConfig("UnityEngine.UI.Toggle", "onValueChanged", "Change", "(bool isOn)"),
-                new UIEventBindingConfig("UnityEngine.UI.Slider", "onValueChanged", "Change", "(float value)"),
-                new UIEventBindingConfig("UnityEngine.UI.Dropdown", "onValueChanged", "Change", "(int index)"),
-#if (TEXT_MESH_PRO_INSTALLED || UNITY_UGUI2_INSTALLED)
-                new UIEventBindingConfig("TMPro.TMP_Dropdown", "onValueChanged", "Change", "(int index)"),
-#endif
-
-                // 框架组件 - Gameplay
-                new UIEventBindingConfig("Moirai.Clotho.UI.ButtonSuper", "onClick", "Click", ""),
-                new UIEventBindingConfig("Moirai.Clotho.UI.UIMenu", "onValueChanged", "Change", "(int index)"),
-                new UIEventBindingConfig("Moirai.Clotho.UI.UIMenuItem", "onSubmit", "Submit", ""),
-#if MOIRAI_UGUI_PRO_INSTALLED
-                new UIEventBindingConfig("Moirai.Clotho.UGUIPro.ListCarousel", "onValueChanged", "Change", "(int index)"),
-                new UIEventBindingConfig("Moirai.Clotho.UGUIPro.SlideToggle", "onValueChanged", "Change", "(bool isOn)"),
-#endif
-            };
-
             // 示例映射：换成宿主自己的控件类型名与适配器类型全名，未命中内置映射的组件靠它生成契约适配。
             m_BinderAdapterMappings = new List<UIBinderAdapterMapping>
             {
@@ -270,31 +237,4 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
         }
     }
 
-    [Serializable]
-    public class UIEventBindingConfig
-    {
-        [Tooltip("组件类型全名（如 UnityEngine.UI.Button）")]
-        [SerializeField] private string m_ComponentType;
-        public string ComponentType => m_ComponentType;
-
-        [Tooltip("事件成员名（如 onClick）")]
-        [SerializeField] private string m_EventMember;
-        public string EventMember => m_EventMember;
-
-        [Tooltip("事件触发名（如 Click），用于方法命名 On{Trigger}{VarName}{Abbr}")]
-        [SerializeField] private string m_TriggerName;
-        public string TriggerName => m_TriggerName;
-
-        [Tooltip("回调方法签名（如 (bool isOn)），为空表示无参数")]
-        [SerializeField] private string m_CallbackSignature;
-        public string CallbackSignature => m_CallbackSignature;
-
-        public UIEventBindingConfig(string componentType, string eventMember, string triggerName, string callbackSignature)
-        {
-            m_ComponentType = componentType;
-            m_EventMember = eventMember;
-            m_TriggerName = triggerName;
-            m_CallbackSignature = callbackSignature;
-        }
-    }
 }
