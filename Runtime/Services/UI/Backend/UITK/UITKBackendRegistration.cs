@@ -17,8 +17,8 @@ namespace Moirai.Atropos.UI.UITK
     // ReSharper disable once InconsistentNaming
     public sealed class UITKBackendRegistration : UIBackendRegistration
     {
-        [Tooltip("UITK 共享面板配置；须带主题样式表（如 UnityDefaultRuntimeTheme），空值由宿主创建无主题实例，运行期不渲染。")]
-        [SerializeField] private PanelSettings m_PanelSettings;
+        [Tooltip("UITK 共享面板配置；须带主题样式表（如 UnityDefaultRuntimeTheme）。为空或主题缺失时，编辑器下自动在 Assets/Settings/UITK 生成面板配置与主题并回写到本设置。")]
+        [SerializeField] internal PanelSettings m_PanelSettings;
 
         /// <inheritdoc />
         public override string BackendId => UITKBackendDescriptor.BACKEND_ID;
@@ -27,8 +27,14 @@ namespace Moirai.Atropos.UI.UITK
         public override IUIBackendDescriptor Descriptor => new UITKBackendDescriptor();
 
         /// <inheritdoc />
-        public override IUIBackendFactory CreateFactory() =>
-            new UITKBackendFactory(null, m_PanelSettings);
+        public override IUIBackendFactory CreateFactory()
+        {
+            var panelSettings = m_PanelSettings;
+#if UNITY_EDITOR
+            panelSettings = UITKPanelSettingsUtility.EnsureForRegistration(this);
+#endif
+            return new UITKBackendFactory(null, panelSettings);
+        }
 
         /// <inheritdoc />
         public override ICollectionBindDispatcher CreateCollectionDispatcher()

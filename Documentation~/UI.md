@@ -133,7 +133,7 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 
 | 类型 | 说明 |
 |---------|------|
-| `UITKBackend` / `UITKBackendDescriptor` / `UITKBackendFactory` / `UITKBackendRegistration` | 内置 UIToolkit 后端（标识 `uitk`；窗口/文本/图片/按钮/输入/列表/安全区）；共享 `PanelSettings` 由 handler 配置，层由服务级 `UILayer` 统一下发 |
+| `UITKBackend` / `UITKBackendDescriptor` / `UITKBackendFactory` / `UITKBackendRegistration` | 内置 UIToolkit 后端（标识 `uitk`；窗口/文本/图片/按钮/输入/列表/安全区）；共享 `PanelSettings` 由 handler 配置（编辑器下为空或缺少主题样式表时自动在 `Assets/Settings/UITK` 生成并回写），层由服务级 `UILayer` 统一下发 |
 | `UITKHost` | 独立宿主：自建 `UIDocument` + `PanelSettings`；UXML 经 `Resources` 或 `AssetService` 装载 |
 | `UITKView` | 视图状态落地：显隐、深度（`sortingOrder`）、交互拾取、停放与销毁 |
 | `UITKTextView` / `UITKImageView` / `UITKButtonView` / `UITKInputView` | UITK 元素到控件契约的桥接 |

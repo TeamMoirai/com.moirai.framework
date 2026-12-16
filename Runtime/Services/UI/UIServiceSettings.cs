@@ -1,6 +1,9 @@
 using System;
 using System.Collections.Generic;
 using Moirai.Atropos.Attributes;
+#if UNITY_EDITOR
+using Moirai.Atropos.UI.UITK;
+#endif
 using Sirenix.OdinInspector;
 using UnityEngine;
 
@@ -41,6 +44,16 @@ namespace Moirai.Atropos.UI.Runtime
 
         /// <summary>获取开/关转场超时秒数；不大于 0 表示不限。</summary>
         public float TransitionTimeoutSeconds => m_TransitionTimeoutSeconds;
+
+#if UNITY_EDITOR
+        /// <summary>
+        /// 编辑器检视变更后延迟补建 UITK 主题与面板配置并回写本资产。
+        /// </summary>
+        private void OnValidate()
+        {
+            UITKPanelSettingsUtility.ScheduleEnsureConfigured(this);
+        }
+#endif
 
         #region 测试 [Tests]
         

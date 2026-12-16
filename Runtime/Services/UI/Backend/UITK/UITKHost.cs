@@ -29,8 +29,11 @@ namespace Moirai.Atropos.UI.UITK
         /// <summary>共享面板配置。</summary>
         private PanelSettings _panelSettings;
 
-        /// <summary>面板配置是否由宿主创建。</summary>
+        /// <summary>是否允许宿主在未注入面板配置时自行解析或创建。</summary>
         private readonly bool _ownsPanelSettings;
+
+        /// <summary>当前面板配置实例是否由宿主创建（关停时销毁）。</summary>
+        private bool _isPanelSettingsOwned;
 
         /// <summary>宿主与文档壳所在层。</summary>
         private int _uiLayer;
@@ -100,6 +103,7 @@ namespace Moirai.Atropos.UI.UITK
             _viewLoader = viewLoader ?? LoadViewContentAsync;
             _panelSettings = panelSettings;
             _ownsPanelSettings = panelSettings == null;
+            _isPanelSettingsOwned = panelSettings == null;
             _uiLayer = uiLayer < 0 ? 0 : uiLayer > 31 ? 31 : uiLayer;
         }
 
@@ -127,8 +131,28 @@ namespace Moirai.Atropos.UI.UITK
                     return new UIHostInitializeResult(EUIErrorCode.BackendUnavailable);
                 }
 
-                _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
+#if UNITY_EDITOR
+                if (Application.isPlaying)
+                {
+                    _panelSettings = UITKPanelSettingsUtility.EnsureDefaultPanelSettings();
+                    _isPanelSettingsOwned = false;
+                }
+#endif
+
+                if (_panelSettings == null)
+                {
+                    _panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
+                    _isPanelSettingsOwned = true;
+                }
             }
+#if UNITY_EDITOR
+            else if (Application.isPlaying && _panelSettings.themeStyleSheet == null
+                     && UnityEditor.EditorUtility.IsPersistent(_panelSettings))
+            {
+                UITKPanelSettingsUtility.EnsureThemeConfigured(_panelSettings,
+                    UITKPanelSettingsUtility.SETTINGS_FOLDER);
+            }
+#endif
 
             _root = new GameObject("UITKHost");
             _root.layer = _uiLayer;
@@ -370,7 +394,7 @@ namespace Moirai.Atropos.UI.UITK
 
             if (_panelSettings != null)
             {
-                if (_ownsPanelSettings)
+                if (_isPanelSettingsOwned)
                 {
                     DestroyObject(_panelSettings);
                 }
