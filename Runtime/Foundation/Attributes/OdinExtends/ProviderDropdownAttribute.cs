@@ -13,6 +13,7 @@ namespace Moirai.Atropos
     /// 数组 / <c>List&lt;T&gt;</c> 字段同样适用（元素为 managed reference 时）：字段行与全部子元素包在一层分组 box 里标示从属关系，<br />
     /// 行首箭头 + 整行点击收展，右侧 <c>+</c> 弹同一类型菜单新增元素；子元素以浅黑底色盒包裹、行尾 ✕ 竖条删除；<br />
     /// 非 managed reference 元素（string / 普通 PPtr）与只读集合交回 Odin 原生列表 UI；<c>Label</c> 只覆写集合根行与单字段行的标签，集合元素行不显示「字段 [n]」式自动标签。 <br />
+    /// 集合模式默认禁止重复类型；仅当 <see cref="AllowDuplicates"/> 显式置为 <c>true</c> 时，新增菜单才允许再次选择已在清单中的类型。 <br />
     /// 候选实现类可标注 <see cref="ProviderDisplayAttribute"/> 提供显示元数据：<c>Title</c> 替换下拉行与选中态的类型名，<c>Description</c> 在下拉详情面板置顶优先显示。
     /// </remarks>
     /// <example>
@@ -46,16 +47,22 @@ namespace Moirai.Atropos
         /// <remarks>基类下无任何可选派生类时强制显示 "(None)"，避免空下拉。</remarks>
         public bool ShowNone { get; }
 
+        /// <summary>集合模式下是否允许添加已在清单中的元素类型，默认 <c>false</c>。</summary>
+        public bool AllowDuplicates { get; }
+
         /// <param name="baseType">基类类型，用于搜索所有派生类。null 时从字段类型推断。</param>
         /// <param name="label">可选的下拉框显示名称。</param>
         /// <param name="showNone">
         /// 是否显示 "(None)" 项（默认 <c>false</c>）。<c>true</c> 时显示，除非无任何可选候选类型。
         /// </param>
-        public ProviderDropdownAttribute(Type baseType = null, string label = null, bool showNone = false)
+        /// <param name="allowDuplicates">集合模式下是否允许添加已在清单中的元素类型（默认 <c>false</c>）；<c>true</c> 时才允许重复选择，否则新增菜单过滤已在清单中的类型。</param>
+        public ProviderDropdownAttribute(Type baseType = null, string label = null, bool showNone = false,
+            bool allowDuplicates = false)
         {
             BaseType = baseType;
             Label = label;
             ShowNone = showNone;
+            AllowDuplicates = allowDuplicates;
         }
     }
 }

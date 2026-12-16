@@ -98,7 +98,7 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 | `UIService` | 静态门面（`static partial class`，`Moirai.Atropos.UI`）：业务代码的唯一 UI 入口，读面未就绪静默降级 |
 | `UIServiceBuilder` | 组装构建器：`WithUGUI()`/`WithUITK()`/`WithBackend(factory)`/`WithFakeBackend(capabilities)`/`WithSettings(settings)`/`WithEnabledHandlers(handlers)`/`WithDefaultBackendId(id)`/`WithBindingScopeFactory(factory)`/`WithCollectionDispatcher(dispatcher)` → `Build()` |
 | `UIBackendRegistration` | 可序列化的「启用哪支后端」配置项（内置 `UGUIBackendRegistration`（含 `HostMode`）/`UITKBackendRegistration`，插件各自提供具体子类）：封装 `BackendId` / `Descriptor` / `CreateFactory()` / `CreateCollectionDispatcher()`；由 `UIServiceSettings.EnabledHandlers` 消费，**首项即默认后端** |
-| `UIServiceSettings` | 框架配置资产（`FrameworkSettings<UIServiceSettings>`，统一由 `Assets/Settings/Framework/Resources/UIServiceSettings.asset` 加载）：启用清单、内置资源窗父目录、统一 UI 层（`UILayer`，默认 UI(5)）；不另设默认后端字段 |
+| `UIServiceSettings` | 框架配置资产（`FrameworkSettings<UIServiceSettings>`，统一由 `Assets/Settings/Framework/Resources/UIServiceSettings.asset` 加载）：启用清单（同一后端标识至多一项，重复项装配时抬错；编辑器新增菜单不提供已在清单中的类型）、内置资源窗父目录、统一 UI 层（`UILayer`，默认 UI(5)）；不另设默认后端字段 |
 | `UIFakeBackend` / `UIFakeBackendFactory` / `UIFakeView` | 假后端测试替身：可注入能力矩阵与装载失败 |
 
 #### 过渡（契约在内核，实现不入框架）

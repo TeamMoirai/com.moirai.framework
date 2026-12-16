@@ -57,14 +57,15 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         }
 
         [Test]
-        public void WithEnabledHandlers_重复后端_只装配一次()
+        public void WithEnabledHandlers_重复后端_抬UIException()
         {
             var settings = CreateSettings(new UGUIBackendRegistration(), new UGUIBackendRegistration());
 
-            var service = new UIServiceBuilder().WithSettings(settings).Build();
+            var exception = Assert.Throws<UIException>(() =>
+                new UIServiceBuilder().WithSettings(settings));
 
-            Assert.AreEqual(1, UIBackendCatalog.RegisteredCount);
-            service.ShutdownForTests();
+            Assert.AreEqual(EUIErrorCode.InvalidRequest, exception.ErrorCode);
+            Assert.AreEqual(0, UIBackendCatalog.RegisteredCount);
         }
 
         [Test]

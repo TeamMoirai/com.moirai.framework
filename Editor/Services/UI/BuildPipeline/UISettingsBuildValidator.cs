@@ -89,7 +89,7 @@ namespace Moirai.Atropos.UI.Editor.BuildPipeline
                 }
                 else if (!ids.Add(backendId))
                 {
-                    problems.Add($"后端标识 '{backendId}' 在启用清单里重复：重复项会被装配忽略或抬错。");
+                    problems.Add($"后端标识 '{backendId}' 在启用清单里重复：同一后端只允许启用一次，装配会抬错。");
                 }
 
                 IUIBackendDescriptor descriptor = null;

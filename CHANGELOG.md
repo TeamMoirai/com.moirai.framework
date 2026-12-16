@@ -102,6 +102,7 @@
 - ⚠ UI 层收敛为 `UIServiceSettings.UILayer` 统一配置（默认 `UI(5)`）：服务在下发后统一设置 UGUI 宿主/安全区/视图预制体与 UITK 宿主/文档壳；`UGUIBackendHandler`/`UITKBackendHandler` 不再各自持有层字段。
 - ⚠ 集合绑定的生成事件改名为 `on{成员名}Changed`（原 `{成员名}Changed`，如 `ItemsViewChanged` → `onItemsViewChanged`），内部转发方法同步改为 `Forward{成员名}Changed`；绑定入口 `BindCollections` 签名不变，事件订阅方需同步改名。
 - ⚠ Binder 生成器不再内置 `ConfirmDialogBinder`/`QuantitySelectorBinder`/`RenameWindowBinder` 的 `[Bind]`/`[Command]` 覆盖表：绑定特性改由宿主经 `UIBinderEmitOptions.AttributeLineResolver` 追加，或改用代码手工绑定。
+- UIServiceSettings.EnabledHandlers 禁止重复后端：同一标识重复配置会在装配时抬 `UIException`，编辑器新增菜单过滤已在清单中的类型。
 
 #### Procedure
 
@@ -113,6 +114,7 @@
 - ⚠ UGUI 生成器设置的四项策略（标识符格式化器、资源路径解析器、脚本代码生成器、脚本文件写入器）改为 `[SerializeReference]` 引用直选：旧的类型全名字段作废，自定义实现须在设置面板重新选择，缺失项取内置默认实现。
 - 新增分析器 MA1005（Warning）：静态门面引用具体 Handler / Settings 类型即告警（`[ProviderHandlerHost]` 特性参数、`CreateDefaultHandler` / `GetHandlerFromSettings` 工厂体与 XML 文档注释豁免）；号位复用——原「服务后端仍继承 FrameworkHandler」过渡提示退役，改由 MA1003 判红。
 - ⚠ EventBus 分析器 `[GameEvent]` 契约诊断独立为 MA7004/MA7005/MA7006（原与订阅规范共用 MA7001–MA7003，同 ID 两种含义）：自定义过 `.editorconfig` 调级的项目须把对应 ID 改到新号位。
+- ProviderDropdown 集合新增 `AllowDuplicates` 开关（默认 `false`，新增菜单过滤已在清单中的元素类型；显式置 `true` 才允许重复选择）。
 
 #### Save
 

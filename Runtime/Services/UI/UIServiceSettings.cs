@@ -18,7 +18,7 @@ namespace Moirai.Atropos.UI.Runtime
     [CreateAssetMenu(fileName = "UIServiceSettings", menuName = "Moirai/UI/UIService Settings")]
     public sealed class UIServiceSettings : FrameworkSettings<UIServiceSettings>
     {
-        [Tooltip("启用哪几支后端就列哪几支：UIServiceBuilder.WithSettings 按这份清单逐支注入；首项即默认后端。清单为空则构建当场报错。")]
+        [Tooltip("启用哪几支后端就列哪几支：UIServiceBuilder.WithSettings 按这份清单逐支注入；首项即默认后端。每支后端至多启用一次，清单为空或出现重复标识都会在构建时抬错。")]
         [ProviderDropdown]
         [SerializeReference] private UIBackendRegistration[] m_EnabledHandlers = { new UGUIBackendRegistration() };
         

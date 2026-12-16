@@ -158,7 +158,7 @@ namespace Moirai.Atropos.UI.Runtime
         /// 按配置资产装配：读取 <c>UIServiceSettings.m_EnabledHandlers</c> 逐支注入后端，默认后端取清单首项。
         /// </summary>
         /// <remarks>
-        /// 与旧服务一致：启用清单为空立即抬错；空槽位抬错；同一后端重复声明只装配一次。 <br />
+        /// 与旧服务一致：启用清单为空立即抬错；空槽位抬错；同一后端重复声明抬错。 <br />
         /// 显式 <see cref="WithBackend"/> / <see cref="WithDefaultBackendId"/> 先于本方法调用时保留显式注入，避免覆盖隔离测试装配。
         /// </remarks>
         /// <param name="settings">配置资产；空值抛异常。</param>
@@ -198,8 +198,9 @@ namespace Moirai.Atropos.UI.Runtime
                     "UISERVICE: 后端启用清单为空引用；请在 UIServiceSettings 中至少启用一支后端。");
             }
 
+            // 先整表校验再装配：重复项在注册进公开目录前就抬错，不留半装配副作用。
+            var validated = new List<UIBackendRegistration>();
             var seen = new HashSet<string>(StringComparer.Ordinal);
-            Binding.ICollectionBindDispatcher configDispatcher = null;
             var count = 0;
             foreach (var handler in handlers)
             {
@@ -219,9 +220,24 @@ namespace Moirai.Atropos.UI.Runtime
 
                 if (!seen.Add(id))
                 {
-                    continue;
+                    throw new UIException(EUIErrorCode.InvalidRequest,
+                        $"UISERVICE: 后端启用清单第 {count} 项标识 '{id}' 重复：同一后端只允许启用一次。");
                 }
 
+                validated.Add(handler);
+            }
+
+            if (count == 0)
+            {
+                throw new UIException(EUIErrorCode.InvalidRequest,
+                    "UISERVICE: 没有启用任何 UI 后端；请在 UIServiceSettings.m_EnabledHandlers 中至少列一支。");
+            }
+
+            Binding.ICollectionBindDispatcher configDispatcher = null;
+            for (var i = 0; i < validated.Count; i++)
+            {
+                var handler = validated[i];
+                var id = handler.BackendId;
                 var factory = handler.CreateFactory();
                 if (factory == null)
                 {
@@ -242,12 +258,6 @@ namespace Moirai.Atropos.UI.Runtime
             if (_collectionDispatcher == null)
             {
                 _collectionDispatcher = configDispatcher;
-            }
-
-            if (count == 0)
-            {
-                throw new UIException(EUIErrorCode.InvalidRequest,
-                    "UISERVICE: 没有启用任何 UI 后端；请在 UIServiceSettings.m_EnabledHandlers 中至少列一支。");
             }
 
             return this;

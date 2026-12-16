@@ -1,7 +1,6 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
-using System.Reflection;
 using Sirenix.OdinInspector;
 using Sirenix.OdinInspector.Editor;
 using Sirenix.Utilities.Editor;
@@ -49,148 +48,12 @@ namespace Moirai.Atropos
         /// <summary>跨帧实测的元素盒高（删除竖条定高用；-1 为尚未测得）。</summary>
         private float _elementBoxHeight = -1f;
 
-        #region 类型菜单缓存 [TYPE MENU CACHE]
-
-        /// <summary>
-        /// 类型菜单缓存：按基类全局共享一份（TypeCache 查询、排序、选项数组、索引字典），避免同一基类的每个属性每次绘制重复构建。
-        /// </summary>
-        internal sealed class TypeMenuCache
-        {
-            private static readonly Dictionary<Type, TypeMenuCache> s_Caches = new Dictionary<Type, TypeMenuCache>();
-
-            static TypeMenuCache()
-            {
-                // 域重载被关闭时静态字段不会自动清理，脚本变更前手动失效
-                AssemblyReloadEvents.beforeAssemblyReload += () => s_Caches.Clear();
-            }
-
-            internal static TypeMenuCache Get(Type baseType)
-            {
-                if (!s_Caches.TryGetValue(baseType, out var cache))
-                    s_Caches[baseType] = cache = new TypeMenuCache(baseType);
-                return cache;
-            }
-
-            /// <summary>缓存对应的基类/接口类型（字段声明类型或特性指定的 BaseType）。</summary>
-            internal readonly Type BaseType;
-
-            /// <summary>候选实现类型（按名称排序），不含 (None) 项。</summary>
-            internal readonly Type[] Types;
-
-            /// <summary>选项内容（含 "(None)" 前缀项；<see cref="ProviderDisplayAttribute.Title"/> 非空时行名替换为 title）。</summary>
-            internal readonly GUIContent[] Names;
-
-            /// <summary>每候选类型的 <see cref="ProviderDisplayAttribute.Description"/>（未标注为 null），与 <see cref="Types"/> 对齐。</summary>
-            internal readonly string[] Descriptions;
-
-            private readonly Dictionary<string, int> _nameToIndex;
-            private readonly Dictionary<Type, int> _typeToIndex;
-
-            private TypeMenuCache(Type baseType)
-            {
-                BaseType = baseType;
-                // 候选筛选项走归行判据层的唯一真相，避免下拉与判据两边各写一遍后分叉
-                Types = ProviderCatalogIndex.CompiledCandidates(baseType);
-
-                int n = Types.Length;
-                Names = new GUIContent[n + 1];
-                Descriptions = new string[n];
-                Names[0] = new GUIContent("(None)");
-
-                _nameToIndex = new Dictionary<string, int>(n * 2);
-                _typeToIndex = new Dictionary<Type, int>(n);
-
-                for (int i = 0; i < n; i++)
-                {
-                    Type t = Types[i];
-                    int choice = i + 1;
-                    var display = t.GetCustomAttribute<ProviderDisplayAttribute>();
-                    Descriptions[i] = display?.Description;
-                    Names[choice] = new GUIContent(display?.Title ?? t.Name);
-                    _typeToIndex[t] = choice;
-                    _nameToIndex[t.FullName] = choice; // 全名：唯一键，不同命名空间的同名类型不冲突
-                    if (!_nameToIndex.ContainsKey(t.Name))
-                        _nameToIndex[t.Name] = choice; // 简单名：仅无冲突时登记，兼容手输的简单类型名
-                }
-            }
-
-            /// <summary>
-            /// 按类型全名或简单名查选项索引（0 = None），O(1)。
-            /// </summary>
-            internal int IndexOfName(string typeName) =>
-                !string.IsNullOrEmpty(typeName) && _nameToIndex.TryGetValue(typeName, out int index) ? index : 0;
-
-            /// <summary>
-            /// 按 Type 查选项索引（0 = None），O(1)。
-            /// </summary>
-            internal int IndexOfType(Type type) =>
-                type != null && _typeToIndex.TryGetValue(type, out int index) ? index : 0;
-        }
-
-        #endregion
-
         #region 通用与共享绘制 [SHARED]
-
-        /// <summary>
-        /// 每字段的下拉选项视图：集中 <c>(None)</c> 的显示决策与索引换算，供串行化属性路径与值条目路径共用同一套「本地选项」（索引从 0 连续递增）。
-        /// </summary>
-        internal readonly struct ProviderOptions
-        {
-            /// <summary>底层共享类型菜单缓存（其索引约定：0 = None，1..n = 候选类型）。</summary>
-            internal readonly TypeMenuCache Cache;
-
-            /// <summary>本字段是否包含 "(None)" 项（ShowNone 为 true，或候选类型为空时强制为 true）。</summary>
-            internal readonly bool IncludeNone;
-
-            /// <summary>显示数组（本地索引）。IncludeNone 时与 <see cref="TypeMenuCache.Names"/> 同序。</summary>
-            internal readonly GUIContent[] NameOptions;
-
-            internal ProviderOptions(TypeMenuCache cache, bool showNone)
-            {
-                Cache = cache;
-                IncludeNone = showNone || cache.Types.Length == 0;
-
-                if (IncludeNone)
-                {
-                    NameOptions = cache.Names;          // [0]=(None)，[i+1]=类型名
-                }
-                else
-                {
-                    NameOptions = new GUIContent[cache.Types.Length];
-                    for (int i = 0; i < cache.Types.Length; i++)
-                    {
-                        // 缓存 Names 的 [i+1] 对应第 i 个候选类型
-                        NameOptions[i] = cache.Names[i + 1];
-                    }
-                }
-            }
-
-            /// <summary>本地选项数量（恒 ≥ 1：候选为空时仍强制包含 (None)）。</summary>
-            internal readonly int Count => NameOptions.Length;
-
-            /// <summary>
-            /// 缓存索引（0=None，1..n=类型）→ 本地索引。
-            /// </summary>
-            internal readonly int CacheToLocal(int cacheIndex)
-            {
-                if (IncludeNone) return cacheIndex;
-                return cacheIndex <= 0 ? 0 : Mathf.Min(cacheIndex - 1, Count - 1);
-            }
-
-            /// <summary>
-            /// 本地索引 → 缓存索引（0=None，1..n=类型）。
-            /// </summary>
-            internal readonly int LocalToCache(int localIndex)
-            {
-                if (IncludeNone) return localIndex;
-                return localIndex + 1;
-            }
-        }
 
         /// <summary>
         /// 写入选项：string 模式存类型全名，引用模式存实例，0 = None。
         /// </summary>
-        private static void ApplySelection(SerializedProperty property, int index, TypeMenuCache cache)
+        private static void ApplySelection(SerializedProperty property, int index, ProviderDropdownTypeCache cache)
         {
             if (property.propertyType == SerializedPropertyType.String)
             {
@@ -209,7 +72,7 @@ namespace Moirai.Atropos
         /// <summary>
         /// 写入选项并注册撤销：<c>Update</c> → <c>Undo.RecordObject</c> → 写值 → <c>ApplyModifiedProperties</c>，保证 Ctrl+Z 可回退。
         /// </summary>
-        private static void ApplySelectionWithUndo(SerializedProperty property, int index, TypeMenuCache cache)
+        private static void ApplySelectionWithUndo(SerializedProperty property, int index, ProviderDropdownTypeCache cache)
         {
             property.serializedObject.Update();
             Undo.RecordObject(property.serializedObject.targetObject, "Change Provider");
@@ -220,7 +83,7 @@ namespace Moirai.Atropos
         /// <summary>
         /// 读取当前选项索引（按属性类型自动分派，字典 O(1) 查询）。
         /// </summary>
-        private static int FindCurrentIndex(TypeMenuCache cache, SerializedProperty property) =>
+        private static int FindCurrentIndex(ProviderDropdownTypeCache cache, SerializedProperty property) =>
             property.propertyType == SerializedPropertyType.String
                 ? cache.IndexOfName(property.stringValue)
                 : property.managedReferenceValue == null
@@ -231,7 +94,7 @@ namespace Moirai.Atropos
         /// 类型名模式下配置值不在候选内（手输错、类改名）时的原样显示文字；只改显示不改选中。
         /// 未知名解析为 0，ShowNone=false 时 0 映射到本地首项，不覆写会把配错显示成已选中首项。
         /// </summary>
-        private static GUIContent UnknownNameLabel(TypeMenuCache cache, string configuredName) =>
+        private static GUIContent UnknownNameLabel(ProviderDropdownTypeCache cache, string configuredName) =>
             !string.IsNullOrEmpty(configuredName) && cache.IndexOfName(configuredName) == 0
                 ? new GUIContent($"{configuredName}（未识别）")
                 : null;
@@ -325,7 +188,7 @@ namespace Moirai.Atropos
         /// <param name="canExpand">是否可展开；为假时箭头列留白且行首点击不收展。</param>
         /// <returns>foldout 展开状态（string 模式与不可展开行恒为 true）。</returns>
         private bool DrawRow(Rect position, SerializedProperty property, GUIContent label,
-            ProviderOptions options, bool reserveFoldout, bool canExpand,
+            ProviderDropdownOptions options, bool reserveFoldout, bool canExpand,
             Action<SerializedProperty, int> applySelection, GUIContent currentOverride = null)
         {
             int cacheIndex = FindCurrentIndex(options.Cache, property);
@@ -340,7 +203,7 @@ namespace Moirai.Atropos
         /// 列布局见 <see cref="ProviderDropdownLayout.LayoutRow"/>；<paramref name="canExpand"/> 为真时绘制箭头
         /// 并允许标签区点击收展，为假时箭头列留白。popup 区点击归类型切换。
         /// </summary>
-        private static bool DrawRowCore(Rect position, GUIContent label, ProviderOptions options,
+        private static bool DrawRowCore(Rect position, GUIContent label, ProviderDropdownOptions options,
             bool reserveFoldout, bool canExpand, string foldKey, int currentLocalIndex,
             Action<int> onSelectedLocal, GUIContent currentOverride = null)
         {
@@ -416,7 +279,7 @@ namespace Moirai.Atropos
         /// <summary>
         /// 显示带类型详情的自定义下拉弹窗（两条路径共用）。
         /// </summary>
-        private static void ShowDropdown(Rect activatorRect, ProviderOptions options, int currentLocalIndex, Action<int> onSelectedLocal)
+        private static void ShowDropdown(Rect activatorRect, ProviderDropdownOptions options, int currentLocalIndex, Action<int> onSelectedLocal)
         {
             PopupWindow.Show(activatorRect, new TypeDropdownPopup(options, currentLocalIndex, onSelectedLocal));
         }
@@ -459,8 +322,8 @@ namespace Moirai.Atropos
                 return;
             }
 
-            TypeMenuCache cache = TypeMenuCache.Get(Attribute.BaseType ?? Property.BaseValueEntry.BaseValueType);
-            var opts = new ProviderOptions(cache, Attribute.ShowNone);
+            ProviderDropdownTypeCache cache = ProviderDropdownTypeCache.Get(Attribute.BaseType ?? Property.BaseValueEntry.BaseValueType);
+            var opts = new ProviderDropdownOptions(cache, Attribute.ShowNone);
 
             // 行标签：特性 Label 覆写优先，否则沿用 Odin 标签
             GUIContent rowLabel = !string.IsNullOrEmpty(Attribute.Label) ? new GUIContent(Attribute.Label) : label;
@@ -523,7 +386,7 @@ namespace Moirai.Atropos
         /// 集合宿主下的元素行（Unity 属性路径）：头行与子属性绘制委托给 <see cref="DrawElementBox"/>；
         /// 元素行不显示标签，类型下拉占满箭头列之后的整行。箭头列恒预留——字段左缘不随元素是否有子字段变化。
         /// </summary>
-        private void DrawManagedElement(SerializedProperty prop, ProviderOptions opts,
+        private void DrawManagedElement(SerializedProperty prop, ProviderDropdownOptions opts,
             bool hasChildren, bool hasOdinChildren)
         {
             DrawElementBox(
@@ -601,8 +464,8 @@ namespace Moirai.Atropos
                 return;
             }
 
-            TypeMenuCache cache = TypeMenuCache.Get(Attribute.BaseType ?? Property.BaseValueEntry.BaseValueType);
-            var opts = new ProviderOptions(cache, Attribute.ShowNone);
+            ProviderDropdownTypeCache cache = ProviderDropdownTypeCache.Get(Attribute.BaseType ?? Property.BaseValueEntry.BaseValueType);
+            var opts = new ProviderDropdownOptions(cache, Attribute.ShowNone);
 
             GUIContent rowLabel = !string.IsNullOrEmpty(Attribute.Label)
                 ? new GUIContent(Attribute.Label) : (label ?? GUIContent.none);
@@ -658,7 +521,7 @@ namespace Moirai.Atropos
         /// <summary>
         /// 值条目模式写入当前选中项（string 模式存类型全名，引用模式存实例，缓存索引 0 = None）。
         /// </summary>
-        private void ApplyValue(ProviderOptions opts, int index)
+        private void ApplyValue(ProviderDropdownOptions opts, int index)
         {
             var valueEntry = Property.ValueEntry;
             if (valueEntry == null) return;
@@ -742,11 +605,25 @@ namespace Moirai.Atropos
                 return;
             }
 
-            TypeMenuCache cache = TypeMenuCache.Get(Attribute.BaseType ?? resolver.ElementType);
-            var opts = new ProviderOptions(cache, Attribute.ShowNone);
+            ProviderDropdownTypeCache cache = ProviderDropdownTypeCache.Get(Attribute.BaseType ?? resolver.ElementType);
+            var opts = new ProviderDropdownOptions(cache, Attribute.ShowNone);
             GUIContent rowLabel = !string.IsNullOrEmpty(Attribute.Label) ? new GUIContent(Attribute.Label) : label;
 
             bool canAdd = !resolver.IsReadOnly && cache.Types.Length > 0;
+            if (canAdd && !Attribute.AllowDuplicates)
+            {
+                HashSet<Type> existingTypes = CollectCollectionElementTypes(prop, Property);
+                int[] available = ProviderDropdownOptions.CollectAddCandidateCacheIndices(cache.Types,
+                    existingTypes, false);
+                if (available.Length == 0)
+                {
+                    canAdd = false;
+                }
+                else
+                {
+                    opts = new ProviderDropdownOptions(cache, Attribute.ShowNone, available);
+                }
+            }
 
             float lineH = EditorGUIUtility.singleLineHeight;
 
@@ -853,6 +730,35 @@ namespace Moirai.Atropos
         private static string FormatCount(int count) => count == 1 ? "1 item" : count + " items";
 
         /// <summary>
+        /// 收集集合字段当前已有元素的运行时类型，供新增菜单去重判据使用。
+        /// </summary>
+        private static HashSet<Type> CollectCollectionElementTypes(SerializedProperty prop, InspectorProperty property)
+        {
+            var types = new HashSet<Type>();
+            if (prop != null)
+            {
+                for (int i = 0; i < prop.arraySize; i++)
+                {
+                    SerializedProperty element = prop.GetArrayElementAtIndex(i);
+                    if (element.propertyType != SerializedPropertyType.ManagedReference) continue;
+                    object value = element.managedReferenceValue;
+                    if (value != null) types.Add(value.GetType());
+                }
+
+                return types;
+            }
+
+            var children = property.Children;
+            for (int i = 0; i < children.Count; i++)
+            {
+                object value = children[i].ValueEntry?.WeakSmartValue;
+                if (value != null) types.Add(value.GetType());
+            }
+
+            return types;
+        }
+
+        /// <summary>
         /// 新增元素：逐选中父对象各建独立实例，Queue → Apply 延迟到本帧绘制结束后执行。
         /// </summary>
         private void QueueAddElement(Type elementType, ICollectionResolver resolver)
@@ -944,13 +850,13 @@ namespace Moirai.Atropos
             private const float MAX_HEIGHT = 400f;
             private const float SCROLLBAR_W = 16f;
 
-            private readonly ProviderOptions _options;
+            private readonly ProviderDropdownOptions _options;
             private readonly int _currentLocal;
             private readonly Action<int> _onSelectedLocal;
             private int _hoverIndex;
             private Vector2 _scroll;
 
-            internal TypeDropdownPopup(ProviderOptions options, int currentLocalIndex, Action<int> onSelectedLocal)
+            internal TypeDropdownPopup(ProviderDropdownOptions options, int currentLocalIndex, Action<int> onSelectedLocal)
             {
                 _options = options;
                 _currentLocal = currentLocalIndex;
