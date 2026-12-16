@@ -53,6 +53,44 @@ namespace Service.Localization
             _handler = null;
         }
 
+        [OneTimeTearDown]
+        public void CleanupTempFolder()
+        {
+            DeleteTempFolder();
+        }
+
+        /// <summary>
+        /// 删除临时资产目录 <c>Assets/Temp/L10nHardeningTests</c> 及其 .meta；<c>Assets/Temp</c> 清空后一并删除。
+        /// </summary>
+        /// <remarks>Test Framework 清场后文件夹与 <c>Assets/Temp.meta</c> 不会自己消失，留下会变成未跟踪文件。</remarks>
+        private static void DeleteTempFolder()
+        {
+            const string folderPath = "Assets/Temp/L10nHardeningTests";
+            if (UnityEditor.AssetDatabase.IsValidFolder(folderPath))
+            {
+                UnityEditor.AssetDatabase.DeleteAsset(folderPath);
+            }
+
+            UnityEditor.FileUtil.DeleteFileOrDirectory(folderPath);
+            UnityEditor.FileUtil.DeleteFileOrDirectory(folderPath + ".meta");
+
+            var tempFolder = System.IO.Path.Combine(UnityEngine.Application.dataPath, "Temp");
+            if (!System.IO.Directory.Exists(tempFolder)
+                || System.IO.Directory.GetFileSystemEntries(tempFolder).Length > 0)
+            {
+                return;
+            }
+
+            if (UnityEditor.AssetDatabase.IsValidFolder("Assets/Temp"))
+            {
+                UnityEditor.AssetDatabase.DeleteAsset("Assets/Temp");
+            }
+
+            UnityEditor.FileUtil.DeleteFileOrDirectory("Assets/Temp");
+            UnityEditor.FileUtil.DeleteFileOrDirectory("Assets/Temp.meta");
+            UnityEditor.AssetDatabase.Refresh();
+        }
+
         private void LoadStrings(string key, string english, string chinese)
         {
             _handler.Languages = new List<Language> { English, Chinese };
