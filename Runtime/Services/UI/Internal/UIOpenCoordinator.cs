@@ -484,7 +484,7 @@ namespace Moirai.Atropos.UI.Core
 
                 var view = await LoadViewWithTimeoutAsync(backend,
                     new UIViewLoadRequest(windowId, backend.Descriptor.Id, assetLocation,
-                        window.FromResources), ct);
+                        window.FromResources), ct, entry.CancelOpenLoad);
 
                 // 装载期间收到关闭请求：不显示、不绑定，直接回滚并交由关窗任务收尾。
                 if (entry.CloseRequested)
@@ -688,33 +688,28 @@ namespace Moirai.Atropos.UI.Core
         }
 
         /// <summary>
-        /// 装载视图并施加装载超时：超时取消在途装载、异步收尾已装载视图并按 LoadFailed 失败。
+        /// 装载视图并施加装载超时：超时取消共享装载、异步收尾已装载视图并按 LoadFailed 失败。
         /// </summary>
         /// <param name="backend">目标后端。</param>
         /// <param name="request">视图装载请求。</param>
         /// <param name="ct">共享装载令牌。</param>
+        /// <param name="cancelLoad">超时接管回调（取消共享装载）；可为空。</param>
         /// <returns>装载完成的视图。</returns>
         private async UniTask<IUIView> LoadViewWithTimeoutAsync(IUIBackend backend, UIViewLoadRequest request,
-            CancellationToken ct)
+            CancellationToken ct, Action cancelLoad)
         {
             if (_loadTimeout == null || _loadTimeout.TimeoutSeconds <= 0f)
             {
                 return await backend.LoadViewAsync(request, ct);
             }
 
-            var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
-            var loadTask = backend.LoadViewAsync(request, linked.Token);
+            var loadTask = backend.LoadViewAsync(request, ct);
             bool hasView;
             IUIView view;
             var timeout = _loadTimeout.Begin();
             try
             {
                 (hasView, view) = await UniTask.WhenAny(loadTask, timeout.Completion.Task);
-            }
-            catch
-            {
-                linked.Dispose();
-                throw;
             }
             finally
             {
@@ -723,13 +718,12 @@ namespace Moirai.Atropos.UI.Core
 
             if (hasView)
             {
-                linked.Dispose();
                 return view;
             }
 
-            // 超时：取消在途装载并异步收尾；后端不观察令牌时仍会销毁迟到的视图。
-            linked.Cancel();
-            DestroyWhenLoadedAsync(loadTask, linked).Forget();
+            // 超时：取消共享装载并异步收尾；后端不观察令牌时仍会销毁迟到的视图。
+            cancelLoad?.Invoke();
+            DestroyWhenLoadedAsync(loadTask).Forget();
             throw new UIException(EUIErrorCode.LoadFailed,
                 $"UIOPEN: 视图装载超时（>{_loadTimeout.TimeoutSeconds:0.#}s）。");
         }
@@ -738,9 +732,7 @@ namespace Moirai.Atropos.UI.Core
         /// 超时分支的装载收尾：等待迟到的装载结果并销毁视图；异常吞掉，仅用于杜绝视图泄漏。
         /// </summary>
         /// <param name="loadTask">已取消的在途装载。</param>
-        /// <param name="linked">与共享装载令牌链接的取消源，收尾后释放。</param>
-        private static async UniTaskVoid DestroyWhenLoadedAsync(UniTask<IUIView> loadTask,
-            CancellationTokenSource linked)
+        private static async UniTaskVoid DestroyWhenLoadedAsync(UniTask<IUIView> loadTask)
         {
             try
             {
@@ -750,10 +742,6 @@ namespace Moirai.Atropos.UI.Core
             catch (Exception)
             {
                 // 超时分支已按失败结算，这里只负责资源收尾。
-            }
-            finally
-            {
-                linked.Dispose();
             }
         }
 

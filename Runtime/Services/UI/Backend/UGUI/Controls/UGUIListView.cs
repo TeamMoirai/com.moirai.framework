@@ -190,13 +190,15 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             {
                 var countChanged = _count != count;
                 _count = count;
-                if (countChanged)
+                // 固定行高且数量不变时布局不变；可变行高需重算（同数量替换也会改变行高）。
+                var layoutMayHaveChanged = countChanged || (Columns <= 1 && ItemHeightProvider != null);
+                if (layoutMayHaveChanged)
                 {
                     _layoutDirty = true;
                     UpdateContentSize();
                 }
 
-                // 结构变更可能让同索引含义变化，可见项必须重绑；行偏移表按容量局部更新。
+                // 结构变更可能让同索引含义变化，可见项必须重绑；行偏移表按容量复用。
                 RefreshVisible(true, true);
                 return;
             }
@@ -354,10 +356,10 @@ namespace Moirai.Atropos.UI.UGUI.Controls
         }
 
         /// <summary>
-        /// 接口口径：强制刷新即重绑当前可见项（保持旧语义）；纯滚动请直接调用两参重载。
+        /// 接口口径：force 只强制重排，不隐式重绑；需要重绑请用两参重载。
         /// </summary>
-        /// <param name="force">是否强制重绑当前可见项。</param>
-        void IUIListViewVirtualization.RefreshVisible(bool force) => RefreshVisible(force, force);
+        /// <param name="force">是否强制重排当前可见项。</param>
+        void IUIListViewVirtualization.RefreshVisible(bool force) => RefreshVisible(force, false);
 
         /// <summary>
         /// 刷新可见区间：计算起止行，回收离开区间的实例并为新索引取实例、定位、绑定。
@@ -821,7 +823,7 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             var required = rows + 1;
             if (_rowOffsets.Length < required)
             {
-                // 容量按几何增长：逐条追加时只在新容量不足时分配，避免每次结构变更重建整表。
+                // 容量按几何增长：只在新容量不足时重新分配，避免每次结构变更重新分配整表。
                 var capacity = _rowOffsets.Length == 0 ? 16 : _rowOffsets.Length * 2;
                 System.Array.Resize(ref _rowOffsets, Mathf.Max(required, capacity));
             }

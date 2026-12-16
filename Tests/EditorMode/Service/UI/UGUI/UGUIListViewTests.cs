@@ -185,6 +185,25 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
             Assert.IsNotNull(list.GetItemRoot(2));
         }
         [Test]
+        public void 可变行高_同数量替换_重算布局与内容高度()
+        {
+            var list = CreateList(viewportHeight: 100f);
+            var rowHeight = 100f;
+            list.ItemHeightProvider = _ => rowHeight;
+            list.RegisterTemplate(UIListDefaults.DEFAULT_TEMPLATE_ID, Factory("Row"));
+
+            list.SetItemCount(3);
+            Assert.AreEqual(300f, ((RectTransform)list.transform).sizeDelta.y);
+
+            rowHeight = 50f;
+            list.SetItemCount(3);
+
+            Assert.AreEqual(150f, ((RectTransform)list.transform).sizeDelta.y,
+                "同数量替换改变行高时必须重算偏移与内容高度。");
+            Assert.AreEqual(-100f, ((RectTransform)list.GetItemRoot(2)).anchoredPosition.y, 0.01f);
+        }
+
+        [Test]
         public void 预取_接近末尾触发一次_追加后重新武装()
         {
             var list = CreateList(viewportHeight: 50f);

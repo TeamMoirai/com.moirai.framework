@@ -2,6 +2,7 @@ using System.Collections;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
+using Moirai.Atropos;
 using Moirai.Atropos.UI.Contracts;
 using Moirai.Atropos.UI.Core;
 using Moirai.Atropos.UI.Runtime;
@@ -107,6 +108,29 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
                 Assert.AreEqual(EUIErrorCode.InvalidRequest, reopened.ErrorCode);
                 Assert.IsTrue(service.HasWindow("reopen"));
                 Assert.AreEqual(1, ((UIConcurrencyTestSupport.RecordingWindow)opened.Window).Received);
+            });
+
+        [UnityTest]
+        public IEnumerator 装载超时_取消装载并按LoadFailed结算() =>
+            UniTask.ToCoroutine(async () =>
+            {
+                var backend = new UIConcurrencyTestSupport.GatedBackend();
+                var service = UIConcurrencyTestSupport.Build(backend, 1f);
+                ((IServiceLifecycle)service).Initialize();
+                var opening = service.OpenAsync<UIConcurrencyTestSupport.RecordingWindow,
+                    UIConcurrencyTestSupport.TestArgs>("load-timeout", new UIConcurrencyTestSupport.TestArgs(1));
+                await UniTask.Yield();
+                var loading = service.GetWindow("load-timeout");
+                Assert.IsNotNull(loading);
+                Assert.AreEqual(EUIWindowState.Loading, loading.Runtime.State);
+
+                service.Tick(0f, 2f);
+
+                var result = await opening;
+                Assert.AreEqual(EUIErrorCode.LoadFailed, result.ErrorCode);
+                Assert.IsFalse(service.HasWindow("load-timeout"));
+                var window = (UIConcurrencyTestSupport.RecordingWindow)loading;
+                Assert.AreEqual(1, window.OpenFailedCount);
             });
 
         [UnityTest]

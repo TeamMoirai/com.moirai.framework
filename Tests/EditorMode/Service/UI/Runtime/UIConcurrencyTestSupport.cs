@@ -15,10 +15,17 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         /// 用单一后端构造隔离的 UI 服务。
         /// </summary>
         /// <param name="backend">后端实例。</param>
+        /// <param name="loadTimeoutSeconds">装载超时秒数；NaN 表示沿用设置。</param>
         /// <returns>未初始化的 UI 服务（首次开窗时惰性初始化后端）。</returns>
-        public static DefaultUIBackend Build(IUIBackend backend)
+        public static DefaultUIBackend Build(IUIBackend backend, float loadTimeoutSeconds = float.NaN)
         {
-            return new UIServiceBuilder().WithBackend(new FixedFactory(backend)).Build();
+            var builder = new UIServiceBuilder().WithBackend(new FixedFactory(backend));
+            if (!float.IsNaN(loadTimeoutSeconds))
+            {
+                builder.WithLoadTimeoutSeconds(loadTimeoutSeconds);
+            }
+
+            return builder.Build();
         }
 
         /// <summary>

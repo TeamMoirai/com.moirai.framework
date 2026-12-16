@@ -19,9 +19,9 @@ namespace Moirai.Atropos.UI.Controls
         int ActiveItemCount { get; }
 
         /// <summary>
-        /// 刷新可见区间；无滚动变化时可按需强制重绑。
+        /// 刷新可见区间；是否重绑当前可见项由实现决定。
         /// </summary>
-        /// <param name="force">是否强制重绑当前可见项。</param>
+        /// <param name="force">是否强制重排当前可见项。</param>
         void RefreshVisible(bool force = false);
 
         /// <summary>
