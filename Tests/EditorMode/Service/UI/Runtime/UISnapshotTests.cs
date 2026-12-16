@@ -204,7 +204,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         private static void Register(System.Type type, System.Func<UIWindow> factory, float cacheTimeToDestroy)
         {
             UIWindowRegistry.Register(type,
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0,
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit,
                     cacheTimeToDestroy),
                 factory);
         }

@@ -91,9 +91,11 @@
 - ⚠ 生命周期钩子改为 `UIWindow` 基类 `protected virtual` 空实现（Core 仍经 `IUIWindowLifecycle`/`IUIWindowActivation` 接口派发，顺序唯一）；`BindView` 迁入新契约 `IUIWindowBinding`，仅绑定窗口创建 BindingContext，轻量中介/MVP/MVC 开窗零绑定分配；`UIWindow` 公开面收敛（`Initialize/SetView/SetBindingScope/SetModal/ReleaseBindingScope` 转 internal）。
 - ⚠ 删除 `UIAccess` 与 `ShowUISync/CloseUISync`：对象交互查询并入 `IUIService` 实例（`IsUIObjectInteractable/IsBlockedByModal/IsInteractionBlockedByModal/Close(windowId)/CloseAll`），服务入口统一 `UIService` 静态门面，窗口自助关窗 `this.CloseSelfAsync()`；`UIOpenResult.Window` 转 internal，外部用 `TryGetWindow<TWindow>`；新增 `UIWindowContext`（Core 开窗注入 `Context.UI/Handle`）。
 - 停放缓存 TTL 接入服务 `Tick`：`CacheTimeToDestroy` 大于 0 停放并在到期销毁（假时间可注入），等于 0 关闭即销毁，小于 0 永久停放；新增 `UIServiceSettings.TransitionTimeoutSeconds`（默认 2 秒），开/关转场超时 Snap 到终态并记诊断。
+- 新增 `UIServiceSettings.LoadTimeoutSeconds`（默认 60 秒）与 `UIServiceBuilder.WithLoadTimeoutSeconds`：视图装载超时取消在途装载、按 `LoadFailed` 结算并唤醒全部等待者；装载成果迟到时销毁视图，不再泄漏。
+- ⚠ 删除 `[Window]` 特性与 `UIWindowDescriptor` 的 `hideTimeToClose`：V3 无隐藏转关闭入口，该参数此前只生成不消费；窗口停放销毁统一由 `cacheTimeToDestroy` 表达。
 - UI 服务接入平台钩子：主场景切换与低内存清空停放缓存，运行期订阅应用暂停（成对注销）；`GameProfiler` 采样 `UI.Tick`。
 - 新增 `IUIWindowActivation`（Activated/Deactivated/WindowDisposed）：Core 在开启、停放、销毁时调用，窗口转发自身 ViewModel；导航 `Back` 对停放/销毁目标按历史参数恢复重建。
-- 相机/命中/宿主改经可选能力接口（`IUIViewCamera`/`IUIViewHitTesting`/`IUIHostProvider`）：`UIService.UICamera` 与模态豁免不再引用具体后端类型；新增安全区适配（Tick 检测分辨率/安全区变化推送各宿主）；`UIWindow.IsPersistent` 常驻窗口豁免 TrimCache。
+- 相机/命中/宿主改经可选能力接口（`IUIViewCamera`/`IUIViewHitTesting`/`IUIHostProvider`）：`UIService.UICamera` 与模态豁免不再引用具体后端类型；新增安全区适配（Tick 按 0.5 秒采样间隔检测分辨率/安全区变化推送各宿主）；`UIWindow.IsPersistent` 常驻窗口豁免 TrimCache。
 - ⚠ UIToolkit 后端并入框架内置（程序集 `Moirai.Atropos`，命名空间不变）：移除 `com.moirai.framework.plugin.uitk`，`UIServiceBuilder.WithUITK()` 改为内置方法，settings 中原指向插件程序集的 `UITKBackendHandler` 需在 Provider 下拉里重新选择。
 - ⚠ UGUI 根绑定改名并通用化：`UGUIRootBinding` → `UIRootBinding`（迁到 `Moirai.Atropos.UI`，`.cs.meta` 成对搬移、GUID 不变，场景与预制体的组件引用不断）；调用点与测试夹具按新类型名改，`UGUIBackendHandler` 的 `HostMode` 字段不变。
 - ⚠ 删除 `UIRootBinding` 的 `m_Canvas` 序列化引用：宿主的 Canvas 与 EventSystem 一律从解析出的 UI 根向下查找，预制体上残留的 `m_Canvas` 连线被 Unity 忽略、下次保存自动清掉。
@@ -214,6 +216,10 @@
 - 对话框与 Loading 的取消源在服务侧释放路径成对 Dispose：排队中未展示的对话框、超时/级联/关停释放的 Loading 租约不再长期持有 CancellationTokenSource 与取消注册。
 - 页签共享装载改绑定容器寿命令牌：任一等待者取消不再连带取消其余等待者共享的内容页装载。
 - 模态窗不再置 `InputService.PreventInteractionUI`：此前 UI 输入模块与输入后端共用动作资产，置位会禁用 UI Map，模态窗自身也收不到输入而无法关闭。
+- 装载中关窗先取消共享装载再登记关闭请求，关窗不再等待整段资源装载；取消已到手但尚未交给窗口的视图在回滚前显式销毁。
+- 虚拟列表结构变更只按容量增长行偏移表，纯滚动不再重绑已在可见区内的条目；`ApplyIncremental` 不再每次重建整表。
+- 绑定收集支持 `Obj→GameObject` 槽位：`Obj@Name` 直接生成 `GameObject` 序列化字段并回绑，不再静默丢弃或刷编辑器错误；移除项目侧手写 `SettingsWindowBinder` 兜底。
+- 停放窗口重开仅在窗口尚未附着上下文时构造 `UIWindowContext`，修正“零装载零分配”注释与实现的偏差。
 
 #### Save
 

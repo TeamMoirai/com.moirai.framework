@@ -31,7 +31,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         public IEnumerator OpenClose_停放重开_激活停用恰好配平() => UniTask.ToCoroutine(async () =>
         {
             UIWindowRegistry.Register(typeof(ActivationWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0, -1f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
                 () => new ActivationWindow());
             var service = new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
 
@@ -55,7 +55,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         public IEnumerator Close_销毁档_先停用后释放VM() => UniTask.ToCoroutine(async () =>
         {
             UIWindowRegistry.Register(typeof(ActivationWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0, 0f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0f),
                 () => new ActivationWindow());
             var service = new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
 
@@ -73,7 +73,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         public IEnumerator Shutdown_销毁全部窗口_VM停用并释放() => UniTask.ToCoroutine(async () =>
         {
             UIWindowRegistry.Register(typeof(ActivationWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0, -1f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
                 () => new ActivationWindow());
             var service = new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
 

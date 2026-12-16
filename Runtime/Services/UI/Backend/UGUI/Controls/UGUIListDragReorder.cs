@@ -332,7 +332,7 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             {
                 List.ClearItemDragOffset();
                 List.HideDropIndicator();
-                List.RefreshVisible(true);
+                List.RefreshVisible(true, true);
             }
 
             if (_scrollRect != null)

@@ -143,6 +143,20 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
                 }
 
                 var configured = ResolveComponentType(kind);
+                if (configured == typeof(GameObject))
+                {
+                    var goFieldName = PublicFieldName(FieldName(kind, node.name, EBindType.None));
+                    if (Exists(results, goFieldName))
+                    {
+                        Debug.LogError($"字段 '{goFieldName}' 重复生成，请检查节点命名。");
+                        continue;
+                    }
+
+                    results.Add(new UIBindData(goFieldName, null, typeof(GameObject),
+                        new UnityEngine.Object[] { node.gameObject }, false, false, LocalName(node.name)));
+                    continue;
+                }
+
                 if (configured == null || !TryResolveComponent(node.gameObject, configured, out var component))
                 {
                     if (configured != null)
@@ -248,6 +262,26 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
                 var configured = ResolveComponentType(kind);
                 if (configured == null)
                 {
+                    continue;
+                }
+
+                if (configured == typeof(GameObject))
+                {
+                    var objects = new UnityEngine.Object[members.Count];
+                    for (var j = 0; j < members.Count; j++)
+                    {
+                        objects[j] = members[j].gameObject;
+                    }
+
+                    var goFieldName = PublicFieldName(FieldName(kind, groupName, EBindType.ListCom));
+                    if (Exists(results, goFieldName))
+                    {
+                        Debug.LogError($"字段 '{goFieldName}' 重复生成，请检查节点命名。");
+                        continue;
+                    }
+
+                    results.Add(new UIBindData(goFieldName, null, typeof(GameObject).MakeArrayType(),
+                        objects, true, false, LocalName(groupName)));
                     continue;
                 }
 

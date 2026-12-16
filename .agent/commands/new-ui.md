@@ -20,7 +20,7 @@ Assets/.../UI/Prefabs/<UI_NAME>.prefab
 ```csharp
 using Moirai.Atropos.UI.Contracts;
 
-[Window(EUILayer.UI)]                              // 层级（Bottom/UI/Popup/Tips/System）+ 可选 fromResources/fullScreen/hideTimeToClose/modal/cacheTimeToDestroy
+[Window(EUILayer.UI)]                              // 层级（Bottom/UI/Popup/Tips/System）+ 可选 fromResources/fullScreen/modal/cacheTimeToDestroy
 public sealed class <UI_NAME> : UIWindow, IUIWindow<<UI_NAME>Args>
 {
     // 生命周期钩子按需实现（接口方法，由 Core 按状态机时序调用）：

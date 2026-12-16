@@ -217,14 +217,14 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
 
                 if (!entry.IsArray)
                 {
-                    property.objectReferenceValue = entry.SourceComponent;
+                    property.objectReferenceValue = entry.SourceObject;
                     continue;
                 }
 
-                property.arraySize = entry.Sources.Length;
-                for (var i = 0; i < entry.Sources.Length; i++)
+                property.arraySize = entry.SourceObjects.Length;
+                for (var i = 0; i < entry.SourceObjects.Length; i++)
                 {
-                    property.GetArrayElementAtIndex(i).objectReferenceValue = entry.Sources[i];
+                    property.GetArrayElementAtIndex(i).objectReferenceValue = entry.SourceObjects[i];
                 }
             }
 

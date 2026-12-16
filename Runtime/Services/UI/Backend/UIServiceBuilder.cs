@@ -33,6 +33,9 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>转场超时秒数覆盖；NaN 表示读设置资产。</summary>
         private float _transitionTimeoutSeconds = float.NaN;
 
+        /// <summary>装载超时秒数覆盖；NaN 表示读设置资产。</summary>
+        private float _loadTimeoutSeconds = float.NaN;
+
         /// <summary>对话框展示器；空表示无视觉呈现能力。</summary>
         private IUIDialogPresenter _dialogPresenter;
 
@@ -151,6 +154,17 @@ namespace Moirai.Atropos.UI.Runtime
         public UIServiceBuilder WithTransitionTimeoutSeconds(float seconds)
         {
             _transitionTimeoutSeconds = seconds;
+            return this;
+        }
+
+        /// <summary>
+        /// 覆盖视图装载超时秒数；不大于 0 表示不限。未调用时读取 <see cref="UIServiceSettings"/> 配置。
+        /// </summary>
+        /// <param name="seconds">装载超时秒数。</param>
+        /// <returns>构建器本身。</returns>
+        public UIServiceBuilder WithLoadTimeoutSeconds(float seconds)
+        {
+            _loadTimeoutSeconds = seconds;
             return this;
         }
 
@@ -336,7 +350,7 @@ namespace Moirai.Atropos.UI.Runtime
             return new DefaultUIBackend(_factories, _bindingScopeFactory, _defaultBackendId, _collectionDispatcher,
                 _uiLayer, _transitionTimeoutSeconds, _dialogPresenter, _toastPresenter,
                 _toastMaxOnScreen, _toastDefaultDuration, _loadingPresenter,
-                _loadingMinDisplaySeconds);
+                _loadingMinDisplaySeconds, _loadTimeoutSeconds);
         }
     }
 }

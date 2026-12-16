@@ -22,7 +22,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         {
             UIWindowRegistry.ResetForTests();
             UIWindowRegistry.Register(typeof(PlatformWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0, -1f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
                 () => new PlatformWindow());
         }
 
@@ -97,7 +97,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         public IEnumerator 主场景切换_常驻窗口保留_非常驻销毁() => UniTask.ToCoroutine(async () =>
         {
             UIWindowRegistry.Register(typeof(PersistentWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0, -1f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
                 () => new PersistentWindow());
             _service = NewInitializedService();
             var normal = await _service.OpenAsync<PlatformWindow, UIEmptyArgs>("normal", default, default, CancellationToken.None);

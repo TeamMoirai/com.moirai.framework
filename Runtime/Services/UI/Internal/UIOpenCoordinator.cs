@@ -34,6 +34,9 @@ namespace Moirai.Atropos.UI.Core
         /// <summary>转场超时调度；空表示不限时。</summary>
         private readonly UITransitionTimeoutScheduler _transitionTimeout;
 
+        /// <summary>装载超时调度；空表示不限时。</summary>
+        private readonly UITransitionTimeoutScheduler _loadTimeout;
+
         /// <summary>窗口上下文的 UI 服务来源。</summary>
         private readonly IUIService _contextUI;
 
@@ -53,10 +56,12 @@ namespace Moirai.Atropos.UI.Core
         /// <param name="resolveLocation">可选地址解析回调；空值沿用窗口自身地址。</param>
         /// <param name="transitionTimeout">转场超时调度；空表示不限时。</param>
         /// <param name="contextUI">窗口上下文的 UI 服务来源。</param>
+        /// <param name="loadTimeout">装载超时调度；空表示不限时。</param>
         public UIOpenCoordinator(UIWindowLedger ledger, UIDiagnostics diagnostics,
             Func<string, IUIBackend> backendResolver, Func<IBindingScope> bindingScopeFactory,
             Func<string, bool, string> resolveLocation = null,
-            UITransitionTimeoutScheduler transitionTimeout = null, IUIService contextUI = null)
+            UITransitionTimeoutScheduler transitionTimeout = null, IUIService contextUI = null,
+            UITransitionTimeoutScheduler loadTimeout = null)
         {
             _ledger = ledger ?? throw new ArgumentNullException(nameof(ledger));
             _diagnostics = diagnostics ?? throw new ArgumentNullException(nameof(diagnostics));
@@ -65,6 +70,7 @@ namespace Moirai.Atropos.UI.Core
             _resolveLocation = resolveLocation;
             _transitionTimeout = transitionTimeout;
             _contextUI = contextUI;
+            _loadTimeout = loadTimeout;
         }
 
         /// <summary>
@@ -343,7 +349,7 @@ namespace Moirai.Atropos.UI.Core
         }
 
         /// <summary>
-        /// 复用停放窗口：压栈 → Parked→Opening→Opened → 视图重显；零装载零分配（稳态 0GC 路径）。
+        /// 复用停放窗口：压栈 → Parked→Opening→Opened → 视图重显；视图零装载，上下文与绑定作用域按需重建。
         /// </summary>
         /// <param name="parked">取出的停放窗口。</param>
         /// <param name="backend">目标后端。</param>
@@ -355,7 +361,8 @@ namespace Moirai.Atropos.UI.Core
                 return UniTask.FromResult(new UIOpenResult(EUIErrorCode.BackendCapabilityMissing, null));
             }
 
-            if (contextUI != null)
+            // 上下文一生仅附着一次（AttachContext 自带守卫），已有上下文时不再构造丢弃。
+            if (contextUI != null && parked.Context == null)
             {
                 parked.AttachContext(new UIWindowContext(contextUI, parked.Handle,
                     ResolveWidgetHost(backend), parked.LifetimeToken));
@@ -475,7 +482,7 @@ namespace Moirai.Atropos.UI.Core
                     assetLocation = window.AssetLocation;
                 }
 
-                var view = await backend.LoadViewAsync(
+                var view = await LoadViewWithTimeoutAsync(backend,
                     new UIViewLoadRequest(windowId, backend.Descriptor.Id, assetLocation,
                         window.FromResources), ct);
 
@@ -495,7 +502,13 @@ namespace Moirai.Atropos.UI.Core
                     return new UIOpenResult(EUIErrorCode.Cancelled, null);
                 }
 
-                ct.ThrowIfCancellationRequested();
+                if (ct.IsCancellationRequested)
+                {
+                    // 取消已到手：视图尚未交给窗口，必须在回滚前显式销毁，避免装载成果泄漏。
+                    view?.Destroy();
+                    ct.ThrowIfCancellationRequested();
+                }
+
                 if (view == null)
                 {
                     throw new UIException(EUIErrorCode.LoadFailed, $"UIOPEN: 视图装载返回空 '{windowId}'。");
@@ -672,6 +685,76 @@ namespace Moirai.Atropos.UI.Core
             var scope = _bindingScopeFactory();
             return scope ?? throw new UIException(EUIErrorCode.DynamicBindingUnavailable,
                 "UIOPEN: 绑定作用域工厂返回空。");
+        }
+
+        /// <summary>
+        /// 装载视图并施加装载超时：超时取消在途装载、异步收尾已装载视图并按 LoadFailed 失败。
+        /// </summary>
+        /// <param name="backend">目标后端。</param>
+        /// <param name="request">视图装载请求。</param>
+        /// <param name="ct">共享装载令牌。</param>
+        /// <returns>装载完成的视图。</returns>
+        private async UniTask<IUIView> LoadViewWithTimeoutAsync(IUIBackend backend, UIViewLoadRequest request,
+            CancellationToken ct)
+        {
+            if (_loadTimeout == null || _loadTimeout.TimeoutSeconds <= 0f)
+            {
+                return await backend.LoadViewAsync(request, ct);
+            }
+
+            var linked = CancellationTokenSource.CreateLinkedTokenSource(ct);
+            var loadTask = backend.LoadViewAsync(request, linked.Token);
+            bool hasView;
+            IUIView view;
+            var timeout = _loadTimeout.Begin();
+            try
+            {
+                (hasView, view) = await UniTask.WhenAny(loadTask, timeout.Completion.Task);
+            }
+            catch
+            {
+                linked.Dispose();
+                throw;
+            }
+            finally
+            {
+                timeout.End();
+            }
+
+            if (hasView)
+            {
+                linked.Dispose();
+                return view;
+            }
+
+            // 超时：取消在途装载并异步收尾；后端不观察令牌时仍会销毁迟到的视图。
+            linked.Cancel();
+            DestroyWhenLoadedAsync(loadTask, linked).Forget();
+            throw new UIException(EUIErrorCode.LoadFailed,
+                $"UIOPEN: 视图装载超时（>{_loadTimeout.TimeoutSeconds:0.#}s）。");
+        }
+
+        /// <summary>
+        /// 超时分支的装载收尾：等待迟到的装载结果并销毁视图；异常吞掉，仅用于杜绝视图泄漏。
+        /// </summary>
+        /// <param name="loadTask">已取消的在途装载。</param>
+        /// <param name="linked">与共享装载令牌链接的取消源，收尾后释放。</param>
+        private static async UniTaskVoid DestroyWhenLoadedAsync(UniTask<IUIView> loadTask,
+            CancellationTokenSource linked)
+        {
+            try
+            {
+                var view = await loadTask;
+                view?.Destroy();
+            }
+            catch (Exception)
+            {
+                // 超时分支已按失败结算，这里只负责资源收尾。
+            }
+            finally
+            {
+                linked.Dispose();
+            }
         }
 
         /// <summary>

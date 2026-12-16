@@ -33,6 +33,10 @@ namespace Moirai.Atropos.UI.Runtime
         [Min(0f)]
         [SerializeField] private float m_TransitionTimeoutSeconds = 2f;
 
+        [Tooltip("视图装载超时秒数：超时取消在途装载并按 LoadFailed 结算，不让开窗/关窗等待者无限挂起；不大于 0 表示不限。")]
+        [Min(0f)]
+        [SerializeField] private float m_LoadTimeoutSeconds = 60f;
+
         /// <summary>获取启用中的后端清单（只读视图）。</summary>
         public IReadOnlyList<UIBackendRegistration> EnabledHandlers => m_EnabledHandlers ?? Array.Empty<UIBackendRegistration>();
 
@@ -44,6 +48,9 @@ namespace Moirai.Atropos.UI.Runtime
 
         /// <summary>获取开/关转场超时秒数；不大于 0 表示不限。</summary>
         public float TransitionTimeoutSeconds => m_TransitionTimeoutSeconds;
+
+        /// <summary>获取视图装载超时秒数；不大于 0 表示不限。</summary>
+        public float LoadTimeoutSeconds => m_LoadTimeoutSeconds;
 
 #if UNITY_EDITOR
         /// <summary>

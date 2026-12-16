@@ -70,7 +70,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         public IEnumerator Shutdown_Loading与Parked并存_全部清理且在途结果完成() => UniTask.ToCoroutine(async () =>
         {
             UIWindowRegistry.Register(typeof(ShutdownWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0, -1f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
                 () => new ShutdownWindow());
             var backend = new UIConcurrencyTestSupport.GatedBackend();
             var service = new UIServiceBuilder().WithBackend(new ProbeBackendFactory(backend)).Build();

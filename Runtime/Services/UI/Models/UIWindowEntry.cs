@@ -12,7 +12,7 @@ namespace Moirai.Atropos.UI.Core
     /// <remarks>
     /// 在途开窗：每个请求（含首个）都是独立等待者，各自持有完成源；最后一个等待者离开时取消共享装载令牌， <br />
     /// 单个等待者取消只放弃自己的等待并返回 Cancelled，不影响其他等待者。 <br />
-    /// 装载中被请求关闭只登记 <see cref="CloseRequested"/>，由装载驱动在安全点清理后完成 <see cref="CloseCompletion"/>。
+    /// 装载中被请求关闭先取消共享装载，再由装载驱动在安全点清理并完成 <see cref="CloseCompletion"/>。
     /// </remarks>
     public sealed class UIWindowEntry
     {
@@ -62,6 +62,14 @@ namespace Moirai.Atropos.UI.Core
 
         /// <summary>获取共享装载取消令牌。</summary>
         internal CancellationToken OpenLoadToken => OpenLoadLease.Source.Token;
+
+        /// <summary>
+        /// 取消在途共享装载：关窗或装载超时接管时调用，幂等。
+        /// </summary>
+        internal void CancelOpenLoad()
+        {
+            OpenLoadLease?.Source.Cancel();
+        }
 
         /// <summary>
         /// 登记一个新的等待者。

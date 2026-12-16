@@ -192,7 +192,6 @@ namespace Moirai.Atropos.UI.SourceGenerators
                 .Append(model.FromResources ? "true" : "false").Append(", ")
                 .Append(model.FullScreen ? "true" : "false").Append(", ")
                 .Append(model.Modal.ToString(CultureInfo.InvariantCulture)).Append(", ")
-                .Append(model.HideTimeToClose.ToString(CultureInfo.InvariantCulture)).Append(", ")
                 .Append(model.CacheTimeToDestroy.ToString("R", CultureInfo.InvariantCulture)).AppendLine("f),");
             builder.Append("    static () => new ").Append(model.DisplayName).AppendLine("());");
             return builder.ToString();
@@ -283,9 +282,6 @@ namespace Moirai.Atropos.UI.SourceGenerators
         /// <summary>解析出的模态档。</summary>
         public readonly byte Modal;
 
-        /// <summary>解析出的隐藏转关秒数。</summary>
-        public readonly int HideTimeToClose;
-
         /// <summary>解析出的停放销毁秒数。</summary>
         public readonly float CacheTimeToDestroy;
 
@@ -294,7 +290,7 @@ namespace Moirai.Atropos.UI.SourceGenerators
 
         private WindowRegistryModel(INamedTypeSymbol type, Location location, string displayName,
             int windowLayer, bool fromResources, bool fullScreen, byte modal,
-            int hideTimeToClose, float cacheTimeToDestroy)
+            float cacheTimeToDestroy)
         {
             Type = type;
             Location = location;
@@ -303,7 +299,6 @@ namespace Moirai.Atropos.UI.SourceGenerators
             FromResources = fromResources;
             FullScreen = fullScreen;
             Modal = modal;
-            HideTimeToClose = hideTimeToClose;
             CacheTimeToDestroy = cacheTimeToDestroy;
         }
 
@@ -355,13 +350,13 @@ namespace Moirai.Atropos.UI.SourceGenerators
             var displayName = type.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
 
             if (!TryReadArguments(windowAttribute, out var layer, out var fromResources, out var fullScreen,
-                    out var modal, out var hideTimeToClose, out var cacheTimeToDestroy))
+                    out var modal, out var cacheTimeToDestroy))
             {
                 return new WindowRegistryModel(type, location, displayName, WindowDiagnosticsOfInvalidArguments());
             }
 
             return new WindowRegistryModel(type, location, displayName, layer, fromResources, fullScreen,
-                modal, hideTimeToClose, cacheTimeToDestroy);
+                modal, cacheTimeToDestroy);
         }
 
         /// <summary>
@@ -384,19 +379,17 @@ namespace Moirai.Atropos.UI.SourceGenerators
         /// <param name="fromResources">内置资源档。</param>
         /// <param name="fullScreen">全屏档。</param>
         /// <param name="modal">模态档。</param>
-        /// <param name="hideTimeToClose">隐藏转关秒数。</param>
         /// <param name="cacheTimeToDestroy">停放销毁秒数。</param>
         /// <returns>解析成功时为真。</returns>
         private static bool TryReadArguments(AttributeData attribute, out int windowLayer, out bool fromResources,
-            out bool fullScreen, out byte modal, out int hideTimeToClose, out float cacheTimeToDestroy)
+            out bool fullScreen, out byte modal, out float cacheTimeToDestroy)
         {
-            // 缺省值对齐 Moirai.Atropos.UI.Contracts.WindowAttribute 构造器：layer=UI(1)、hide=10、modal=Inherit(0)。
+            // 缺省值对齐 Moirai.Atropos.UI.Contracts.WindowAttribute 构造器：layer=UI(1)、modal=Inherit(0)。
             // 生成器工程不引用 Contracts：枚举实参按底层值经 IConvertible 读取，不能直接 unbox 枚举。
             windowLayer = 1;
             fromResources = false;
             fullScreen = false;
             modal = 0;
-            hideTimeToClose = 10;
             cacheTimeToDestroy = 0f;
 
             ImmutableArray<TypedConstant> arguments = attribute.ConstructorArguments;
@@ -420,17 +413,12 @@ namespace Moirai.Atropos.UI.SourceGenerators
 
                 if (arguments.Length > 3)
                 {
-                    hideTimeToClose = (int)arguments[3].Value!;
+                    modal = Convert.ToByte(arguments[3].Value, CultureInfo.InvariantCulture);
                 }
 
                 if (arguments.Length > 4)
                 {
-                    modal = Convert.ToByte(arguments[4].Value, CultureInfo.InvariantCulture);
-                }
-
-                if (arguments.Length > 5)
-                {
-                    cacheTimeToDestroy = (float)arguments[5].Value!;
+                    cacheTimeToDestroy = (float)arguments[4].Value!;
                 }
             }
             catch (InvalidCastException)
@@ -451,9 +439,6 @@ namespace Moirai.Atropos.UI.SourceGenerators
                         break;
                     case "fullScreen":
                         fullScreen = (bool)named.Value.Value!;
-                        break;
-                    case "hideTimeToClose":
-                        hideTimeToClose = (int)named.Value.Value!;
                         break;
                     case "modal":
                         modal = Convert.ToByte(named.Value.Value, CultureInfo.InvariantCulture);

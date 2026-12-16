@@ -90,7 +90,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         private static DefaultUIBackend NewService(float timeoutSeconds, IUITransition openTransition)
         {
             UIWindowRegistry.Register(typeof(TransitionWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0, 0f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0f),
                 () => new TransitionWindow { OpenTransition = openTransition });
             var service = new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window)
                 .WithTransitionTimeoutSeconds(timeoutSeconds).Build();

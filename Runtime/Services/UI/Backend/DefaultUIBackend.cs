@@ -60,6 +60,9 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>转场超时调度（Tick 驱动）。</summary>
         private readonly UITransitionTimeoutScheduler _transitionTimeout = new UITransitionTimeoutScheduler();
 
+        /// <summary>装载超时调度（Tick 驱动）。</summary>
+        private readonly UITransitionTimeoutScheduler _loadTimeout = new UITransitionTimeoutScheduler();
+
         /// <summary>安全区适配（Tick 驱动，宿主按能力探测）。</summary>
         private readonly UISafeAreaController _safeAreaController;
 
@@ -74,6 +77,9 @@ namespace Moirai.Atropos.UI.Runtime
 
         /// <summary>转场超时秒数覆盖；NaN 表示读设置资产。</summary>
         private readonly float _transitionTimeoutSecondsOverride;
+
+        /// <summary>装载超时秒数覆盖；NaN 表示读设置资产。</summary>
+        private readonly float _loadTimeoutSecondsOverride;
 
         /// <summary>页面导航服务。</summary>
         private readonly UINavigationService _navigation;
@@ -137,15 +143,25 @@ namespace Moirai.Atropos.UI.Runtime
         /// <param name="defaultBackendId">默认后端标识；空值取初始化优先级最高者。</param>
         /// <param name="collectionDispatcher">集合绑定增量落地器；空值时集合绑定走水位回退。</param>
         /// <param name="uiLayer">所有 UI 对象统一使用的层；默认 UI(5)。</param>
+        /// <param name="transitionTimeoutSeconds">转场超时秒数覆盖；NaN 表示读设置资产。</param>
+        /// <param name="loadTimeoutSeconds">装载超时秒数覆盖；NaN 表示读设置资产。</param>
+        /// <param name="dialogPresenter">对话框展示器。</param>
+        /// <param name="toastPresenter">Toast 展示器。</param>
+        /// <param name="toastMaxOnScreen">Toast 同屏上限。</param>
+        /// <param name="toastDefaultDuration">Toast 默认时长。</param>
+        /// <param name="loadingPresenter">Loading 展示器。</param>
+        /// <param name="loadingMinDisplaySeconds">Loading 最短展示时长。</param>
         public DefaultUIBackend(IEnumerable<IUIBackendFactory> backendFactories,
             Func<IBindingScope> bindingScopeFactory = null, string defaultBackendId = null,
             ICollectionBindDispatcher collectionDispatcher = null, int uiLayer = 5,
             float transitionTimeoutSeconds = float.NaN, IUIDialogPresenter dialogPresenter = null,
             IUIToastPresenter toastPresenter = null, int toastMaxOnScreen = 4, float toastDefaultDuration = 3f,
-            IUILoadingPresenter loadingPresenter = null, float loadingMinDisplaySeconds = 0f)
+            IUILoadingPresenter loadingPresenter = null, float loadingMinDisplaySeconds = 0f,
+            float loadTimeoutSeconds = float.NaN)
         {
             _uiLayer = uiLayer < 0 ? 0 : uiLayer > 31 ? 31 : uiLayer;
             _transitionTimeoutSecondsOverride = transitionTimeoutSeconds;
+            _loadTimeoutSecondsOverride = loadTimeoutSeconds;
             _backendFactories = backendFactories != null
                 ? new List<IUIBackendFactory>(backendFactories)
                 : new List<IUIBackendFactory>();
@@ -167,7 +183,7 @@ namespace Moirai.Atropos.UI.Runtime
             _toast = new UIToastService(toastPresenter, toastMaxOnScreen, toastDefaultDuration);
             _loading = new UILoadingService(loadingPresenter, loadingMinDisplaySeconds);
             _openCoordinator = new UIOpenCoordinator(_ledger, _diagnostics, ResolveBackend,
-                _bindingScopeFactory, ResolveAssetLocation, _transitionTimeout, this);
+                _bindingScopeFactory, ResolveAssetLocation, _transitionTimeout, this, _loadTimeout);
             _closeCoordinator = new UICloseCoordinator(_ledger, _diagnostics, ClearFocusFor,
                 _transitionTimeout);
             _navigation = new UINavigationService(new ServiceNavigationOpener(this), null, _diagnostics);
@@ -449,6 +465,9 @@ namespace Moirai.Atropos.UI.Runtime
             _transitionTimeout.TimeoutSeconds = float.IsNaN(_transitionTimeoutSecondsOverride)
                 ? UIServiceSettings.Instance.TransitionTimeoutSeconds
                 : _transitionTimeoutSecondsOverride;
+            _loadTimeout.TimeoutSeconds = float.IsNaN(_loadTimeoutSecondsOverride)
+                ? UIServiceSettings.Instance.LoadTimeoutSeconds
+                : _loadTimeoutSecondsOverride;
 
             // 平台钩子：运行期订阅应用暂停（MonoBehaviour 派发，EditMode 不可用），场景切换与低内存直连事件；
             // 先退订再订阅保证复活路径不重复挂接。
@@ -565,9 +584,10 @@ namespace Moirai.Atropos.UI.Runtime
             {
                 // 时间基准唯一取 realElapseSeconds（GameTime.unscaledTime 增量）：转场超时、停放 TTL 与 Toast 时长。
                 _transitionTimeout.Tick(realElapseSeconds);
+                _loadTimeout.Tick(realElapseSeconds);
                 _toast?.Tick(_isApplicationPaused ? 0f : realElapseSeconds);
                 _loading?.Tick(_isApplicationPaused ? 0f : realElapseSeconds);
-                _safeAreaController.Tick();
+                _safeAreaController.Tick(realElapseSeconds);
                 _ledger.AccumulateParkedAges(realElapseSeconds, _expiredParkedBuffer);
                 for (var i = 0; i < _expiredParkedBuffer.Count; i++)
                 {

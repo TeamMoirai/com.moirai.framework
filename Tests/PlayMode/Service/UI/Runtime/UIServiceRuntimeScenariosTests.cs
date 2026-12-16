@@ -126,7 +126,7 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.Runtime
         private static void Register(System.Type type, float cacheTimeToDestroy)
         {
             UIWindowRegistry.Register(type,
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0,
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit,
                     cacheTimeToDestroy),
                 () => (UIWindow)System.Activator.CreateInstance(type, true));
         }

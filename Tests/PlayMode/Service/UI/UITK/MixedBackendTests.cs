@@ -27,13 +27,13 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
         {
             UIWindowRegistry.ResetForTests();
             UIWindowRegistry.Register(typeof(ModalUGUIWindow),
-                new UIWindowDescriptor((int)EUILayer.Popup, false, false, (byte)EUIModal.Inherit, 10, 0f),
+                new UIWindowDescriptor((int)EUILayer.Popup, false, false, (byte)EUIModal.Inherit, 0f),
                 () => new ModalUGUIWindow());
             UIWindowRegistry.Register(typeof(ModalUITKWindow),
-                new UIWindowDescriptor((int)EUILayer.Popup, false, false, (byte)EUIModal.Inherit, 10, 0f),
+                new UIWindowDescriptor((int)EUILayer.Popup, false, false, (byte)EUIModal.Inherit, 0f),
                 () => new ModalUITKWindow());
             UIWindowRegistry.Register(typeof(ModalFakeWindow),
-                new UIWindowDescriptor((int)EUILayer.Popup, false, false, (byte)EUIModal.Inherit, 10, 0f),
+                new UIWindowDescriptor((int)EUILayer.Popup, false, false, (byte)EUIModal.Inherit, 0f),
                 () => new ModalFakeWindow());
         }
 

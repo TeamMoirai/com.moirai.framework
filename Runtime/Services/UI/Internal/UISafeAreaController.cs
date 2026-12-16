@@ -36,7 +36,7 @@ namespace Moirai.Atropos.UI.Core
     /// 安全区适配（内部）：统一监听分辨率/安全区变化并推送各后端宿主。
     /// </summary>
     /// <remarks>
-    /// 后端只做应用；屏幕空间到边距的换算在此收口。稳态零分配：首帧后两次整数/矩形比较即返回。 <br />
+    /// 后端只做应用；屏幕空间到边距的换算在此收口。按采样间隔读取屏幕快照，稳态不重复推送。<br />
     /// 由 UI 服务 <c>Tick</c> 驱动；宿主按 <see cref="IUIHostProvider"/> 能力探测，缺席即跳过。
     /// </remarks>
     internal sealed class UISafeAreaController
@@ -48,6 +48,14 @@ namespace Moirai.Atropos.UI.Core
         private int _lastWidth;
         private int _lastHeight;
         private Rect _lastSafeArea;
+
+        /// <summary>距上次采样累计的真实秒数。</summary>
+        private float _sampleElapsed;
+
+        /// <summary>
+        /// 获取或设置采样间隔（秒）：不大于 0 表示每次 Tick 都采样；默认 0.5 秒，避免每帧读原生屏幕属性。
+        /// </summary>
+        public float SampleIntervalSeconds { get; set; } = 0.5f;
 
         /// <summary>快照提供器（测试注入假屏幕；生产读 Screen）。</summary>
         internal Func<UISafeAreaSnapshot> SnapshotProvider { get; set; } =
@@ -63,10 +71,29 @@ namespace Moirai.Atropos.UI.Core
         }
 
         /// <summary>
-        /// 推进一次检测：首帧或快照变化时向全部宿主推送安全区边距。
+        /// 立即推进一次检测（首帧或快照变化时向全部宿主推送安全区边距）。
         /// </summary>
         public void Tick()
         {
+            Tick(float.PositiveInfinity);
+        }
+
+        /// <summary>
+        /// 按采样间隔推进一次检测：未到间隔直接返回，到点才读取屏幕快照并推送变化。
+        /// </summary>
+        /// <param name="realElapseSeconds">本帧真实秒增量。</param>
+        public void Tick(float realElapseSeconds)
+        {
+            if (SampleIntervalSeconds > 0f && !float.IsPositiveInfinity(realElapseSeconds))
+            {
+                _sampleElapsed += realElapseSeconds > 0f ? realElapseSeconds : 0f;
+                if (_initialized && _sampleElapsed < SampleIntervalSeconds)
+                {
+                    return;
+                }
+            }
+
+            _sampleElapsed = 0f;
             var snapshot = SnapshotProvider();
             if (_initialized
                 && snapshot.Width == _lastWidth

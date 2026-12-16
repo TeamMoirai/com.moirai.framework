@@ -59,8 +59,11 @@ namespace Moirai.Atropos.UI.UGUI.Controls
         /// <summary>最近一次可见区间终点（行）。</summary>
         private int _lastLastRow = -1;
 
-        /// <summary>行前缀偏移表（长度 = 行数 + 1；末项即内容高度）。</summary>
+        /// <summary>行前缀偏移表（容量按行数增长；有效长度 = <see cref="_layoutRows"/> + 1）。</summary>
         private float[] _rowOffsets = System.Array.Empty<float>();
+
+        /// <summary>当前偏移表有效行数；容量可大于行数，避免逐条追加时重复分配。</summary>
+        private int _layoutRows;
 
         /// <summary>布局参数是否已变化（行高/列数/数量）。</summary>
         private bool _layoutDirty = true;
@@ -185,10 +188,16 @@ namespace Moirai.Atropos.UI.UGUI.Controls
 
             if (Virtualize)
             {
+                var countChanged = _count != count;
                 _count = count;
-                _layoutDirty = true;
-                UpdateContentSize();
-                RefreshVisible(true);
+                if (countChanged)
+                {
+                    _layoutDirty = true;
+                    UpdateContentSize();
+                }
+
+                // 结构变更可能让同索引含义变化，可见项必须重绑；行偏移表按容量局部更新。
+                RefreshVisible(true, true);
                 return;
             }
 
@@ -345,10 +354,17 @@ namespace Moirai.Atropos.UI.UGUI.Controls
         }
 
         /// <summary>
+        /// 接口口径：强制刷新即重绑当前可见项（保持旧语义）；纯滚动请直接调用两参重载。
+        /// </summary>
+        /// <param name="force">是否强制重绑当前可见项。</param>
+        void IUIListViewVirtualization.RefreshVisible(bool force) => RefreshVisible(force, force);
+
+        /// <summary>
         /// 刷新可见区间：计算起止行，回收离开区间的实例并为新索引取实例、定位、绑定。
         /// </summary>
-        /// <param name="force">无滚动变化是否也重绑当前可见项。</param>
-        public void RefreshVisible(bool force = false)
+        /// <param name="force">无滚动变化是否也重排当前可见项。</param>
+        /// <param name="rebindExisting">是否重绑已在区间内的项；结构变更（插入/删除/Reset）为真，纯滚动为假。</param>
+        public void RefreshVisible(bool force = false, bool rebindExisting = false)
         {
             if (!Virtualize)
             {
@@ -367,7 +383,7 @@ namespace Moirai.Atropos.UI.UGUI.Controls
 
             var columns = Columns < 1 ? 1 : Columns;
             EnsureLayout();
-            var rows = _rowOffsets.Length - 1;
+            var rows = _layoutRows;
             var viewport = ResolveViewportHeight();
             var offset = ResolveScrollOffset();
             var firstRow = 0;
@@ -424,7 +440,11 @@ namespace Moirai.Atropos.UI.UGUI.Controls
                     else
                     {
                         Position(index, existing);
-                        ItemBinder?.Invoke(index, existing);
+                        if (rebindExisting)
+                        {
+                            ItemBinder?.Invoke(index, existing);
+                        }
+
                         continue;
                     }
                 }
@@ -458,7 +478,8 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             UpdateContentSize();
             _lastFirstRow = -1;
             _lastLastRow = -1;
-            RefreshVisible(true);
+            // 布局变化只需重排，不重绑：索引与数据未变。
+            RefreshVisible(true, false);
         }
 
         /// <summary>
@@ -654,12 +675,12 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             EnsureLayout();
             var columns = Columns < 1 ? 1 : Columns;
             var fromTop = -localPoint.y;
-            if (fromTop < 0f || _rowOffsets.Length < 2)
+            if (fromTop < 0f || _layoutRows < 1)
             {
                 return -1;
             }
 
-            var total = _rowOffsets[_rowOffsets.Length - 1];
+            var total = _rowOffsets[_layoutRows];
             if (fromTop > total)
             {
                 return -1;
@@ -693,7 +714,7 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             EnsureLayout();
             var columns = Columns < 1 ? 1 : Columns;
             var row = index / columns;
-            return row >= 0 && row < _rowOffsets.Length - 1 ? _rowOffsets[row] : 0f;
+            return row >= 0 && row < _layoutRows ? _rowOffsets[row] : 0f;
         }
 
         /// <summary>
@@ -770,7 +791,7 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             }
 
             EnsureLayout();
-            var height = _rowOffsets.Length > 0 ? _rowOffsets[_rowOffsets.Length - 1] : 0f;
+            var height = _layoutRows > 0 ? _rowOffsets[_layoutRows] : 0f;
             _rect.sizeDelta = new Vector2(_rect.sizeDelta.x, height);
         }
 
@@ -797,11 +818,18 @@ namespace Moirai.Atropos.UI.UGUI.Controls
             var rows = columns == 1 && ItemHeightProvider != null
                 ? _count
                 : (_count + columns - 1) / columns;
-            var offsets = new float[rows + 1];
+            var required = rows + 1;
+            if (_rowOffsets.Length < required)
+            {
+                // 容量按几何增长：逐条追加时只在新容量不足时分配，避免每次结构变更重建整表。
+                var capacity = _rowOffsets.Length == 0 ? 16 : _rowOffsets.Length * 2;
+                System.Array.Resize(ref _rowOffsets, Mathf.Max(required, capacity));
+            }
+
             var y = 0f;
             for (var row = 0; row < rows; row++)
             {
-                offsets[row] = y;
+                _rowOffsets[row] = y;
                 y += RowHeight(row);
                 if (row < rows - 1)
                 {
@@ -809,8 +837,8 @@ namespace Moirai.Atropos.UI.UGUI.Controls
                 }
             }
 
-            offsets[rows] = y;
-            _rowOffsets = offsets;
+            _rowOffsets[rows] = y;
+            _layoutRows = rows;
         }
 
         /// <summary>
@@ -836,7 +864,7 @@ namespace Moirai.Atropos.UI.UGUI.Controls
         /// <returns>行索引（无行时为 0）。</returns>
         private int FindRowAtOrBefore(float value)
         {
-            var rows = _rowOffsets.Length - 1;
+            var rows = _layoutRows;
             if (rows <= 0)
             {
                 return 0;
@@ -867,7 +895,7 @@ namespace Moirai.Atropos.UI.UGUI.Controls
         /// <returns>行索引（无行时为 0）。</returns>
         private int FindRowAtOrAfter(float value)
         {
-            var rows = _rowOffsets.Length - 1;
+            var rows = _layoutRows;
             if (rows <= 0)
             {
                 return 0;

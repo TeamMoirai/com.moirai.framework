@@ -45,7 +45,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
         [Test]
         public void TryCreate_已注册_创建窗口并应用描述符()
         {
-            var descriptor = new UIWindowDescriptor((int)EUILayer.Popup, true, false, (byte)EUIModal.Modal, 3, 5f);
+            var descriptor = new UIWindowDescriptor((int)EUILayer.Popup, true, false, (byte)EUIModal.Modal, 5f);
             UIWindowRegistry.Register(typeof(ProbeWindow), descriptor, () => new ProbeWindow());
 
             var created = UIWindowRegistry.TryCreate(typeof(ProbeWindow), descriptor, out var window);
@@ -97,7 +97,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
         [TestCase((byte)EUIModal.NonModal, (int)EUILayer.UI, ExpectedResult = false)]
         public bool TryCreate_按描述符解析模态档(byte modal, int windowLayer)
         {
-            var descriptor = new UIWindowDescriptor(windowLayer, false, false, modal, 10, 0f);
+            var descriptor = new UIWindowDescriptor(windowLayer, false, false, modal, 0f);
             UIWindowRegistry.Register(typeof(ProbeWindow), descriptor, () => new ProbeWindow());
             UIWindowRegistry.TryCreate(typeof(ProbeWindow), descriptor, out var window);
 
@@ -106,7 +106,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
 
         private static UIWindowDescriptor CreateDescriptor()
         {
-            return new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 10, 0f);
+            return new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0f);
         }
 
         private sealed class ProbeWindow : UIWindow

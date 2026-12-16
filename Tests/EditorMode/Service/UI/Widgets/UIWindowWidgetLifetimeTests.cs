@@ -34,7 +34,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Widgets
         public System.Collections.IEnumerator 窗口销毁_寿命令牌取消先于OnDestroyed_Widget级联释放() => UniTask.ToCoroutine(async () =>
         {
             UIWindowRegistry.Register(typeof(LifetimeProbeWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 10, 0f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0f),
                 () => new LifetimeProbeWindow());
             _service = new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
             var open = await _service.OpenAsync<LifetimeProbeWindow, UIEmptyArgs>("lifetime-probe", default);
@@ -59,7 +59,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Widgets
         public System.Collections.IEnumerator 停放关窗_寿命令牌不取消_Widget保留待复用() => UniTask.ToCoroutine(async () =>
         {
             UIWindowRegistry.Register(typeof(LifetimeProbeWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 10, 30f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 30f),
                 () => new LifetimeProbeWindow());
             _service = new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
             var open = await _service.OpenAsync<LifetimeProbeWindow, UIEmptyArgs>("lifetime-probe", default);

@@ -88,17 +88,17 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
                     continue;
                 }
 
-                if (entry.Sources == null || entry.Sources.Length == 0)
+                if (entry.SourceObjects == null || entry.SourceObjects.Length == 0)
                 {
-                    errors.Add($"字段 '{entry.FieldName}' 没有可回绑组件。");
+                    errors.Add($"字段 '{entry.FieldName}' 没有可回绑对象。");
                     continue;
                 }
 
-                for (var i = 0; i < entry.Sources.Length; i++)
+                for (var i = 0; i < entry.SourceObjects.Length; i++)
                 {
-                    if (entry.Sources[i] == null)
+                    if (entry.SourceObjects[i] == null)
                     {
-                        errors.Add($"字段 '{entry.FieldName}' 的第 {i} 个数组元素缺少组件。");
+                        errors.Add($"字段 '{entry.FieldName}' 的第 {i} 个数组元素缺少来源对象。");
                         break;
                     }
                 }

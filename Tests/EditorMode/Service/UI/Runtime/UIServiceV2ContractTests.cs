@@ -145,7 +145,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         private static void RegisterModalWindow()
         {
             UIWindowRegistry.Register(typeof(ModalServiceWindow),
-                new UIWindowDescriptor((int)Moirai.Atropos.UI.Contracts.EUILayer.Popup, false, false, (byte)Moirai.Atropos.UI.Contracts.EUIModal.Modal, 10, 0f),
+                new UIWindowDescriptor((int)Moirai.Atropos.UI.Contracts.EUILayer.Popup, false, false, (byte)Moirai.Atropos.UI.Contracts.EUIModal.Modal, 0f),
                 () => new ModalServiceWindow());
         }
 
@@ -155,7 +155,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             var service = NewDefaultService();
             // 永久停放档（CacheTimeToDestroy=-1）：关窗保留实例，重开走 0GC 复用路径。
             UIWindowRegistry.Register(typeof(ProbeServiceWindow),
-                new UIWindowDescriptor((int)Moirai.Atropos.UI.Contracts.EUILayer.UI, false, false, (byte)Moirai.Atropos.UI.Contracts.EUIModal.Inherit, 10, -1f),
+                new UIWindowDescriptor((int)Moirai.Atropos.UI.Contracts.EUILayer.UI, false, false, (byte)Moirai.Atropos.UI.Contracts.EUIModal.Inherit, -1f),
                 () => new ProbeServiceWindow());
 
             var first = await service.OpenAsync<ProbeServiceWindow, EmptyArgs>("probe", default, default, CancellationToken.None);

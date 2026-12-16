@@ -61,7 +61,7 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 | `EUIWindowState` / `UIWindowRuntimeState` | 窗口状态机枚举与引用类型运行态（经 `UIWindow.Runtime` 原位迁移） |
 | `IUIListItem` / `UIPageResult<TItem>` / `UIListItemToken` / `EUIListState` | 列表条目契约（稳定键与模板）、分页返回、条目令牌（代次 + 索引 + 稳定键）与列表状态（空/首载/加载更多/错误/无更多） |
 | `EUILayer` / `EUIModal` | 窗口层级（`Bottom`/`UI`/`Popup`/`Tips`/`System`）与模态三态（`Inherit`/`Modal`/`NonModal`） |
-| `WindowAttribute` | 窗口特性（窗口类必标）：层级、取法档、全屏、模态、停放档与隐转关延迟；不声明面板地址 |
+| `WindowAttribute` | 窗口特性（窗口类必标）：层级、取法档、全屏、模态与停放档；不声明面板地址 |
 | `RouteAttribute` | 路由特性：`[Route(routeId, windowType, viewModelType, argsType)]`；ViewModel 类型可暂缺 |
 | `UIOpenRequest<TArgs>` | 动态路由请求：路由标识 + 可选显式后端 + 强类型参数（`TArgs : IUIParameterSet`） |
 | `UIEmptyArgs` | 空参数集（`IUIParameterSet`） |
@@ -202,7 +202,7 @@ public sealed class SettingsWindow : UIWindow
 }
 ```
 
-`[Window]` 窗口类必标，由 `UIWindowCodegen` 编译期登记进 `UIWindowRegistry`。特性参数：`windowLayer` 层级、`fromResources` 内置资源档、`fullScreen` 全屏（隐藏其他同层级弹窗）、`hideTimeToClose` 隐藏转关闭秒数、`modal` 模态档、`cacheTimeToDestroy` 停放档（0 = 不缓存，大于 0 = 停放转销毁秒数，小于 0 = 永久停放）。
+`[Window]` 窗口类必标，由 `UIWindowCodegen` 编译期登记进 `UIWindowRegistry`。特性参数：`windowLayer` 层级、`fromResources` 内置资源档、`fullScreen` 全屏（隐藏其他同层级弹窗）、`modal` 模态档、`cacheTimeToDestroy` 停放档（0 = 不缓存，大于 0 = 停放转销毁秒数，小于 0 = 永久停放）。
 
 ### 3. 开窗
 

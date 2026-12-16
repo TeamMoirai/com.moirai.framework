@@ -23,7 +23,7 @@ namespace Moirai.Atropos.UI.Tests.Player
         {
             UIWindowRegistry.ResetForTests();
             UIWindowRegistry.Register(typeof(SteadyProbeWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 10, -1f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
                 () => new SteadyProbeWindow());
             _service = new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
         }

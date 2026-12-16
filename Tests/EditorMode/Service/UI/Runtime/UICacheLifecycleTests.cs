@@ -99,7 +99,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         private static DefaultUIBackend OpenCachedService(float cacheTimeToDestroy)
         {
             UIWindowRegistry.Register(typeof(CachedWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0, cacheTimeToDestroy),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, cacheTimeToDestroy),
                 () => new CachedWindow());
             var service = new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
             return service;

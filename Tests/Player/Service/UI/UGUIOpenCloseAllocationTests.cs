@@ -26,7 +26,7 @@ namespace Moirai.Atropos.UI.Tests.Player
         {
             UIWindowRegistry.ResetForTests();
             UIWindowRegistry.Register(typeof(SteadyUGUIWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 10, -1f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
                 () => new SteadyUGUIWindow());
 
             System.Func<UIViewLoadRequest, CancellationToken, UniTask<GameObject>> loader =

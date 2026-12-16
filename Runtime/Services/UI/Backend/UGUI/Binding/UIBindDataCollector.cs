@@ -22,8 +22,11 @@ namespace Moirai.Atropos.UI.UGUI.Binding
         /// <summary>Prefab 序列化字段类型。</summary>
         public readonly Type SerializedType;
 
-        /// <summary>来源组件；数组按节点序号排列。</summary>
+        /// <summary>来源组件；数组按节点序号排列。GameObject 绑定为空。</summary>
         public readonly Component[] Sources;
+
+        /// <summary>来源对象（组件或 GameObject）；数组按节点序号排列。</summary>
+        public readonly UnityEngine.Object[] SourceObjects;
 
         /// <summary>推导出的 ViewModel 成员名。</summary>
         public readonly string MemberName;
@@ -65,6 +68,30 @@ namespace Moirai.Atropos.UI.UGUI.Binding
             ControlType = controlType;
             SerializedType = serializedType;
             Sources = sources ?? Array.Empty<Component>();
+            SourceObjects = Sources;
+            MemberName = memberName;
+            IsArray = isArray;
+            IsWidget = isWidget;
+        }
+
+        /// <summary>
+        /// 构造对象来源的收集结果（GameObject 等非组件引用）。
+        /// </summary>
+        /// <param name="fieldName">生成的字段名。</param>
+        /// <param name="controlType">控件契约类型；无契约为空。</param>
+        /// <param name="serializedType">Prefab 序列化字段类型。</param>
+        /// <param name="sources">来源对象。</param>
+        /// <param name="isArray">是否为数组字段。</param>
+        /// <param name="isWidget">是否为 Widget 引用字段。</param>
+        /// <param name="memberName">推导出的 ViewModel 成员名。</param>
+        public UIBindData(string fieldName, Type controlType, Type serializedType,
+            UnityEngine.Object[] sources, bool isArray, bool isWidget, string memberName)
+        {
+            FieldName = fieldName;
+            ControlType = controlType;
+            SerializedType = serializedType;
+            Sources = Array.Empty<Component>();
+            SourceObjects = sources ?? Array.Empty<UnityEngine.Object>();
             MemberName = memberName;
             IsArray = isArray;
             IsWidget = isWidget;
@@ -72,6 +99,10 @@ namespace Moirai.Atropos.UI.UGUI.Binding
 
         /// <summary>获取首个来源组件；数组为空时返回 <c>null</c>。</summary>
         public Component SourceComponent => Sources != null && Sources.Length > 0 ? Sources[0] : null;
+
+        /// <summary>获取首个来源对象（组件或 GameObject）；数组为空时返回 <c>null</c>。</summary>
+        public UnityEngine.Object SourceObject =>
+            SourceObjects != null && SourceObjects.Length > 0 ? SourceObjects[0] : null;
 
         /// <summary>
         /// 从字段名推导 ViewModel 成员名。

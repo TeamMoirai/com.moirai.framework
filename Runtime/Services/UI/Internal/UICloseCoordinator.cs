@@ -11,7 +11,7 @@ namespace Moirai.Atropos.UI.Core
     /// <remarks>
     /// 窗口覆写 <see cref="UIWindow.Transition"/> 时走关窗过渡：过渡期间锁交互，播完再停放/销毁； <br />
     /// 关窗任务共享同一条目完成源：重复关闭/等待关闭都拿到同一终止时点，生命周期钩子不重入； <br />
-    /// 装载中关窗只登记请求，由开窗续体在装载安全点回滚并完成本任务。
+    /// 装载中关窗先登记关闭请求再取消共享装载，由开窗续体在装载安全点回滚并完成本任务。
     /// </remarks>
     public sealed class UICloseCoordinator
     {
@@ -58,10 +58,12 @@ namespace Moirai.Atropos.UI.Core
 
             var window = entry.Window;
 
-            // 装载中：不非法跳 Closing，只登记关闭请求；开窗续体在装载安全点回滚并完成本任务。
+            // 装载中：不非法跳 Closing；先登记关闭请求再取消共享装载，保证取消引发的同步续体看到 CloseRequested。
             if (window.Runtime.State == EUIWindowState.Loading)
             {
-                return entry.RequestClose().Task;
+                var pendingClose = entry.RequestClose();
+                entry.CancelOpenLoad();
+                return pendingClose.Task;
             }
 
             // 已提交关闭：重复关闭共享同一完成任务，生命周期钩子不重入。

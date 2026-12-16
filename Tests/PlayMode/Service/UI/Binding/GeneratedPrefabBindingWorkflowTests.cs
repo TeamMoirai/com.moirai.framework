@@ -61,7 +61,7 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.Binding
         {
             UIWindowRegistry.ResetForTests();
             UIWindowRegistry.Register(typeof(BindingProbeWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 10, -1f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
                 () => new BindingProbeWindow());
             var service = new UIServiceBuilder()
                 .WithBackend(new UGUIBackendFactory(new UGUIBackendDescriptor(EUIHostMode.OwnRoot), LoadProbePrefab))

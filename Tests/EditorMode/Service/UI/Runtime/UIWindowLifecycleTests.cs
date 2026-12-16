@@ -63,7 +63,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         public System.Collections.IEnumerator OpenClose_停放重开_刷新参数并重新激活() => UniTask.ToCoroutine(async () =>
         {
             UIWindowRegistry.Register(typeof(LifecycleWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 10, -1f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
                 () => new LifecycleWindow());
             var service = NewService();
             var first = await service.OpenAsync<LifecycleWindow, TestArgs>("lifecycle", new TestArgs(1));
@@ -85,7 +85,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         public System.Collections.IEnumerator OpenClose_停放重开_Core持有并释放绑定作用域() => UniTask.ToCoroutine(async () =>
         {
             UIWindowRegistry.Register(typeof(LifecycleWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 10, -1f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
                 () => new LifecycleWindow());
             var created = new List<ProbeBindingScope>();
             var service = new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window)
@@ -118,7 +118,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         {
             var window = new LifecycleWindow { ThrowOnBind = true };
             UIWindowRegistry.Register(typeof(LifecycleWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 10, 0f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0f),
                 () => window);
             ProbeBindingScope scope = null;
             var service = new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window)
@@ -140,7 +140,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         {
             var window = new LifecycleWindow { Required = EUIBackendCapability.DragDrop };
             UIWindowRegistry.Register(typeof(LifecycleWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 10, -1f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
                 () => window);
             var full = new ProbeBackend("full", EUIBackendCapability.Window | EUIBackendCapability.DragDrop);
             var limited = new ProbeBackend("limited", EUIBackendCapability.Window);
@@ -170,7 +170,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         {
             var window = new LifecycleWindow { ThrowOnClosing = true, ThrowOnParked = true };
             UIWindowRegistry.Register(typeof(LifecycleWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 10, -1f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
                 () => window);
             var service = NewService();
             var open = await service.OpenAsync<LifecycleWindow, TestArgs>("lifecycle", new TestArgs(1));
@@ -188,7 +188,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         {
             var window = new LifecycleWindow { ThrowOnBind = true, ThrowOnFailed = true };
             UIWindowRegistry.Register(typeof(LifecycleWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 10, 0f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0f),
                 () => window);
             var service = NewService();
 
@@ -210,7 +210,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             };
             var window = new LifecycleWindow();
             UIWindowRegistry.Register(typeof(LifecycleWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 10, 0f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0f),
                 () => window);
             var service = new UIServiceBuilder().WithBackend(new UIFakeBackendFactory(backend)).Build();
 
@@ -226,7 +226,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         public System.Collections.IEnumerator OpenAsync_动态路由_透传强类型参数() => UniTask.ToCoroutine(async () =>
         {
             UIWindowRegistry.Register(typeof(LifecycleWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 10, 0f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0f),
                 () => new LifecycleWindow());
             UIRouteRegistry.Register("lifecycle-route", typeof(LifecycleWindow), null, typeof(TestArgs));
             var service = NewService();
@@ -242,7 +242,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         public System.Collections.IEnumerator OpenAsync_动态路由_停放重开_刷新参数() => UniTask.ToCoroutine(async () =>
         {
             UIWindowRegistry.Register(typeof(LifecycleWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 10, -1f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
                 () => new LifecycleWindow());
             UIRouteRegistry.Register("lifecycle-route", typeof(LifecycleWindow), null, typeof(TestArgs));
             var service = NewService();
@@ -277,7 +277,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         {
             var window = new LifecycleWindow { Required = EUIBackendCapability.DragDrop };
             UIWindowRegistry.Register(typeof(LifecycleWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 10, 0f),
+                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0f),
                 () => window);
             UIRouteRegistry.Register("lifecycle-route", typeof(LifecycleWindow), null, typeof(TestArgs));
             var service = new UIServiceBuilder()
