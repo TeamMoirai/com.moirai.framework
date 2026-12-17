@@ -56,6 +56,9 @@ namespace Moirai.Atropos.ObjectPool
             public int NextInactive;
             public uint Generation;
             public SlotState State;
+            // 归还时父级失活无法当场 SetParent（Unity 禁止迁出过渡中的父级），
+            // 标记后由帧边界补偿归池，避免实例永久滞留失活容器。
+            public bool NeedsReparent;
         }
 
         #endregion
@@ -93,6 +96,8 @@ namespace Moirai.Atropos.ObjectPool
         private int _peakActive;
         private uint _generationCounter;
         private readonly List<IObjectPoolable> _poolableBuffer = new List<IObjectPoolable>(8);
+        // 归还时父级处于失活过渡、无法当场迁移的槽位；由帧边界补偿归池。
+        private readonly List<int> _pendingReparent = new List<int>(8);
 
         private static readonly Comparison<ObjectPoolInstanceSnapshot> s_InstanceComparer = CompareInstanceSnapshot;
 
@@ -191,6 +196,7 @@ namespace Moirai.Atropos.ObjectPool
             _maintenanceFailureCount = 0;
             _inactiveHead = -1;
             _inactiveTail = -1;
+            _pendingReparent.Clear();
             _storage.Initialize();
             ScheduleMaintenance(float.MaxValue);
         }
@@ -583,6 +589,7 @@ namespace Moirai.Atropos.ObjectPool
                 _inactiveCount = 0;
                 _totalCount = 0;
                 _maintenanceFailureCount = 0;
+                _pendingReparent.Clear();
 
                 // 页数组立即归还，不依赖后续 MemoryPool.Clear 配对。
                 ReturnStorage();
@@ -734,6 +741,9 @@ namespace Moirai.Atropos.ObjectPool
             slot.State = SlotState.Transitioning;
             // 租期级代系：每次激活递增，使旧租约在槽位复用后必然失效。
             slot.Generation = ++_generationCounter;
+            // 借出即接管层级：后续 normal SetParent(parent) 会把实例从任意旧父级迁出，
+            // 故清掉上一帧归还时登记的延迟归位，避免帧边界补偿又把活跃实例拽回池根。
+            slot.NeedsReparent = false;
             _activeCount++;
             slot.Transform.SetParent(parent, false);
             if (_prefabSource.Prefab != null)
@@ -841,8 +851,73 @@ namespace Moirai.Atropos.ObjectPool
             ref Slot slot = ref _storage.GetSlotRef(slotIndex);
             slot.State = SlotState.Inactive;
             slot.LastReleaseTime = Time.time;
-            slot.Transform.SetParent(_root, false);
+
+            Transform parent = slot.Transform.parent;
+            // 情形一/二：父级已删除（Unity 侧表现为 null）或父级仍活跃——无过渡约束，
+            // 立即归池。注意此时实例本身必然存活：ReleaseTrackedInstance 入口与回调后
+            // 已有两次 Instance == null 检查，走到这里的槽位都有效。
+            if (parent == null || parent.gameObject.activeInHierarchy)
+            {
+                slot.NeedsReparent = false;
+                slot.Transform.SetParent(_root, false);
+            }
+            // 情形三/四：父级失活。activeInHierarchy 无法区分「正处于 SetActive(false)
+            // 过渡栈内」（此刻 SetParent 会报 Unity 错误）与「已稳定失活」（此刻安全）。
+            // 因此统一延迟到帧边界补偿：过渡态下一帧已结束、迁移安全；稳定态下一帧迁也没问题。
+            // 绝不「跳过且永不补偿」——那会让实例永久滞留失活容器，随容器销毁成僵尸或产生幽灵布局。
+            else
+            {
+                slot.NeedsReparent = true;
+                _pendingReparent.Add(slotIndex);
+            }
+
             AddToInactiveTail(slotIndex);
+        }
+
+        /// <summary>
+        /// 帧边界补偿：把归还时因父级失活而暂留原容器的实例迁回池根。
+        /// </summary>
+        /// <remarks>
+        /// 必须在 Unity 的激活/失活回调栈之外调用（由后端每帧 Tick 驱动），
+        /// 届时过渡已结束，SetParent 不再触发 "Cannot set parent while activating or deactivating"。
+        /// 借出（ActivateTrackedInstance）会清掉标志，故已复用的槽位不会被误迁。
+        /// </remarks>
+        internal void FlushPendingReparent()
+        {
+            int count = _pendingReparent.Count;
+            if (count == 0)
+            {
+                return;
+            }
+
+            for (int i = 0; i < count; i++)
+            {
+                int slotIndex = _pendingReparent[i];
+                if (!_storage.IsValidIndex(slotIndex))
+                {
+                    continue;
+                }
+
+                ref Slot slot = ref _storage.GetSlotRef(slotIndex);
+                if (!slot.NeedsReparent)
+                {
+                    // 已在本次归还到下一帧之间被借出并清标志。
+                    continue;
+                }
+
+                // 槽位可能在等待期间被外部销毁（容器连带销毁）或被裁剪回收。
+                // 有效性与实例存活都复查，避免对假空 transform 调用 SetParent。
+                if (slot.State != SlotState.Inactive || slot.Instance == null)
+                {
+                    slot.NeedsReparent = false;
+                    continue;
+                }
+
+                slot.Transform.SetParent(_root, false);
+                slot.NeedsReparent = false;
+            }
+
+            _pendingReparent.Clear();
         }
 
         #endregion

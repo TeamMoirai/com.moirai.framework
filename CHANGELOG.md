@@ -198,6 +198,10 @@
 
 ### Fixed
 
+#### 服务层
+
+- 对象池归还遇父节点失活不再当场 `SetParent`：登记待归位并在帧边界统一迁回池根，父节点删除或活跃仍立即归池，规避 Unity 过渡栈报错与实例滞留成僵尸槽。
+
 #### Kernel
 
 - 内存池漏还检查改在 `EnteredEditMode` 取快照：原先 `ExitingPlayMode` 时订阅早于 `GameApp.Shutdown`，会把服务尚未归还的缓冲误报成漏还。

@@ -183,6 +183,13 @@ namespace Moirai.Atropos.ObjectPool
             // 未就绪静默降级（容器先入轮询列表后跑 OnInit；OnInit 失败的服务不得毒化整帧）
             if (_scheduler == null) return;
 
+            // 帧边界补偿：归还时父级失活、无法在回调栈内迁移的实例，此刻过渡已结束，
+            // 统一迁回池根。必须在任何可能触发用户回调的维护之前执行，确保层级干净。
+            for (int i = 0; i < _poolCount; i++)
+            {
+                _pools[i]?.FlushPendingReparent();
+            }
+
             _scheduler.ProcessDue(Time.time);
         }
 
