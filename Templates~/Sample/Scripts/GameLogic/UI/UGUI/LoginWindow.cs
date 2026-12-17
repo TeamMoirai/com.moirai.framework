@@ -37,8 +37,11 @@ namespace Moirai.GameLogic.UI
         }
 
         /// <inheritdoc />
-        /// <remarks>开窗与停放复用都会进入本钩子；Presenter 随每次开启重建（停放时已 Dispose 解订）。</remarks>
-        protected override void OnOpened()
+        /// <remarks>
+        /// MVP 示例的静态接线：开窗与停放复用都会进入本钩子，早于开窗过渡，
+        /// Presenter 随每次开启重建（停放时已 Dispose 解订）。无需响应式绑定，故用 OnDataFill。
+        /// </remarks>
+        protected override void OnDataFill()
         {
             if (_binder == null)
             {

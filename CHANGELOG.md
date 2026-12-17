@@ -30,6 +30,7 @@
 - Toast 服务 `IUIToastService`：同 Key 合并刷新、同屏上限、优先级挤占与排队；DismissAll 按作用域（Screen/Layer/Owner）；到期计时随 UI 服务 `Tick`（暂停冻结、假时间可注入），主场景切换/关停清空全部；展示经 `IUIToastPresenter` 能力缝。
 - 对话框服务 `IUIDialogService`：Alert/Confirm/Prompt 经 `ShowAsync(UIDialogRequest)` 表达，Stack/Queue/Replace 三策略与系统返回消费（`AllowBackCancel`）；按钮/Back/Shutdown 三路结果恰好完成一次；展示经 `IUIDialogPresenter` 能力缝（Core 无视觉资源，视觉由应用/Samples 提供）；`EUIErrorCode` 追加 `Shutdown/Unsupported`。
 - 开/关窗过渡契约 `IUITransition`/`IUITransitionProvider` 的 UGUI 预设实现下沉 `Samples~/UITransitionPreset/`，框架不绑定具体 UI 后端。
+- 窗口生命周期新增 `OnDataFill` 静态数据填充钩子（`IUIWindowLifecycle` 派发、`UIWindow` 提供 `protected virtual` 空实现）：与响应式绑定的 `BindView` 同批次（`BindingScope` 建立后、开窗过渡前），首次装载与停放复用均触发且无条件派发；轻量中介/MVP/MVC 窗口在此统一做数据读取与填充，无需实现 `IUIWindowBinding`、不创建空转 `BindingContext`，也不必在 `OnViewReady`/`OnOpened` 两处各写一遍并靠标志位防重。
 
 #### Procedure
 

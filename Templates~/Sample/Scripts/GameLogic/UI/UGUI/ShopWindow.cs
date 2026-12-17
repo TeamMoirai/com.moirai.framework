@@ -9,7 +9,8 @@ namespace Moirai.GameLogic.UI
     /// </summary>
     /// <remarks>
     /// 视图只做两件事：把自身交给 <see cref="ShopController"/> 接线、按 <see cref="Render"/>
-    /// 用模型快照全量重绘。MVC 简单场景下没有绑定层，控件直接由 Binder 契约字段暴露。
+    /// 用模型快照全量重绘。MVC 简单场景下没有绑定层，控件直接由 Binder 契约字段暴露；
+    /// 静态数据填充走 <see cref="OnDataFill"/>（与响应式绑定同批次、早于开窗过渡），不实现 IUIWindowBinding。
     /// </remarks>
     [Window(EUILayer.Popup, cacheTimeToDestroy: -1f)]
     public sealed class ShopWindow : UIWindow
@@ -46,8 +47,11 @@ namespace Moirai.GameLogic.UI
         }
 
         /// <inheritdoc />
-        /// <remarks>开窗与停放复用都会进入本钩子；模型与控制器随每次开启重建。</remarks>
-        protected override void OnOpened()
+        /// <remarks>
+        /// MVC 示例的静态数据填充：开窗与停放复用都会进入本钩子，早于开窗过渡，
+        /// 模型与控制器随每次开启重建。落在 OnDataFill 而非 OnOpened，避免过渡期间显示空白。
+        /// </remarks>
+        protected override void OnDataFill()
         {
             if (_binder == null)
             {

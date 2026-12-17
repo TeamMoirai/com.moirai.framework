@@ -379,6 +379,10 @@ namespace Moirai.Atropos.UI.Core
                     binding.BindView(parked.View, scope);
                 }
 
+                // 静态数据填充：与 BindView 同批次、早于 SetVisible；停放复用路径。
+                // 无条件派发，不要求窗口实现 IUIWindowBinding。
+                (parked as IUIWindowLifecycle)?.OnDataFill();
+
                 parked.Runtime.TransitionTo(EUIWindowState.Opened);
                 parked.View?.SetVisible(true);
                 parked.Runtime.Visible = true;
@@ -530,6 +534,10 @@ namespace Moirai.Atropos.UI.Core
                     window.SetBindingScope(scope);
                     binding.BindView(view, scope);
                 }
+
+                // 静态数据填充：与 BindView 同批次、早于开窗过渡；首次装载路径。
+                // 无条件派发，不要求窗口实现 IUIWindowBinding，避免为空转 scope 付出分配。
+                lifecycle?.OnDataFill();
 
                 ct.ThrowIfCancellationRequested();
 

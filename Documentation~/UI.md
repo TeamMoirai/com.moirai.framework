@@ -72,6 +72,8 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 | `UIDepth` | 深度合成口径：逻辑深度 = 层级 × 2000 + 层内序 × 100（`LAYER_DEEP`/`WINDOW_DEEP`，与旧版同值） |
 | `UIException` | UI 异常：携带 `EUIErrorCode`，仅同步路径与非法迁移使用 |
 | `IBindingScope` | 绑定作用域契约：聚合绑定生命周期，由窗口 Core 统一释放 |
+| `IUIWindowLifecycle` | 窗口生命周期契约：`OnViewReady`/`OnDataFill`/`OnOpened`/`OnClosing`/`OnParked`/`OnDestroyed`/`OnOpenFailed`，Core 经接口唯一派发，顺序见〈窗口生命周期〉 |
+| `IUIWindowBinding` | 响应式绑定窗口契约：`BindView(view, scope)`，仅实现的窗口才创建 `BindingContext`；静态填充用 `OnDataFill`，不改本契约 |
 
 ### Core（`Moirai.Atropos.UI.Core`）
 
@@ -302,6 +304,24 @@ Loading -> Ready -> Opening -> Opened -> Closing -> Parked / Destroyed
 - 关窗主干（`UICloseCoordinator`）：`CacheTimeToDestroy < 0`（永久停放档）走 `Closing→Parked` + 视图停放，保留窗口与视图实例；其余销毁。
 - 失败回滚：出栈、销毁视图、状态落 `Failed`、诊断计数；预期失败一律结构化错误码，不抛异常。开窗失败覆盖 Ready/Opening/Opened，取消独立落 `Cancelled`；关闭与失败钩子异常隔离并计入 `HookFailureCount`。
 - 停放复用先校验后端能力再移除缓存实例，能力不足不再泄漏隐藏视图；开窗创建绑定作用域，停放/销毁/失败先释放作用域再调用窗口清理钩子。
+
+**生命周期钩子派发顺序**（`IUIWindowLifecycle`，Core 经接口唯一派发）：
+
+| 钩子 | 时机 | 首装 | 复用 | 用途 |
+|------|------|------|------|------|
+| `OnViewReady(view)` | 后端视图装载完成、绑定作用域创建前 | ✓ | — | 取 Binder、缓存控件引用等一次性初始化 |
+| `BindView(view, scope)` | 绑定作用域建立后、开窗过渡前 | ✓ | ✓ | 仅 `IUIWindowBinding` 窗口：建立 ViewModel 响应式绑定，用 `scope` |
+| `OnDataFill()` | 与 `BindView` 同批次、开窗过渡前 | ✓ | ✓ | 所有窗口无条件派发：静态数据读取与填充 |
+| `OnOpened()` | 开窗过渡完成 / 停放复用后 | ✓ | ✓ | 事件注册、按钮绑定等打开态逻辑 |
+| `OnClosing` / `OnParked` / `OnDestroyed` / `OnOpenFailed` | 关闭 / 停放 / 销毁 / 开窗失败 | — | — | 成对退订与资源释放 |
+
+**数据填充范式分工**：窗口按数据性质选择钩子，避免重复与标志位防重——
+
+- **响应式 MVVM**：实现 `IUIWindowBinding`，在 `BindView` 用 `scope` 建立 ViewModel 绑定（框架创建 `BindingContext`，停放/销毁成对释放）。
+- **静态填充（轻量中介/MVP/MVC）**：覆写 `OnDataFill`，在其中读取并填充数据（Widget 的 `SetArgs`/`Load`、`OnRefresh` 等）。此钩子不要求绑定契约、不创建 `BindingContext`，因为只需一次开窗早期的填充时机；首装与复用统一触发，无需在 `OnViewReady`/`OnOpened` 两处各写一遍。
+- **纯事件接线/常驻窗口**：`OnViewReady` 取 Binder，`OnOpened` 注册事件；无动态数据可填时不覆写 `OnDataFill`。
+
+> 数据填充应放在 `OnDataFill`（或响应式绑定的 `BindView`）而非 `OnOpened`：后者在开窗过渡完成之后，过渡期间会显示空白/模板占位文本。
 
 ### 层级、模态与交互压制
 

@@ -47,7 +47,8 @@ namespace Moirai.GameLogic.UI
         }
 
         /// <inheritdoc />
-        protected override void OnOpened()
+        /// <remarks>轻量中介示例：把载荷文案填到文本是静态数据填充，走 OnDataFill（首装与复用均触发、早于开窗过渡）。</remarks>
+        protected override void OnDataFill()
         {
             if (_binder != null)
             {

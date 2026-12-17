@@ -172,6 +172,22 @@ namespace Moirai.Atropos.UI.Contracts
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IUIWindowLifecycle.OnDataFill() => OnDataFill();
+
+        /// <summary>
+        /// 静态数据填充：绑定作用域建立后、开窗过渡前调用；首次装载与停放复用均触发。
+        /// </summary>
+        /// <remarks>
+        /// 与响应式绑定的 BindView 同批次派发，但不要求窗口实现 IUIWindowBinding；
+        /// 非绑定窗口在此统一做数据读取与填充，避免在 OnViewReady/OnOpened 两处重复并靠标志位防重，
+        /// 也避免为纯静态填充而创建空转的 BindingContext。
+        /// </remarks>
+        protected virtual void OnDataFill()
+        {
+        }
+
+        /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void IUIWindowLifecycle.OnOpened() => OnOpened();
 
         /// <summary>

@@ -5,7 +5,7 @@ namespace Moirai.Atropos.UI.Contracts
     /// </summary>
     /// <remarks>
     /// 只有实现本契约的窗口才会创建 BindingContext 并收到 <see cref="BindView"/>； <br />
-    /// StartScreen 式轻量中介、MVP、MVC 不实现，开窗零绑定分配。
+    /// StartScreen 式轻量中介、MVP、MVC 不实现，开窗零绑定分配；其静态数据填充改用 <c>IUIWindowLifecycle.OnDataFill</c>。
     /// </remarks>
     public interface IUIWindowBinding
     {
