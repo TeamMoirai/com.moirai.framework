@@ -1,0 +1,16 @@
+{
+    "name": "Moirai.Plugin.NetworkUdp",
+    "rootNamespace": "Moirai.Atropos.Runtime",
+    "references": [
+        "Moirai.Core"
+    ],
+    "includePlatforms": [],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": true,
+    "defineConstraints": [],
+    "versionDefines": [],
+    "noEngineReferences": false
+}

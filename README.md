@@ -34,7 +34,7 @@ com.moirai.framework.plugin/
 
 除 `pipeline`（vendored 自官方 `com.unity.pipeline`）外，其余各支自 `com.moirai.framework` 迁出或新写：迁出支类型名与命名空间逐字不变，框架侧只留默认/内置后端；`uitk`/`fairygui` 为 UI 后端插件新写（框架只带 UGUI 内置后端）。装好插件后在对应 settings 的 Provider 下拉里重选后端。
 
-下表按清单的 `function` 字段分组，覆盖全部 18 个插件目录：
+下表按清单的 `function` 字段分组，覆盖全部 20 个插件目录：
 
 | 分组 | 插件 id | 程序集 | 宏 | UPM 依赖 | 停止提供（`maxUnityVersion`） |
 |---|---|---|---|---|---|
@@ -55,6 +55,8 @@ com.moirai.framework.plugin/
 | UI | `fairygui` | `Moirai.Atropos.UI.FairyGUI` | — | — | — |
 | 音频 | `fmod` | `Moirai.Plugin.Fmod` | `FMOD_INSTALLED`（手写） | — | — |
 | 音频 | `wwise` | `Moirai.Plugin.Wwise` | `WWISE_INSTALLED`（手写） | — | — |
+| 网络 | `network-udp` | `Moirai.Plugin.NetworkUdp` | — | — | — |
+| 网络 | `network-websocket` | `Moirai.Plugin.NetworkWebSocket` | — | — | — |
 | AI 辅助 | `pipeline` | `Unity.Pipeline.*`（5 个装配） | — | com.unity.nuget.mono-cecil 1.11.6、com.unity.nuget.newtonsoft-json 3.0.2 | `6000.0.0`（Unity 6.x 整批拒装，改用官方注册表同名包） |
 
 「手写宏」那几支的依赖来自 NuGetForUnity 或厂商 SDK（不在 UPM 里），前置逐步写在各自清单的 `description`；`primetween` 是唯一的例外——它的包在 UPM 里，宏却必须手写在工程侧：插件目录里那份经 `.asmref` 编进第三方 `PrimeTween.Runtime` 的扩展看不见插件 asmdef 的 versionDefines，只有工程级宏能同时喂到两边；

@@ -1,0 +1,13 @@
+{
+  "id": "network-udp",
+  "name": "Network UDP",
+  "function": "网络",
+  "description": "UDP 传输插件：安装后向 Moirai.Core 传输注册表登记 udp 工厂，Moirai.Atropos.Runtime.Network 可按 udp 端点连接；面向数据报保留包边界，默认不提供可靠有序，超长包直接拒绝。依赖 Core 公共 ITransport/ITransportFactory SPI，不引入第三方库；未安装时连接 udp 端点返回 TransportNotInstalled。",
+  "author": "Team Moirai",
+  "version": "0.1.0",
+  "minUnityVersion": "2022.3.12",
+  "minFrameworkVersion": "2.1.0",
+  "tags": [],
+  "dependencies": [],
+  "upmDependencies": []
+}
