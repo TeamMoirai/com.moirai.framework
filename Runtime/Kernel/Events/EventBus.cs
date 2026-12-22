@@ -8,9 +8,9 @@ namespace Moirai.Atropos
     /// 总线事件回调委托：in 参数零拷贝（无型变标注——订阅按精确契约类型分桶，无多态场景）。
     /// </summary>
     /// <remarks>
-    /// API 习惯决定记录：订阅/退订为对称方法形态（<c>EventBus.Subscribe&lt;T&gt;(h)</c> / <c>EventBus.Unsubscribe&lt;T&gt;(h)</c>， <br />
-    /// 与原 EventManager 用法一致），Subscribe 不返回句柄、不采用 IDisposable 句柄形态（用户决策）。 <br />
-    /// 作用域批量退订以容器驱动的 opt-in 台账补入（<see cref="EventBus.SubscribeScoped{TEvent}"/> + 世界关停钩子），对称 API 不变。
+    /// 订阅/退订为对称方法形态（<c>EventBus.Subscribe&lt;T&gt;(h)</c> / <c>EventBus.Unsubscribe&lt;T&gt;(h)</c>），Subscribe 不返回句柄； <br />
+    /// 需要句柄语义时走可选入口 <see cref="EventBus.SubscribeWithHandle{TEvent}"/>（返回 <see cref="SubscriptionHandle"/>）。 <br />
+    /// 作用域批量退订以容器驱动的 opt-in 台账承接（<see cref="EventBus.SubscribeScoped{TEvent}"/> + 世界关停钩子），对称 API 不变。
     /// </remarks>
     public delegate void EventDelegate<TEvent>(in TEvent evt) where TEvent : struct, IGameEvent;
     
@@ -26,7 +26,7 @@ namespace Moirai.Atropos
         #region 契约面 [CONTRACT]
 
         /// <summary>
-        /// 订阅事件（与 <see cref="Unsubscribe{TEvent}"/> 成对——保持与原 EventManager 相同的对称 API 习惯）。
+        /// 订阅事件（与 <see cref="Unsubscribe{TEvent}"/> 成对——对称 API）。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Subscribe<TEvent>(EventDelegate<TEvent> handler) where TEvent : struct, IGameEvent
@@ -43,6 +43,20 @@ namespace Moirai.Atropos
         {
             if (handler == null) throw new ArgumentNullException(nameof(handler));
             EventChannel<TEvent>.Instance.Unsubscribe(handler);
+        }
+
+        /// <summary>
+        /// 订阅事件并返回可退订句柄（句柄形态的可选入口；对称无句柄的 <see cref="Subscribe{TEvent}"/> 不受影响）。
+        /// </summary>
+        /// <remarks>
+        /// 同一委托重复订阅各得独立句柄，经 <see cref="SubscriptionHandle.Unsubscribe"/> 只摘自己那一份； <br />
+        /// 订阅标识单调递增不复用，陈旧句柄不会误删后续订阅。
+        /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static SubscriptionHandle SubscribeWithHandle<TEvent>(EventDelegate<TEvent> handler) where TEvent : struct, IGameEvent
+        {
+            if (handler == null) throw new ArgumentNullException(nameof(handler));
+            return EventChannel<TEvent>.Instance.SubscribeWithHandle(handler);
         }
 
         /// <summary>

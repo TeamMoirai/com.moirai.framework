@@ -23,7 +23,7 @@ namespace Moirai.Atropos
     /// 单事件类型的订阅通道（泛型静态容器）：每个 <typeparamref name="TEvent"/> 一个静态实例，零字典查找。
     /// </summary>
     /// <typeparam name="TEvent">事件类型（struct，实现 <see cref="IGameEvent"/>）。</typeparam>
-    public sealed class EventChannel<TEvent> where TEvent : struct, IGameEvent
+    public sealed class EventChannel<TEvent> : IEventSubscriptionOwner where TEvent : struct, IGameEvent
     {
         /// <summary>泛型静态实例：每个事件类型天然一份（JIT 按 TEvent 实例化泛型类）。</summary>
         public static readonly EventChannel<TEvent> Instance = new EventChannel<TEvent>();
@@ -61,6 +61,18 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
+        /// 订阅并返回可退订句柄（同一委托多次订阅各得独立句柄，退订互不影响）。
+        /// </summary>
+        public SubscriptionHandle SubscribeWithHandle(EventDelegate<TEvent> handler)
+        {
+            if (handler == null) throw new ArgumentNullException(nameof(handler));
+            int id = ++_nextSubscriptionId;
+            _handlers.Add(handler);
+            _subscriptionIds.Add(id);
+            return new SubscriptionHandle(this, id);
+        }
+
+        /// <summary>
         /// 作用域订阅：返回唯一句柄供台账精确退订（同一目标方法跨世界重复订阅时身份不混淆）。
         /// </summary>
         internal int SubscribeScopedHandler(EventDelegate<TEvent> handler)
@@ -72,18 +84,44 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 按唯一句柄退订（幂等；发布期排队）。
+        /// 该订阅标识当前是否仍有效（已排队待移除的视为无效）。
         /// </summary>
-        internal void UnsubscribeById(int id)
+        internal bool IsSubscribedById(int id)
         {
+            if (id <= 0) return false;
+
+            for (int i = 0; i < _pendingUnsubscribes.Count; i++)
+            {
+                if (_pendingUnsubscribes[i].Id == id) return false;
+            }
+
+            for (int i = 0; i < _subscriptionIds.Count; i++)
+            {
+                if (_subscriptionIds[i] == id) return true;
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 按唯一句柄退订（幂等；发布期排队）；实际接受退订请求返回 true，重复或陈旧句柄返回 false。
+        /// </summary>
+        internal bool UnsubscribeById(int id)
+        {
+            if (!IsSubscribedById(id)) return false;
+
             if (_publishingDepth > 0)
             {
                 _pendingUnsubscribes.Add(new PendingUnsubscribe(id));
-                return;
+                return true;
             }
 
-            UnsubscribeByIdCore(id);
+            return UnsubscribeByIdCore(id);
         }
+
+        bool IEventSubscriptionOwner.IsSubscribedById(int id) => IsSubscribedById(id);
+
+        bool IEventSubscriptionOwner.UnsubscribeById(int id) => UnsubscribeById(id);
 
         /// <summary>当前订阅数（诊断用）：作用域精确退订的回归判据。</summary>
         internal int SubscriberCount => _handlers.Count;
@@ -188,7 +226,7 @@ namespace Moirai.Atropos
             }
         }
 
-        private void UnsubscribeByIdCore(int id)
+        private bool UnsubscribeByIdCore(int id)
         {
             for (int i = 0; i < _subscriptionIds.Count; i++)
             {
@@ -196,15 +234,18 @@ namespace Moirai.Atropos
                 {
                     _handlers.RemoveAt(i);
                     _subscriptionIds.RemoveAt(i);
-                    return;
+                    return true;
                 }
             }
+            return false;
         }
 
         private readonly struct PendingUnsubscribe
         {
             private readonly EventDelegate<TEvent> _handler;
             private readonly int _id;
+
+            public int Id => _id;
 
             public PendingUnsubscribe(EventDelegate<TEvent> handler)
             {
