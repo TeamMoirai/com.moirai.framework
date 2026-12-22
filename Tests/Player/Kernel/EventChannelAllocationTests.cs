@@ -66,5 +66,23 @@ namespace Service.Kernel
             EventBus.Publish(new Ping { Value = 1 });
             Assert.AreEqual(before, s_Received, "订阅/退订必须成对，不得残留订阅");
         }
+
+        [Test]
+        public void SubscribeWithHandle_Unsubscribe_AfterWarmup_AllocatesZeroBytes()
+        {
+            Action cycle = () =>
+            {
+                SubscriptionHandle handle = EventBus.SubscribeWithHandle(s_OnPing);
+                handle.Unsubscribe();
+            };
+            for (int i = 0; i < 64; i++) cycle();
+
+            AllocationCapture.MeasureManaged("event-subscribe-handle", 10_000, cycle,
+                allocs => Assert.AreEqual(0, allocs, "句柄订阅/退订不得产生托管分配"));
+
+            int before = s_Received;
+            EventBus.Publish(new Ping { Value = 1 });
+            Assert.AreEqual(before, s_Received, "句柄退订后不得残留订阅");
+        }
     }
 }
