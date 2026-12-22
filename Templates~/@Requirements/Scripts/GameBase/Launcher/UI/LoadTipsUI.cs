@@ -1,4 +1,6 @@
 ﻿using System;
+using UnityEngine;
+using UnityEngine.UI;
 
 namespace Moirai.GameMain.UI
 {
@@ -7,6 +9,8 @@ namespace Moirai.GameMain.UI
     /// </summary>
     public partial class LoadTipsUI : LauncherUIBase
     {
+        private LoadTipsUIBinder _binder;
+
         /// <summary>确认按钮被按下时触发。</summary>
         public Action OnConfirmClick { get; set; }
 
@@ -16,12 +20,23 @@ namespace Moirai.GameMain.UI
         /// <summary>取消按钮被按下时触发。</summary>
         public Action OnCancelClick { get; set; }
 
+        /// <inheritdoc />
+        protected override void ScriptGenerator()
+        {
+            _binder = BindBinder<LoadTipsUIBinder>();
+            if (_binder == null) return;
+
+            _binder.BtnConfirm.onClick.AddListener(OnClickBtnConfirm);
+            _binder.BtnUpdate.onClick.AddListener(OnClickBtnUpdate);
+            _binder.BtnCancel.onClick.AddListener(OnClickBtnCancel);
+        }
+
         public override void Show(object param)
         {
             base.Show(param);
-            
+
             if (_binder == null) return;
-            
+
             _binder.TextDesc.text = param?.ToString();
             _binder.BtnUpdate.gameObject.SetActive(false);
             _binder.BtnCancel.gameObject.SetActive(false);
@@ -57,22 +72,21 @@ namespace Moirai.GameMain.UI
         #region 事件 [EVENTS]
 
         /// <summary>
-        /// 事件注册由 <c>LoadTipsUI.g.cs</c> 的 <c>ScriptGenerator</c> 完成，本分部只实现回调语义：
         /// 先调用外部传入的回调，再关闭本窗。
         /// </summary>
-        private partial void OnClickBtnConfirm()
+        private void OnClickBtnConfirm()
         {
             OnConfirmClick?.Invoke();
             Close();
         }
 
-        private partial void OnClickBtnUpdate()
+        private void OnClickBtnUpdate()
         {
             OnUpdateClick?.Invoke();
             Close();
         }
 
-        private partial void OnClickBtnCancel()
+        private void OnClickBtnCancel()
         {
             OnCancelClick?.Invoke();
             Close();

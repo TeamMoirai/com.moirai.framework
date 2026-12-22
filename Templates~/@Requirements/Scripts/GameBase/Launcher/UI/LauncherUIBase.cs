@@ -1,5 +1,5 @@
 using Moirai.Atropos;
-using Moirai.Atropos.UI;
+using Moirai.Atropos.UI.UGUI;
 using UnityEngine;
 
 namespace Moirai.GameMain.UI

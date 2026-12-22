@@ -101,7 +101,7 @@ namespace Moirai.GameLogic.UI
         private async UniTaskVoid OpenSampleAsync<TWindow>(string windowId, UIOpenOptions options)
             where TWindow : UIWindow, new()
         {
-            var result = await Context.UI.OpenAsync<TWindow, UIEmptyArgs>(windowId, default, options,
+            var result = await UIService.OpenAsync<TWindow, UIEmptyArgs>(windowId, default, options,
                 CancellationToken.None);
             if (!result.IsSuccess)
             {

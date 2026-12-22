@@ -16,7 +16,9 @@ namespace Moirai.GameProto.Config
 		private const string CONFIG_PATH = "Assets/AssetRaw/Default/Config/Table/";
 
 		private static Tables s_Tables;
-		/// <summary>所有配置表。</summary>
+		/// <summary>
+		/// 所有配置表。
+		/// </summary>
 		public static Tables Tables
 		{
 			get
@@ -26,16 +28,6 @@ namespace Moirai.GameProto.Config
 			}
 		}
 		
-		/// <summary>
-		/// 表集合是静态懒载（见 <see cref="Tables"/>），初始化阶段没有要做的装配。
-		/// </summary>
-		protected override void OnInit() { }
-
-		protected override void OnShutdown()
-		{
-			s_Tables = null;
-		}
-
 		/// <summary>
 		/// 加载配置。
 		/// <remarks>自动判断加载bin或json配置</remarks>

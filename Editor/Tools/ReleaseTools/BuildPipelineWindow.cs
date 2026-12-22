@@ -135,8 +135,8 @@ namespace Moirai.Atropos
             {
                 selectionType = SelectionType.Single,
             };
-            // ListView 事件名在 Unity 2023.1 重命名（onSelectionChange→selectionChanged、onItemsChosen→itemsChosen）
-#if UNITY_2023_1_OR_NEWER
+            // ListView 事件名在 Unity 2022.3 重命名（onSelectionChange→selectionChanged、onItemsChosen→itemsChosen）
+#if UNITY_2022_3_OR_NEWER
             _listView.selectionChanged += OnListViewSelectionChanged;
             _listView.itemsChosen += OnListViewItemsChosen;
 #else
