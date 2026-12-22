@@ -62,7 +62,7 @@ namespace Moirai.Atropos.Localization
         /// <see cref="Language.Unspecified"/> 的 Code 表示未选。</remarks>
         public static string EditorLanguage
         {
-            // 资产导入完成前 Instance 取不到（见 FrameworkSettings.Loader）：按「未选」降级，检测链继续往下走
+            // 资产导入完成前 Instance 取不到（见 FrameworkSettings）：按「未选」降级，检测链继续往下走
             get
             {
                 var settings = Instance;
@@ -88,7 +88,7 @@ namespace Moirai.Atropos.Localization
         /// <summary>本地化处理器实例（由 Inspector 序列化配置，可替换数据源策略）。</summary>
         public static ILocalizationService LocalizationBackend
         {
-            // 资产导入完成前 Instance 取不到（见 FrameworkSettings.Loader）：返回 null 即「暂无数据源」
+            // 资产导入完成前 Instance 取不到（见 FrameworkSettings）：返回 null 即「暂无数据源」
             get
             {
                 var settings = Instance;

@@ -248,7 +248,7 @@ namespace Moirai.Atropos.Input
             if (mouse == null) return Vector2.zero;
 
             // 新输入系统的 scroll 返回的是 tick（刻度），每滚一格通常是 120
-            // 除以 120 是为了与旧系统值范围相似
+            // 除以 120 缩放为滚动一格≈1 的量级
             return Vector2.Scale(mouse.scroll.ReadValue(), s_ScalingFactor);
         }
 

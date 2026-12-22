@@ -15,7 +15,7 @@ namespace Moirai.Atropos
     /// <remarks>
     /// 归位只做「改名」与「复制」两种动作，绝不删除任何资产：多份候选由调用方决定用哪一份，
     /// 本类不自动挑选、不自行清理。文件在磁盘上但尚未进资产库时 FindAssets 会漏掉，
-    /// 此时返回空候选，由 <see cref="FrameworkSettings{T}.LoadSettingSO{TSetting}"/> 的落盘保护处理。
+    /// 此时返回空候选，由设置窗口的落盘保护处理。
     /// </remarks>
     internal static class FrameworkSettingsAssetResolver
     {

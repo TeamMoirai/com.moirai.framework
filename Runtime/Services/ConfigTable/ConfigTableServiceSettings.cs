@@ -22,7 +22,7 @@ namespace Moirai.Atropos.ConfigTable
         /// </summary>
         public static void InjectConfigTableHandler<T>() where T : class, IConfigTableService, new()
         {
-            // 导入窗口内设置资产可能还没进资产库，Instance 按「暂不可用」回 null（见 FrameworkSettings.Loader）。
+            // 导入窗口内设置资产可能还没进资产库，Instance 按「暂不可用」回 null（见 FrameworkSettings）。
             // 本钩子每次脚本重载都跑，本次跳过不算丢注入，下一次补上。
             if (Instance is null)
             {

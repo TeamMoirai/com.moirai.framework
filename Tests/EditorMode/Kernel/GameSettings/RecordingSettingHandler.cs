@@ -6,8 +6,6 @@ namespace Kernel.GameSettings
     /// 只记数不落盘的配置后端：把 checkpoint 政策变成可断言的计数，用例因此不碰 persistentDataPath。
     /// </summary>
     /// <remarks>
-    /// 缓解口径同 <c>L10nProbeHandler</c>：internal 且不带 <c>[Serializable]</c>——ProviderDropdown 走
-    /// <c>TypeCache.GetTypesDerivedFrom</c> 且只收录带该特性的派生，替身因此不进生产资产的下拉。
     /// 本类只编进 <c>Moirai.Atropos.Tests.EditorMode</c>：PlayMode 与 Player 装配看不见它，落盘判据一律排 EditMode。
     /// </remarks>
     internal sealed class RecordingSettingHandler : Moirai.Atropos.GameSettingStore

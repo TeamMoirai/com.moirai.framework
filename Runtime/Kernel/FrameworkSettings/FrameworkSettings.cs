@@ -5,11 +5,12 @@ using UnityEngine;
 namespace Moirai.Atropos
 {
     /// <summary>
-    /// 标记框架设置类的元数据，用于在 Framework Settings 窗口中自动发现和排序显示。
+    /// 设置资产元数据：供设置窗口发现、分组与排序。
     /// </summary>
     [AttributeUsage(AttributeTargets.Class, Inherited = false)]
     public sealed class FrameworkSettingAttribute : Attribute
     {
+        /// <summary>设置资产默认保存目录。</summary>
         public const string DEFAULT_SAVE_FOLDER = "Assets/Settings/Framework/Resources/";
 
         /// <summary>显示标题。</summary>
@@ -21,10 +22,16 @@ namespace Moirai.Atropos
         /// <summary>排序顺序（越小越靠前）。</summary>
         public int Order { get; }
 
-        /// <summary>配置所在的文件夹。</summary>
+        /// <summary>配置所在目录。</summary>
         public string SaveFolder { get; }
 
-        public FrameworkSettingAttribute(string title, string description = null, int order = 0, string saveFolder = DEFAULT_SAVE_FOLDER)
+        /// <summary>创建设置元数据。</summary>
+        /// <param name="title">显示标题。</param>
+        /// <param name="description">描述说明。</param>
+        /// <param name="order">排序顺序。</param>
+        /// <param name="saveFolder">配置所在目录。</param>
+        public FrameworkSettingAttribute(string title, string description = null, int order = 0,
+            string saveFolder = DEFAULT_SAVE_FOLDER)
         {
             Title = title;
             Description = description;
@@ -34,17 +41,13 @@ namespace Moirai.Atropos
     }
 
     /// <summary>
-    /// 框架设置基类：为框架设置 ScriptableObject 提供统一的元数据查询、类型注册和实例加载。
+    /// 设置资产基类：优先从 Resources 加载，编辑器下按期望路径回退读取，缺资产时以代码默认值兜底。
     /// </summary>
-    /// <remarks>
-    /// <para><b>本类的加载路径禁止使用 <c>LogUtility</c></b>：各 Utility 的 Handler 懒加载会经 <br />
-    /// <c>GetHandlerFromSettings()</c> 回读本设置资产，而 <c>s_Instance</c> 在加载完成前恒为 null， <br />
-    /// 于是"报错说资产缺失"这一步会再次进入本 getter 并无限递归（StackOverflow，不可捕获）。 <br />
-    /// 加载失败只能走 <c>Debug.LogError</c>。</para>
-    /// </remarks>
-    public abstract partial class FrameworkSettings<T> : ScriptableObject where T : FrameworkSettings<T>
+    /// <typeparam name="T">派生设置资产类型（CRTP）。</typeparam>
+    public abstract class FrameworkSettings<T> : ScriptableObject where T : FrameworkSettings<T>
     {
         private static T s_Instance;
+
         /// <summary>获取设置实例。</summary>
         public static T Instance
         {
@@ -52,33 +55,36 @@ namespace Moirai.Atropos
             {
                 if (s_Instance != null) return s_Instance;
 
-                // 新建配置SO
+                string assetName = typeof(T).Name;
+                s_Instance = Resources.Load<T>(assetName);
 
-                var type = typeof(T);
-                var attr = type.GetCustomAttribute<FrameworkSettingAttribute>();
-                var saveFolder = attr != null ? attr.SaveFolder : FrameworkSettingAttribute.DEFAULT_SAVE_FOLDER;
-
-                const string keyword = "/Resources/";
-                int index = saveFolder.IndexOf(keyword);
-                if (index != -1)
-                {
-                    s_Instance = Resources.Load<T>(saveFolder.Substring(index + keyword.Length) + type.Name);
-                }
-
+#if UNITY_EDITOR
                 if (s_Instance == null)
                 {
-                    string filePath = saveFolder + type.Name + ".asset";
-#if UNITY_EDITOR
-                    s_Instance = LoadSettingSO<T>(filePath);
-#else
-                    // Player 构建缺资产不得返回 null——下游（如 GameAppSettings.Initiation）会随即 NRE，
-                    // 且每次访问都会重复 Resources.Load。兜底为代码默认值实例并缓存：报错一次、按默认值继续跑。
-                    Debug.LogError($"Could not find {type.Name} at path '{filePath}'! Falling back to code defaults.");
-                    s_Instance = CreateInstance<T>();
-#endif
+                    string assetPath = GetSaveFolder() + assetName + ".asset";
+                    s_Instance = UnityEditor.AssetDatabase.LoadAssetAtPath<T>(assetPath);
+                    if (s_Instance == null)
+                    {
+                        Debug.LogError($"Could not find {assetName} at path '{assetPath}'! Falling back to code defaults.");
+                        s_Instance = CreateInstance<T>();
+                    }
                 }
+#else
+                if (s_Instance == null)
+                {
+                    Debug.LogError($"Could not find {assetName} in Resources! Falling back to code defaults.");
+                    s_Instance = CreateInstance<T>();
+                }
+#endif
+
                 return s_Instance;
             }
+        }
+
+        private static string GetSaveFolder()
+        {
+            FrameworkSettingAttribute attribute = typeof(T).GetCustomAttribute<FrameworkSettingAttribute>();
+            return attribute != null ? attribute.SaveFolder : FrameworkSettingAttribute.DEFAULT_SAVE_FOLDER;
         }
     }
 }
