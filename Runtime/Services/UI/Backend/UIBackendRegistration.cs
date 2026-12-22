@@ -13,9 +13,8 @@ namespace Moirai.Atropos.UI.Runtime
     /// 后端驱动者配置项：可序列化的"启用哪一支后端"声明，替代旧 UI 的 <c>UIServiceHandler</c>。
     /// </summary>
     /// <remarks>
-    /// 旧 handler 继承 <c>ServiceBase</c> 并依赖静态门面，删除旧 UI 后不可复用；本类只声明后端标识与工厂构造，
-    /// 由 <see cref="UIServiceBuilder.WithSettings"/> 按 <c>UIServiceSettings.m_EnabledHandlers</c> 逐支装配。
-    /// 与旧语义一致：清单为空即"没有后端被启用"，初始化当场抬错。
+    /// 本类只声明后端标识与工厂构造，由 <see cref="UIServiceBuilder.WithSettings"/> 按 <c>UIServiceSettings.m_EnabledHandlers</c> 逐支装配。
+    /// 清单为空即"没有后端被启用"，初始化当场抬错。
     /// </remarks>
     [Serializable]
     [MovedFrom(true, "Moirai.Atropos.UI.Runtime", "Moirai.Atropos", "UIBackendHandler")]

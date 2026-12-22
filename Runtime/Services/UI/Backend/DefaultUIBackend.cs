@@ -828,7 +828,7 @@ namespace Moirai.Atropos.UI.Runtime
         }
 
         /// <summary>
-        /// 模态租约仲裁后同步后端级压制与输入模态位：有模态即压制下层，无模态即放开（对齐旧 UIWindow Lock/Unlock 语义）。
+        /// 模态租约仲裁后同步后端级压制与输入模态位：有模态即压制下层，无模态即放开。
         /// </summary>
         /// <remarks>
         /// <see cref="Overlay"/> 后端不受模态压制（只叠渲染），其余后端在压制位翻转时收到一次

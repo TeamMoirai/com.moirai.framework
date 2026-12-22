@@ -172,7 +172,7 @@ namespace Moirai.Atropos.UI.Runtime
         /// 按配置资产装配：读取 <c>UIServiceSettings.m_EnabledHandlers</c> 逐支注入后端，默认后端取清单首项。
         /// </summary>
         /// <remarks>
-        /// 与旧服务一致：启用清单为空立即抬错；空槽位抬错；同一后端重复声明抬错。 <br />
+        /// 启用清单为空立即抬错；空槽位抬错；同一后端重复声明抬错。 <br />
         /// 显式 <see cref="WithBackend"/> / <see cref="WithDefaultBackendId"/> 先于本方法调用时保留显式注入，避免覆盖隔离测试装配。
         /// </remarks>
         /// <param name="settings">配置资产；空值抛异常。</param>

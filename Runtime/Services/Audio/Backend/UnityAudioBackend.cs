@@ -270,7 +270,7 @@ namespace Moirai.Atropos.Audio
         /// <summary>
         /// 初始化音频处理器。由容器在拓扑位驱动（编排随行：依赖解析、宿主池预热、设置延迟应用、调试面板、前后台订阅）。
         /// </summary>
-        /// <remarks>容器外直驱（测试沙盒/编辑器工具）只做后端初始化——与旧 <c>Internal_Init</c> 语义对齐；编排以 Context 就位为闸。</remarks>
+        /// <remarks>容器外直驱（测试沙盒/编辑器工具）只做后端初始化；编排以 Context 就位为闸。</remarks>
         protected override void OnInit()
         {
             if (!Application.isPlaying) return;
@@ -1218,7 +1218,7 @@ public void FadeAudio(ulong handle, float duration, float initialVolume, float f
         #region 资源池 [ASSET POOL]
 
         /// <inheritdoc />
-        /// <remarks>兼容旧 API：预加载 = Pin 常驻进 Clip 缓存。</remarks>
+        /// <remarks>预加载 = Pin 常驻进 Clip 缓存。</remarks>
         public void PutInAudioPool(List<string> list)
         {
             if (_unityAudioDisabled || list == null) return;

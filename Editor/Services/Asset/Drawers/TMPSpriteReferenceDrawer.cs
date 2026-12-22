@@ -9,7 +9,7 @@ namespace Moirai.Atropos.Asset
 {
     /// <summary>
     /// <see cref="TMPSpriteReference"/> 的 Odin 绘制器：图集弱引用一行（复刻 <see cref="AssetReferenceDrawer"/> 默认实现），
-    /// 下标用按图集精灵数钳制的滑动条，命中精灵预览紧贴字段左侧（对齐旧版 CurrencyPane 口径）。
+    /// 下标用按图集精灵数钳制的滑动条，命中精灵预览紧贴字段左侧。
     /// </summary>
     /// <remarks>
     /// <see cref="DrawerPriority"/> 取 (1, 0, 0)：先于默认优先级的特性 Drawer，
@@ -19,7 +19,7 @@ namespace Moirai.Atropos.Asset
     /// 会落到错误的包装对象——故沿父链重组 Unity 相对路径（跳过「#」分组段）后直接 FindProperty，
     /// 内部字段一律 FindPropertyRelative 相对寻址，读数与写回都不经 Odin 值缓存（外部 Apply 后缓存不刷新，
     /// 预览读缓存会停在旧图集）；字段缺失或纯 Odin 宿主时回退默认绘制，回退判定必须先于任何绘制，避免画半截再重复；
-    /// 精灵数与预览取像：精灵表（spriteInfoList）非空走精灵表，否则退回字形表（spriteGlyphTable，旧版 CurrencyPane 同款回退——
+    /// 精灵数与预览取像：精灵表（spriteInfoList）非空走精灵表，否则退回字形表（spriteGlyphTable——
     /// 本项目部分图集只填了字形表）；两者皆空时下标退回普通整数字段、不画预览。
     /// </remarks>
     [DrawerPriority(1, 0, 0)]
@@ -222,7 +222,7 @@ namespace Moirai.Atropos.Asset
 
         /// <summary>
         /// 图集精灵数：精灵表（spriteInfoList）非空取其数，否则退回字形表（spriteGlyphTable）——
-        /// 旧版 CurrencyPane 同款回退，本项目部分图集只填了字形表。
+        /// 本项目部分图集只填了字形表。
         /// </summary>
         private static int GetSpriteCount(TMP_SpriteAsset spriteAsset)
         {

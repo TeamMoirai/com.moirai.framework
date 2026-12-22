@@ -90,7 +90,7 @@ namespace Moirai.Atropos
         /// <summary>是否存在已注册的拦截器。轮询帧边界据此跳过通知。</summary>
         internal bool HasInterceptors => _interceptors.Count > 0;
 
-        // 重复契约处置策略（默认与旧版一致：开发期 Warn，发布期 Skip）
+        // 重复契约处置策略（默认：开发期 Warn，发布期 Skip）
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
         private EDuplicateContractPolicy _duplicateContractPolicy = EDuplicateContractPolicy.Warn;
 #else

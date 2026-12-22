@@ -237,7 +237,7 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 旧版 BuildInternal，供 CLI 入口兼容。
+        /// BuildInternal，供 CLI 入口调用。
         /// </summary>
         private static void BuildInternal(BuildTarget buildTarget, string outputRoot, string packageVersion = "1.0",
             EBuildPipeline buildPipeline = EBuildPipeline.ScriptableBuildPipeline)

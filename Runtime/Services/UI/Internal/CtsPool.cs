@@ -7,7 +7,7 @@ namespace Moirai.Atropos.UI.Core
     /// 可池化 CancellationTokenSource 租约：归还时只 Dispose 已取消源，活源解除计时后复用。
     /// </summary>
     /// <remarks>
-    /// 移植自旧框架 <c>Internal/UICtsLease.cs</c> 的"取消是不可逆终态"语义；纯 C#，零 Unity 依赖。
+    /// "取消是不可逆终态"语义；纯 C#，零 Unity 依赖。
     /// 主线程契约。注意：linked CTS 不可池化（token 组合在构造时固定），本池只服务独立等待/超时源。
     /// </remarks>
     public sealed class UICtsLease

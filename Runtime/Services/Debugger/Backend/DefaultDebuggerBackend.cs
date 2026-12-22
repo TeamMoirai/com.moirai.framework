@@ -149,7 +149,7 @@ namespace Moirai.Atropos.Debugger
         /// <inheritdoc />
         protected override void OnShutdown()
         {
-            // 缓存失效钩子先于后端收口：旧语义「先摘 Handler 引用再关闭」由生成槽位清空承接
+            // 缓存失效钩子先于后端收口：由生成槽位清空承接
             // 槽位失效只在真实容器拆除时发生（State 门）：handler 内部复用 OnShutdown 做引导重置时不清槽
             if (State >= EServiceState.ShuttingDown)
             {

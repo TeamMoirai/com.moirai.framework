@@ -266,7 +266,7 @@ namespace Moirai.Atropos.UI.Core
 
         /// <summary>
         /// 处理栈内同 Key 窗口：关闭中则等待终止后交由调用方按新开窗处理；装载中则加入等待；
-        /// 已开启只覆盖载荷（对齐旧版「同名窗再 Show 只覆盖载荷」口径）。
+        /// 已开启只覆盖载荷。
         /// </summary>
         /// <typeparam name="TArgs">参数类型。</typeparam>
         /// <param name="entry">栈内条目。</param>

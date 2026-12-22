@@ -395,7 +395,7 @@ namespace Moirai.Atropos.Audio.Middleware
         /// <summary>
         /// 初始化中间件桥接。由容器在拓扑位驱动（调试面板注册随编排并入）。
         /// </summary>
-        /// <remarks>容器外直驱（测试沙盒）只做桥接初始化——与旧 <c>Internal_Init</c> 语义对齐；编排以 Context 就位为闸。</remarks>
+        /// <remarks>容器外直驱（测试沙盒）只做桥接初始化；编排以 Context 就位为闸。</remarks>
         protected override void OnInit()
         {
             if (!Application.isPlaying) return;

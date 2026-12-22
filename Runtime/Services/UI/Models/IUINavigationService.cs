@@ -41,8 +41,8 @@ namespace Moirai.Atropos.UI.Core
         /// <param name="ct">取消令牌。</param>
         /// <returns>导航结果。</returns>
         /// <remarks>
-        /// 默认实现为显式失败：老实现者未覆盖 typed 路由时，返回 OpenFailed 而非静默丢弃参数，
-        /// 保证源码兼容（不破坏既有 IUINavigationService 实现者）。完整实现者应覆写本方法。
+        /// 默认实现为显式失败：未覆写 typed 路由时返回 OpenFailed 而非静默丢弃参数。
+        /// 完整实现者应覆写本方法。
         /// </remarks>
         UniTask<UINavigationResult> PushAsync<TArgs>(string routeId, TArgs args, CancellationToken ct)
             where TArgs : IUIParameterSet

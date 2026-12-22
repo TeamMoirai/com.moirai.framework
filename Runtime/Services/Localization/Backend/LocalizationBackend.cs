@@ -31,7 +31,7 @@ namespace Moirai.Atropos.Localization
         /// <summary>
         /// 处理器初始化。由容器在拓扑位驱动：容器编排（偏好已在懒链交接）随行——语言事件订阅、挂起本地化器回灌、调试面板。
         /// </summary>
-        /// <remarks>容器外直驱（测试沙盒）只走后端自身初始化——与旧 <c>Internal_Init</c> 语义对齐。</remarks>
+        /// <remarks>容器外直驱（测试沙盒）只走后端自身初始化。</remarks>
         protected override void OnInit()
         {
             _loadGeneration++;

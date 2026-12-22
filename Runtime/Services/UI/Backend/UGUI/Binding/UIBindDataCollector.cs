@@ -133,7 +133,7 @@ namespace Moirai.Atropos.UI.UGUI.Binding
     /// 节点收集器：按节点命名约定把层级映射成绑定字段。
     /// </summary>
     /// <remarks>
-    /// 约定（对齐旧生成工作流）： <c>Text@Name</c> → <c>NameLabel</c>；<c>Image@Icon</c> → <c>IconImage</c>；
+    /// 约定： <c>Text@Name</c> → <c>NameLabel</c>；<c>Image@Icon</c> → <c>IconImage</c>；
     /// <c>Button@Submit</c> → <c>SubmitButton</c>；<c>Input@Title</c> → <c>TitleInput</c>；<c>List@Items</c> → <c>ItemsList</c>；
     /// <c>ButtonCom@Tab0</c> → 数组字段 <c>TabButtons</c>；<c>WidgetClass@Tag</c> → Widget 根节点停止递归。
     /// </remarks>

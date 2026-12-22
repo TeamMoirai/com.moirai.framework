@@ -94,7 +94,7 @@ namespace Moirai.Atropos.UI.Core
 
         /// <summary>
         /// 解析模态档：显式 <see cref="EUIModal.Modal"/>/<see cref="EUIModal.NonModal"/> 直接生效；
-        /// <see cref="EUIModal.Inherit"/> 按层级派生（UI/Popup/System 为模态层，对齐旧实现口径）。
+        /// <see cref="EUIModal.Inherit"/> 按层级派生（UI/Popup/System 为模态层）。
         /// </summary>
         /// <param name="modal">描述符模态档原值。</param>
         /// <param name="windowLayer">窗口层级。</param>

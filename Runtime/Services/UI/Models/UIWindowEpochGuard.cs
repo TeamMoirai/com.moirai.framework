@@ -44,7 +44,7 @@ namespace Moirai.Atropos.UI.Contracts
     /// 窗口过渡代次守卫：过渡轮次计数 + 在飞开窗等待者合并 + 调用方取消登记。
     /// </summary>
     /// <remarks>
-    /// 移植自旧框架的 <c>_interactionLifetime</c> 与 <c>_openWaiters</c> 语义；纯 C#，零 Unity 依赖。
+    /// 过渡轮次与在飞开窗等待者合并语义；纯 C#，零 Unity 依赖。
     /// 静态取消回调 + 引用 state，避免每次 <c>CancellationToken.Register</c> 分配闭包。
     /// 主线程契约（与 UIWindow/协调器一致）。
     /// </remarks>

@@ -12,8 +12,8 @@ namespace Moirai.Atropos
     /// </summary>
     /// <remarks>
     /// 惰性语义：构造零成本，首次 <see cref="Load{T}(string, string)"/> 才实际加载并登记租约。 <br />
-    /// 依赖注入：框架内部经 <see cref="AssetLeaseScope(IAssetService)"/> 注入契约实例；公共无参构造保持兼容，
-    /// 首次 <see cref="Load{T}(string, string)"/> 时经容器解析一次并缓存。 <br />
+    /// 依赖注入：框架内部经 <see cref="AssetLeaseScope(IAssetService)"/> 注入契约实例； <br />
+    /// 公共无参构造首次 <see cref="Load{T}(string, string)"/> 时经容器解析一次并缓存。 <br />
     /// 典型用法：流程状态/UI 页面挂本作用域，Leave 时自动 Dispose——
     /// 状态持有的资产生命周期 = 状态生命周期，消除手工逐租约释放的遗漏面。 <br />
     /// 线程契约：仅限 Unity 主线程（租约物化涉及 Unity 对象加载）。 <br />
@@ -44,7 +44,7 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 惰性构造（公共 API 兼容）：首次 <see cref="Load{T}(string, string)"/> 时经容器解析资产契约并缓存。
+        /// 惰性构造：首次 <see cref="Load{T}(string, string)"/> 时经容器解析资产契约并缓存。
         /// </summary>
         public AssetLeaseScope()
         {

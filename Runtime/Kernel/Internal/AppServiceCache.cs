@@ -74,7 +74,7 @@ namespace Moirai.Atropos
             // 关闭中：读面降级为未绑定（旧清槽语义），且不落缓存——世界重建后自然重绑。
             if (world.IsShuttingDown) return null;
 
-            // 只按绑定查，不按世界初始化状态设闸（与旧 s_Handler 读路径的降级语义一致）；
+            // 只按绑定查，不按世界初始化状态设闸；
             // 未注册同样记下版本：后续读取直接命中缓存，不再查字典，直到 App 绑定变化。
             world.TryGetApp(out T service);
             s_Service = service;

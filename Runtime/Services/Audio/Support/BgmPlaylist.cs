@@ -259,8 +259,7 @@ namespace Moirai.Atropos.Audio
             // 分层 ID 撞车后本实例不再启动播放（fail-fast 已在 ResolveLayerId 报错）
             if (_layerConflicted) return;
 
-            // 空槽位是配置错误：报一次再收口。旧行为是静默停下（_playing 由 Update 兜着复位），
-            // 症状为"播到某首就没声音了"且无任何提示。
+            // 空槽位是配置错误：报一次再收口。
             if (clip == null)
             {
                 AudioWarnOnce.Warning($"bgm-playlist:null-track:{UnityUtility.GetObjectEntityId(this)}",
@@ -301,7 +300,7 @@ namespace Moirai.Atropos.Audio
 
             if (!_playing)
             {
-                // 取不到通道/后端未就绪时旧行为是静默停止推进，表现为"BGM 莫名没了"
+                // 取不到通道或后端未就绪：停止推进列表并告警
                 AudioWarnOnce.Warning($"bgm-playlist:no-voice:{UnityUtility.GetObjectEntityId(this)}",
                     "[BgmPlaylist] 曲目 {0} 播放失败（无可用通道、音轨暂停或后端未初始化），列表停止推进。", _index);
             }

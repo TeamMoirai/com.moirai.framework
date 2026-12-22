@@ -73,13 +73,13 @@ namespace Moirai.Atropos.UI.UGUI
         /// <summary>Canvas 根是否为本宿主自建（认领 UICanvas 时为 false，关停时不得销毁）。</summary>
         private bool _ownsCanvasRoot;
 
-        /// <summary>UI 相机裁剪掩码；生产装配可传专用 UI 层，默认全层以兼容既有行为。</summary>
+        /// <summary>UI 相机裁剪掩码；生产装配可传专用 UI 层，默认全层。</summary>
         private readonly int _uiCullingMask;
 
-        /// <summary>UI 相机清屏方式；默认 SolidColor 以兼容既有行为。</summary>
+        /// <summary>UI 相机清屏方式；默认 SolidColor。</summary>
         private readonly CameraClearFlags _uiClearFlags;
 
-        /// <summary>UI 相机深度；默认 0 以兼容既有行为。</summary>
+        /// <summary>UI 相机深度；默认 0。</summary>
         private readonly float _uiCameraDepth;
 
         /// <summary>本宿主创建的全部视图（供诊断快照与关停清理）。</summary>

@@ -6,7 +6,7 @@ namespace Moirai.Atropos.UI.Binding
     /// <remarks>
     /// 放 Binding 程序集（零 Unity 依赖），视图以 <c>object</c> 传入，避免 Binding 反向依赖 Controls。
     /// 消费方只在通知同步窗口内读取 change（ObservableList 通知后立即归还池化快照），不得缓存或跨帧持有。
-    /// 未注入时生成代码回退到旧的 SetItemCount 水位语义，行为完全兼容。
+    /// 未注入时生成代码回退到 SetItemCount 水位语义。
     /// </remarks>
     public interface ICollectionBindDispatcher
     {

@@ -11,7 +11,7 @@ namespace Moirai.Atropos.Asset
     /// <remarks>
     /// 检视绘制在 Editor 侧 <c>TMPSpriteReferenceDrawer</c>（Moirai.Atropos.Asset）：
     /// 图集弱引用一行（AssetReference 默认 Drawer 实现）、下标用按图集精灵数钳制的滑动条、
-    /// 命中精灵预览紧贴字段左侧（对齐旧版 CurrencyPane 口径）；
+    /// 命中精灵预览紧贴字段左侧；
     /// 取像走 <see cref="AssetService"/>（保活窗口口径），富文本由 <see cref="BuildSpriteTag"/> 生成。
     /// </remarks>
     [Serializable]

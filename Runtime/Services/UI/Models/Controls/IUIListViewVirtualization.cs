@@ -7,7 +7,7 @@ namespace Moirai.Atropos.UI.Controls
     /// 列表虚拟化能力（可选）：多模板、网格、可见区间回收与状态视图；由各后端按能力实现。
     /// </summary>
     /// <remarks>
-    /// <see cref="IListView"/> 只保留水位语义以兼容旧实现；支持虚拟化的后端额外实现本接口， <br />
+    /// <see cref="IListView"/> 只保留水位语义；支持虚拟化的后端额外实现本接口， <br />
     /// 集合落地器优先按本接口下发结构化变更，未实现时回退 <see cref="IListView.SetItemCount"/>。
     /// </remarks>
     public interface IUIListViewVirtualization

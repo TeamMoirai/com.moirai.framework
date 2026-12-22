@@ -77,7 +77,7 @@ namespace Moirai.Atropos.UI.Core
         bool HandleSystemBack();
 
         /// <summary>
-        /// 指定 UI 对象当前是否可交互：全局压制优先，模态窗自身豁免（旧 UIAccess 口径）。
+        /// 指定 UI 对象当前是否可交互：全局压制优先，模态窗自身豁免。
         /// </summary>
         /// <param name="uiObject">目标 UI 对象。</param>
         /// <param name="ignoreModal">忽略模态遮挡判定。</param>
@@ -92,12 +92,12 @@ namespace Moirai.Atropos.UI.Core
         bool IsBlockedByModal(UnityEngine.GameObject uiObject);
 
         /// <summary>
-        /// 按窗口标识异步关闭；未命中为空操作（旧 UIAccess.Close 口径）。
+        /// 按窗口标识异步关闭；未命中为空操作。
         /// </summary>
         /// <param name="windowId">窗口标识。</param>
         void Close(string windowId);
 
-        /// <summary>是否存在模态窗遮挡交互（全局压制位或模态在栈；旧 UIAccess 口径）。</summary>
+        /// <summary>是否存在模态窗遮挡交互（全局压制位或模态在栈）。</summary>
         bool IsInteractionBlockedByModal { get; }
 
         /// <summary>
