@@ -5,3 +5,19 @@
 本文件只留 `[Unreleased]` 一段，按**后覆盖**维护：只记尚未发行的净结果，发版时该段定名后移到 [GitHub Releases](https://github.com/TeamMoirai/com.moirai.framework/releases) 并清空。被后续变更推翻的中间态不留条目——同一件事被推翻时改掉或删掉原条目。排版：段首可写一段摘要（第一个 `###` 之前，发版时进 Release notes 的 `>` 引言之后、也是 release commit 的 body）；`###` 是变更类型，段内 `####` 按模块分组，一条只说一个事实、写成一行不折行，发版时整段进 `<details>` 详细日志。面向外部读者压缩精简，只写净结果与迁移口径，诊断与来龙去脉不进本文件。标记 ⚠ 的是破坏性变更。
 
 ## [Unreleased]
+
+### Added
+
+#### Foundation
+- `KeyedAsyncLock` 按 key 的异步串行锁；`VersionedRef<T>` / `VersionedObjectTable<T>` 版本化句柄表；`LogRingBuffer` 有界日志环形缓冲；`ObjectPool<T>` / `ArrayPool<T>` / `PoolDiagnostics` 对象池与数组池。
+#### Events
+- `EventBus.SubscribeWithHandle<TEvent>` 返回 `SubscriptionHandle`：值类型句柄退订幂等，槽位复用后旧句柄失效。
+#### Tests
+- 会话泄漏守卫（`SessionLifecycleLeakTests`）、程序集边界守卫（`AssemblyBoundaryTests`）、0GC 分配计量（`PoolingAllocationTests` 与句柄订阅路径）。
+
+### Changed
+
+#### Settings
+- 设置基座 `FrameworkSettings<T>` 合并原加载器逻辑；`GameSettings` 默认存储收敛为 `PersistentSettingStore`，`PlayerPrefsSettingStore` 保留为可选后端（`GameAppSettings` Provider 下拉切换）。
+#### Editor
+- 菜单路径 `Tools/Moirai/...` 统一到 `Moirai/...` 根菜单。
