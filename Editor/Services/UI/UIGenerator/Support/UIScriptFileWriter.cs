@@ -21,6 +21,7 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
     /// 默认脚本文件写入器实现。
     /// </summary>
     [Serializable]
+    [ProviderDisplay(title: "默认脚本写入器", description: "在生成目录写出 .g.cs 与窗口脚本，内容未变时跳过并刷新资产")]
     [MovedFrom(true, "Moirai.Atropos.UGUIGenerator", null, "DefaultUIScriptFileWriter")]
     public sealed class DefaultUIScriptFileWriter : IUIScriptFileWriter
     {

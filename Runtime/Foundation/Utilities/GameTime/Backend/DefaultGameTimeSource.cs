@@ -12,6 +12,7 @@ namespace Moirai.Atropos
     /// 测试可整体替换为自定义 <see cref="GameTimeSource"/>（虚拟时钟）实现确定性推进。
     /// </remarks>
     [Serializable]
+    [ProviderDisplay(title: "Unity 时钟", description: "默认：直读 UnityEngine.Time 的缩放/非缩放时间、帧间隔与帧计数")]
     [MovedFrom(true, "Moirai.Atropos", "Moirai.Atropos", "DefaultGameTimeHandler")]
     internal sealed class DefaultGameTimeSource : GameTimeSource
     {

@@ -34,8 +34,8 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
     /// <summary>
     /// 默认标识符格式化器实现。
     /// </summary>
-    [ProviderDisplay("默认标识符格式化器")]
     [Serializable]
+    [ProviderDisplay(title: "默认标识符格式化器", description: "按对象名清洗非法字符生成字段/属性/类名，并规避数字开头与 C# 关键字")]
     [MovedFrom(true, "Moirai.Atropos.UGUIGenerator", null, "DefaultUIIdentifierFormatter")]
     public sealed class DefaultUIIdentifierFormatter : IUIIdentifierFormatter
     {

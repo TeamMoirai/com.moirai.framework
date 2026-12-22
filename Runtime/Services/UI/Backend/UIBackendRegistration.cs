@@ -43,6 +43,7 @@ namespace Moirai.Atropos.UI.Runtime
     /// 启用内置 UGUI 后端的配置项。
     /// </summary>
     [Serializable]
+    [ProviderDisplay(title: "UGUI 后端", description: "内置 UGUI 后端：Canvas 窗口与控件、列表、拖拽、导航、安全区及池化能力")]
     [MovedFrom(true, "Moirai.Atropos.UI.Runtime", "Moirai.Atropos", "UGUIBackendHandler")]
     public sealed class UGUIBackendRegistration : UIBackendRegistration
     {

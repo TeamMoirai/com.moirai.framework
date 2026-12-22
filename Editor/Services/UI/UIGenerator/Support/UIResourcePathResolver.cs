@@ -27,6 +27,7 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
     /// 默认资源路径解析器实现。
     /// </summary>
     [Serializable]
+    [ProviderDisplay(title: "默认资源路径解析器", description: "按 UIPrefabRootPath 解析 Resources 相对路径或 AssetBundle 路径，失败回退对象名")]
     [MovedFrom(true, "Moirai.Atropos.UGUIGenerator", null, "DefaultUIResourcePathResolver")]
     public sealed class DefaultUIResourcePathResolver : IUIResourcePathResolver
     {

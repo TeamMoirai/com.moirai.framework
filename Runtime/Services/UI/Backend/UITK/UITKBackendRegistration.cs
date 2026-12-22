@@ -13,6 +13,7 @@ namespace Moirai.Atropos.UI.UITK
     /// 启用内置 UITK 后端的配置项：供 UIServiceSettings 的 SerializeReference 清单直接引用。
     /// </summary>
     [Serializable]
+    [ProviderDisplay(title: "UI Toolkit 后端", description: "内置 UI Toolkit 后端：面板窗口与基础控件、列表、安全区，需配置 PanelSettings")]
     [MovedFrom(true, "Moirai.Atropos.UI.UITK", "Moirai.Atropos", "UITKBackendHandler")]
     // ReSharper disable once InconsistentNaming
     public sealed class UITKBackendRegistration : UIBackendRegistration
