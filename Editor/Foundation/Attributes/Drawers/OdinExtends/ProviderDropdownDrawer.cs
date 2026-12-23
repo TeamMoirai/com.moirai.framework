@@ -19,8 +19,8 @@ namespace Moirai.Atropos
     /// </summary>
     /// <remarks>
     /// 集合字段（元素为 managed reference）整体接管为类型列表 UI：分组以仅描边的细线盒包裹字段行与全部子元素
-    /// （对齐 Odin 原生列表盒）；行首箭头 + 整行点击收展，右侧 <c>+</c> 幽灵图标弹类型弹窗新增；子元素平铺绘制
-    /// （对齐 Odin 原生列表元素的平铺观感）、右侧 ✕ 幽灵图标删除；结构变更经
+    /// （对齐 Odin 原生列表盒）；行首箭头 + 整行点击收展，右侧 <c>+</c> 幽灵图标弹类型弹窗新增；每个元素另以细线盒
+    /// 包裹头行与其全部子属性以区分各个插件，右侧 ✕ 幽灵图标删除；结构变更经
     /// <see cref="ICollectionResolver"/> Queue API + <see cref="PropertyTree.DelayActionUntilRepaint"/> 延迟应用。
     /// 非 managed reference 元素与只读集合不接管，交回 Odin 原生列表 UI；集合元素行不显示标签，行内只呈现类型下拉。
     /// </remarks>
@@ -28,6 +28,13 @@ namespace Moirai.Atropos
     internal sealed class ProviderDropdownDrawer : OdinAttributeDrawer<ProviderDropdownAttribute>
     {
         internal const float PAD = 3f;
+
+        /// <summary>集合头行箭头左缘到标签左缘的距离：15px 箭头图标 + 约 5px 留白。</summary>
+        private const float COLLECTION_LABEL_OFFSET = 18f;
+        /// <summary>行首折叠箭头的图标边长（像素）：15px 使可见三角约 10px，兼顾可点击面积与字段名留白。</summary>
+        private const float ARROW_ICON_SIZE = 15f;
+        /// <summary>折叠箭头图标相对箭头列左缘的横向内缩。</summary>
+        private const float ARROW_ICON_INSET_X = 1f;
         private const float BUTTON_GAP = 2f;
         private const float COUNT_GAP = 8f;
 
@@ -126,13 +133,25 @@ namespace Moirai.Atropos
         /// <summary>
         /// 行首展开箭头：Odin SDF 实心小三角（与 ＋/✕ 幽灵图标同源），点击切换展开状态。
         /// 不使用 <c>EditorGUI.Foldout</c> 与 Unity 内置 foldout 位图——按钮矩形即点击区，窄列下不存在几何错位，观感也与抽屉内其余图标一致。
+        /// 图标按 <see cref="ARROW_ICON_SIZE"/> 缩小并垂直居中绘制，给字段名留出间距；点击热区仍覆盖整列 <paramref name="arrowRect"/>。
         /// </summary>
         private static void DrawFoldoutArrow(Rect arrowRect, string foldKey, bool defaultExpanded)
         {
             bool open = GetFoldout(foldKey, defaultExpanded);
-            if (SirenixEditorGUI.SDFIconButton(arrowRect,
-                    open ? SdfIconType.CaretDownFill : SdfIconType.CaretRightFill,
-                    SirenixGUIStyles.IconButton))
+            Rect iconRect = new Rect(
+                arrowRect.x + ARROW_ICON_INSET_X,
+                arrowRect.center.y - ARROW_ICON_SIZE * 0.5f,
+                ARROW_ICON_SIZE, ARROW_ICON_SIZE);
+            bool clicked = SirenixEditorGUI.SDFIconButton(iconRect,
+                open ? SdfIconType.CaretDownFill : SdfIconType.CaretRightFill,
+                SirenixGUIStyles.IconButton);
+            if (!clicked && Event.current.type == EventType.MouseDown && Event.current.button == 0
+                && arrowRect.Contains(Event.current.mousePosition))
+            {
+                clicked = true;
+            }
+
+            if (clicked)
             {
                 SetFoldout(foldKey, !open);
                 GUIHelper.RequestRepaint();
@@ -288,21 +307,21 @@ namespace Moirai.Atropos
 
         #region Odin 绘制 [ODIN DRAWING]
 
-        /// <summary>元素盒样式：无背景无描边——平铺绘制对齐 Odin 原生列表元素，仅承担 PAD 内边距与上下 3px 元素间距。</summary>
+        /// <summary>元素盒样式：无背景——1px 细描边由 <see cref="DrawElementBoxFrame"/> 绘制，包裹头行与全部子属性以区分各插件；左内边距须为 0，否则叠加在 indentLevel 上造成逐层右漂。</summary>
         private static GUIStyle s_ElementBoxStyle;
 
         private static GUIStyle ElementBoxStyle => s_ElementBoxStyle ??= new GUIStyle
         {
-            padding = new RectOffset((int)PAD, (int)PAD, (int)PAD, (int)PAD),
+            padding = new RectOffset(0, (int)PAD, (int)PAD, (int)PAD),
             margin = new RectOffset(0, 0, 3, 3)
         };
 
-        /// <summary>集合分组盒样式：无背景——1px 细描边由 <see cref="DrawCollectionBoxFrame"/> 对齐 Odin 原生列表盒绘制， 仅承担 4px 内边距与上下 3px 分组间距。</summary>
+        /// <summary>集合分组盒样式：无背景——1px 细描边由 <see cref="DrawCollectionBoxFrame"/> 对齐 Odin 原生列表盒绘制，仅承担 4px 内边距与上下 3px 分组间距；左内边距须为 0，保证子元素与 Odin 原生列表同列。</summary>
         private static GUIStyle s_CollectionBoxStyle;
 
         private static GUIStyle CollectionBoxStyle => s_CollectionBoxStyle ??= new GUIStyle
         {
-            padding = new RectOffset(4, 4, 4, 4),
+            padding = new RectOffset(0, 4, 4, 4),
             margin = new RectOffset(0, 0, 3, 3)
         };
 
@@ -436,6 +455,7 @@ namespace Moirai.Atropos
 
                 // 实测元素盒高，供删除竖条定高：rect 随 Layout 事件解析，首帧未测得时竖条走单行兜底
                 if (boxScope.rect.height > 0f) _elementBoxHeight = boxScope.rect.height;
+                DrawElementBoxFrame(boxScope.rect);
 
                 if (!CanRemoveElement()) return;
                 GUILayout.Space(BUTTON_GAP);
@@ -650,8 +670,8 @@ namespace Moirai.Atropos
                 // 行矩形不带缩进偏移：箭头与字段名整体补 indentLevel 像素缩进表达层级，计数与「+」仍钉在行右缘
                 float indent = CurrentIndentPixels;
                 Rect arrowRect = new Rect(row.x + indent, row.y, ProviderDropdownLayout.FOLDOUT_W, lineH);
-                Rect labelRect = new Rect(arrowRect.xMax + 6, row.y,
-                    row.width - indent - ProviderDropdownLayout.FOLDOUT_W - 6 - lineH - COUNT_GAP - countW, row.height);
+                Rect labelRect = new Rect(arrowRect.x + COLLECTION_LABEL_OFFSET, row.y,
+                    row.width - indent - COLLECTION_LABEL_OFFSET - lineH - COUNT_GAP - countW, row.height);
 
                 _rootFoldKey ??= RootFoldoutKey(prop, Property);
                 DrawFoldoutArrow(arrowRect, _rootFoldKey, false);
@@ -713,6 +733,19 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
+        /// 元素盒描边：包裹单个插件头行与全部子属性，与集合盒同口径但边线略深，便于逐个区分插件。
+        /// 须在盒作用域结束后的 Repaint 帧绘制（rect 已定稿）。
+        /// </summary>
+        private static void DrawElementBoxFrame(Rect boxRect)
+        {
+            if (Event.current.type != EventType.Repaint) return;
+            Color line = EditorGUIUtility.isProSkin
+                ? new Color(0f, 0f, 0f, 0.6f)
+                : new Color(0f, 0f, 0f, 0.28f);
+            DrawBoxFrame(boxRect, CurrentIndentPixels, line);
+        }
+
+        /// <summary>
         /// 分组盒描边：对齐 Odin 原生列表的细描边盒——仅 1px 边线、无填充；须在分组作用域结束后的 Repaint 帧绘制。
         /// </summary>
         private static void DrawCollectionBoxFrame(Rect boxRect)
@@ -721,10 +754,18 @@ namespace Moirai.Atropos
             Color line = EditorGUIUtility.isProSkin
                 ? new Color(0f, 0f, 0f, 0.47f)
                 : new Color(0f, 0f, 0f, 0.2f);
-            EditorGUI.DrawRect(new Rect(boxRect.x, boxRect.y, boxRect.width, 1f), line);
-            EditorGUI.DrawRect(new Rect(boxRect.x, boxRect.yMax - 1f, boxRect.width, 1f), line);
-            EditorGUI.DrawRect(new Rect(boxRect.x, boxRect.y, 1f, boxRect.height), line);
-            EditorGUI.DrawRect(new Rect(boxRect.xMax - 1f, boxRect.y, 1f, boxRect.height), line);
+            DrawBoxFrame(boxRect, CurrentIndentPixels, line);
+        }
+
+        /// <summary>1px 细描边盒：矩形来自 GUILayout（不带 indentLevel），左缘补当前层级缩进像素，右缘钉在行右端；上下边线自 left+1 起避免角点重叠加深。</summary>
+        private static void DrawBoxFrame(Rect rect, float indent, Color line)
+        {
+            float left = rect.x + indent;
+            float topWidth = rect.xMax - left - 1f;
+            EditorGUI.DrawRect(new Rect(left + 1f, rect.y, topWidth, 1f), line);
+            EditorGUI.DrawRect(new Rect(left + 1f, rect.yMax - 1f, topWidth, 1f), line);
+            EditorGUI.DrawRect(new Rect(left, rect.y, 1f, rect.height), line);
+            EditorGUI.DrawRect(new Rect(rect.xMax - 1f, rect.y, 1f, rect.height), line);
         }
 
         private static string FormatCount(int count) => count == 1 ? "1 item" : count + " items";

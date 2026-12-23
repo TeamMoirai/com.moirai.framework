@@ -9,8 +9,8 @@ namespace Moirai.Atropos
     /// </summary>
     internal static class ProviderDropdownLayout
     {
-        /// <summary>行首展开箭头列宽。</summary>
-        internal const float FOLDOUT_W = 16f;
+        /// <summary>行首展开箭头列宽（容纳 15px 图标 + 两侧留白）。</summary>
+        internal const float FOLDOUT_W = 18f;
 
         /// <summary>标签列与控件列的留白，同 <c>EditorGUI.PrefixLabel</c> 的 <c>kPrefixPaddingRight</c>（internal）。</summary>
         private const float PREFIX_LABEL_GAP = 2f;
