@@ -19,9 +19,9 @@ using static Moirai.Atropos.LogSink;
 namespace Service.Save
 {
     /// <summary>
-    /// V3-P0 硬化回归测试：TransformPath 全路径撞键、文件头未知标志位拒载、并发门互斥与惰性回收。
+    /// 硬化回归测试：TransformPath 全路径撞键、文件头未知标志位拒载、并发门互斥与惰性回收。
     /// </summary>
-    public class SaveV3HardeningTests
+    public class SaveHardeningTests
     {
         [Serializable]
         private sealed class SaveData

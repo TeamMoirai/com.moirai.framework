@@ -94,30 +94,6 @@ namespace Moirai.Atropos.Save
             }
         }
 
-        /// <summary>按类型登记序列化后端（兼容入口）：首次查询时经反射构造一次。</summary>
-        /// <remarks>
-        /// 反射构造依赖类型未被裁剪且留有可访问的无参构造，AOT 保障不如源生成工厂；新登记一律走 <see cref="Register(ushort, Func{ISaveSerializer})"/>。 <br />
-        /// 重号与占号判据同工厂登记路径：记 Fatal、保留先到那份，不抛。
-        /// </remarks>
-        /// <param name="backendId">后端标识（容器逐块落盘的 2 字节 ID）。</param>
-        /// <param name="serializerType">序列化器实现类型（须为具体 <see cref="ISaveSerializer"/> 实现）。</param>
-        [Obsolete("Reflective construction; use Register(ushort, Func<ISaveSerializer>) instead (the [RegisterSerializer] source generator emits it).")]
-        public static void Register(ushort backendId, Type serializerType)
-        {
-            if (serializerType == null)
-            {
-                throw new ArgumentNullException(nameof(serializerType));
-            }
-
-            if (serializerType.IsAbstract || !typeof(ISaveSerializer).IsAssignableFrom(serializerType))
-            {
-                throw new ArgumentException(StringUtility.Format(
-                    "Type '{0}' is not a concrete ISaveSerializer implementation.", serializerType.FullName), nameof(serializerType));
-            }
-
-            Register(backendId, () => (ISaveSerializer)Activator.CreateInstance(serializerType, true));
-        }
-
         /// <summary>
         /// 声明式注册序列化后端工厂：只挂 ID→工厂，首次查询到该后端才调用一次（源生成路径）。
         /// </summary>

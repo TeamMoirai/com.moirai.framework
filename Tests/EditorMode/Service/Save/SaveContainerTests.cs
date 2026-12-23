@@ -13,13 +13,13 @@ using static Moirai.Atropos.LogSink;
 namespace Service.Save
 {
     /// <summary>
-    /// 容器 v2 Handler 级测试：逐块 CRC32 部分恢复（头 CRC 重算放行后坏块隔离）、整档 CRC 坏仍整档拒绝（头校验优先）、v1 容器硬切拒载、坏块列报与写回收留。
+    /// 容器 Handler 级测试：逐块 CRC32 部分恢复（头 CRC 重算放行后坏块隔离）、整档 CRC 坏仍整档拒绝（头校验优先）、非当前容器版本拒载、坏块列报与写回收留。
     /// </summary>
     /// <remarks>
     /// 错误日志断言经 <see cref="LogUtility.onMessageLogged"/> 事件捕获（Handler 无关）； <br />
     /// DefaultLogSink 同步链路下另补 <c>LogAssert.Expect</c> 消除 UTF 的未预期日志拦截。
     /// </remarks>
-    public class SaveContainerV2Tests
+    public class SaveContainerTests
     {
         [Serializable]
         private sealed class SaveData
@@ -224,9 +224,9 @@ namespace Service.Save
         }
 
         [Test]
-        public void TryLoad_V1ContainerFile_ReturnsUnsupportedVersion()
+        public void TryLoad_NonCurrentContainerVersion_ReturnsUnsupportedVersion()
         {
-            // 容器版本字节改写为 1（文件头 CRC 重算放行）——v1 容器硬切作废
+            // 容器版本字节改写为非当前值（文件头 CRC 重算放行）——非当前容器版本一律拒载
             var paths = WriteTwoBlockSave("slot");
             byte[] fileBytes = File.ReadAllBytes(paths.SaveFilePath);
             fileBytes[SaveFileHeader.Size + 4] = 1;
@@ -235,7 +235,7 @@ namespace Service.Save
 
             ExpectErrorLogForUtf();
             SaveError error = _handler.TryLoadBlockCore<SaveData>(paths, "stats", out SaveData loaded);
-            Assert.AreEqual(SaveError.UnsupportedVersion, error, "v1 容器必须判别为 UnsupportedVersion");
+            Assert.AreEqual(SaveError.UnsupportedVersion, error, "非当前容器版本必须判别为 UnsupportedVersion");
             Assert.IsNull(loaded);
             AssertErrorLogged("UnsupportedVersion");
         }

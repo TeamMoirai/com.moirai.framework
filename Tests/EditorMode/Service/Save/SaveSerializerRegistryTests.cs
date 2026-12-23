@@ -232,30 +232,6 @@ namespace Service.Save
         }
 
         [Test]
-        public void RegisterType_过时入口_拒绝非实现类型()
-        {
-            Assert.Throws<ArgumentNullException>(() => RegisterType(CustomBackend, null));
-            Assert.Throws<ArgumentException>(() => RegisterType(CustomBackend, typeof(string)));
-        }
-
-        [Test]
-        public void RegisterType_过时入口_转发工厂登记并按需构造()
-        {
-            RegisterType(CustomBackend, typeof(CustomBackendSerializer));
-
-            Assert.IsTrue(SaveSerializerRegistry.TryGet(CustomBackend, out ISaveSerializer resolved));
-            Assert.IsInstanceOf<CustomBackendSerializer>(resolved);
-        }
-
-        // 过时入口的兼容契约本身需要被钉住
-#pragma warning disable CS0618
-        private static void RegisterType(ushort backendId, Type serializerType)
-        {
-            SaveSerializerRegistry.Register(backendId, serializerType);
-        }
-#pragma warning restore CS0618
-
-        [Test]
         public void RegisterFactory_FactoryCalledOnceAndInstanceReused()
         {
             const ushort id = 1200;

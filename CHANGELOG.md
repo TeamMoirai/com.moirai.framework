@@ -17,6 +17,9 @@
 
 ### Changed
 
+#### Save
+- 迁移历史只认四段式现行格式：三段式旧格式不再兼容读取（不符合格式的既有记录按不透明字符串保留且不回写改写）；移除反射式注册入口 `SaveSerializerRegistry.Register(ushort, Type)`（一律走 `Register(ushort, Func<ISaveSerializer>)`）；回归语料换代为单一 `baseline` 目录（旧格式样本随换代弃用）。
+
 #### Settings
 - 设置基座 `FrameworkSettings<T>` 合并原加载器逻辑；`GameSettings` 默认存储收敛为 `PersistentSettingStore`，`PlayerPrefsSettingStore` 保留为可选后端（`GameAppSettings` Provider 下拉切换）。
 #### Editor

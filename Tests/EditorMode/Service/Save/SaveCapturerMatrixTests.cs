@@ -10,19 +10,19 @@ using UnityEngine.TestTools;
 namespace Service.Save
 {
     /// <summary>
-    /// SaveServiceCodegen v2 捕获器测试：集合（List/Dictionary/Stack/数组）、嵌套 <c>[SaveData]</c> 数据类、 <br />
+    /// 捕获器引用矩阵测试：集合（List/Dictionary/Stack/数组）、嵌套 <c>[SaveData]</c> 数据类、 <br />
     /// 场景对象引用（<see cref="SaveObjectIdentity"/> 稳定 ID）、资产引用（<see cref="SaveAssetCatalog"/> 定位串）的捕获/恢复往返。
     /// </summary>
     /// <remarks>
     /// 测试组件依赖 SaveServiceCodegen 生成捕获器；<see cref="Capturer_IsRegistered"/> 失败即生成链路回归信号。
     /// </remarks>
-    public partial class SaveCapturerV2Tests
+    public partial class SaveCapturerMatrixTests
     {
         /// <summary>
         /// 嵌套数据类（public 实例字段递归捕获）。
         /// </summary>
-        [SaveData("V2Stats", 1)]
-        public sealed class V2Stats
+        [SaveData("StatsData", 1)]
+        public sealed class StatsData
         {
             public int Kills;
             public string Checkpoint;
@@ -32,7 +32,7 @@ namespace Service.Save
         /// <summary>
         /// v2 类型矩阵测试组件。
         /// </summary>
-        internal partial class V2Component : MonoBehaviour
+        internal partial class MatrixComponent : MonoBehaviour
         {
             [SaveField]
             internal List<int> Numbers;
@@ -47,10 +47,10 @@ namespace Service.Save
             internal int[] Scores;
 
             [SaveField]
-            internal V2Stats Stats;
+            internal StatsData Stats;
 
             [SaveField]
-            internal List<V2Stats> History;
+            internal List<StatsData> History;
 
             [SaveField]
             internal Transform Target;
@@ -89,11 +89,11 @@ namespace Service.Save
         /// <summary>
         /// 创建挂载测试组件的 GameObject。
         /// </summary>
-        private V2Component CreateComponent(string name)
+        private MatrixComponent CreateComponent(string name)
         {
             var gameObject = new GameObject("kv2-test-" + name);
             _objects.Add(gameObject);
-            return gameObject.AddComponent<V2Component>();
+            return gameObject.AddComponent<MatrixComponent>();
         }
 
         /// <summary>
@@ -107,9 +107,9 @@ namespace Service.Save
         /// <summary>
         /// 捕获 → 消费外层作用域头 → 恢复（返回目标组件）。
         /// </summary>
-        private static void RoundTrip(V2Component source, V2Component target)
+        private static void RoundTrip(MatrixComponent source, MatrixComponent target)
         {
-            Assert.IsTrue(SaveCapturerRegistry.TryGet(typeof(V2Component), out ISaveComponentCapturer capturer), "SG 应已生成 V2Component 捕获器");
+            Assert.IsTrue(SaveCapturerRegistry.TryGet(typeof(MatrixComponent), out ISaveComponentCapturer capturer), "SG 应已生成 MatrixComponent 捕获器");
             var allMask = new SaveFieldMask(capturer.FieldNames, new HashSet<string>(capturer.FieldNames));
 
             var writer = new SaveKeyValueWriter(256);
@@ -123,7 +123,7 @@ namespace Service.Save
         [Test]
         public void Capturer_IsRegistered()
         {
-            Assert.IsTrue(SaveCapturerRegistry.TryGet(typeof(V2Component), out ISaveComponentCapturer capturer),
+            Assert.IsTrue(SaveCapturerRegistry.TryGet(typeof(MatrixComponent), out ISaveComponentCapturer capturer),
                 "SaveServiceCodegen 应为测试程序集生成捕获器（失败 = 生成链路回归）");
             Assert.AreEqual(8, capturer.FieldNames.Length);
         }
@@ -131,20 +131,20 @@ namespace Service.Save
         [Test]
         public void RoundTrip_CollectionsAndNested()
         {
-            V2Component source = CreateComponent("src");
+            MatrixComponent source = CreateComponent("src");
             source.Numbers = new List<int> { 3, 1, 4 };
             source.Inventory = new Dictionary<string, int> { ["potion"] = 5, ["ether"] = 2 };
             source.UndoStack = new Stack<string>(new[] { "bottom", "top" });
             source.Scores = new[] { 10, 20 };
-            source.Stats = new V2Stats { Kills = 9, Checkpoint = "cp-2", Scores = new List<int> { 7, 8 } };
-            source.History = new List<V2Stats>
+            source.Stats = new StatsData { Kills = 9, Checkpoint = "cp-2", Scores = new List<int> { 7, 8 } };
+            source.History = new List<StatsData>
             {
-                new V2Stats { Kills = 1, Checkpoint = "cp-0", Scores = null },
+                new StatsData { Kills = 1, Checkpoint = "cp-0", Scores = null },
                 null,
-                new V2Stats { Kills = 2, Checkpoint = "cp-1", Scores = new List<int>() },
+                new StatsData { Kills = 2, Checkpoint = "cp-1", Scores = new List<int>() },
             };
 
-            V2Component target = CreateComponent("dst");
+            MatrixComponent target = CreateComponent("dst");
             target.Numbers = new List<int> { 999 };
             RoundTrip(source, target);
 
@@ -173,13 +173,13 @@ namespace Service.Save
         [Test]
         public void RoundTrip_NullCollections_RestoreNull()
         {
-            V2Component source = CreateComponent("null-src");
+            MatrixComponent source = CreateComponent("null-src");
             source.Numbers = null;
             source.Stats = null;
 
-            V2Component target = CreateComponent("null-dst");
+            MatrixComponent target = CreateComponent("null-dst");
             target.Numbers = new List<int> { 1 };
-            target.Stats = new V2Stats { Kills = 5 };
+            target.Stats = new StatsData { Kills = 5 };
             RoundTrip(source, target);
 
             Assert.IsNull(target.Numbers, "null 序列应恢复为 null（覆盖目标现值）");
@@ -195,10 +195,10 @@ namespace Service.Save
             identity.m_Id = "enemy-fixed-id";
             SaveEntityRegistry.Register(identity);
 
-            V2Component source = CreateComponent("ref-src");
+            MatrixComponent source = CreateComponent("ref-src");
             source.Target = targetGo.transform;
 
-            V2Component target = CreateComponent("ref-dst");
+            MatrixComponent target = CreateComponent("ref-dst");
             RoundTrip(source, target);
 
             Assert.AreSame(targetGo.transform, target.Target, "场景引用应经 SaveEntityRegistry 反查还原为同一实例");
@@ -208,10 +208,10 @@ namespace Service.Save
         public void RoundTrip_SceneReference_MissingIdentity_WritesNull()
         {
             ExpectWarningLogForUtf();
-            V2Component source = CreateComponent("noid-src");
+            MatrixComponent source = CreateComponent("noid-src");
             source.Target = CreateComponent("noid-target").transform; // 无 SaveObjectIdentity
 
-            V2Component target = CreateComponent("noid-dst");
+            MatrixComponent target = CreateComponent("noid-dst");
             RoundTrip(source, target);
 
             Assert.IsNull(target.Target, "目标缺 SaveObjectIdentity 时捕获写 Null");
@@ -231,10 +231,10 @@ namespace Service.Save
             SaveServiceSettings.Instance.m_AssetCatalog = catalog;
             try
             {
-                V2Component source = CreateComponent("asset-src");
+                MatrixComponent source = CreateComponent("asset-src");
                 source.Icon = icon;
 
-                V2Component target = CreateComponent("asset-dst");
+                MatrixComponent target = CreateComponent("asset-dst");
                 RoundTrip(source, target);
 
                 Assert.AreSame(icon, target.Icon, "资产引用应经 SaveAssetCatalog 反查还原为同一实例");
@@ -258,10 +258,10 @@ namespace Service.Save
             ExpectWarningLogForUtf();
             var icon = new Texture2D(2, 2);
             _assets.Add(icon);
-            V2Component source = CreateComponent("nocat-src");
+            MatrixComponent source = CreateComponent("nocat-src");
             source.Icon = icon;
 
-            V2Component target = CreateComponent("nocat-dst");
+            MatrixComponent target = CreateComponent("nocat-dst");
             RoundTrip(source, target);
 
             Assert.IsNull(target.Icon, "无目录时资产引用捕获写 Null");

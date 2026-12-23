@@ -26,7 +26,7 @@ SaveService（静态外观，写路径未就绪抛 GameException，读路径降�
 ├── 序列化后端（SaveBackendIds + ISaveSerializer + SaveSerializerRegistry）
 │     Json（框架内置，默认）/ KeyValue（组件捕获格式保留标识）/ MessagePack、MemoryPack、Protobuf 各由 plugin 分支的同名插件提供
 │     注册表不硬编码任何后端：框架内置实现、插件提供的实现与项目实现一律标 [RegisterSerializer]，由 SaveServiceCodegen 登记成 ID→工厂，首次查询到该后端才构造；Unregister(ushort) 连工厂记录一起摘除
-│     代码式注册：Register(ISaveSerializer)/Register(ushort, Func<ISaveSerializer>)/Register<T>()（重复后端与保留区占号 fail-fast，KEY_VALUE=254 不可占用；自定义后端 ID 从 1000 起分配；Register(ushort, Type) 已过时，仅兼容保留）
+│     代码式注册：Register(ISaveSerializer)/Register(ushort, Func<ISaveSerializer>)/Register<T>()（重复后端与保留区占号 fail-fast，KEY_VALUE=254 不可占用；自定义后端 ID 从 1000 起分配）
 ├── 多块容器（SaveFileContainer，手写二进制，块级 key/version/backend/bytes）
 ├── 数据模型（[SaveData] + SaveDataBlock.OnMigrate 版本迁移）
 ├── 迁移总线（SaveMigrationManager + ISaveMigrator：文件级版本链，加载/写入管线前置）
@@ -125,7 +125,7 @@ public sealed class SaveMigratorV1ToV2 : ISaveMigrator
 - 版本相等短路；`文件版本 > 当前版本` → `UnsupportedVersion`（拒绝降级）；链缺失/歧义（同起始版本多条不同目标边）/迁移器异常 → `MigrationFailed`（经 `SaveFailedEvent` 事件 `Migrate` 阶段观测）。迁移失败即中止且档不变，失败步不落史
 - **写入自愈**：任何读-改-写（块写入/组件块 upsert/块删除回写）触达旧版本档时先迁移再合并——任何落盘文件恒为当前版本，杜绝新形态块落入旧档后被迁移链误变换
 - **回写策略**：加载触发迁移成功后按处理器的 `m_MigrationWriteBack`（默认开）惰性回写（避免每次加载重跑迁移链）；关闭时迁移仅作用于内存，同文件同会话不重复迁移（会话级缓存），盘上保持旧版本
-- **审计**：每个迁移步向 `SaveMetadata.MigrationHistory` 追加 `"{起始}->{目标}|{迁移器稳定 ID}|{UTC ticks}|ok"`（随回写持久化，游戏层只读）。稳定 ID 取 `ISaveMigrator.MigratorId`——混淆与热更后类型名会漂移，历史里不存类型全名；未声明时回落 `"{From}>{To}#{Priority}"`，同边同级的多个迁移器会撞名，须显式声明。旧格式记录（`|类型全名|ISO-8601` 三段）原样保留、按不透明串读取且不回写改写；编解码唯一入口是 `SaveMigrationHistory.FormatEntry` / `TryParseEntry`
+- **审计**：每个迁移步向 `SaveMetadata.MigrationHistory` 追加 `"{起始}->{目标}|{迁移器稳定 ID}|{UTC ticks}|ok"`（随回写持久化，游戏层只读）。稳定 ID 取 `ISaveMigrator.MigratorId`——混淆与热更后类型名会漂移，历史里不存类型全名；未声明时回落 `"{From}>{To}#{Priority}"`，同边同级的多个迁移器会撞名，须显式声明。不符合格式的既有记录按不透明串读取且不回写改写；编解码唯一入口是 `SaveMigrationHistory.FormatEntry` / `TryParseEntry`
 - **显式迁移**：`SaveService.MigrateSave(fileName)` / `MigrateSaveAsync`——启动期批量修复旧档用；迁移成功**强制回写**（不受回写设置约束）；处理器未就绪返回 `HandlerNotReady`
 - 会话缓存失效：`RestoreBackup` 与删除类操作自动失效对应路径（或全量）的会话缓存
 
@@ -408,8 +408,8 @@ await SaveService.RestoreEntitiesAsync("slot1");
 
 | 测试类 | 覆盖点 |
 |---|---|
-| `SaveFileContainerTests` | 容器往返、坏块跳过、结构性前缀保留、v1 硬切 |
-| `SaveContainerV2Tests` | 头 CRC 重算放行的部分恢复、整档拒绝、坏块列报、写回收留 |
+| `SaveFileContainerTests` | 容器往返、坏块跳过、结构性前缀保留、非当前版本拒载 |
+| `SaveContainerTests` | 头 CRC 重算放行的部分恢复、整档拒绝、坏块列报、写回收留 |
 | `SaveEventTests` | 事件触发时机/次数/参数、失败阶段分型、后台派发主线程化、进度批次 |
 | `SaveBackendTests` | 原子写、孤儿清扫、损坏分型、参数校验、便捷映射与降级、RawBlocks 往返 |
 | `FileSaveStorageBackendTests` | 原子写、幂等删除（连带清中转日志）、精确枚举、备份恢复、回退替换与中断恢复、能力自描述 |
@@ -419,7 +419,7 @@ await SaveService.RestoreEntitiesAsync("slot1");
 | `SaveEncryptorTests` | AES/HMAC 机件 |
 | `SaveMigrationAndBackendTests` | 四后端往返、块级版本迁移级联 |
 | `SaveMigrationBusTests` | 版本链、改名改型、整块变换、回写开关、审计、写入自愈、显式迁移 |
-| `SaveCapturerTests` / `SaveCapturerV2Tests` | 组件捕获器：字段增删、集合/嵌套/场景引用/资产引用矩阵 |
+| `SaveCapturerTests` / `SaveCapturerMatrixTests` | 组件捕获器：字段增删、集合/嵌套/场景引用/资产引用矩阵 |
 | `SaveSerializerRegistryTests` | 注册校验、重复 fail-fast、保留标识、泛型注册、注销不复活与热替换、内置按需实例化复用同一实例 |
 | `SaveSerializerSelfRegistrationTests` | `[RegisterSerializer]` 实现经生成器自注册（夹具内无 Register 调用）、不顶掉内置标识 |
 | `SaveKeyValueElementTests` | KVT 元素级：序列/映射/嵌套、null、类型不符、缓冲区边界 |
@@ -434,13 +434,13 @@ await SaveService.RestoreEntitiesAsync("slot1");
 | `SaveScreenshotTests` | sidecar、缩略图、PNG 编码、元数据镜像、级联删除、非运行态降级 |
 | `SaveCloudStorageBackendTests` | 写双发、读策略矩阵、单侧对齐、离线降级、backfill 重放 |
 | `SaveBlockComposerTests` | 块组合器 |
-| `SaveV3HardeningTests` | 加固路径回归 |
+| `SaveHardeningTests` | 加固路径回归 |
 | `SaveServiceSettingsDefaultSerializerTests` | 默认序列化器引用直选：返回资产持有的同一实例、引用为 null 取用即抛并提示字段、自定义类型成为 ID 属主 |
 | `SaveDataBackendBuildValidatorTests` | `[SaveData]` 后端判据：未在册、缺类型标注、无标注要求的后端只查在册 |
 | `SaveCorpusRegressionTests` / `SaveCorpusGeneratorTests` | 回归语料只读加载（样本说明见 `Tests/Fixtures~/Save/README.md`）；重建器 `[Explicit]`，只在有意识换代语料时手动执行 |
 | `SaveHandlerAsyncShutdownTests` | 关闭后全部异步入口同步拒绝、排空等待带预算、超时记 Fatal、复活后恢复可用 |
 | `SaveInFlightShutdownTests`（PlayMode） | 写入进行中关闭世界：排空后存档完整、未过提交点的写入被取消且原档完好、预算耗尽不留半档、无临时文件残留、回调先于关闭完成 |
-| `SaveMigrationHistoryTests` / `SaveMigrationContextBinaryTests` | 迁移历史新旧格式编解码、二进制块上的字段级操作判迁移失败 |
+| `SaveMigrationHistoryTests` / `SaveMigrationContextBinaryTests` | 迁移历史格式编解码、二进制块上的字段级操作判迁移失败 |
 | `SaveSerializerRegistryDeprecationTests` | 后端废弃：历史块可读、写入 fail-fast、内置线格式不可废弃、注销连废弃标记清除 |
 | `SerializationManifestTests` / `SerializationCompatibilityGateTests` | 清单 v3 四源往返与排序、迁移器 ID 对账、热更程序集内的序列化器拦截 |
 

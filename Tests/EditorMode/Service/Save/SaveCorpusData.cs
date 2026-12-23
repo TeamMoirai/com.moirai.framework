@@ -11,22 +11,22 @@ namespace Service.Save
     /// 存档回归语料的共享件：数据形状、样本取值与语料定位。
     /// </summary>
     /// <remarks>
-    /// 语料是"过去版本写出的真实文件"，入库后只读：回归用例只加载，重建走 <see cref="SaveCorpusGeneratorTests"/>（显式执行）。 <br />
-    /// 线格式有意变更时另起一个语料版本目录，旧目录原样保留——旧档读不回是回归，不是迁移。
+    /// 语料是"当前写出管线生成的真实文件"，入库后只读：回归用例只加载，重建走 <see cref="SaveCorpusGeneratorTests"/>（显式执行）。 <br />
+    /// 线格式有意变更时另起语料目录归档旧基线——旧档读不回是回归，不是迁移。
     /// </remarks>
     internal static class SaveCorpusData
     {
-        /// <summary>语料版本目录名（v1 采集于 m0 基线，早于异步关停与迁移历史改版）。</summary>
-        internal const string VERSION = "v1";
+        /// <summary>语料基线目录名（2026-12-23 换代：弃用历史格式兼容后按当前管线重建的单一基线）。</summary>
+        internal const string VERSION = "baseline";
 
         /// <summary>加密样本的派生口令（仅语料用，非任何项目的密钥）。</summary>
         internal const string PASSPHRASE = "moirai-save-corpus";
 
-        /// <summary>旧格式迁移历史（三段式，迁移器以类型全名入史）；回归只断言原样读回。</summary>
-        internal static readonly string[] LegacyHistory =
+        /// <summary>迁移历史样本（四段式，迁移器以稳定 ID 入史）；回归只断言原样读回。</summary>
+        internal static readonly string[] History =
         {
-            "0->1|Moirai.GameLogic.SaveServiceTester+TesterMigrator|2026-10-01T00:00:00Z",
-            "1->3|Moirai.GameLogic.SaveServiceTester+TesterMigrator|2026-10-02T03:04:05Z",
+            "0->1|tester_0_1|638776732800000000|ok",
+            "1->3|tester_1_3|638776732806000000|ok",
         };
 
         internal static string CorpusDirectory
@@ -67,7 +67,7 @@ namespace Service.Save
             {
                 GameVersion = "0.9.0",
                 SaveVersion = 3,
-                MigrationHistory = new List<string>(LegacyHistory),
+                MigrationHistory = new List<string>(History),
                 PlayTimeTicks = 1234567890123L,
                 SceneName = "CorpusScene",
                 Custom = new Dictionary<string, string> { ["difficulty"] = "hard", ["slot"] = "2" },

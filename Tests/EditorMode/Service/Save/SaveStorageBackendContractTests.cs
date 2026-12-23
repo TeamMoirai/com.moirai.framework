@@ -11,7 +11,7 @@ namespace Service.Save
     /// </summary>
     /// <remarks>
     /// 核心契约 = 原子写往返 / 覆盖写 / 删除幂等 / 写时查询 / 备份往返 / 能力位自洽； <br />
-    /// 平台细则（回退替换三步、流式补丁、门串行等）由既有专项测试覆盖（FileSaveStorageBackendTests/SaveV3HardeningTests），契约套件不重复钉。 <br />
+    /// 平台细则（回退替换三步、流式补丁、门串行等）由既有专项测试覆盖（FileSaveStorageBackendTests/SaveHardeningTests），契约套件不重复钉。 <br />
     /// 新存储后端接入：派生 <see cref="SaveStorageBackend"/> 落在 <c>Moirai.</c> 命名空间即被扫描收入。
     /// </remarks>
     public class SaveStorageBackendContractTests

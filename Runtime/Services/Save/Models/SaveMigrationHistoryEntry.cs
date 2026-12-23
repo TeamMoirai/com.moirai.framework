@@ -24,10 +24,10 @@ namespace Moirai.Atropos.Save
         /// <summary>迁移步目标版本。</summary>
         public int ToVersion { get; }
 
-        /// <summary>迁移器稳定 ID（显式声明或「起始>目标#优先级」兜底；旧格式记录为类型全名的不透明字符串）。</summary>
+        /// <summary>迁移器稳定 ID（显式声明或「起始>目标#优先级」兜底）。</summary>
         public string MigratorId { get; }
 
-        /// <summary>UTC 时间 ticks（0 = 旧格式记录时间不可解析）。</summary>
+        /// <summary>UTC 时间 ticks。</summary>
         public long UtcTicks { get; }
 
         /// <summary>迁移步结果。</summary>
@@ -50,9 +50,8 @@ namespace Moirai.Atropos.Save
     /// 迁移历史条目编解码（格式唯一真源）。
     /// </summary>
     /// <remarks>
-    /// 新格式（4 段）<c>"{起始}->{目标}|{迁移器稳定 ID}|{UTC ticks}|{结果}"</c>（结果段现仅 <c>ok</c>）； <br />
-    /// 旧格式（3 段）<c>"{起始}->{目标}|{迁移器类型全名}|{UTC ISO-8601}"</c> 兼容读取：ID 原样保留为不透明字符串、ISO 解析失败记 0、结果记 <c>Ok</c>（旧记录均为成功落史）； <br />
-    /// 按段数区分新旧，两段式以外的畸形输入一律拒绝（返回 <c>false</c>，调用方按不透明字符串处理），旧记录永不回写改写。
+    /// 格式（4 段）<c>"{起始}->{目标}|{迁移器稳定 ID}|{UTC ticks}|{结果}"</c>（结果段现仅 <c>ok</c>）； <br />
+    /// 非四段或段语义不符的输入一律拒绝（返回 <c>false</c>，调用方按不透明字符串处理且不回写改写）。
     /// </remarks>
     public static class SaveMigrationHistory
     {
@@ -87,7 +86,7 @@ namespace Moirai.Atropos.Save
         }
 
         /// <summary>
-        /// 解析历史条目（新旧格式自适应）。
+        /// 解析历史条目。
         /// </summary>
         /// <param name="record">历史条目原文。</param>
         /// <param name="entry">解析结果（返回 <c>false</c> 时为 default）。</param>
@@ -101,7 +100,7 @@ namespace Moirai.Atropos.Save
             }
 
             string[] parts = record.Split('|');
-            if (parts.Length != 3 && parts.Length != 4)
+            if (parts.Length != 4)
             {
                 entry = default;
                 return false;
@@ -110,34 +109,12 @@ namespace Moirai.Atropos.Save
             int separator = parts[0].IndexOf(VERSION_EDGE, StringComparison.Ordinal);
             if (separator <= 0
                 || !int.TryParse(parts[0].Substring(0, separator), NumberStyles.Integer, CultureInfo.InvariantCulture, out int fromVersion)
-                || !int.TryParse(parts[0].Substring(separator + VERSION_EDGE.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out int toVersion))
+                || !int.TryParse(parts[0].Substring(separator + VERSION_EDGE.Length), NumberStyles.Integer, CultureInfo.InvariantCulture, out int toVersion)
+                || !long.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out long utcTicks)
+                || parts[3] != OK_RESULT)
             {
                 entry = default;
                 return false;
-            }
-
-            long utcTicks;
-            if (parts.Length == 4)
-            {
-                // 新格式：UTC ticks + 结果段（现仅 ok）
-                if (!long.TryParse(parts[2], NumberStyles.Integer, CultureInfo.InvariantCulture, out utcTicks)
-                    || parts[3] != OK_RESULT)
-                {
-                    entry = default;
-                    return false;
-                }
-            }
-            else
-            {
-                // 旧格式：UTC ISO-8601；ID 为类型全名不透明字符串，解析失败记 0
-                if (DateTime.TryParse(parts[2], CultureInfo.InvariantCulture, DateTimeStyles.RoundtripKind, out DateTime utc))
-                {
-                    utcTicks = utc.ToUniversalTime().Ticks;
-                }
-                else
-                {
-                    utcTicks = 0;
-                }
             }
 
             entry = new SaveMigrationHistoryEntry(fromVersion, toVersion, parts[1], utcTicks, ESaveMigrationResult.Ok);

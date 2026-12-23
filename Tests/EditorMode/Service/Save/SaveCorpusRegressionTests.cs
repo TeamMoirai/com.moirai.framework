@@ -88,7 +88,7 @@ namespace Service.Save
             Assert.AreEqual(expected.SaveVersion, metadata.SaveVersion);
             Assert.AreEqual(expected.PlayTimeTicks, metadata.PlayTimeTicks);
             Assert.AreEqual(expected.SceneName, metadata.SceneName);
-            CollectionAssert.AreEqual(expected.MigrationHistory, metadata.MigrationHistory, "旧格式迁移历史须原样读回");
+            CollectionAssert.AreEqual(expected.MigrationHistory, metadata.MigrationHistory, "迁移历史须原样读回");
             Assert.IsNotNull(metadata.Custom);
             Assert.AreEqual(expected.Custom.Count, metadata.Custom.Count);
             foreach (KeyValuePair<string, string> pair in expected.Custom)

@@ -9,7 +9,7 @@ namespace Moirai.Atropos.Save
     /// <remarks>
     /// 布局：<c>[4B 魔数 "MRSA"][4B 格式版本][8B UTC ticks][4B 载荷长度][4B 载荷 CRC32][4B 压缩提供方 ID][4B 标志][载荷]</c>；文件头始终为明文， <br />
     /// 载荷为多块容器经压缩（可选）+ 加密变换后的字节。 <br />
-    /// 压缩提供方 ID 为零即「未压缩」语义；v1 旧档（单块无容器）不兼容，读取判别为 <see cref="SaveError.UnsupportedVersion"/> 作废。
+    /// 压缩提供方 ID 为零即「未压缩」语义；格式版本非当前值一律判别为 <see cref="SaveError.UnsupportedVersion"/> 拒载。
     /// </remarks>
     internal readonly struct SaveFileHeader
     {
@@ -88,7 +88,7 @@ namespace Moirai.Atropos.Save
         /// 从字节序列解析文件头并校验魔数、版本与长度自洽性。
         /// </summary>
         /// <remarks>
-        /// v1 旧档（多块容器化之前）判别为 <see cref="SaveError.UnsupportedVersion"/>，不做双格式兼容读。 <br />
+        /// 格式版本非 <see cref="CurrentVersion"/>（历史格式与未来格式同判）判别为 <see cref="SaveError.UnsupportedVersion"/>，不做兼容读。 <br />
         /// 压缩标志与提供方 ID 的一致性（标志置位但 ID 为零、或 ID 非零但标志未置位）在编排队读路径判别为 <see cref="SaveError.Corrupted"/>。
         /// </remarks>
         /// <param name="source">文件头字节序列（至少 <see cref="Size"/> 字节）。</param>
@@ -110,7 +110,7 @@ namespace Moirai.Atropos.Save
             int formatVersion = BinaryPrimitives.ReadInt32LittleEndian(source.Slice(4));
             if (formatVersion != CurrentVersion)
             {
-                // 高于当前版本 = 未来格式拒绝加载；低于当前版本（v1 单块旧档）= 用户裁定作废
+                // 历史格式与未来格式同判：非当前版本一律拒绝加载
                 return SaveError.UnsupportedVersion;
             }
 
