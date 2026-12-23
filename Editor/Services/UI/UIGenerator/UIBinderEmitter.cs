@@ -231,7 +231,7 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
         }
 
         /// <summary>
-        /// 发射单个条目的适配器初始化；未映射适配器时跳过。
+        /// 发射单个条目的适配器初始化；组件自身实现契约接口时直接赋值，未映射适配器时跳过。
         /// </summary>
         /// <param name="builder">目标缓冲。</param>
         /// <param name="entry">绑定条目。</param>
@@ -242,6 +242,13 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
         {
             var field = "m_" + entry.FieldName;
             var contract = ContractName(entry);
+            var elementType = entry.IsArray ? entry.SerializedType?.GetElementType() : entry.SerializedType;
+            if (entry.ControlType != null && elementType != null && entry.ControlType.IsAssignableFrom(elementType))
+            {
+                AppendDirectAssignment(builder, entry, field, contract);
+                return;
+            }
+
             var adapter = ResolveAdapter(entry, adapterTypes, unmapped);
             if (adapter == null)
             {
@@ -250,27 +257,63 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
 
             if (entry.IsArray)
             {
-                builder.AppendLine($"\t\tif ({field} == null)");
-                builder.AppendLine("\t\t{");
-                builder.AppendLine($"\t\t\t{contract} = System.Array.Empty<{FormatContractType(entry)}>();");
-                builder.AppendLine("\t\t}");
-                builder.AppendLine("\t\telse");
-                builder.AppendLine("\t\t{");
-                builder.AppendLine($"\t\t\t{contract} = new {FormatContractType(entry)}[{field}.Length];");
-                builder.AppendLine($"\t\t\tfor (var i = 0; i < {field}.Length; i++)");
-                builder.AppendLine("\t\t\t{");
-                builder.AppendLine($"\t\t\t\tif ({field}[i] != null)");
-                builder.AppendLine("\t\t\t\t{");
-                builder.AppendLine($"\t\t\t\t\t{contract}[i] = new {adapter}({field}[i]);");
-                builder.AppendLine("\t\t\t\t}");
-                builder.AppendLine("\t\t\t}");
-                builder.AppendLine("\t\t}");
+                AppendArrayAssignment(builder, field, contract, FormatType(entry.ControlType),
+                    element => $"new {adapter}({element})");
                 return;
             }
 
             builder.AppendLine($"\t\tif ({field} != null)");
             builder.AppendLine("\t\t{");
             builder.AppendLine($"\t\t\t{contract} = new {adapter}({field});");
+            builder.AppendLine("\t\t}");
+        }
+
+        /// <summary>
+        /// 发射组件自身实现契约接口时的直接赋值。
+        /// </summary>
+        /// <param name="builder">目标缓冲。</param>
+        /// <param name="entry">绑定条目。</param>
+        /// <param name="field">序列化字段名。</param>
+        /// <param name="contract">契约字段名。</param>
+        private static void AppendDirectAssignment(StringBuilder builder, UIBindData entry, string field, string contract)
+        {
+            if (entry.IsArray)
+            {
+                AppendArrayAssignment(builder, field, contract, FormatType(entry.ControlType), element => element);
+                return;
+            }
+
+            builder.AppendLine($"\t\tif ({field} != null)");
+            builder.AppendLine("\t\t{");
+            builder.AppendLine($"\t\t\t{contract} = {field};");
+            builder.AppendLine("\t\t}");
+        }
+
+        /// <summary>
+        /// 发射数组契约字段初始化：空数组置空集合，否则逐元素转换赋值。
+        /// </summary>
+        /// <param name="builder">目标缓冲。</param>
+        /// <param name="field">序列化字段名。</param>
+        /// <param name="contract">契约字段名。</param>
+        /// <param name="elementType">契约元素类型表达式（数组由方法自行展开）。</param>
+        /// <param name="convert">元素转换表达式生成器。</param>
+        private static void AppendArrayAssignment(StringBuilder builder, string field, string contract,
+            string elementType, Func<string, string> convert)
+        {
+            builder.AppendLine($"\t\tif ({field} == null)");
+            builder.AppendLine("\t\t{");
+            builder.AppendLine($"\t\t\t{contract} = System.Array.Empty<{elementType}>();");
+            builder.AppendLine("\t\t}");
+            builder.AppendLine("\t\telse");
+            builder.AppendLine("\t\t{");
+            builder.AppendLine($"\t\t\t{contract} = new {elementType}[{field}.Length];");
+            builder.AppendLine($"\t\t\tfor (var i = 0; i < {field}.Length; i++)");
+            builder.AppendLine("\t\t\t{");
+            builder.AppendLine($"\t\t\t\tif ({field}[i] != null)");
+            builder.AppendLine("\t\t\t\t{");
+            builder.AppendLine($"\t\t\t\t\t{contract}[i] = {convert(field + "[i]")};");
+            builder.AppendLine("\t\t\t\t}");
+            builder.AppendLine("\t\t\t}");
             builder.AppendLine("\t\t}");
         }
 
