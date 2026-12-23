@@ -21,31 +21,38 @@ namespace Moirai.Atropos
         private const string DefaultFileName = "Setting.dat";
         private static readonly byte[] s_Header = { (byte)'M', (byte)'A', (byte)'S' };
 
-        private SortedDictionary<string, string> _settings =
-            new SortedDictionary<string, string>(StringComparer.Ordinal);
+        private SortedDictionary<string, string> _settings;
         private string _filePath;
 
-        /// <summary>创建默认文件存储并加载已有配置。</summary>
+        /// <summary>创建默认文件存储；路径解析与加载推迟到 <see cref="OnInit"/>。</summary>
         public PersistentSettingStore() : this(null)
         {
         }
 
         internal PersistentSettingStore(string filePath)
         {
-            _filePath = string.IsNullOrEmpty(filePath)
-                ? Path.Combine(Application.persistentDataPath, DefaultFileName).Replace('\\', '/')
-                : filePath;
-            Load();
+            // 不得在构造函数里访问 Application.persistentDataPath：
+            // 本类是 GameAppSettings 的 [SerializeReference] 默认处理器字段，GameAppSettings 作为
+            // ScriptableObject 在构造/反序列化期会实例化本类，Unity 禁止此时读取 persistentDataPath。
+            // 默认路径补齐、_settings 初始化与 Load 统一推迟到 OnInit（经 Handler 的 Internal_Init 驱动）。
+            if (!string.IsNullOrEmpty(filePath))
+            {
+                _filePath = filePath.Replace('\\', '/');
+            }
         }
 
         /// <inheritdoc />
         protected override void OnInit()
         {
-            // 设置资产反序列化可能绕过构造函数：运行态字段缺失时按默认路径补齐并加载。
-            if (!string.IsNullOrEmpty(_filePath)) return;
+            base.OnInit();
 
-            _filePath = Path.Combine(Application.persistentDataPath, DefaultFileName).Replace('\\', '/');
-            _settings = new SortedDictionary<string, string>(StringComparer.Ordinal);
+            if (string.IsNullOrEmpty(_filePath))
+            {
+                _filePath = Path.Combine(Application.persistentDataPath, DefaultFileName).Replace('\\', '/');
+            }
+
+            // 设置资产反序列化可能绕过字段初始化器：运行态字段缺失时补齐再加载
+            _settings ??= new SortedDictionary<string, string>(StringComparer.Ordinal);
             Load();
         }
 
