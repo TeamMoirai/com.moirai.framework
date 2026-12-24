@@ -1,3 +1,12 @@
+---
+name: explain
+description: 解释指定代码的结构、设计与实现细节
+when_to_use: 需要理解一段代码或某个文件的实现原理与调用关系时使用
+argument-hint: $CODE
+arguments: CODE
+allowed-tools: Read, Grep, Glob
+---
+
 # 解释代码
 
 详细解释指定代码的功能、设计和实现细节。

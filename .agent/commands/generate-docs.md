@@ -1,3 +1,12 @@
+---
+name: generate-docs
+description: 为指定代码生成说明文档
+when_to_use: 需要为类、模块或目录补使用说明文档时使用
+argument-hint: $TARGET [文档格式]
+arguments: TARGET, FORMAT
+allowed-tools: Read, Grep, Glob
+---
+
 # 生成文档
 
 为指定的代码生成详细的文档。

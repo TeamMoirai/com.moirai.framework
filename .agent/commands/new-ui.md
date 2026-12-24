@@ -1,3 +1,12 @@
+---
+name: new-ui
+description: 按 UI 服务规范创建窗口或界面代码
+when_to_use: 需要新增基于 UIService 契约与绑定代码生成的窗口时使用
+argument-hint: $UI_NAME
+arguments: UI_NAME
+allowed-tools: Read, Grep, Glob
+---
+
 # 创建新 UI
 
 在 Moirai Framework 的 UI 服务（静态门面 `UIService`，命名空间 `Moirai.Atropos.UI.*`）中新建一个窗口（派生 `UIWindow`）或可复用控件。

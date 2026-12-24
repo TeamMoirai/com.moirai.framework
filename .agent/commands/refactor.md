@@ -1,3 +1,12 @@
+---
+name: refactor
+description: 重构指定代码以改善结构与可维护性
+when_to_use: 需要在不改变外部行为前提下整理代码结构或消除重复时使用
+argument-hint: $TARGET [重构风格]
+arguments: TARGET, STYLE
+allowed-tools: Read, Grep, Glob
+---
+
 # 重构代码
 
 对指定的代码进行重构，提高代码质量和可维护性。

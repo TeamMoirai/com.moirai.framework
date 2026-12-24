@@ -1,3 +1,12 @@
+---
+name: migrate
+description: 将旧版本或其他框架代码迁移到本框架
+when_to_use: 需要把旧 API 或外部框架实现迁移到当前契约接口时使用
+argument-hint: $SOURCE $TARGET [迁移类型]
+arguments: SOURCE, TARGET, TYPE
+allowed-tools: Read, Grep, Glob
+---
+
 # 代码迁移
 
 将代码从旧版本或旧框架迁移到 Moirai Framework。

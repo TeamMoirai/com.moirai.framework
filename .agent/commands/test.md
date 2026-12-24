@@ -1,3 +1,12 @@
+---
+name: test
+description: 生成并运行指定代码的测试用例
+when_to_use: 需要为模块补充单元测试或执行验证回归时使用
+argument-hint: $TARGET [测试类型]
+arguments: TARGET, TYPE
+allowed-tools: Read, Grep, Glob
+---
+
 # 生成和运行测试
 
 为指定的代码生成单元测试并运行。

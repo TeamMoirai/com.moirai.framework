@@ -1,3 +1,12 @@
+---
+name: add-event
+description: 添加新事件定义与订阅约定
+when_to_use: 需要在项目中新增 struct 游戏事件或调整事件订阅写法时使用
+argument-hint: <事件名> [所属服务]
+arguments: EVENT_NAME, SERVICE
+allowed-tools: Read, Grep, Glob
+---
+
 # 添加事件
 
 在 Moirai Framework 中添加新的事件系统。

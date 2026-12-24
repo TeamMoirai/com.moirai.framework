@@ -1,3 +1,12 @@
+---
+name: new-service
+description: 按框架契约创建新服务模块骨架
+when_to_use: 需要新增包含门面、契约接口、设置与后端的服务模块时使用
+argument-hint: $SERVICE_NAME
+arguments: SERVICE_NAME
+allowed-tools: Read, Grep, Glob
+---
+
 # 创建新服务
 
 在 Moirai Framework 中新建一个服务：静态门面（Facade）+ 可替换后端（Backend）+ 配置资产（Settings）。
@@ -62,7 +71,7 @@ namespace Moirai.Atropos.<Module>
     public static partial class <Module>Service
     {
         /// <summary>
-        /// 从本模块的 Settings 资产解析后端。
+        /// 从本模块设置资产解析后端。
         /// </summary>
         /// <remarks>由生成的懒装配链调用（预热在入图期、懒加载在世界就绪后）；返回 null 时回退声明默认工厂。</remarks>
         /// <returns>settings 中配置的后端；未配置时为 <c>null</c>。</returns>

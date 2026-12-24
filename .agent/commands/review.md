@@ -1,3 +1,12 @@
+---
+name: review
+description: 审查指定代码的正确性与规范符合度
+when_to_use: 需要检查代码质量、架构约束与潜在缺陷时使用
+argument-hint: $TARGET
+arguments: TARGET
+allowed-tools: Read, Grep, Glob
+---
+
 # 代码审查
 
 对指定的代码文件或目录进行全面的代码审查。

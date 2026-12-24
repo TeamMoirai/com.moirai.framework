@@ -1,3 +1,12 @@
+---
+name: fix-bug
+description: 定位并修复代码中的缺陷
+when_to_use: 已知异常现象或报错需要排查根因并修复时使用
+argument-hint: $BUG_DESC [相关文件路径]
+arguments: BUG_DESC, FILE
+allowed-tools: Read, Grep, Glob
+---
+
 # 修复 Bug
 
 分析和修复代码中的 Bug。

@@ -1,3 +1,12 @@
+---
+name: optimize
+description: 分析并优化指定代码的性能热点
+when_to_use: 需要针对 GC 分配、CPU 或热路径做性能分析与优化时使用
+argument-hint: $TARGET [优化重点]
+arguments: TARGET, FOCUS
+allowed-tools: Read, Grep, Glob
+---
+
 # 性能优化
 
 分析和优化代码的性能。
