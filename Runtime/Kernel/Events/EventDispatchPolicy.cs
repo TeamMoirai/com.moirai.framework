@@ -4,18 +4,13 @@ namespace Moirai.Atropos
     /// 事件派发链的异常分级策略：开发期记录后上抛，发布期隔离续跑。
     /// </summary>
     /// <remarks>
-    /// 运行时开关（非 <c>const</c>）：派发点的 <c>if</c> 与测试断言读取同一个值，不把判据复制成两份编译指令；
+    /// 公开只读字段（非 <c>const</c>，不改公开元数据形态）：初值取自统一策略源 <see cref="FrameworkExceptionPolicy"/>，
     /// 代价只是异常分支上的一次静态字段读，不落在正常派发路径。
     /// </remarks>
     public static class EventDispatchPolicy
     {
         /// <summary>开发期（编辑器/开发构建）派发异常上抛（调试器断在抛点）；发布构建隔离续跑。</summary>
-        public static readonly bool RethrowDispatchExceptions =
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            true;
-#else
-            false;
-#endif
+        public static readonly bool RethrowDispatchExceptions = FrameworkExceptionPolicy.RethrowInDevelopment;
     }
 
     /// <summary>

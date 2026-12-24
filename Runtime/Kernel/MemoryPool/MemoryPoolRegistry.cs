@@ -16,13 +16,8 @@ namespace Moirai.Atropos
         #region 常量 [CONSTANTS]
 
         /// <summary>内存池故障分级门控：开发期原样上抛，发布期在边界合并上报。</summary>
-        /// <remarks><c>const</c> 门控，发布版裁掉死分支；与 <c>EventDispatchPolicy</c> / <c>ServiceScope</c> 同类判据需同改。</remarks>
-        internal const bool RETHROW_POOL_EXCEPTIONS =
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            true;
-#else
-            false;
-#endif
+        /// <remarks><c>const</c> 门控，发布版裁掉死分支；统一引用 <see cref="FrameworkExceptionPolicy"/> 策略源。</remarks>
+        internal const bool RETHROW_POOL_EXCEPTIONS = FrameworkExceptionPolicy.RethrowInDevelopment;
 
         /// <summary>单轮批量维护最多收集的回调异常条数，超出只留一条汇总。</summary>
         internal const int MaxCollectedCallbackExceptions = 16;

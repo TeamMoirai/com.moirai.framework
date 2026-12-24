@@ -51,13 +51,8 @@ namespace Moirai.Atropos
         private const int MAX_FLUSH_ROUNDS = 1024;
 
         /// <summary>任务异常分级策略：开发期（编辑器 / Development Build）Fatal 后上抛中止本次泵（fail-fast），发布期隔离续跑。</summary>
-        /// <remarks><c>const</c> 门控，发布构建裁掉死分支，零运行时成本。与 <see cref="PlayerLoopDriver"/> 的订户异常策略同构。</remarks>
-        private const bool RETHROW_TASK_EXCEPTIONS =
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            true;
-#else
-            false;
-#endif
+        /// <remarks><c>const</c> 门控，发布构建裁掉死分支，零运行时成本。初值取自统一策略源 <see cref="FrameworkExceptionPolicy"/>。</remarks>
+        private const bool RETHROW_TASK_EXCEPTIONS = FrameworkExceptionPolicy.RethrowInDevelopment;
 
         /// <summary>发布期连续失败告警阈值。调度器的队列任务无订户身份可摘（与 PlayerLoopDriver 熔断同值但仅告警诊断）。</summary>
         /// <remarks>计数在任一任务成功时归零，恰好达阈值告警一次（每个连续失败幕一条），避免毒任务逐帧刷爆日志。</remarks>

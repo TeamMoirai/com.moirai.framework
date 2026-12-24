@@ -36,28 +36,24 @@ config.m_MaxChannelCeiling = 4096;
 
 ## 订阅/派发异常分级约定
 
-热路径上「订户 / 回调 / 派发」抛异常时，框架采用**同一套分级策略**（各处 `const` 独立声明、**需同步修改**，因程序集边界不互相引用）：
+热路径上「订户 / 回调 / 派发」抛异常时，框架采用**同一套分级策略**：唯一编译期策略源是
+`FrameworkExceptionPolicy.RethrowInDevelopment`（`Runtime/Kernel/GameException/FrameworkExceptionPolicy.cs`）。这些消费点同在 `Moirai.Atropos` 程序集内，统一引用同一个 `const`，不再各自声明 `#if`：
 
 | 构建 | 行为 |
 |------|------|
 | `UNITY_EDITOR` / `DEVELOPMENT_BUILD` | `LogUtility.Fatal` 记录后**上抛**（fail-fast，缺陷第一时间暴露） |
 | 发布构建 | `Fatal` 记录后**隔离续跑**（单订户/单回调/单事件不拖垮同轮其余项） |
 
-声明位置：
-
-| 常量 | 文件 | 范围 |
+| 消费点别名 / 转出字段 | 文件 | 范围 |
 |------|------|------|
 | `PlayerLoopDriver.RETHROW_SUBSCRIBER_EXCEPTIONS` | `Runtime/Kernel/GameApp/PlayerLoop/PlayerLoopDriver.cs` | 帧订阅 Handler / 核心钩子旁路 |
 | `ServiceScope.RETHROW_TICK_EXCEPTIONS` | `Runtime/Kernel/Internal/ServiceScope.cs` | 服务 Tick / 拦截器（否决通道 `OnServiceRegistering` 除外：抛出即拒绝注册，不被隔离） |
-| `EventDispatchPolicy.RETHROW_DISPATCH_EXCEPTIONS` | `Runtime/Kernel/Events/EventDispatchPolicy.cs` | 事件回调、逐回调异常隔离 |
+| `EventDispatchPolicy.RethrowDispatchExceptions` | `Runtime/Kernel/Events/EventDispatchPolicy.cs` | 事件回调、逐回调异常隔离（公开 `static readonly` 转出字段，保持原公开签名） |
 | `TaskRunner.RETHROW_TASK_EXCEPTIONS` | `Runtime/Kernel/Tasks/Components/TaskRunner.cs` | 任务/序列系统回调 |
-| `MemoryPoolRegistry.RETHROW_POOL_EXCEPTIONS` | `Runtime/Kernel/MemoryPool/MemoryPoolRegistry.cs` | 池回调 |
+| `MemoryPoolRegistry.RETHROW_POOL_EXCEPTIONS` | `Runtime/Kernel/MemoryPool/MemoryPoolRegistry.cs` | 池回调与正式包主线程守卫基线 |
+| `MainThreadDispatcher.RETHROW_TASK_EXCEPTIONS` | `Runtime/Foundation/Utilities/Threading/MainThreadDispatcher.cs` | 主线程泵送任务异常分级 |
 
-**与分级无关的硬性卫生（`finally` 无条件执行）：**
-
-- `PlayerLoopDriver` 的 `s_IsDriving`、事件注册表的 `m_IsInvoking` — 异常不得泄漏标记，否则注册/派发会静默失效
-- 事件队列 / 协调器队列的 `Acquire`/`Dispose` 配对与池回收入 — 异常中断后残留事件必须逐个 `Dispose` 再清空队列回池
-- `ServiceScope` 的 `_isIterating` 与 pending 变更冲刷
+**维护规则**：调整分级语义或编译条件只改 `FrameworkExceptionPolicy.cs` 一处，不同步改各别名；`EventDispatchPolicy.RethrowDispatchExceptions` 保持 `public static readonly bool`，不得改为 `const`（避免向外部程序集内联旧值）。
 
 **明确例外（无条件隔离，不参与 RETHROW）：**
 

@@ -24,12 +24,7 @@ namespace Moirai.Atropos
 
         /// <summary>订阅异常分级策略：开发期 Fatal 后上抛，发布期隔离续跑。</summary>
         /// <remarks><c>const</c> 门控，发布构建裁掉死分支，零运行时成本。</remarks>
-        private const bool RETHROW_SUBSCRIBER_EXCEPTIONS =
-#if UNITY_EDITOR || DEVELOPMENT_BUILD
-            true;
-#else
-            false;
-#endif
+        private const bool RETHROW_SUBSCRIBER_EXCEPTIONS = FrameworkExceptionPolicy.RethrowInDevelopment;
 
         /// <summary>连续失败熔断默认阈值。与 <c>ServiceWorld.DEFAULT_TICK_TRIP_THRESHOLD</c> 同值（同上，不跨层引用）。</summary>
         private const int DEFAULT_FAILURE_TRIP_THRESHOLD = 300;
