@@ -55,7 +55,7 @@
 | 入库序列化基线 × 当前工程全量对账（发布出口） | **已补** Audit_CommittedBaseline_MatchesCurrentDeclaration（判据同玩家构建预处理器 Audit，随 L1 全量执行；假类型变异致红实证） | L1 |
 | 存档序列化后端取用与往返（源生成注册、IL2CPP 下生效） | **已补** SaveBackendRoundtripTests（按产品程序集 ISaveSerializer 扫描逐后端往返；编辑器 PlayMode 亦执行，IL2CPP 结论以 L3 玩家报告为准） | L3 |
 | `CommandLineUtility` / `VersionUtility` / `FileUtility` 等其余无直接用例的工具 | 待补（按用例价值判据滚动，不追数字） | L1 |
-| `PathUtility.CommonPath` / `TruncatePath` | 运行时零调用方且 CommonPath 对更短路径会越界——死 API，不锁用例；复活前先修实现 | — |
+| `PathUtility.CommonPath` / `TruncatePath` | `CommonPath` 字符公共前缀、空参/空集/短路径边界与单次结果分配已补 L1 契约用例 | L1 |
 
 ## 目录结构
 

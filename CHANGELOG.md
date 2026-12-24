@@ -6,6 +6,14 @@
 
 ## [Unreleased]
 
+### Fixed
+
+#### IL2CPP
+- 移除运行程序集与计时器类型级的空引用/数组越界检查关闭标注，Player 构建恢复默认运行时边界与空值异常，不再将越界风险转为原生内存破坏。
+
+#### Foundation
+- 修复 `PathUtility.CommonPath` 在后续路径更短时的越界异常，补齐 null/空集/空元素参数校验并消除逐字符拼接分配（返回字符级公共前缀）。
+
 ### Added
 
 #### Foundation

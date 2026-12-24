@@ -7,11 +7,35 @@ namespace Foundation.Utility
     /// <summary>
     /// 验证 <see cref="PathUtility"/> 的路径规范化（Unity 风格 / 系统风格 / 远程前缀）与合并、URI 判定契约（存档与资源路径的跨平台基座）。
     /// </summary>
-    /// <remarks><c>CommonPath</c> 与 <c>TruncatePath</c> 当前在运行时无调用方（<see cref="PathUtility.CommonPath"/> <br />
-    /// 对更短的后续路径会越界），不锁用例； <br />
+    /// <remarks><c>CommonPath</c> 锁定字符公共前缀与参数校验契约；<c>TruncatePath</c> 为浅层目录截取辅助； <br />
     /// <c>GetPersistentDataPlatformPath</c> 依平台宏分叉，属 L3/平台验收面，不在此处判。</remarks>
     public class PathUtilityTests
     {
+        [Test]
+        public void CommonPath_ShorterSubsequentPath_ReturnsCommonPrefixWithoutOverflow()
+        {
+            Assert.AreEqual("Asset", PathUtility.CommonPath(new[] { "Assets/Data", "Asset" }));
+            Assert.AreEqual("abc", PathUtility.CommonPath(new[] { "abc", "abcd" }));
+            Assert.AreEqual(string.Empty, PathUtility.CommonPath(new[] { "Assets/A", "Assets", "" }));
+        }
+
+        [Test]
+        public void CommonPath_MatchingPaths_ReturnsPrefixWithoutTrailingLoopOverrun()
+        {
+            Assert.AreEqual("Assets/", PathUtility.CommonPath(new[] { "Assets/A/1.png", "Assets/B/2.png" }));
+            Assert.AreEqual("abc", PathUtility.CommonPath(new[] { "abc", "abc" }));
+            string single = "Assets/Single";
+            Assert.AreSame(single, PathUtility.CommonPath(new[] { single }), "单元素集合直接返回原字符串引用");
+        }
+
+        [Test]
+        public void CommonPath_NullOrEmptyInputs_ThrowArgumentException()
+        {
+            Assert.Catch<ArgumentNullException>(() => PathUtility.CommonPath(null));
+            Assert.Catch<ArgumentException>(() => PathUtility.CommonPath(Array.Empty<string>()));
+            Assert.Catch<ArgumentException>(() => PathUtility.CommonPath(new[] { "Assets/A", null }));
+        }
+
         [Test]
         public void FormatToUnityPath_Backslashes_BecomeForwardSlashes()
         {

@@ -4,7 +4,6 @@ using System.Runtime.CompilerServices;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos.Debugger;
-using Unity.IL2CPP.CompilerServices;
 using UnityEngine;
 
 namespace Moirai.Atropos.Timer
@@ -19,8 +18,6 @@ namespace Moirai.Atropos.Timer
     /// </remarks>
     [Serializable]
     [UnityEngine.Scripting.Preserve]
-    [Il2CppSetOption(Option.NullChecks, false)]
-    [Il2CppSetOption(Option.ArrayBoundsChecks, false)]
     [ServiceDependency(typeof(IDebuggerService))]
     [ProviderDisplay(title: "默认计时器", description: "时间轮（按秒）+ 帧计时（按帧）双泳道，槽位容量可配")]
     [MovedFrom(true, "Moirai.Atropos.Timer", "Moirai.Atropos", "DefaultTimerHandler")]

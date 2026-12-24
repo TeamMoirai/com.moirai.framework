@@ -68,29 +68,58 @@ namespace Moirai.Atropos
         }
         
         /// <summary>
-        /// 获取共同的路径；
+        /// 获取一组字符串的字符级公共前缀（非目录边界裁剪）。
         /// </summary>
-        /// <param name="paths">传入的路径合集。</param>
-        /// <returns>共同的路径。</returns>
+        /// <param name="paths">非空路径集合，元素不得为 null。</param>
+        /// <returns>全部路径共享的前缀；无公共字符时返回空串，单元素时返回该元素本身。</returns>
+        /// <exception cref="ArgumentNullException"><paramref name="paths"/> 为 null。</exception>
+        /// <exception cref="ArgumentException"><paramref name="paths"/> 为空集合或含 null 元素。</exception>
         public static string CommonPath(string[] paths)
         {
-            var firstPath = paths[0];
-            bool isSame = true;
-            int index = 0;
-            string commonPath = string.Empty;
-            while (isSame && index < firstPath.Length)
+            if (paths == null)
             {
-                for (int i = 1; i < paths.Length && isSame; i++)
-                {
-                    isSame = firstPath[index] == paths[i][index];
-                }
-
-                if (isSame)
-                    commonPath += firstPath[index];
-                index++;
+                throw new ArgumentNullException(nameof(paths));
             }
 
-            return commonPath;
+            if (paths.Length == 0)
+            {
+                throw new ArgumentException("Paths collection must not be empty.", nameof(paths));
+            }
+
+            for (int i = 0; i < paths.Length; i++)
+            {
+                if (paths[i] == null)
+                {
+                    throw new ArgumentException("Paths collection must not contain null elements.", nameof(paths));
+                }
+            }
+
+            string firstPath = paths[0];
+            int maxLength = firstPath.Length;
+            int commonLength = 0;
+            while (commonLength < maxLength)
+            {
+                char current = firstPath[commonLength];
+                bool matched = true;
+                for (int i = 1; i < paths.Length; i++)
+                {
+                    string candidate = paths[i];
+                    if (candidate.Length <= commonLength || candidate[commonLength] != current)
+                    {
+                        matched = false;
+                        break;
+                    }
+                }
+
+                if (!matched)
+                {
+                    break;
+                }
+
+                commonLength++;
+            }
+
+            return commonLength == 0 ? string.Empty : firstPath.Substring(0, commonLength);
         }
 
         /// <summary>

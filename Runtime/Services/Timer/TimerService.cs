@@ -1,7 +1,6 @@
 using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using Unity.IL2CPP.CompilerServices;
 using Moirai.Atropos.Debugger;
 using System.Runtime.CompilerServices;
 
@@ -21,8 +20,6 @@ namespace Moirai.Atropos.Timer
     /// </remarks>
     [ProviderHandlerHost(typeof(ITimerService), typeof(DefaultTimerBackend))]
     [UnityEngine.Scripting.Preserve]
-    [Il2CppSetOption(Option.NullChecks, false)]
-    [Il2CppSetOption(Option.ArrayBoundsChecks, false)]
     public static partial class TimerService
     {
         #region 生命周期 [LIFECYCLE]
