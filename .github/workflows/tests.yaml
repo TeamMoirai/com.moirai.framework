@@ -1,27 +1,20 @@
-# EditMode + PlayMode 回归门禁。
+# EditMode + PlayMode 回归与仓内可执行守卫门禁。
 #
-# 触发：仅 pull_request（2026-09-24 裁定，不在 master push 上跑以省资源）。
+# 触发：pull_request 与 master push（重启用门禁后直推主干同样必须留下可核实的判绿记录）。
+# PR 快速推送可取消同分支旧测试运行；master push 排队不中途取消，确保每次主干提交都能跑完。
 #
 # 关键约束：本仓库是 UPM 包，没有 ProjectSettings/ 与 Packages/manifest.json，
-# game-ci/unity-test-runner 无法直接对着本仓库跑测试。测试必须在**宿主 Unity 工程**里执行
-# ——宿主工程的 Packages/manifest.json 以 submodule 方式引用本包，所以宿主跑一次
-# EditMode/PlayMode，本包的 Tests/** 就被覆盖。
-#
-# 因此 EditMode/PlayMode 的 checkout 拉取宿主工程仓库（HOST_REPOSITORY），而不是本仓库。
-# 宿主 submodule 记录的是宿主 master 上的旧 SHA——checkout 后必须把 Packages/com.moirai.framework
-# 钉到 PR head（pull ref 在基仓库有镜像，fork PR 同样可用），否则门禁跑的是旧代码。
-# 接入时按实际情况调整 HOST_REPOSITORY / HOST_REF，并确保 HOST_REPO_TOKEN 对宿主仓库有读权限；
-# Unity 许可证走 UNITY_LICENSE / UNITY_EMAIL / UNITY_PASSWORD（game-ci 惯例）。
-# （另一条路是在本仓库内建 build-release.yaml 注释里提到过的 Sandbox/Unity 宿主工程；
-#   该目录目前并不存在，属于尚未落地的设想。）
-#
-# player-assembly-shape 已生效：纯文件形状校验，直接 checkout 本仓库即可，
-# 不依赖宿主工程与 Unity 许可证；校验对象恒为 PR head。
+# game-ci/unity-test-runner 无法直接对着本仓库跑测试。测试必须在宿主 Unity 工程里执行。
+# checkout 先拉取宿主工程（HOST_REPOSITORY），再把 Packages/com.moirai.framework 钉到本次触发事件
+# 对应的精确提交（PR 取 pull head，push 取 push head SHA），避免跑到宿主 submodule 记录的旧版本。
 
 name: Tests
 
 on:
   pull_request:
+  push:
+    branches:
+      - master
 
 permissions:
   contents: read
@@ -30,7 +23,7 @@ permissions:
 
 concurrency:
   group: tests-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   HOST_REPOSITORY: TeamMoirai/Client
@@ -38,19 +31,16 @@ env:
 
 jobs:
   convention-guards:
-    name: Convention guards (layer edges / facade seams / backend naming)
+    name: Convention guards & release script tests
     runs-on: ubuntu-24.04
     timeout-minutes: 10
     steps:
-      - name: Checkout framework package (PR head)
+      - name: Checkout framework package (event commit)
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
           fetch-depth: 1
 
-      # 四条可执行守卫在 PR 上先行：层界棘轮（check_layer_edges.py）、门面接缝（check_facade_seams.py）、
-      # 配置面（check_config_surface.py）、后端命名（check_backend_naming.py）。
-      # config-surface 的声明集直接读 Runtime/Editor 下源码、命令集读 .agent/commands，无需前端，
-      # 自检对照 EventBus 修复后 B/C/D 段已能全量跑（退出码 2 = 量不出来，仍按失败阻断）。
       - name: Run layer-edges guard
         run: python3 .agent/skills/moirai-conventions/scripts/check_layer_edges.py --root .
 
@@ -60,9 +50,11 @@ jobs:
       - name: Run config-surface guard
         run: python3 .agent/skills/moirai-conventions/scripts/check_config_surface.py --root .
 
-      # 可替换后端命名守卫：P4 已清空基线，等效 error 级全量门禁（A1–A10）。
       - name: Run backend-naming guard
         run: python3 .agent/skills/moirai-conventions/scripts/check_backend_naming.py --root .
+
+      - name: Run release script unit tests
+        run: python3 -m unittest discover -s .github/scripts -p "test_*.py"
 
   editmode:
     name: EditMode
@@ -81,18 +73,29 @@ jobs:
 
       # 宿主 submodule 记录的是宿主 master 的旧 SHA：fetch PR 的 pull ref（基仓库镜像，fork PR
       # 同样可用）后钉到 PR head，保证门禁跑的是本 PR 的代码。GITHUB_TOKEN 对基仓库只读即够。
-      - name: Pin framework package to PR head
+      - name: Pin framework package to event commit
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_SHA: ${{ github.sha }}
+          BASE_BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           pkg="Packages/com.moirai.framework"
-          pr_head="${{ github.event.pull_request.head.sha }}"
           auth="Authorization: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
-          git -C "$pkg" -c "http.https://github.com/.extraheader=$auth" fetch origin "+refs/pull/${{ github.event.pull_request.number }}/head"
-          git -C "$pkg" checkout -q --detach "$pr_head"
-          echo "Pinned $pkg -> $pr_head"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            target_sha="$PR_HEAD_SHA"
+            refspec="+refs/pull/${PR_NUMBER}/head"
+          else
+            target_sha="$PUSH_SHA"
+            refspec="$BASE_BRANCH"
+          fi
+          git -C "$pkg" -c "http.https://github.com/.extraheader=$auth" fetch origin "$refspec"
+          git -C "$pkg" checkout -q --detach "$target_sha"
+          echo "Pinned $pkg -> $target_sha ($EVENT_NAME)"
 
       - name: Run EditMode tests
         id: tests
@@ -133,18 +136,29 @@ jobs:
 
       # 宿主 submodule 记录的是宿主 master 的旧 SHA：fetch PR 的 pull ref（基仓库镜像，fork PR
       # 同样可用）后钉到 PR head，保证门禁跑的是本 PR 的代码。GITHUB_TOKEN 对基仓库只读即够。
-      - name: Pin framework package to PR head
+      - name: Pin framework package to event commit
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
+          EVENT_NAME: ${{ github.event_name }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          PR_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PUSH_SHA: ${{ github.sha }}
+          BASE_BRANCH: ${{ github.ref_name }}
         run: |
           set -euo pipefail
           pkg="Packages/com.moirai.framework"
-          pr_head="${{ github.event.pull_request.head.sha }}"
           auth="Authorization: basic $(printf 'x-access-token:%s' "$GH_TOKEN" | base64 | tr -d '\n')"
-          git -C "$pkg" -c "http.https://github.com/.extraheader=$auth" fetch origin "+refs/pull/${{ github.event.pull_request.number }}/head"
-          git -C "$pkg" checkout -q --detach "$pr_head"
-          echo "Pinned $pkg -> $pr_head"
+          if [ "$EVENT_NAME" = "pull_request" ]; then
+            target_sha="$PR_HEAD_SHA"
+            refspec="+refs/pull/${PR_NUMBER}/head"
+          else
+            target_sha="$PUSH_SHA"
+            refspec="$BASE_BRANCH"
+          fi
+          git -C "$pkg" -c "http.https://github.com/.extraheader=$auth" fetch origin "$refspec"
+          git -C "$pkg" checkout -q --detach "$target_sha"
+          echo "Pinned $pkg -> $target_sha ($EVENT_NAME)"
 
       - name: Run PlayMode tests
         id: tests
