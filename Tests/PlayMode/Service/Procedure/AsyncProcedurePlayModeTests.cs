@@ -5,6 +5,7 @@ using System.Threading;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos.Procedure;
 using NUnit.Framework;
+using Testing;
 using UnityEngine;
 using UnityEngine.TestTools;
 
@@ -180,6 +181,8 @@ namespace Service.Procedure
         [UnityTest]
         public IEnumerator 重试耗尽_停在当前步_不推进状态机() => UniTask.ToCoroutine(async () =>
         {
+            // 重试耗尽按契约记录一条 Error 日志：提前声明预期，避免被 UTF 判为未处理错误
+            UtfLogExpect.Error();
             AlwaysFailingProcedure procedure = Start(new AlwaysFailingProcedure());
 
             await UniTask.Delay(TimeSpan.FromSeconds(0.25f), DelayType.Realtime);
