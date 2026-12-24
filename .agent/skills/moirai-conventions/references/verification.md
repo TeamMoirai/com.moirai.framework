@@ -100,11 +100,10 @@ Test Runner 窗口 PlayMode 页签 → `Run all in Player`、CLI `-runTests -tes
 控制器在 `Start()` 里跑测试；自己 `BuildPipeline.BuildPlayer` 的玩家没有这个场景，`-runTests` 什么也不会发生。
 ② 玩家**不写结果 XML**——结果经 `RemoteTestResultSender` 走 PlayerConnection 回传编辑器，由编辑器落盘（CLI
 `-runTests` 模式由 UTF 把结果写入 `-testResults`）；所以「**手搓构建的**独立玩家 + 命令行」这条路不存在，正规 CLI
-走的是同一 PlayerLauncher 机制、有引导场景。③ 玩家默认自动启动框架（`GameApp.AutoBoot` 默认 true →
-`GameAppSettings.Initiation` 里 `if (GameApp.AutoBoot) GameApp.Boot()`），测试玩家跑的是空场景，启动链会停在
-`UGUIHandler.OnInit` 的「UI 根尚未绑定」（实测：带不带 `-runTests` 都停在同一行，测试运行永远轮不到）——
-故 `Tests/Player/PlayerTestBootstrap.cs` 在 `AfterAssembliesLoaded` 把 `GameApp.AutoBoot` 置 false，且**仅玩家域生效
-（`#if !UNITY_EDITOR`）**：编辑器 PlayMode 测试域依赖自动启动链（L2 门禁前提），编辑器里绝不能掐。
+走的是同一 PlayerLauncher 机制、有引导场景。③ 框架在 `GameApp.Boot` 的 `AfterSceneLoad` 自动入口固定自启；测试玩家跑的是 UTF 引导空场景，若自启会把组合根拉进没有
+`UIRootBinding` 的宿主——故 `Tests/Player/Support/PlayerTestBootstrap.cs` 在 `AfterAssembliesLoaded`（早于 `AfterSceneLoad`）
+调 `GameApp.Internal_SetAutoBootSuppressed(!Application.isEditor)`：**仅玩家进程抑制自启**，编辑器 PlayMode 显式传 false，
+保留编辑器测试域依赖的自启链（L2 门禁前提）。
 
 ### 验证：用 pipeline 驱动编译（不用人按 Ctrl+R）
 

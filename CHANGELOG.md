@@ -8,6 +8,9 @@
 
 ### Fixed
 
+#### Tests
+- 新增 `GameApp` 内部自启抑制接缝并在玩家测试程序集恢复 `PlayerTestBootstrap`（仅玩家进程抑制 `AfterSceneLoad` 自启），修复玩家测试宿主空场景进入 UI 启动失败态的问题；同步验证文档。
+
 #### Events
 - 修复 `EventBus.Publish` 使用 `EDispatchMode.Queued` 时在主线程被同步内联执行的问题：统一经 `MainThreadDispatcher.Post` 排入下一主线程泵送派发，保持脱离调用栈语义。
 

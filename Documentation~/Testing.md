@@ -82,6 +82,7 @@ Tests/
 │   │   └── Tasks/
 │   └── Service/<模块>/
 └── Player/                      # L3
+    ├── Support/                 # 测试基础设施（自启抑制、分配计量、虚拟时钟）
     └── Service/<模块>/
 ```
 
@@ -251,7 +252,7 @@ long allocs = AllocationCapture.MeasureManaged("cached-play-stop", 200,
 1. **玩家测试收录以编辑器可见性为前提**：UTF 玩家测试运行（GUI 与 CLI 同机制，构建带 `BuildOptions.IncludeTestAssemblies`）只收录编辑器可见的测试程序集——`!UNITY_EDITOR` 约束的程序集永远不进玩家测试包。「编辑器不编译 + Run all in Player」的组合在任何环境都不执行。
 2. **发起通道二选一**：Test Runner 窗口 PlayMode 页签 → `Run all in Player`（可用搜索框把范围缩到目标夹具，结论以玩家侧报告为准）；或 CLI `Unity -batchmode -projectPath <工程> -runTests -testPlatform StandaloneOSX -testResults <xml> -logFile <log>`（退出码 0=全过 / 2=测试失败 / 3=RunError / 4=平台名错；前提是 GUI 编辑器已关——工程锁互斥）。两条通道走同一 `PlayerLauncher` 机制。
 3. **不要自己 `BuildPipeline.BuildPlayer` 搭测试玩家**。玩家里的测试入口不是 `-runTests` 参数，而是构建期注入的引导场景（`CreateBootstrapSceneTask` 生成挂 `PlaymodeTestsController` 的 `Assets/InitTestScene<guid>.unity`）；手搓玩家没有这个场景，`-runTests` 什么也不会发生。且玩家**自己不写结果 XML**——结果经 `RemoteTestResultSender` 走 PlayerConnection 回传编辑器，由编辑器落盘（CLI 模式由 UTF 写入 `-testResults`）。
-4. **玩家域没有收回自动启动的开关**：框架在 `AfterSceneLoad` 固定自启（`GameApp.Boot` 是唯一自动入口，编辑态另由 PlayerLoop Debugger 手动拉起），早前在 `AfterAssembliesLoaded` 掐 `GameApp.AutoBoot` 的 `PlayerTestBootstrap` 已随开关一并删除。玩家测试因此始终跑在框架自启的宿主里：空场景仍会遇到 UI 后端等不到 `UIRootBinding` 登记的启动失败（经 `onBootFailed` 上报），需要框架就绪的 L3 用例必须自备场景与后端依赖。
+4. **玩家测试宿主通过前置抑制自启保持干净**：`GameApp.Boot` 固定在 `AfterSceneLoad` 自启；`Tests/Player/Support/PlayerTestBootstrap.cs` 在 `AfterAssembliesLoaded` 调内部 `Internal_SetAutoBootSuppressed(!Application.isEditor)`——玩家域抑制框架自启（测试按需初始化服务），编辑器域传 false 不掐编辑器自启链（L2 前提）。
 5. **0-GC 真计量走 GC.Alloc 采样**：`AllocationCapture` 以 `GC.Alloc` 采样事件数计量（UTF 官方 AllocatingGCMemory 同机制、同款 API）；采样探不到的运行时整组 Ignore。字节口径 GC 计数 API 在 Unity 内无实现（`GetAllocatedBytesForCurrentThread` 在编辑器 Mono、Mono 玩家、IL2CPP 玩家三处实测恒 0，`GetTotalAllocatedBytes` 在 Unity profile 不存在）。Standalone 测试玩家后端按发布目标取——IL2CPP 增量缓存已建，改一个程序集后的测试玩家构建约 3.5 分钟。
 
 ### IL2CPP 玩家的验证判据

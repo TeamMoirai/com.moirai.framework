@@ -10,6 +10,20 @@ namespace Moirai.Atropos
     {
         #region 启动控制 [BOOT CONTROL]
 
+        private static bool s_AutoBootSuppressed;
+
+        /// <summary>当前是否满足自动启动条件（未被抑制且宿主处于待启动态）。</summary>
+        internal static bool CanAutoBoot => !s_AutoBootSuppressed && IsShutdown;
+
+        /// <summary>
+        /// 设置是否抑制 <c>AfterSceneLoad</c> 自动启动（仅测试宿主使用）。
+        /// </summary>
+        /// <param name="suppressed">true 时 <c>Boot</c> 不拉起框架；false 恢复默认自启许可。</param>
+        internal static void Internal_SetAutoBootSuppressed(bool suppressed)
+        {
+            s_AutoBootSuppressed = suppressed;
+        }
+
 #if UNITY_EDITOR
         /// <summary>
         /// 重置启动控制面静态状态：兼容关闭 Domain Reload 的编辑器工作流。
@@ -20,6 +34,7 @@ namespace Moirai.Atropos
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
         private static void ResetBootStatics()
         {
+            s_AutoBootSuppressed = false;
             onServicesComposing = null;
             onBootFailed = null;
         }
@@ -35,7 +50,7 @@ namespace Moirai.Atropos
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
         internal static void Boot()
         {
-            if (!IsShutdown) return;
+            if (!CanAutoBoot) return;
 
             Initialize();
 
