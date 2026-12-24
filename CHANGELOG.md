@@ -24,6 +24,7 @@
 - 补齐 Input System 与 TMP 可选宏守卫并移除 Runtime 程序集残留的 HybridCLR.Runtime 死引用：未安装 Input System 或未安装 TMP/uGUI2 时，框架程序集不再因无守卫 `using`/类型引用编译失败。
 
 #### IL2CPP
+- 模板 `Templates~/@Requirements/Scripts/GameLogic` 补齐覆盖自身程序集 `Moirai.GameLogic` 的 `link.xml`，避免按模板新装后触发序列化 AOT 覆盖审计/IL2CPP 构建校验的“程序集未覆盖”阻断。
 - 移除运行程序集与计时器类型级的空引用/数组越界检查关闭标注，Player 构建恢复默认运行时边界与空值异常，不再将越界风险转为原生内存破坏。
 
 #### Foundation

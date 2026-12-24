@@ -1,0 +1,3 @@
+<linker>
+  <assembly fullname="Moirai.GameLogic" preserve="all"/>
+</linker>
