@@ -26,6 +26,9 @@ namespace Service.Kernel
         {
             ProbeTask owner = ProbeTask.GetPooled();
             ProbeTask listener = ProbeTask.GetPooled();
+            // GetPooled 返回引用计数为 0；持有方必须显式 Acquire 配对交还 Dispose
+            owner.Acquire();
+            listener.Acquire();
             TaskCompleteEvent evt = owner.GetCompleteEvent();
             Action cycle = () =>
             {
@@ -38,11 +41,17 @@ namespace Service.Kernel
             listener.RegisterPrerequisite(owner);
             Assert.AreEqual(1, evt.Listeners.Count, "前提：完成事件须带监听器，否则 0 分配可能是空操作假绿");
 
-            AllocationCapture.MeasureManaged("task-complete-dispatch", 10_000, cycle,
-                allocs => Assert.AreEqual(0, allocs, "任务完成派发快照必须零分配"));
-
-            owner.Dispose();
-            listener.Dispose();
+            try
+            {
+                AllocationCapture.MeasureManaged("task-complete-dispatch", 10_000, cycle,
+                    allocs => Assert.AreEqual(0, allocs, "任务完成派发快照必须零分配"));
+            }
+            finally
+            {
+                listener.UnregisterPrerequisite(owner);
+                owner.Dispose();
+                listener.Dispose();
+            }
         }
     }
 }
