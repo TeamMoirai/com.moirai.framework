@@ -66,10 +66,10 @@ namespace Moirai.Atropos
         [SerializeField] private int m_DefaultLiveLimit = 0;
 
         [Header("异步承诺缓存 [UniTask Promise Cache]")]
-        [Tooltip("UniTask 承诺对象缓存的每类型上限，0 表示不干预（UniTask 默认全缓存，缓存随并发峰值单调上涨）。\n" +
-                 "超出上限后每次取用新建、用完丢弃，以少量分配换常驻内存有界。\n" +
+        [Tooltip("UniTask 承诺对象缓存的每类型上限，0（新建默认）表示不修改 UniTask 全局设置。\n" +
+                 "仅在确认宿主需要全局上限时显式填正数——该值作用于进程内全部 UniTask 调用方，超出上限后每次取用新建、用完丢弃。\n" +
                  "调优方法：L4 基准或 Profiler 里读 TaskPool.GetCacheSizeInfo() 的实际分布再定值。")]
-        [SerializeField] private int m_UniTaskPromiseCacheSize = 1024;
+        [SerializeField] private int m_UniTaskPromiseCacheSize = 0;
 
         [Header("泄漏检查 [Leak Check]")]
         [Tooltip("退出 Play 时不报警的类型名（全名或短名，序数比较）。\n" +

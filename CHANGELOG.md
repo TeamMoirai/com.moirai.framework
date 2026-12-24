@@ -37,6 +37,9 @@
 
 ### Changed
 
+#### MemoryPool
+- 新建内存池设置的 UniTask 承诺缓存上限默认值改为 `0`（不干预 UniTask 全局池设置），避免框架默认改写宿主与其他包共享的进程级缓存上限；已有资产保留原序列化值，确需上限可显式配置正数。
+
 #### Save
 - ⚠ 移除反射式注册入口 `SaveSerializerRegistry.Register(ushort, Type)`，一律改调 `SaveSerializerRegistry.Register(ushort, Func<ISaveSerializer>)`（调用方由传序列化器 `Type` 改为传工厂委托，如 `Register(id, () => new MySerializer())`）；迁移历史审计串只解析四段式现行格式 `起始->目标|迁移器ID|UTC ticks|结果`，三段式旧历史串按不透明字符串保留且不回写，解析历史记录的代码须容忍未解析字符串（存档数据本体不受影响）；回归语料换代为单一 `baseline` 目录。
 
