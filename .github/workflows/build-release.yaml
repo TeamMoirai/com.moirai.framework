@@ -2,26 +2,12 @@
 #
 # 触发：仅 workflow_dispatch（手动），输入 tag + dry-run。
 #
-# 顺序：从 CHANGELOG.md 切出 `[Unreleased]` 段当 Release notes →
-# 一笔 commit 同时写入 package.json 版本号并把 CHANGELOG 整份重置为空白模板 →
-# 用这笔 commit 打 tag 建 release → 把先前切好的 notes 覆盖进 release 并 Publish。
-# 该 commit 的 subject 是 `chore(automate): Bump version to v{版本}`，body 取 Release notes
-# 里 `>` 之后、`<details>` 之前那截摘要（=`[Unreleased]` 中第一个 `###` 之前的段落）。
-# package.json 与 CHANGELOG 同 commit，发版自动化只留一笔；
-# notes 在换模板之前切出，所以 tag 树里 CHANGELOG 已是空白模板，发出去的条目
-# 在 GitHub Releases 与该 commit 父提交的历史里。
-# dry-run 会切 notes 并打日志、把合并 commit 推到 test-release/{版本}、调 create-release（dry），
-# 但不 Publish。
-#
-# 两条硬约定（丢的是 CHANGELOG 内容，静默且难捞）：
-# 1. 发版进行中不要往 master 的 `[Unreleased]` 写新条目——合并 commit 整文件换模板，
-#    窗口期内新写的条目会一并消失且不进任何 Release。
-# 2. 重跑时若本 tag 的 Release commit 已落地，notes 从其父提交的 CHANGELOG 重新切出，
-#    不要手工往已换模板的 `[Unreleased]` 回填上一版条目。
-#
-# 为什么是事后改 body 而不是自己建 release：外部的 create-release 复用流硬编码
-# `gh release create --draft --generate-notes`，没有 notes 入口。
-
+# 顺序：校验 SemVer 与版本递增策略（含 ⚠ 的破坏性变更必须升主版本）→ 从 CHANGELOG.md 切出 [Unreleased]
+# 生成 Release notes → 一笔 commit 同时写入 package.json 版本号、把 [Unreleased] 定名为版本段并新建空白
+# [Unreleased] 段（保留全部已发布历史）→ 用这笔 commit 打 tag 建 release → 覆盖 release notes 并 Publish。
+# 该 commit 的 subject 是 chore(automate): Bump version to v{版本}，body 取 Release notes 的摘要段。
+# tag 树里的 CHANGELOG.md 自带本次与历史版本条目，changelogUrl 可直接查阅；并发新增与重跑均显式对账，
+# 不再通过整文件重置覆盖并发窗口期内的 [Unreleased] 条目。
 name: build-release
 
 on:
@@ -72,35 +58,15 @@ jobs:
         run: |
           set -euo pipefail
 
-          # 与 TeamMoiraiActions validate-tag 同口径：去前缀 v，禁止空串。
-          VERSION="${TAG#v}"
-          if [ -z "${VERSION}" ]; then
-            echo "::error::tag 不能为空。"
-            exit 1
-          fi
-          echo "version=${VERSION}" >> "${GITHUB_OUTPUT}"
+          # 校验严格 SemVer（允许 v 前缀；禁止空串/非三段格式）。
+          VERSION_CLEAN="$(python3 .github/scripts/release_notes.py validate-tag --tag "${TAG}")"
+          VERSION="${VERSION_CLEAN}"
+          echo "version=${VERSION_CLEAN}" >> "${GITHUB_OUTPUT}"
 
-          # 禁止往回打更旧的 tag（有 release 时才比；解析不了就退回分段比较）。
+          # 取最新已公开正式版（重跑比较由 release_notes.py 统一判据）。
           latest="$(gh release list --exclude-drafts --exclude-pre-releases --json tagName,isLatest \
             --jq '.[] | select(.isLatest == true) | .tagName' 2>/dev/null || true)"
           latest="${latest#v}"
-          if [ -n "${latest}" ] && [ "${latest}" != "${VERSION}" ]; then
-            if ! python3 - "${VERSION}" "${latest}" <<'PY'
-          import sys
-          def key(s):
-              parts = s.replace('-', '.').split('.')
-              out = []
-              for p in parts:
-                  out.append((0, int(p)) if p.isdigit() else (1, p))
-              return out
-          sys.exit(0 if key(sys.argv[1]) >= key(sys.argv[2]) else 1)
-          PY
-            then
-              echo "::error::tag ${TAG} 早于最新 release ${latest}，拒绝回退版本。"
-              exit 1
-            fi
-          fi
-
           # subject 固定 chore(automate) 前缀；body = Release notes 里 `>` 之后、
           # `<details>` 之前那截摘要（CHANGELOG `[Unreleased]` 里第一个 `###` 之前）。
           title="chore(automate): Bump version to v${VERSION}"
@@ -127,79 +93,40 @@ jobs:
             already_committed=0
           fi
 
-          # ---- 切 notes（在换模板之前；重跑路径上 CHANGELOG 已是父提交内容）----
-          notes_body="${RUNNER_TEMP}/unreleased.md"
+          # ---- 由纯函数脚本切 notes、校验版本策略并推进 CHANGELOG（保留历史段）----
           notes="${RUNNER_TEMP}/release-notes.md"
-
-          if ! grep -qE '^## \[Unreleased\][[:space:]]*$' CHANGELOG.md; then
-            echo "::error::CHANGELOG.md 里找不到 ## [Unreleased] 标题。"
-            exit 1
-          fi
-          sed -e 's/\r$//' CHANGELOG.md | awk '
-            /^## \[Unreleased\][[:space:]]*$/ { f = 1; next }
-            f && /^## /                       { f = 0 }
-            f
-          ' | sed -e '/./,$!d' -e :a -e '/^\n*$/{$d;N;ba' -e '}' > "${notes_body}"
-          if [ ! -s "${notes_body}" ]; then
-            echo "::error::[Unreleased] 段是空的，这一版没有可发行的内容。"
-            exit 1
-          fi
-
-          # 摘要 = 第一个 `###` 之前；详细日志 = 其后。均无则整段当摘要。
-          if grep -qE '^### ' "${notes_body}"; then
-            summary="$(awk '/^### /{exit} {print}' "${notes_body}" | sed -e '/./,$!d' -e :a -e '/^\n*$/{$d;N;ba' -e '}')"
-            detail="$(sed -n '/^### /,$p' "${notes_body}")"
-          else
-            summary="$(cat "${notes_body}")"
-            detail=""
-          fi
-
           prev="$(git describe --tags --abbrev=0 "${existing_sha:-HEAD}^" 2>/dev/null || true)"
-          {
-            if [ -n "${prev}" ]; then
-              printf '> 相对 `%s` 的净结果；逐条对比见 [%s...%s](https://github.com/%s/compare/%s...%s)。\n>\n' \
-                "${prev}" "${prev}" "${TAG}" "${GH_REPO}" "${prev}" "${TAG}"
-            fi
-            printf '> 标记 ⚠ 的是破坏性变更。\n'
-            if [ -n "${summary}" ]; then
-              printf '\n%s\n' "${summary}"
-            fi
-            if [ -n "${detail}" ]; then
-              printf '\n<details>\n  <summary>点击展开详细更新日志</summary>\n\n%s\n\n</details>\n' "${detail}"
-            fi
-          } > "${notes}"
+          extra_args=()
+          if [ "${already_committed}" = "1" ]; then
+            extra_args+=(--allow-equal-latest --allow-existing-tag)
+          fi
 
+          python3 .github/scripts/release_notes.py render \
+            --tag "${TAG}" \
+            --prev-tag "${prev}" \
+            --latest "${latest}" \
+            --github-repo "${GH_REPO}" \
+            --changelog-in CHANGELOG.md \
+            --changelog-out CHANGELOG.md \
+            --notes-out "${notes}" \
+            --summary-out "${RUNNER_TEMP}/release-summary.md" \
+            "${extra_args[@]}"
+
+          summary="$(cat "${RUNNER_TEMP}/release-summary.md")"
           echo "release notes ↓↓↓"
           cat "${notes}"
           mkdir -p "${RUNNER_TEMP}/artifact"
           cp "${notes}" "${RUNNER_TEMP}/artifact/release-notes.md"
 
-          # 重跑已提交则不再改文件、不再推。
+          # 重跑已提交则不再改 package.json、不再推。
           if [ "${already_committed}" = "1" ]; then
             exit 0
           fi
 
-          # ---- 一笔 commit：package.json 版本 + CHANGELOG 空白模板 ----
-          sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"${VERSION}\"/" package.json
-          python3 -c 'import json,sys; assert json.load(open("package.json", encoding="utf-8"))["version"]==sys.argv[1]' "${VERSION}"
-
-          cat > CHANGELOG.md << 'EOF'
-          # Changelog
-
-          格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
-
-          本文件只留 `[Unreleased]` 一段，按**后覆盖**维护：只记尚未发行的净结果，发版时该段定名后移到 [GitHub Releases](https://github.com/TeamMoirai/com.moirai.framework/releases) 并清空。被后续变更推翻的中间态不留条目——同一件事被推翻时改掉或删掉原条目。排版：段首可写一段摘要（第一个 `###` 之前，发版时进 Release notes 的 `>` 引言之后、也是 release commit 的 body）；`###` 是变更类型，段内 `####` 按模块分组，一条只说一个事实、写成一行不折行，发版时整段进 `<details>` 详细日志。面向外部读者压缩精简，只写净结果与迁移口径，诊断与来龙去脉不进本文件。标记 ⚠ 的是破坏性变更。
-
-          ## [Unreleased]
-          EOF
+          sed -i "s/\"version\": \"[^\"]*\"/\"version\": \"${VERSION_CLEAN}\"/" package.json
+          python3 -c 'import json,sys; assert json.load(open("package.json", encoding="utf-8"))["version"]==sys.argv[1]' "${VERSION_CLEAN}"
 
           git add package.json CHANGELOG.md
-          if git diff --cached --quiet; then
-            echo "::notice::工作树已是发版终态，无需提交。"
-            echo "sha=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
-            exit 0
-          fi
-
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           if [ -n "${summary}" ]; then
@@ -334,6 +261,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref_name }}
+          fetch-depth: 1
       - uses: TeamMoirai/GitHubActions/.github/actions/download-artifact@master
         with:
           name: release-notes
@@ -355,12 +286,8 @@ jobs:
             exit 1
           fi
           body="$(gh release view "${TAG}" --json body -q .body)"
-          last="$(grep -v '^[[:space:]]*$' "${NOTES}" | tail -1)"
-          # 固定子串匹配；case 写法要靠引号才按字面匹配，少一对引号就退化成 glob 假绿。
-          if ! grep -F -q -- "${last}" <<<"${body}"; then
-            echo "::error::Release notes 没落到 release ${TAG} 上。"
-            exit 1
-          fi
+          printf '%s\n' "${body}" > "${RUNNER_TEMP}/remote-body.md"
+          python3 .github/scripts/release_notes.py verify --expected "${NOTES}" --actual "${RUNNER_TEMP}/remote-body.md"
 
   cleanup:
     # always()：notes 有意失败（空段）时 create-release 会被 skip，

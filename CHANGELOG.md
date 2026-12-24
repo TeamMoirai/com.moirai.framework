@@ -2,7 +2,7 @@
 
 格式遵循 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/)，版本号遵循 [SemVer](https://semver.org/lang/zh-CN/)。
 
-本文件只留 `[Unreleased]` 一段，按**后覆盖**维护：只记尚未发行的净结果，发版时该段定名后移到 [GitHub Releases](https://github.com/TeamMoirai/com.moirai.framework/releases) 并清空。被后续变更推翻的中间态不留条目——同一件事被推翻时改掉或删掉原条目。排版：段首可写一段摘要（第一个 `###` 之前，发版时进 Release notes 的 `>` 引言之后、也是 release commit 的 body）；`###` 是变更类型，段内 `####` 按模块分组，一条只说一个事实、写成一行不折行，发版时整段进 `<details>` 详细日志。面向外部读者压缩精简，只写净结果与迁移口径，诊断与来龙去脉不进本文件。标记 ⚠ 的是破坏性变更。
+本文件按 [Keep a Changelog](https://keepachangelog.com/zh-CN/1.1.0/) 保留已发布历史段；`[Unreleased]` 只写尚未发行的净结果，按**后覆盖**维护（被后续变更推翻的中间态直接改掉或删掉，不留重复条目）。发版由工作流把 `[Unreleased]` 定名为版本段并在上方新建空白 `[Unreleased]` 段，不在文件内清空已发布历史。排版：段首可写一段摘要（第一个 `###` 之前，发版时进 Release notes 的 `>` 引言之后、也是 release commit 的 body）；`###` 是变更类型，段内 `####` 按模块分组，一条只说一个事实、写成一行不折行，发版时整段进 `<details>` 详细日志。面向外部读者压缩精简，只写净结果与迁移口径。标记 ⚠ 的是破坏性变更，发版时必须递增主版本号。
 
 ## [Unreleased]
 
@@ -35,9 +35,9 @@
 ### Changed
 
 #### Save
-- 迁移历史只认四段式现行格式：三段式旧格式不再兼容读取（不符合格式的既有记录按不透明字符串保留且不回写改写）；移除反射式注册入口 `SaveSerializerRegistry.Register(ushort, Type)`（一律走 `Register(ushort, Func<ISaveSerializer>)`）；回归语料换代为单一 `baseline` 目录（旧格式样本随换代弃用）。
+- ⚠ 移除反射式注册入口 `SaveSerializerRegistry.Register(ushort, Type)`，一律改调 `SaveSerializerRegistry.Register(ushort, Func<ISaveSerializer>)`（调用方由传序列化器 `Type` 改为传工厂委托，如 `Register(id, () => new MySerializer())`）；迁移历史审计串只解析四段式现行格式 `起始->目标|迁移器ID|UTC ticks|结果`，三段式旧历史串按不透明字符串保留且不回写，解析历史记录的代码须容忍未解析字符串（存档数据本体不受影响）；回归语料换代为单一 `baseline` 目录。
 
 #### Settings
 - 设置基座 `FrameworkSettings<T>` 合并原加载器逻辑；`GameSettings` 默认存储收敛为 `PersistentSettingStore`，`PlayerPrefsSettingStore` 保留为可选后端（`GameAppSettings` Provider 下拉切换）。
 #### Editor
-- 菜单路径 `Tools/Moirai/...` 统一到 `Moirai/...` 根菜单。
+- ⚠ 菜单路径 `Tools/Moirai/...` 统一到 `Moirai/...` 根菜单：手动入口改到 `Moirai` 根菜单下，按菜单字符串自动调度的编辑器脚本须把 `Tools/Moirai/` 前缀改为 `Moirai/`。
