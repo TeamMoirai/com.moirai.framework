@@ -11,6 +11,9 @@
 #### Events
 - 修复 `EventBus.Publish` 使用 `EDispatchMode.Queued` 时在主线程被同步内联执行的问题：统一经 `MainThreadDispatcher.Post` 排入下一主线程泵送派发，保持脱离调用栈语义。
 
+#### Optional Dependencies
+- 补齐 Input System 与 TMP 可选宏守卫并移除 Runtime 程序集残留的 HybridCLR.Runtime 死引用：未安装 Input System 或未安装 TMP/uGUI2 时，框架程序集不再因无守卫 `using`/类型引用编译失败。
+
 #### IL2CPP
 - 移除运行程序集与计时器类型级的空引用/数组越界检查关闭标注，Player 构建恢复默认运行时边界与空值异常，不再将越界风险转为原生内存破坏。
 

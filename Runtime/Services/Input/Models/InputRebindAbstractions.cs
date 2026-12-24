@@ -1,6 +1,5 @@
 using System;
 using Cysharp.Threading.Tasks;
-using UnityEngine.InputSystem;
 
 namespace Moirai.Atropos.Input
 {

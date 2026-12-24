@@ -1,3 +1,4 @@
+#if (TEXT_MESH_PRO_INSTALLED || UNITY_UGUI2_INSTALLED)
 using System;
 using TMPro;
 using Moirai.Atropos.UI.Controls;
@@ -77,3 +78,4 @@ namespace Moirai.Atropos.UI.UGUI.Controls
         }
     }
 }
+#endif

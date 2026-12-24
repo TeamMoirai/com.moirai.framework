@@ -1,6 +1,8 @@
 using UnityEngine;
+#if ENABLE_INPUT_SYSTEM
 using UnityEngine.InputSystem;
 using UnityEngine.InputSystem.Controls;
+#endif
 using UnityEngine.UIElements;
 
 namespace Moirai.Atropos.Debugger

@@ -1,3 +1,4 @@
+#if (TEXT_MESH_PRO_INSTALLED || UNITY_UGUI2_INSTALLED)
 using Moirai.Atropos;
 using Sirenix.OdinInspector.Editor;
 using TMPro;
@@ -288,3 +289,4 @@ namespace Moirai.Atropos.Asset
         }
     }
 }
+#endif

@@ -1,6 +1,8 @@
 using System;
 using Sirenix.OdinInspector;
+#if (TEXT_MESH_PRO_INSTALLED || UNITY_UGUI2_INSTALLED)
 using TMPro;
+#endif
 using UnityEngine;
 using UnityEngine.UI;
 
@@ -20,9 +22,11 @@ namespace Moirai.Atropos.Audio
             [Tooltip("音量滑条")]
             [SerializeField] private Slider m_Slider;
             public Slider Slider => m_Slider;
+#if (TEXT_MESH_PRO_INSTALLED || UNITY_UGUI2_INSTALLED)
             [Tooltip("音量数值文本")]
             [SerializeField] private TMP_Text m_SliderValue;
             public TMP_Text SliderValue => m_SliderValue;
+#endif
             [Tooltip("静音按钮")]
             [SerializeField] private Toggle m_MuteToggle;
             public Toggle MuteToggle => m_MuteToggle;
@@ -33,7 +37,9 @@ namespace Moirai.Atropos.Audio
 
         [Header("主音量")]
         [SerializeField] private Slider m_MasterSlider;
+#if (TEXT_MESH_PRO_INSTALLED || UNITY_UGUI2_INSTALLED)
         [SerializeField] private TMP_Text m_MasterSliderValue;
+#endif
         [Tooltip("静音按钮")]
         [SerializeField] private Toggle m_MasterMuteToggle;
 
@@ -197,8 +203,10 @@ namespace Moirai.Atropos.Audio
 
         private void OnMasterVolumeChanged(float newVolume)
         {
+#if (TEXT_MESH_PRO_INSTALLED || UNITY_UGUI2_INSTALLED)
             if (m_MasterSliderValue != null)
                 m_MasterSliderValue.text = newVolume.ToString("f0");
+#endif
 
             var audioService = AudioService.Handler;
             if (audioService != null)
@@ -226,8 +234,10 @@ namespace Moirai.Atropos.Audio
             if (index < 0 || index >= TrackLookup.Length) return;
 
             var widget = TrackLookup[index];
+#if (TEXT_MESH_PRO_INSTALLED || UNITY_UGUI2_INSTALLED)
             if (widget.SliderValue != null)
                 widget.SliderValue.text = newVolume.ToString("f0");
+#endif
 
             EAudioTrack track = (EAudioTrack)index;
             var audioService = AudioService.Handler;
@@ -295,8 +305,10 @@ namespace Moirai.Atropos.Audio
                     : 1f;
                 m_MasterSlider.interactable = !masterMute;
             }
+#if (TEXT_MESH_PRO_INSTALLED || UNITY_UGUI2_INSTALLED)
             if (m_MasterSliderValue != null)
                 m_MasterSliderValue.text = m_MasterSlider.value.ToString("f0");
+#endif
             if (m_MasterMuteToggle != null)
                 m_MasterMuteToggle.isOn = m_ToggleOnIsMute ? masterMute : !masterMute;
 
@@ -314,8 +326,10 @@ namespace Moirai.Atropos.Audio
                         : 1f;
                     widget.Slider.interactable = !mute;
                 }
+#if (TEXT_MESH_PRO_INSTALLED || UNITY_UGUI2_INSTALLED)
                 if (widget.SliderValue != null)
                     widget.SliderValue.text = widget.Slider.value.ToString("f0");
+#endif
                 if (widget.MuteToggle != null)
                     widget.MuteToggle.isOn = m_ToggleOnIsMute ? mute : !mute;
             }
