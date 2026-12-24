@@ -26,8 +26,7 @@ namespace Moirai.Atropos
             private readonly List<Action> _pendingAdd = new List<Action>(INITIAL_CAPACITY);
             private readonly List<Action> _pendingRemove = new List<Action>(INITIAL_CAPACITY);
 
-            private bool _hasFailures;
-            private Dictionary<Action, int> _failures;
+            private readonly PlayerLoopFailureTracker<Action> _failureTracker = new PlayerLoopFailureTracker<Action>(INITIAL_CAPACITY);
 
             public CallbackSlot(string stageName)
             {
@@ -53,7 +52,7 @@ namespace Moirai.Atropos
                     try
                     {
                         callback();
-                        ResetFailuresIfAny(callback);
+                        _failureTracker.RecordSuccess(callback);
                     }
                     catch (Exception exception)
                     {
@@ -71,11 +70,7 @@ namespace Moirai.Atropos
 
             private bool RecordFailure(Action callback)
             {
-                _hasFailures = true;
-                _failures ??= new Dictionary<Action, int>(INITIAL_CAPACITY);
-
-                int failures = _failures.TryGetValue(callback, out int previous) ? previous + 1 : 1;
-                _failures[callback] = failures;
+                int failures = _failureTracker.RecordFailure(callback);
                 if (failures < FailureTripThreshold) return false;
 
                 // Remove 内部会一并清除失败计数条目
@@ -85,17 +80,6 @@ namespace Moirai.Atropos
                     _stageName, callback.Method.DeclaringType, callback.Method.Name,
                     failures, FailureTripThreshold);
                 return true;
-            }
-
-            private void ResetFailuresIfAny(Action callback)
-            {
-                if (!_hasFailures) return;
-
-                if (_failures != null &&
-                    _failures.TryGetValue(callback, out int recorded) && recorded != 0)
-                {
-                    _failures[callback] = 0;
-                }
             }
 
             public void Add(Action callback)
@@ -112,7 +96,7 @@ namespace Moirai.Atropos
                 EnsureMainThread();
 
                 // 注销即抹除失败计数：重新注册从 0 计起，且字典不再对已注销订户持强引用
-                _failures?.Remove(callback);
+                _failureTracker.Remove(callback);
 
                 for (int i = 0; i < _count; i++)
                 {
@@ -176,8 +160,7 @@ namespace Moirai.Atropos
                 Array.Clear(_callbacks, 0, _callbacks.Length);
                 _pendingAdd.Clear();
                 _pendingRemove.Clear();
-                _hasFailures = false;
-                _failures = null;
+                _failureTracker.Clear();
             }
 
             private bool Contains(Action callback)

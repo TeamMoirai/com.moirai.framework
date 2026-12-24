@@ -32,9 +32,8 @@ namespace Moirai.Atropos
             private readonly List<T> _pendingRemove = new List<T>(INITIAL_CAPACITY);
             private readonly List<T> _sortBuffer = new List<T>(INITIAL_CAPACITY);
 
-            // 连续失败计数懒建：健康路径下 _hasFailures 恒 false，每订户每帧只多读一个 bool
-            private bool _hasFailures;
-            private Dictionary<T, int> _failures;
+            // 健康路径下 _failureTracker.HasFailures 为 false，不触碰字典条目；最后失败项恢复即自动复位
+            private readonly PlayerLoopFailureTracker<T> _failureTracker = new PlayerLoopFailureTracker<T>(INITIAL_CAPACITY);
 
             public HandlerSlot(Action<T, float, float> invoker, string stageName)
             {
@@ -63,7 +62,7 @@ namespace Moirai.Atropos
                     try
                     {
                         _invoker(handler, arg1, arg2);
-                        ResetFailuresIfAny(handler);
+                        _failureTracker.RecordSuccess(handler);
                     }
                     catch (Exception exception)
                     {
@@ -85,11 +84,7 @@ namespace Moirai.Atropos
             /// </summary>
             private bool RecordFailure(T handler)
             {
-                _hasFailures = true;
-                _failures ??= new Dictionary<T, int>(INITIAL_CAPACITY);
-
-                int failures = _failures.TryGetValue(handler, out int previous) ? previous + 1 : 1;
-                _failures[handler] = failures;
+                int failures = _failureTracker.RecordFailure(handler);
                 if (failures < FailureTripThreshold) return false;
 
                 // Remove 内部会一并清除失败计数条目
@@ -98,17 +93,6 @@ namespace Moirai.Atropos
                     "PlayerLoop {0} handler '{1}' was removed after {2} consecutive failures (threshold {3}).",
                     _stageName, handler.GetType().FullName, failures, FailureTripThreshold);
                 return true;
-            }
-
-            private void ResetFailuresIfAny(T handler)
-            {
-                if (!_hasFailures) return;
-
-                if (_failures != null &&
-                    _failures.TryGetValue(handler, out int recorded) && recorded != 0)
-                {
-                    _failures[handler] = 0;
-                }
             }
 
             public void Add(T handler)
@@ -149,7 +133,7 @@ namespace Moirai.Atropos
                 EnsureMainThread();
 
                 // 注销即抹除失败计数：重新注册从 0 计起，且字典不再对已注销订户持强引用
-                _failures?.Remove(handler);
+                _failureTracker.Remove(handler);
 
                 for (int i = 0; i < _count; i++)
                 {
@@ -216,8 +200,7 @@ namespace Moirai.Atropos
                 _pendingAdd.Clear();
                 _pendingRemove.Clear();
                 _sortBuffer.Clear();
-                _hasFailures = false;
-                _failures = null;
+                _failureTracker.Clear();
             }
 
             private bool Contains(T handler)
