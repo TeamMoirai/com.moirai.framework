@@ -1033,7 +1033,7 @@ namespace Moirai.Atropos.UI.SourceGenerators
             CATEGORY, DiagnosticSeverity.Error, true);
 
         public static readonly DiagnosticDescriptor PropertyMissing = new DiagnosticDescriptor(
-            "UIBINDG001", "ViewModel 属性不存在",
+            "UIBINDG010", "ViewModel 属性不存在",
             "绑定目标属性 '{0}' 在 ViewModel '{1}' 上不存在。",
             CATEGORY, DiagnosticSeverity.Error, true);
 

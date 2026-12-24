@@ -294,7 +294,8 @@ namespace Moirai.Atropos.UI.Binding
                 throw new InvalidOperationException("missing property/constructor localization paths");
             }
 
-            AssertDiagnostic("MissingProperty", "UIBINDG001");
+            AssertDiagnostic("MissingProperty", "UIBINDG010", "UIBINDG001");
+            AssertDiagnostic("MissingViewModelType", "UIBINDG001");
             AssertDiagnostic("TypeMismatch", "UIBINDG002");
             AssertDiagnostic("BadCommand", "UIBINDG003");
             AssertDiagnostic("BadControl", "UIBINDG004");
@@ -313,7 +314,7 @@ namespace Moirai.Atropos.UI.Binding
         /// </summary>
         /// <param name="viewName">样例视图类名。</param>
         /// <param name="diagnosticId">期望诊断 ID。</param>
-        private static void AssertDiagnostic(string viewName, string diagnosticId)
+        private static void AssertDiagnostic(string viewName, string diagnosticId, string? forbiddenId = null)
         {
             var member = viewName switch
             {
@@ -327,6 +328,10 @@ namespace Moirai.Atropos.UI.Binding
                 _ => "[Moirai.Atropos.UI.Binding.BindAttribute(\"Name\")] [Moirai.Atropos.UI.Binding.CollectionBindAttribute(\"Items\")] public Moirai.Atropos.UI.Controls.ITextView Label;",
             };
 
+            var attributeLine = viewName == "MissingViewModelType"
+                ? "[Moirai.Atropos.UI.Binding.ViewModelAttribute(null)]"
+                : "[Moirai.Atropos.UI.Binding.ViewModelAttribute(typeof(ProbeViewModel))]";
+
             var source = $@"
 namespace Probe.Error.{viewName}
 {{
@@ -338,7 +343,7 @@ namespace Probe.Error.{viewName}
         public Moirai.Atropos.UI.Binding.ObservableList<int> Items;
     }}
 
-    [Moirai.Atropos.UI.Binding.ViewModelAttribute(typeof(ProbeViewModel))]
+    {attributeLine}
     public partial class {viewName} : Moirai.Atropos.UI.Contracts.UIWindow
     {{
         {member}
@@ -363,11 +368,12 @@ namespace Probe.Error.{viewName}
             driver.RunGeneratorsAndUpdateCompilation(compilation, out _, out var generatorDiagnostics);
 
             var hit = generatorDiagnostics.Any(d => d.Id == diagnosticId && d.Severity == DiagnosticSeverity.Error);
-            if (!hit)
+            bool forbiddenHit = forbiddenId != null && generatorDiagnostics.Any(d => d.Id == forbiddenId);
+            if (!hit || forbiddenHit)
             {
                 var dumped = string.Join("\n", generatorDiagnostics.Select(d => d.ToString()));
                 Console.Error.WriteLine($"UIBINDPROBE: expected {diagnosticId} for {viewName}\n{dumped}");
-                throw new InvalidOperationException($"UIBINDPROBE: missing diagnostic {diagnosticId} for {viewName}");
+                throw new InvalidOperationException($"UIBINDPROBE: diagnostic mismatch (missing={!hit}, forbiddenHit={forbiddenHit}) for {viewName}");
             }
         }
 
