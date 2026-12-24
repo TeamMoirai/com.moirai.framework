@@ -77,15 +77,15 @@ namespace Moirai.Atropos
         /// 异常分级：逐回调隔离（<see cref="Debug.LogException(System.Exception)"/> 记日志不中断其他订阅者）。 <br />
         /// 重入发布（回调内发布同一事件）直接递归派发——不做防环，由调用方自律。 <br />
         /// <see cref="EDispatchMode.Queued"/>：事件副本进入主线程队列，下一次主线程泵送时派发—— <br />
-        /// 非主线程或需要脱离当前调用栈派发时使用（发布点立即返回，不阻塞）。
+        /// 即使发布点已在主线程也不内联执行；非主线程或需要脱离当前调用栈派发时使用（发布点立即返回，不阻塞）。
         /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Publish<TEvent>(in TEvent evt, EDispatchMode mode = EDispatchMode.Immediate) where TEvent : struct, IGameEvent
         {
             if (mode == EDispatchMode.Queued)
             {
-                // 副本入队：in evt 的值拷贝进主线程队列，泵送时按值派发（发布点立即返回）
-                MainThreadDispatcher.Send(evt, static (TEvent queued) => EventChannel<TEvent>.Instance.Publish(queued));
+                // 副本入队：in evt 的值拷贝进主线程队列，下一次泵送时按值派发（Send 在主线程会内联执行，须走 Post）
+                MainThreadDispatcher.Post(evt, static (TEvent queued) => EventChannel<TEvent>.Instance.Publish(queued));
                 return;
             }
             EventChannel<TEvent>.Instance.Publish(in evt);

@@ -13,8 +13,16 @@ namespace Moirai.Atropos.Tests.EditorMode.Service.Kernel
         public void SetUp()
         {
             EventBus.ResetStaticsForPlayModeReset();
+            MainThreadDispatcher.ResetStatics();
             // 作用域订阅台账随世界实例化：每个用例从全新默认世界开始，防跨用例台账残留
             GameServices.Shutdown();
+        }
+
+        [TearDown]
+        public void TearDown()
+        {
+            EventBus.ResetStaticsForPlayModeReset();
+            MainThreadDispatcher.ResetStatics();
         }
 
         public struct Ping : IGameEvent { public int Value; }
@@ -236,6 +244,64 @@ namespace Moirai.Atropos.Tests.EditorMode.Service.Kernel
 
             Assert.AreEqual(new[] { 77 }, received.ToArray(),
                 "反射闭合泛型 + in 参数传入装箱快照可走真实发布路径重放");
+        }
+
+        #endregion
+
+        #region Queued 派发语义 [QUEUED DISPATCH]
+
+        [Test]
+        public void Publish_QueuedOnMainThread_DefersToNextPump()
+        {
+            int count = 0;
+            EventBus.Subscribe<Ping>((in Ping evt) => count += evt.Value);
+
+            EventBus.Publish(new Ping { Value = 5 }, EDispatchMode.Queued);
+
+            Assert.AreEqual(0, count, "主线程以 Queued 发布不得在当前调用栈内联派发");
+            Assert.Greater(MainThreadDispatcher.PendingCount, 0, "Queued 发布应进入主线程待执行队列");
+
+            MainThreadDispatcher.Pump();
+            Assert.AreEqual(5, count, "下一次主线程泵送应完成派发");
+        }
+
+        [Test]
+        public void Publish_QueuedTwice_PreservesQueueOrderAfterCallerReturns()
+        {
+            var order = new List<string>();
+            EventBus.Subscribe<Ping>((in Ping evt) => order.Add("evt:" + evt.Value));
+
+            EventBus.Publish(new Ping { Value = 1 }, EDispatchMode.Queued);
+            EventBus.Publish(new Ping { Value = 2 }, EDispatchMode.Queued);
+            order.Add("after-publish");
+
+            Assert.AreEqual(new[] { "after-publish" }, order.ToArray(),
+                "连续两次 Queued 在泵送前都不得执行，且不应插入调用方后续语句之前");
+
+            MainThreadDispatcher.Pump();
+            Assert.AreEqual(new[] { "after-publish", "evt:1", "evt:2" }, order.ToArray());
+        }
+
+        [Test]
+        public void Publish_QueuedFromBackgroundThread_ExecutesOnMainThreadAtPump()
+        {
+            int callbackThread = -1;
+            int callbackValue = 0;
+            EventBus.Subscribe<Ping>((in Ping evt) =>
+            {
+                callbackThread = System.Threading.Thread.CurrentThread.ManagedThreadId;
+                callbackValue = evt.Value;
+            });
+
+            var worker = new System.Threading.Thread(() => EventBus.Publish(new Ping { Value = 7 }, EDispatchMode.Queued));
+            worker.Start();
+            worker.Join();
+
+            Assert.AreEqual(0, callbackValue, "后台线程调用 Queued 发布本身不得直接触发回调");
+            MainThreadDispatcher.Pump();
+            Assert.AreEqual(7, callbackValue);
+            Assert.AreEqual(System.Threading.Thread.CurrentThread.ManagedThreadId, callbackThread,
+                "后台入队的事件须在主线程泵送执行");
         }
 
         #endregion

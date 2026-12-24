@@ -8,6 +8,9 @@
 
 ### Fixed
 
+#### Events
+- 修复 `EventBus.Publish` 使用 `EDispatchMode.Queued` 时在主线程被同步内联执行的问题：统一经 `MainThreadDispatcher.Post` 排入下一主线程泵送派发，保持脱离调用栈语义。
+
 #### IL2CPP
 - 移除运行程序集与计时器类型级的空引用/数组越界检查关闭标注，Player 构建恢复默认运行时边界与空值异常，不再将越界风险转为原生内存破坏。
 
