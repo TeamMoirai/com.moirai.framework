@@ -30,14 +30,24 @@
 | 7 | EventBusAnalyzer | 0 | EventBus 订阅规范（纯分析器，无胶水生成） | 00–06 |
 | 8+ | 未分配 | | | |
 
-### 当前 ID 明细
+### 已冻结的历史非 MA 号段（存量沿用、不改号）
+
+`UIBindingCodegen` 与 `UIRouteCodegen` 早于 MA 号段统一发布，按「已发布 ID 不重排」原则保留原号段；它们不占用上表 MA 的 A 位，MA 分配表中的 `8+` 仍可用于新建 MA 分析器模块。两者后续新增诊断分别顺延各自的子号段（`UIBINDG011+`、`UIROUTEGEN002+`）。
+
+| 组件 | 已发布诊断 ID | 说明 |
+| --- | --- | --- |
+| `UIBindingCodegen` | `UIBINDG001`–`UIBINDG010`（均 Error） | `001` `[ViewModel]` 缺类型实参；`002` 绑定类型不兼容；`003` 命令不存在/非 `IUICommand`；`004` 目标控件不支持；`005` 绑定模式不支持；`006` 重复绑定；`007` 转换器契约不匹配；`008` 转换器缺公共无参构造；`009` 本地化绑定组合不支持；`010` ViewModel 属性不存在（原与 `001` 共用号位，现拆分独立号） |
+| `UIRouteCodegen` | `UIROUTEGEN001`（Error） | `[Route]` 实参不可解析为 `(string, Type, Type?, Type)` 编译期常量 |
+
+## 当前 ID 明细
 
 - **A=1 ProviderHandlerHost**
   - `MA1001` 工厂全缺（懒加载无来源，Warning）
   - `MA1002` 仅声明 GetHandlerFromSettings（settings-only，Info）
   - `MA1003` 声明的默认处理器不可实例化（Error）
   - `MA1004` 声明默认与手写工厂并存（Info）
-  - `MA1005` 静态门面引用具体 Handler/Settings 类型（Warning）：`XxxService` 静态门面只面向契约接口；按设计豁免 [ProviderHandlerHost] 特性参数、CreateDefaultHandler/GetHandlerFromSettings 工厂体与 XML 文档注释里的 cref/name。号位复用裁定：原「服务后端仍继承 FrameworkHandler」过渡提示已随规则删除（接口契约的默认后端只认 `ServiceBase`，`FrameworkHandler` 派生改由 `MA1003` 判红，生成代码的服务侧装配路径也不再按实例类型分派）；旧号位经用户裁定撤销「不再复用」注记、由门面收口规则复用
+  - `MA1005` 静态门面引用具体 Handler/Settings 类型（Warning）：`XxxService` 静态门面只面向契约接口；按设计豁免 [ProviderHandlerHost] 特性参数、CreateDefaultHandler/GetHandlerFromSettings 工厂体与 XML 文档注释里的 cref/name。（历史注记：该号位曾由其他规则迁移复用；自当前版本起严格执行号位冻结，后续不再复用已发布 ID。）
+  - `MA1006` Service 后缀保留给静态门面（Warning）：`*Service` 后缀只留给带 `[ProviderHandlerHost]`（接口契约）的 `static partial class` 门面；机制类改用 `Registry`/`Controller`/`StateMachine`/`Utility` 等既有词汇
 - **A=2 ServiceDependency**
   - `MA2001` 依赖类型未实现 IService/契约接口（Error）
   - `MA2002` 未声明任何依赖类型（Error）
@@ -81,7 +91,11 @@ cd Source~/HotPathAnalyzer.Probe && dotnet run -c Release
 
 # ProviderHandlerHost 自检（装配路径发射形状 + 默认声明判据 + MA 支持集）
 cd Source~/ProviderHandlerHost.Probe && dotnet run -c Release
+# UIBinding 自检（绑定代码发射形状 + UIBINDG 诊断号断言）
+cd Source~/UIBindingCodegen.Probe && dotnet run -c Release
 ```
+
+**探针环境注意**：各 `*.Probe.csproj` 的 `TargetFramework` 为 `net10.0`，本机运行探针需安装 **.NET 10 SDK**（生成器 DLL 本体仍为 `netstandard2.0` + Roslyn `4.3.0`，不要求消费者装 .NET 10）。`dotnet run` 会连带把 `SourceGenerators/*.dll` 覆盖为本地新构建产物——探针运行后若确认保留代码生成逻辑变更，应将生成器源码、`.csproj`、Probe 与发行 DLL 同一提交；仅做本地验证而不改生成器时，请用 `git checkout -- SourceGenerators/<组件>.dll` 还原二进制，避免混入非确定性重建差异。
 
 探针经 `InternalsVisibleTo` 直调生成项目的 internal 入口（`GenerateCodeForTesting` / `HandlerContract`），不用反射读私有成员；
 `dotnet run` 会连带重建 `SourceGenerators/ProviderHandlerHost.dll`，源码与分发产物不会各走各路。

@@ -21,11 +21,11 @@ Moirai Framework
 ### ✨ 核心特性
 
 - **契约化服务架构** — 每个服务以唯一 `I*Service` 接口对外，后端直接实现契约并注册进服务世界（绑定即注册，拓扑驱动生命周期）；空壳抽象 Handler 基类已删除，有真实共享实现的家族基座保留。静态门面缓存容器实例并提供高层封装；设置与测试均按接口类型持有，换后端不改消费方。默认语义走接口默认方法（DIM），因此 API Compatibility Level 为 .NET Standard 2.1。
-- **源生成器接线** — 5 个预编译生成器分担重复代码：`ProviderHandlerHost` 生成门面懒加载与 Provider 下拉绑定，`ServiceDependency` 生成依赖注册，`SaveServiceCodegen` 生成存档 schema 与迁移骨架，`UIWindowCodegen` 生成 UI 绑定，`HotPathAnalyzer` 在编译期校验 0-Alloc 面（服务/处理器家族）的装箱与匿名函数。
+- **源生成器与分析器** — 包内预编译分发 8 个 Roslyn 组件：`ProviderHandlerHost`（门面装配与宿主）、`ServiceDependency`（服务依赖与内建注册清单）、`SaveServiceCodegen`（存档 schema/序列化/迁移注册）、`UIWindowCodegen`（窗口注册）、`UIBindingCodegen`（UI MVVM 绑定）、`UIRouteCodegen`（UI 路由注册）共 6 个源生成器，以及 `HotPathAnalyzer`（服务/处理器家族装箱与匿名函数检查）、`EventBusAnalyzer`（事件订阅规范）2 个分析器。注意 HotPath 规则是静态风险检查而非零 GC 证明，分配结论以 L3 计量报告为准。
 - **服务世界与作用域** — `ServiceWorld` 可构造隔离世界供测试/沙盒使用；`App / Scene / Gameplay` 三级作用域决定生命周期，场景卸载时自动清理对应服务；依赖以特性声明，两阶段初始化按依赖图拓扑驱动 `OnInit`。
 - **零 GC 内存池** — 页式内存池配非托管元数据，按在用量抬升空闲水位线；空闲超时后分 Gameplay / Background / LowMemory 三档预算驱逐，兼顾峰值吞吐与常驻占用。
 - **异常分级与故障隔离** — 订阅、派发、任务、服务 Tick、池回调统一按构建分级：Editor / Development 上抛 fail-fast 暴露缺陷，发布构建记录后隔离续跑；生命周期广播等例外无条件隔离，避免漏掉释放与存档。
-- **插件化三方后端** — 日志、字符串、补间、网络对象、资源、音频、存档的可选实现不在框架内，各发行一支 `Moirai.Plugin.*`；装了插件才出现在 settings 的 Provider 下拉，未装时框架照常编译。
+- **插件化三方后端** — 日志、字符串、补间、网络对象、音频、存档的可选实现外置为各支 `Moirai.Plugin.*` 插件包；装了插件才出现在 settings 的 Provider 下拉，未装时框架照常编译。资源默认后端 YooAsset 与事件/任务注解使用的 Newtonsoft 仍属框架核心硬依赖，不在外置插件清单内（完整依赖口径见 `AGENTS.md`）。
 - **可执行的验证纪律** — 测试分层、反射政策、日志通道都钉成可执行守卫；结论取 `summary.total/failed` 计数，0 失败才算通过；诊断要点写进 commit message，CHANGELOG 只保留净结果。
 - **配套工具链** — 包内自带分支作包源的插件包管理器、Luban 转表、图集变动重生成、事件与 PlayerLoop 调试器、发布流水线窗口；AI 协作按 `.agent/skills/` 规范层与 pipeline 验证闭环执行。
 

@@ -52,7 +52,7 @@ com.moirai.framework/
 |---|---|---|
 | Kernel | `Runtime/Kernel/<功能>/` | 服务注册与生命周期（门面 `GameServices.cs`、容器与轮询 `Internal/ServiceScope.cs`、基类 `Objects/ServiceBase.cs`）；运行底座 `Events`（EventBus / EventChannel / GameEvent 编译期校验）、`GameApp`（启动/帧驱动/运行期开关，`PlayerLoop/`）、`MemoryPool`、`GameException`、`FrameworkSettings`（`FrameworkSettings<T>` / `FrameworkHandler` / `[ProviderHandlerHost]` 宿主侧）、`GameSettings`、`Singleton`、`Tasks`、`GameProfiler` |
 | Foundation | `Runtime/Foundation/<功能>/` | 不依赖服务层，按功能分组平铺：`Attributes`（编辑器绘图/校验特性；`[ProviderHandlerHost]` 随设置基座住 Kernel）、`Constant`、`DataStructure`、`Extensions`、`Obfuz`（`OBFUZ_INSTALLED && ENABLE_OBFUZ` 门控）、`Utilities`（一个关注点一个子目录：算法 / Json / GameLog / Tween…） |
-| Services | `Runtime/Services/<Module>/` | Audio / ConfigTable / Debugger / Input / Localization / ObjectPool（GameObject 实例，opt-in 注册，依赖 AssetService；C# 池在 Kernel/MemoryPool，不设服务）/ Procedure / Asset / Save / Scene / Timer / UI |
+| Services | `Runtime/Services/<Module>/` | Audio / ConfigTable / Debugger / Input / Localization / ObjectPool（GameObject 实例，组合根预热注册（门面 Spawn 只读缓存不触发懒装配），后端依赖 AssetService；C# 池在 Kernel/MemoryPool，不设服务）/ Procedure / Asset / Save / Scene / Timer / UI |
 
 各服务的用法见 `Documentation~/Index.md`；模块内的封闭角色词表见 `.agent/skills/moirai-conventions/references/coding.md`《目录与文件》。
 
