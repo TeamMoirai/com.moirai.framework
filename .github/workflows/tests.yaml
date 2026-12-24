@@ -60,6 +60,9 @@ jobs:
     name: EditMode
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    # 暂停：UNITY_LICENSE / UNITY_EMAIL / UNITY_PASSWORD / HOST_REPO_TOKEN 尚未配置，
+    # checkout 宿主工程在 "Input required and not supplied: token" 失败。secrets 就绪后删除下一行恢复门禁。
+    if: false
     steps:
       - name: Checkout host project (with submodules)
         uses: TeamMoirai/GitHubActions/.github/actions/checkout@master
@@ -123,6 +126,8 @@ jobs:
     name: PlayMode
     runs-on: ubuntu-24.04
     timeout-minutes: 90
+    # 同 editmode：secrets 就绪后删除下一行恢复门禁。
+    if: false
     steps:
       - name: Checkout host project (with submodules)
         uses: TeamMoirai/GitHubActions/.github/actions/checkout@master
