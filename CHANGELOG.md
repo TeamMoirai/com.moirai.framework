@@ -6,6 +6,8 @@
 
 ## [Unreleased]
 
+## [2.0.2] - 2026-12-24
+
 ### Fixed
 
 #### Settings
