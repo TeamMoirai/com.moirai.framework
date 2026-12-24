@@ -8,6 +8,9 @@
 
 ### Fixed
 
+#### Settings
+- 修复关闭 Domain Reload 时 `FrameworkSettings<T>.Instance` 静态缓存跨 Play 会话/回 EditMode 滞留上一会话实例的问题：统一登记到会话级清理中心，在进入 Play 与回到 EditMode 时自动清空缓存。
+
 #### Tests
 - 新增 `GameApp` 内部自启抑制接缝并在玩家测试程序集恢复 `PlayerTestBootstrap`（仅玩家进程抑制 `AfterSceneLoad` 自启），修复玩家测试宿主空场景进入 UI 启动失败态的问题；同步验证文档。
 

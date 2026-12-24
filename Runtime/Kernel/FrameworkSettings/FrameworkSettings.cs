@@ -47,6 +47,8 @@ namespace Moirai.Atropos
     public abstract class FrameworkSettings<T> : ScriptableObject where T : FrameworkSettings<T>
     {
         private static T s_Instance;
+        private static readonly System.IDisposable s_CacheResetRegistration =
+            FrameworkSettingsCacheRegistry.Register(() => s_Instance = null);
 
         /// <summary>获取设置实例。</summary>
         public static T Instance
