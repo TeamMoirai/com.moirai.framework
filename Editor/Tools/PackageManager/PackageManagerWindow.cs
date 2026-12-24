@@ -15,7 +15,7 @@ namespace Moirai.Atropos.PackageManager
     {
         private const int MENU_PRIORITY = 2300;
 
-        [MenuItem("Tools/Moirai/Framework Package Manager", false, MENU_PRIORITY)]
+        [MenuItem("Moirai/Framework Package Manager", false, MENU_PRIORITY)]
         private static void Open()
         {
             PackageManagerWindow window = GetWindow<PackageManagerWindow>();

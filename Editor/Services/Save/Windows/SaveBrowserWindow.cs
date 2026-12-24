@@ -639,7 +639,7 @@ namespace Moirai.Atropos.Save
         /// <summary>
         /// 打开存档浏览器窗口。
         /// </summary>
-        [MenuItem("Tools/Moirai/Save/Save Browser", priority = 2200)]
+        [MenuItem("Moirai/Save/Save Browser", priority = 2200)]
         public static void Open()
         {
             var window = GetWindow<SaveBrowserWindow>();

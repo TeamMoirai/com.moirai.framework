@@ -25,7 +25,7 @@
 
 ### 3. 选通道
 
-连接 Unity 只走 pipeline：Unity 侧 `com.unity.pipeline` 包，命令行侧 `unity` CLI。Unity 6 装 registry 版；Unity 2022 通过 MoiraiFrameworkPackage 安装兼容版 pipeline（框架包管理器 `Tools/Moirai/Framework Package Manager`）。
+连接 Unity 只走 pipeline：Unity 侧 `com.unity.pipeline` 包，命令行侧 `unity` CLI。Unity 6 装 registry 版；Unity 2022 通过 MoiraiFrameworkPackage 安装兼容版 pipeline（框架包管理器 `Moirai/Framework Package Manager`）。
 
 | 场景 | 通道 |
 |---|---|

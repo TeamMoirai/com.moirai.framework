@@ -19,7 +19,7 @@ namespace Moirai.Atropos.UI.Editor.Diagnostics
         /// <summary>
         /// 打开 UI 诊断窗口。
         /// </summary>
-        [MenuItem("Tools/Moirai/UI/UI 诊断", priority = 100)]
+        [MenuItem("Moirai/UI/UI 诊断", priority = 100)]
         private static void Open()
         {
             var window = GetWindow<UIDiagnosticsWindow>();

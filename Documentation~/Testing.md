@@ -339,7 +339,7 @@ Unity -batchmode -projectPath "E:/Workspace/Unity/Game Dev Tools/Client" \
 
 ### 通道一：pipeline（唯一连接方式，EditMode / PlayMode）
 
-连接与命令都走 `unity` CLI + Unity 侧 `com.unity.pipeline` 包：Unity 6 直接装 registry 版；**Unity 2022 通过 MoiraiFrameworkPackage 安装兼容版 pipeline**（框架包管理器 `Tools/Moirai/Framework Package Manager`）。命令名与参数以 `unity command` 的现读和 `unity <命令> -h` 为准。
+连接与命令都走 `unity` CLI + Unity 侧 `com.unity.pipeline` 包：Unity 6 直接装 registry 版；**Unity 2022 通过 MoiraiFrameworkPackage 安装兼容版 pipeline**（框架包管理器 `Moirai/Framework Package Manager`）。命令名与参数以 `unity command` 的现读和 `unity <命令> -h` 为准。
 
 ```bash
 unity status --project-path "E:/Workspace/Unity/Game Dev Tools/Client" --format json

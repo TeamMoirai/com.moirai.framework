@@ -12,7 +12,7 @@ namespace Moirai.Atropos.Editor
     /// </remarks>
     public static class SerializationBaselineMenu
     {
-        [MenuItem("Tools/Moirai/Serialization/Regenerate Serialization Baseline", false, 101)]
+        [MenuItem("Moirai/Serialization/Regenerate Serialization Baseline", false, 101)]
         public static void Regenerate()
         {
             var backends = SerializationManifestScanner.CollectSaveBackends();

@@ -37,9 +37,9 @@ namespace Moirai.Atropos.Save
         private const string PROTO_MEMBER_ATTRIBUTE_NAME = "ProtoBuf.ProtoMemberAttribute";
 
         /// <summary>
-        /// 导出模式快照到项目根目录（菜单：Tools/Moirai/Save/Export Schema Snapshot）。
+        /// 导出模式快照到项目根目录（菜单：Moirai/Save/Export Schema Snapshot）。
         /// </summary>
-        [MenuItem("Tools/Moirai/Save/Export Schema Snapshot", false, 100)]
+        [MenuItem("Moirai/Save/Export Schema Snapshot", false, 100)]
         public static void Export()
         {
             var lines = new List<string>

@@ -1,7 +1,7 @@
 # pipeline 连接的操作形状
 
 连接体是 pipeline：Unity 侧装 `com.unity.pipeline` 包，命令行侧是 `unity` CLI。
-Unity 6 直接装 registry 版；**Unity 2022 通过 MoiraiFrameworkPackage 安装兼容版 pipeline**（框架包管理器 `Tools/Moirai/Framework Package Manager`）。
+Unity 6 直接装 registry 版；**Unity 2022 通过 MoiraiFrameworkPackage 安装兼容版 pipeline**（框架包管理器 `Moirai/Framework Package Manager`）。
 本块只给可粘贴的形状：连接、投测、轮询与读法。协议语义、档位与「为什么」的叙述不在这里复述。
 命令名与参数以 `unity command` 的现读和 `unity <命令> -h` 为准；本文件抄的形状会随后者漂移。
 

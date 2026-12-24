@@ -49,7 +49,7 @@ Runtime/Services/Audio/
 | `fmod` | `FMOD_INSTALLED`（手写档，需自己在 Scripting Define Symbols 里定义） | 真 SDK 桥 → 插件的 FMOD 后端 | 退化到插件自带的 FMOD 桩桥（可跑通契约与压测，不出声） |
 | `wwise` | `WWISE_INSTALLED`（同上，手写档） | 真 SDK 桥 → 插件的 Wwise 后端 | 退化到插件自带的 Wwise 桩桥 |
 
-两支 SDK 后端不在框架里：先用 `Tools/Moirai/Framework Package Manager` 装上 `plugin` 分支对应的 `fmod` / `wwise` 插件，它们才会进 `AudioServiceSettings` 的 Provider 下拉——插件不在场时下拉里只有框架内置的 Unity 后端。后端一律经 settings 选，不在游戏代码里 `new`。桥接契约为 `IAudioMiddlewareBridge`（Play/Stop/Pause/Bus/IsPlaying）。
+两支 SDK 后端不在框架里：先用 `Moirai/Framework Package Manager` 装上 `plugin` 分支对应的 `fmod` / `wwise` 插件，它们才会进 `AudioServiceSettings` 的 Provider 下拉——插件不在场时下拉里只有框架内置的 Unity 后端。后端一律经 settings 选，不在游戏代码里 `new`。桥接契约为 `IAudioMiddlewareBridge`（Play/Stop/Pause/Bus/IsPlaying）。
 
 #### 事件映射表
 
@@ -135,7 +135,7 @@ AudioService.Stop(h2, fadeoutDuration: 0.2f);
 ### 中间件后端
 
 ```csharp
-// 1) 经 Tools/Moirai/Framework Package Manager 装上 plugin 分支的 fmod 或 wwise 插件
+// 1) 经 Moirai/Framework Package Manager 装上 plugin 分支的 fmod 或 wwise 插件
 //    （两者的 SDK 都不在 UPM 渠道，需先自行导入官方 Unity 集成包）
 // 2) Player Settings → Scripting Define Symbols 定义 FMOD_INSTALLED 或 WWISE_INSTALLED
 //    未定义时插件后端退化为自带桩桥：契约照跑、不出声，用于 CI 与压测

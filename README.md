@@ -163,11 +163,11 @@ ProcedureLaunch → ProcedureSplash → ProcedureInitPackage → ProcedureInitRe
 | Input Service | 输入动作配置编辑器、按键图标集合编辑器 |
 | Luban Tools | Luban 配置表生成、表格目录直达（`Tools/Config`） |
 | Maintenance | 清理空文件夹、查找丢失脚本、预制体查找器、分组选择、锁定 Inspector |
-| Package Manager | 分支作包源的插件包管理器：按目录稀疏检出装卸、依赖闭包规划（`Tools/Moirai/Framework Package Manager`） |
+| Package Manager | 分支作包源的插件包管理器：按目录稀疏检出装卸、依赖闭包规划（`Moirai/Framework Package Manager`） |
 | PlayerLoop Debugger | PlayerLoop 注入状态可视化（`Window/PlayerLoop Debugger`） |
 | Reference Finder | 资源依赖/引用树视图（`Tools/资产相关/查找资产引用`） |
 | Release Tools | 构建流水线窗口、一键打包 Android / iOS / Windows / AssetBundle（`Tools/Build`） |
-| Save Service | 存档浏览器（`Tools/Moirai/Save/Save Browser`）、Schema 快照导出、无代码保存组件编辑器 |
+| Save Service | 存档浏览器（`Moirai/Save/Save Browser`）、Schema 快照导出、无代码保存组件编辑器 |
 | Tasks Editor | 任务运行器编辑器 |
 | Tween | 缓动属性绘制器 |
 | UI Service | UI 绑定代码自动生成（`GameObject/ScriptGenerator`）、组件 Inspector |

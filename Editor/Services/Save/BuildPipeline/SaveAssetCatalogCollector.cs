@@ -20,9 +20,9 @@ namespace Moirai.Atropos.Save
     public static class SaveAssetCatalogCollector
     {
         /// <summary>
-        /// 扫描已打开场景并把资产引用登记入目录（菜单：Tools/Moirai/Save/Collect Asset References into Catalog）。
+        /// 扫描已打开场景并把资产引用登记入目录（菜单：Moirai/Save/Collect Asset References into Catalog）。
         /// </summary>
-        [MenuItem("Tools/Moirai/Save/Collect Asset References into Catalog", false, 101)]
+        [MenuItem("Moirai/Save/Collect Asset References into Catalog", false, 101)]
         public static void CollectFromOpenScenes()
         {
             SaveAssetCatalog catalog = SaveServiceSettings.AssetCatalog;
