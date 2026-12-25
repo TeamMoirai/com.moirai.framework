@@ -1,0 +1,97 @@
+# Wiki 同步。
+#
+# 触发：push 到 master 且 Documentation~/ 有变更；workflow_dispatch 手动全量同步。
+#
+# Documentation~/ 是本包的文档源目录（Unity 包文档约定目录，`~` 后缀使其不被 Unity 导入）。
+# 把该目录的 Markdown 与图片同步发布到仓库的 GitHub Wiki（TeamMoirai/com.moirai.framework.wiki.git，
+# 独立 git 仓库）。Wiki 首页必须是 Home.md；文档里的相对链接（含 .src/ 截图）在主仓与 Wiki 两边都能解析。
+# Wiki 页面直接编辑会被下一次同步覆盖，文档源以 Documentation~/ 为准（CONTRIBUTING.md 有说明）。
+#
+# 两条硬约定（丢的是 Wiki 页面，静默且难捞）：
+# 1. rsync --delete 以 Documentation~/ 为真值源，删除 Wiki 中源目录已不存在的页面——直接在 Wiki 上
+#    新建的页面下次同步会消失。改 Wiki 请改 Documentation~/，不要直接编辑 Wiki。
+# 2. GitHub 的 wiki 仓库只在第一篇页面创建后才存在，git push 无法凭空建仓。clone 失败时本工作流会
+#    尝试经 gollum 的 _new web 端点写入首页自举，成败以重试 clone 为准；仍失败则报错退出——需确认
+#    Settings → Features 勾选 Wikis 并在 Wiki 页面手动创建任意一页后重跑（GitHub 侧设置，文件修不了）。
+name: wiki
+
+on:
+  push:
+    branches: [master]
+    paths: ['Documentation~/**']
+  workflow_dispatch:
+
+# 并发推送会互相覆盖 wiki 提交，排队而不是中途取消（与 build-release 同款语义）。
+concurrency:
+  group: wiki-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync-wiki:
+    name: Sync Documentation~/ to GitHub Wiki
+    permissions:
+      contents: write # 推 wiki 仓库用 GITHUB_TOKEN 的 contents: write 即可，无需额外 PAT
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # 组织的复合 checkout 硬写 persist-credentials: false，而本 job 要推 wiki 仓库，直接用官方 action。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 1
+
+      - name: Sync Documentation~/ to the wiki repository
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          WIKI_URL="https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.wiki.git"
+          WIKI_DIR="${RUNNER_TEMP}/wiki"
+
+          # ---- 克隆 wiki 仓库；失败 ⇒ wiki 仓库不存在（GitHub 只在第一篇页面创建后才建仓）----
+          try_clone() {
+            rm -rf "${WIKI_DIR}"
+            git clone --depth 1 "${WIKI_URL}" "${WIKI_DIR}" 2>/dev/null
+          }
+
+          if try_clone; then
+            echo "Wiki 仓库已存在，开始同步。"
+          else
+            echo "::notice::Wiki 仓库不可 clone（未初始化）。尝试经 gollum 的 _new 端点写入首页自举。"
+            # 先从 _new 表单页取 CSRF token（认证请求下未必强制校验，取不到就带空串继续试）。
+            csrf_token="$(curl -sf -H "Authorization: token ${GH_TOKEN}" "https://github.com/${GH_REPO}/wiki/_new" \
+              | grep -o 'name="authenticity_token" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"$//')" || csrf_token=""
+            http_code="$(curl -s -o /dev/null -w '%{http_code}' \
+              -H "Authorization: token ${GH_TOKEN}" \
+              --data-urlencode "authenticity_token=${csrf_token}" \
+              --data-urlencode "page_name=Home" \
+              --data-urlencode "format=markdown" \
+              --data-urlencode "content=# Home" \
+              --data-urlencode "message=Bootstrap wiki page" \
+              "https://github.com/${GH_REPO}/wiki/_new")" || http_code="000"
+            echo "wiki 自举端点响应：HTTP ${http_code}。"
+            # 自举是否成功只认事实：重试 clone，能 clone 才算 wiki 已建（响应码不作为判据）。
+            if ! try_clone; then
+              echo "::error::Wiki 仓库仍不存在（git push 无法创建 wiki 仓库）。请确认仓库 Settings → Features 已勾选 Wikis，然后在 Wiki 页面手动创建任意一页（如 Home），再重跑本工作流。"
+              exit 1
+            fi
+          fi
+
+          # ---- 同步 Documentation~/ → wiki 工作区 ----
+          # 以 Documentation~/ 为真值源：--delete 删掉 Wiki 中源目录已删除的页面。
+          # --exclude .git 必须带：源目录没有 .git，不带的话 --delete 会把 wiki 工作区的 .git 一并删掉。
+          rsync -a --delete --exclude '.git' "Documentation~/" "${WIKI_DIR}/"
+
+          # ---- 有变更才 commit 并推送 ----
+          cd "${WIKI_DIR}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Documentation~/ 与 Wiki 无差异，跳过提交。"
+            exit 0
+          fi
+          git commit -m "docs: sync Documentation~/ from $(git -C "${GITHUB_WORKSPACE}" rev-parse HEAD)"
+          git push origin HEAD
