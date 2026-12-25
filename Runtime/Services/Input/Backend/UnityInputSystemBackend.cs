@@ -367,6 +367,11 @@ namespace Moirai.Atropos.Input
                     else map.Enable();
                 }
             }
+
+            // 交互重绑监听期目标动作保持禁用：引擎 Map.Enable() 无条件复活单独 Disable 的动作，
+            // 压制解除的恢复路径会把监听中的重绑目标漏回 gameplay 查询
+            var session = _activeSession;
+            if (session != null) session.KeepTargetDisabled();
         }
 
         private bool IsActionSuppressed(InputAction action)

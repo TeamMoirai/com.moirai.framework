@@ -1,4 +1,5 @@
 #if ENABLE_INPUT_SYSTEM
+using System;
 using System.Collections;
 using System.Threading;
 using System.Threading.Tasks;
@@ -52,8 +53,8 @@ namespace Service.Input
         public void TearDown()
         {
             ((IServiceLifecycle)_handler).Destroy();
-            Object.DestroyImmediate(_asset);
-            if (_extraAsset != null) Object.DestroyImmediate(_extraAsset);
+            UnityEngine.Object.DestroyImmediate(_asset);
+            if (_extraAsset != null) UnityEngine.Object.DestroyImmediate(_extraAsset);
             _extraAsset = null;
             GameSettings.Internal_UseHandler(_previousHandler);
         }
@@ -201,6 +202,84 @@ namespace Service.Input
                 var result = task.GetAwaiter().GetResult();
                 Assert.AreEqual(ERebindOutcome.Cancelled, result.Outcome);
                 Assert.IsTrue(jump.enabled, "预取消会话未开始监听，不得遗留禁用动作");
+            }
+        }
+
+        [Test]
+        public void RebindAsync_SuppressionFlipDuringListening_KeepsTargetDisabled()
+        {
+            // 压制翻转解除时 Map.Enable() 会无条件复活单独禁用的动作——监听期目标动作必须被会话补回禁用；
+            // 会话经取消令牌终结（不走 Destroy：关停序列末尾对称释放资产会整体禁用全部动作，不能作为启停断言点）
+            var jump = _asset.FindAction("Player/Jump");
+            using (var cts = new CancellationTokenSource())
+            {
+                var task = _handler.RebindAsync("Jump", "Player", InputRebindOptions.Default, cts.Token);
+                Assert.IsFalse(jump.enabled, "监听期动作禁用");
+
+                _handler.LockPlayerController = true;
+                _handler.LockPlayerController = false;
+
+                Assert.IsFalse(jump.enabled, "监听中压制翻转解除后目标动作不得被 Map.Enable 复活（gameplay 查询泄漏）");
+
+                cts.Cancel();
+                var result = task.GetAwaiter().GetResult();
+                Assert.AreEqual(ERebindOutcome.Cancelled, result.Outcome);
+                Assert.IsTrue(jump.enabled, "会话终结后按压制态恢复启用");
+            }
+        }
+
+        [Test]
+        public void RebindAsync_EventSubscriberThrowsDuringCancel_TaskStillCompletes()
+        {
+            // 事件重入口径：终态事件订阅者抛异常（编辑器派发策略向发布调用栈上抛）时，
+            // PublishAndComplete 的 finally 保证任务完成；异常沿关停链冒出由 LifecycleMachine 捕获记 Error（LogAssert 声明预期）
+            var task = _handler.RebindAsync("Jump", "Player", InputRebindOptions.Default,
+                System.Threading.CancellationToken.None);
+
+            void ThrowingSubscriber(in InputRebindEvent _) => throw new InvalidOperationException("订阅者爆炸");
+            EventDelegate<InputRebindEvent> bomb = ThrowingSubscriber;
+            EventBus.Subscribe(bomb);
+
+            LogAssert.Expect(LogType.Error, new System.Text.RegularExpressions.Regex("订阅者爆炸"));
+            try
+            {
+                ((IServiceLifecycle)_handler).Destroy();
+            }
+            finally
+            {
+                EventBus.Unsubscribe(bomb);
+            }
+
+            Assert.IsTrue(task.GetAwaiter().IsCompleted, "订阅者异常不得使等待方任务悬挂");
+            Assert.AreEqual(ERebindOutcome.Cancelled, task.GetAwaiter().GetResult().Outcome);
+        }
+
+        [Test]
+        public void RebindAsync_AssetSwapDuringListening_SessionStaysBoundToOriginalAction()
+        {
+            // 资产替换期间旧会话归属：会话持有旧资产动作引用，终结（取消）也落在旧资产上；新资产动作不受旧会话终结牵连。
+            // 经取消令牌终结（关停释放资产会整体禁用全部动作，不作启停断言点）
+            var originalJump = _asset.FindAction("Player/Jump");
+            using (var cts = new CancellationTokenSource())
+            {
+                var task = _handler.RebindAsync("Jump", "Player", InputRebindOptions.Default, cts.Token);
+                Assert.IsFalse(originalJump.enabled);
+
+                _extraAsset = ScriptableObject.CreateInstance<InputActionAsset>();
+                var map = new InputActionMap("Player");
+                map.AddAction("Jump", InputActionType.Button, "<Keyboard>/space");
+                _extraAsset.AddActionMap(map);
+                _handler.m_InputActions = _extraAsset;
+
+                // 替换后触发缓存重建路径
+                _handler.GetBool("Jump", "Player");
+                var newJump = _extraAsset.FindAction("Player/Jump");
+
+                cts.Cancel();
+                var result = task.GetAwaiter().GetResult();
+                Assert.AreEqual(ERebindOutcome.Cancelled, result.Outcome, "旧会话在旧资产动作上终结");
+                Assert.IsTrue(originalJump.enabled, "终结恢复落在旧资产动作上");
+                Assert.IsTrue(newJump.enabled, "新资产动作不受旧会话终结牵连（监听期禁用只针对会话持有的旧动作）");
             }
         }
 

@@ -529,6 +529,15 @@ namespace Moirai.Atropos.Input
                 if (_owner.IsActionSuppressed(_action)) return;
                 _action.Enable();
             }
+
+            /// <summary>
+            /// 压制恢复路径（Map 整体 Enable 会无条件复活单独禁用的动作）后补偿：监听期目标动作保持禁用。
+            /// </summary>
+            internal void KeepTargetDisabled()
+            {
+                if (_finished) return;
+                if (_action.enabled) _action.Disable();
+            }
         }
     }
 }

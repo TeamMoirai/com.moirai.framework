@@ -167,7 +167,7 @@ InputService.Rebinding.ResetBinding("Jump", "Player");
 行为要点：
 
 - 同一动作同时至多一个监听期，重复发起使上一个以 `Cancelled` 终结；后端关停时未决监听一律取消（等待方任务不悬挂）
-- 复合绑定（WASD 类）经 `InputRebindOptions.PartName` 指定部件名重绑（如 `up`/`down`），覆写按部件精确落点；持久化值编码部件名，恢复时按部件回落
+- 复合绑定（WASD 类）经 `InputRebindOptions.PartName` 指定部件名重绑（如 `up`/`down`），覆写按部件精确落点；持久化值编码部件名，恢复时按部件回落。**已知限制**：持久化键按动作一值编码，多部件复合只保留最后重绑的部件——其余部件的覆写在下次启动不恢复（运行期仍有效）；需完整持久化的复合动作请由调用方自行展开逐部件存档
 - 默认屏蔽鼠标与触屏参与重绑匹配（避免点设置页按钮误落绑）
 - 每次重绑到达终态发布 `InputRebindEvent`（`[GameEvent]` struct 事件），UI 提示层订阅刷新按键图标（Glyph），免轮询
 - 旧版 Input Manager 与移动端 UI 后端不支持重绑定：访问 `InputService.Rebinding` 抛 `GameException`（带后端名），不静默降级
@@ -175,6 +175,7 @@ InputService.Rebinding.ResetBinding("Jump", "Player");
 ## 注意事项
 
 - 处理器类型在框架设置"输入设置"中通过 `[SerializeReference]` 配置，运行时通过 `InputServiceSettings.InputServiceHandler` 懒加载；切换处理器需重启生效
+- 应用焦点联动（失焦禁用/回焦恢复）由门面在会话入场（BeforeSceneLoad）与装配入口（懒装配/组合根预热）幂等订阅；绕过两者经测试接缝（`Internal_UseHandler`）直接换入后端的场景不会重建订阅，测试沙盒需显式调用 `EnsureFocusSubscription`（internal，IVT 可见）
 - `UnityInputSystemBackend` / `UnityInputManagerBackend` 分别受 `ENABLE_INPUT_SYSTEM` / `ENABLE_LEGACY_INPUT_MANAGER` 宏控制编译
 - 存在 UI 模态窗口时 `LockPlayerController` 恒为 true（由 UI 服务经 `IInputService.SetUIModal` 同步的模态位驱动），属预期行为；Input System 后端此时玩家 Map 整体禁用而 UI Map 保持可用，模态自身热键不受影响
 - 压制门控仅作用于动作类查询（按钮/轴/向量）；鼠标查询不参与门控。未列入玩家/UI Map 配置的动作不受上下文压制（仅受 `Enabled` 全局门控）
