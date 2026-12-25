@@ -11,7 +11,7 @@ namespace Moirai.Atropos.Input
     /// 能力面收窄在 <see cref="IInputRebindable"/>：旧 InputManager 与移动端 UI 后端不支持运行期改绑， <br />
     /// 访问即抛 <see cref="GameException"/>（带后端类型名），不做静默降级。
     /// </remarks>
-    public partial class InputService
+    public static partial class InputService
     {
         /// <summary>当前后端是否支持运行期重绑定（设置页据此显隐重绑入口）。</summary>
         public static bool SupportsRebinding => Internal_PeekHandler() is IInputRebindable;
@@ -22,9 +22,10 @@ namespace Moirai.Atropos.Input
         {
             get
             {
-                if (Internal_PeekHandler() is IInputRebindable rebindable) return rebindable;
+                var handler = Internal_PeekHandler();
+                if (handler is IInputRebindable rebindable) return rebindable;
 
-                string backendName = Internal_PeekHandler() != null ? Internal_PeekHandler().GetType().Name : "<未注册>";
+                string backendName = handler != null ? handler.GetType().Name : "<未注册>";
                 throw new GameException($"输入后端 {backendName} 不支持运行期重绑定（IInputRebindable）。");
             }
         }

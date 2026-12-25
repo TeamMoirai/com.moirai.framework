@@ -54,8 +54,7 @@ namespace Moirai.Atropos.Input
             {
                 if (_enabled == value) return;
                 _enabled = value;
-                if (!_enabled) onResetRequested?.Invoke();
-                NotifySuppressionChanged();
+                RaiseTransition(!_enabled);
             }
         }
 
@@ -68,16 +67,11 @@ namespace Moirai.Atropos.Input
                 bool locked = (_stateFlags & EInputStateFlags.LockPlayerController) != 0;
                 if (locked == value) return;
                 if (value)
-                {
                     _stateFlags |= EInputStateFlags.LockPlayerController;
-                    onResetRequested?.Invoke();
-                }
                 else
-                {
                     _stateFlags &= ~EInputStateFlags.LockPlayerController;
-                }
 
-                NotifySuppressionChanged();
+                RaiseTransition(value);
             }
         }
 
@@ -90,32 +84,61 @@ namespace Moirai.Atropos.Input
                 bool prevented = (_stateFlags & EInputStateFlags.PreventInteractionUI) != 0;
                 if (prevented == value) return;
                 if (value)
-                {
                     _stateFlags |= EInputStateFlags.PreventInteractionUI;
-                    onResetRequested?.Invoke();
-                }
                 else
-                {
                     _stateFlags &= ~EInputStateFlags.PreventInteractionUI;
-                }
 
-                NotifySuppressionChanged();
+                RaiseTransition(value);
             }
         }
 
         /// <summary>
-        /// 设置 UI 模态状态。由 <see cref="InputService"/> 的事件回调驱动。
+        /// 设置 UI 模态状态（由 UI 服务同步到门面后转发至此）。
         /// </summary>
-        /// <remarks>
-        /// 进入模态与进入其他压制态语义对齐：触发一次输入重置，清掉残留的按住状态；退出模态不重置。
-        /// </remarks>
+        /// <param name="hasModal">当前是否存在模态窗口。</param>
+        /// <remarks>进入模态与进入其他压制态语义对齐：触发一次输入重置，清掉残留的按住状态；退出模态不重置。</remarks>
         public void SetUIModal(bool hasModal)
         {
             if (_hasUIModal == hasModal) return;
-
             _hasUIModal = hasModal;
-            if (hasModal) onResetRequested?.Invoke();
+            RaiseTransition(hasModal);
+        }
+
+        /// <summary>
+        /// 重置为未压制的会话初值：清全部压制位并启用输入。
+        /// </summary>
+        /// <remarks>
+        /// 关闭 Domain Reload 时后端实例由设置资产缓存、跨 Play 会话存活，上一会话的压制位不会随进程重置。 <br />
+        /// 本方法只归位状态并按有效压制变化通知持有方对齐上下文 Map，不触发输入设备重置。 <br />
+        /// 由 <see cref="InputSessionReset"/> 在会话入口统一调用；后端 OnInit 保留调用方预设状态，不在装配时归位。
+        /// </remarks>
+        public void ResetSessionState()
+        {
+            _stateFlags = 0;
+            _hasUIModal = false;
+            _enabled = true;
             NotifySuppressionChanged();
+        }
+
+        /// <summary>
+        /// 统一派发压制迁移副作用：进入压制态先请求重置，并在重置回调异常时仍保证压制变更通知送达。
+        /// </summary>
+        private void RaiseTransition(bool requestReset)
+        {
+            if (!requestReset)
+            {
+                NotifySuppressionChanged();
+                return;
+            }
+
+            try
+            {
+                onResetRequested?.Invoke();
+            }
+            finally
+            {
+                NotifySuppressionChanged();
+            }
         }
 
         /// <summary>

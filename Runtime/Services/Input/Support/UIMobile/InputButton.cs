@@ -29,18 +29,39 @@ namespace Moirai.Atropos.Input
 
         #endregion
 
+        // 注册表同步记录最近一次注册使用的名字，使组件改名后注销仍能精确移除旧键
+        internal string RegisteredActionName { get; set; }
+
         /// <summary>本帧是否被按下（指针事件闩锁，同帧多次查询幂等）。</summary>
         public bool WasPressedThisFrame => WasPressedAt(Time.frameCount);
 
         /// <summary>本帧是否被抬起（指针事件闩锁，同帧多次查询幂等）。</summary>
         public bool WasReleasedThisFrame => WasReleasedAt(Time.frameCount);
 
+        /// <summary>
+        /// 指针按下回调：闩锁当前帧按下边沿。
+        /// </summary>
+        /// <param name="eventData">UGUI 指针事件数据。</param>
         public void OnPointerDown(PointerEventData eventData) => Press(Time.frameCount);
+
+        /// <summary>
+        /// 指针抬起回调：闩锁当前帧抬起边沿。
+        /// </summary>
+        /// <param name="eventData">UGUI 指针事件数据。</param>
         public void OnPointerUp(PointerEventData eventData) => Release(Time.frameCount);
+
+        private void OnEnable() => UIMobileInputRegistry.Register(this);
+
+        private void OnDisable()
+        {
+            UIMobileInputRegistry.Unregister(this);
+            ResetState();
+        }
 
         /// <summary>
         /// 按下列锁按下边沿（测试可注入帧号）。
         /// </summary>
+        /// <param name="frame">按下发生帧号。</param>
         internal void Press(int frame)
         {
             _boolValue = true;
@@ -50,6 +71,7 @@ namespace Moirai.Atropos.Input
         /// <summary>
         /// 按下列锁抬起边沿（测试可注入帧号）。
         /// </summary>
+        /// <param name="frame">抬起发生帧号。</param>
         internal void Release(int frame)
         {
             _boolValue = false;
@@ -57,7 +79,7 @@ namespace Moirai.Atropos.Input
         }
 
         /// <summary>
-        /// 清空按住状态与本帧边沿（输入压制/重置时调用，避免残留边沿泄漏）。
+        /// 清空按住状态与本帧边沿（输入压制/禁用/重置时调用，避免残留边沿泄漏）。
         /// </summary>
         internal void ResetState()
         {
@@ -71,9 +93,5 @@ namespace Moirai.Atropos.Input
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal bool WasReleasedAt(int frame) => _releasedFrame == frame;
-
-        // 自注册到 UIMobileInputRegistry：延迟实例化（对象池/动态生成）的虚拟按键也可被查询，销毁后自动注销
-        private void OnEnable() => UIMobileInputRegistry.Register(this);
-        private void OnDisable() => UIMobileInputRegistry.Unregister(this);
     }
 }

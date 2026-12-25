@@ -52,8 +52,10 @@ namespace Moirai.Atropos.Input.Prompts
         [SerializeField] internal float m_ScaleFactor = 1f;
 #endif
         
+        /// <summary>集合标识键（非默认集合引用时使用）。</summary>
         public string Key => m_Key;
-        
+
+        /// <summary>集合内各设备主题的映射列表。</summary>
         public GlyphMap[] PromptMaps => m_PromptMaps;
         
         /// <summary>当未连接指定设备时显示的图标。</summary>

@@ -11,8 +11,9 @@ namespace Moirai.Atropos.Input
     /// </summary>
     /// <remarks>
     /// 落绑走 <see cref="InputBinding.overridePath"/>：不篡改资产原始绑定，重置即清覆写； <br />
-    /// 同一动作同时至多一个监听期，重复发起使上一个以 <see cref="ERebindOutcome.Cancelled"/> 终结； <br />
-    /// 后端关停（<see cref="OnShutdown"/>）时未决监听一律取消。
+    /// 同一后端同时至多一个进行中的交互会话，新会话发起使上一个以 <see cref="ERebindOutcome.Cancelled"/> 终结； <br />
+    /// 后端关停时未决监听一律取消，等待任务不因事件订阅异常而悬挂。 <br />
+    /// 交互重绑与显式覆写不经查询压制门控；覆写回读与单动作重置遵循动作查询门控。
     /// </remarks>
     partial class UnityInputSystemBackend : IInputRebindable
     {
@@ -25,7 +26,6 @@ namespace Moirai.Atropos.Input
                 ResolveOverrideTargetIndex(action, options.PartName) < 0)
                 return UniTask.FromResult(InputRebindResult.Failed(ERebindOutcome.NotRebindable, actionGroup, actionName));
 
-            // 前一个会话未决：先取消，保证同一动作同时至多一个监听期
             _activeSession?.Cancel(ERebindOutcome.Cancelled);
 
             var session = new RebindSession(this, action, actionGroup, actionName, options, cancelToken);
@@ -44,7 +44,6 @@ namespace Moirai.Atropos.Input
             for (int i = 0; i < bindings.Count; i++)
             {
                 var binding = bindings[i];
-                // 逐绑定回读覆写：overridePath 非空即有效覆写；复合整体不参与，部件覆写带部件名返回
                 string overridePath = binding.overridePath;
                 if (string.IsNullOrEmpty(overridePath)) continue;
                 if (binding.isComposite) continue;
@@ -111,7 +110,6 @@ namespace Moirai.Atropos.Input
                 var map = maps[i];
                 map.RemoveAllBindingOverrides();
 
-                // 同步清设置：逐动作删键（GameSettings 无前缀枚举能力，键由动作名拼装）
                 var actions = map.actions;
                 for (int j = 0; j < actions.Count; j++)
                 {
@@ -122,27 +120,24 @@ namespace Moirai.Atropos.Input
         }
 
         /// <summary>
-        /// 解析重绑目标动作（不经查询门控——重绑发生在设置页，压制态不应把动作判成不存在）。
+        /// 不经压制门控解析交互重绑与显式覆写的目标动作。
         /// </summary>
+        private InputAction ResolveActionUngated(string actionName, string actionGroup)
+        {
+            string fullName = new InputActionKey(actionGroup, actionName).ToFullName();
+            return FindActionSafe(InputActions, fullName);
+        }
+
         private InputAction ResolveRebindTarget(string actionName, string actionGroup)
         {
-            var asset = InputActions;
-            if (asset == null) return null;
-
-            string fullName = new InputActionKey(actionGroup, actionName).ToFullName();
-            InputAction action = asset.FindAction(fullName);
+            InputAction action = ResolveActionUngated(actionName, actionGroup);
             if (action == null || action.bindings.Count == 0) return null;
-
             return action;
         }
 
-        /// <summary>
-        /// 从 <see cref="GameSettings"/> 恢复已存的绑定覆写（OnInit 末尾调用，资产就位后执行）。
-        /// </summary>
-        /// <remarks>逐动作读键，无键跳过；已存值指向的动作/部件缺失（资产改版）时静默跳过保留默认绑定。</remarks>
         private void LoadPersistedOverrides()
         {
-            var asset = InputActions;
+            var asset = _boundActions;
             if (asset == null) return;
 
             var maps = asset.actionMaps;
@@ -165,9 +160,6 @@ namespace Moirai.Atropos.Input
             }
         }
 
-        /// <summary>
-        /// 解析覆写应落到哪个绑定：带部件名时精确匹配同部件；否则取首个非复合非部件绑定。
-        /// </summary>
         private static int ResolveOverrideTargetIndex(InputAction action, string partName)
         {
             var bindings = action.bindings;
@@ -189,9 +181,6 @@ namespace Moirai.Atropos.Input
             return -1;
         }
 
-        /// <summary>
-        /// 覆写变更后对齐动作启停（被压制 Map 的动作保持禁用，其余恢复启用）。
-        /// </summary>
         private void RefreshActionEnabled(InputAction action)
         {
             bool suppressed = IsActionSuppressed(action);
@@ -199,16 +188,24 @@ namespace Moirai.Atropos.Input
             else action.Enable();
         }
 
+        private void ClearActiveSession(RebindSession session)
+        {
+            if (ReferenceEquals(_activeSession, session)) _activeSession = null;
+        }
+
         /// <summary>
         /// 冲突检测：在资产全部动作中查找（目标动作之外）与候选路径生效指向同一控件的绑定。
         /// </summary>
-        /// <remarks>按 <see cref="InputBinding.effectivePath"/> 判定——已被覆写遮蔽到同控件的绑定同样是冲突； <br />
-        /// 复合壳（<see cref="InputBinding.isComposite"/>）是类型声明不是控件绑定，不参与；部件参与判定。</remarks>
-        /// <returns>冲突绑定在其动作内的索引（经 <paramref name="conflictAction"/> 带出冲突动作）；无冲突为 -1。</returns>
+        /// <param name="asset">动作资产。</param>
+        /// <param name="target">目标动作（自身不参与冲突判定）。</param>
+        /// <param name="candidatePath">候选生效路径。</param>
+        /// <param name="conflictAction">冲突所在动作（无冲突时为 null）。</param>
+        /// <returns>冲突绑定在其动作内的索引；无冲突为 -1。</returns>
         internal static int FindConflictBinding(InputActionAsset asset, InputAction target, string candidatePath,
             out InputAction conflictAction)
         {
             conflictAction = null;
+            if (asset == null || target == null) return -1;
 
             var maps = asset.actionMaps;
             for (int i = 0; i < maps.Count; i++)
@@ -236,8 +233,7 @@ namespace Moirai.Atropos.Input
         }
 
         /// <summary>
-        /// 一次交互式重绑的监听会话：驱动 <see cref="InputActionRebindingExtensions.RebindingOperation"/>， <br />
-        /// 候选路径经冲突判定后由会话显式落绑，发布 <see cref="InputRebindEvent"/> 并把结果回给等待方。
+        /// 一次交互式重绑的监听会话：驱动 RebindingOperation，候选路径经冲突判定后由会话显式落绑并发布终态事件。
         /// </summary>
         private sealed class RebindSession
         {
@@ -246,13 +242,14 @@ namespace Moirai.Atropos.Input
             private readonly string _actionGroup;
             private readonly string _actionName;
             private readonly InputRebindOptions _options;
-            private readonly CancellationTokenRegistration _cancelRegistration;
+            private readonly CancellationToken _cancelToken;
+            private readonly UniTaskCompletionSource<InputRebindResult> _completion;
+            private readonly Action _cancelOnMainThread;
 
+            private int _mainThreadId;
+            private CancellationTokenRegistration _cancelRegistration;
             private InputActionRebindingExtensions.RebindingOperation _operation;
-            private UniTaskCompletionSource<InputRebindResult> _completion;
             private bool _finished;
-
-            // OnApplyBinding 拦截到的候选控件路径（默认落绑被拦截，落绑由完成路径显式执行）
             private string _candidatePath;
 
             public RebindSession(UnityInputSystemBackend owner, InputAction action, string actionGroup,
@@ -263,148 +260,94 @@ namespace Moirai.Atropos.Input
                 _actionGroup = actionGroup ?? string.Empty;
                 _actionName = actionName ?? string.Empty;
                 _options = options;
-
-                if (cancelToken.CanBeCanceled)
-                    _cancelRegistration = cancelToken.Register(static state => ((RebindSession)state).Cancel(ERebindOutcome.Cancelled), this);
+                _cancelToken = cancelToken;
+                // 在注册取消回调之前创建完成源：预取消令牌在 Register 内同步回调 Cancel 时也能立即完成任务
+                _completion = new UniTaskCompletionSource<InputRebindResult>();
+                _cancelOnMainThread = CancelOnMainThread;
             }
 
-            /// <summary>
-            /// 启动监听并返回等待方持有的任务。
-            /// </summary>
             public UniTask<InputRebindResult> Run()
             {
-                _completion = new UniTaskCompletionSource<InputRebindResult>();
-
-                // 监听期把动作禁用：设置页重绑不应触发 gameplay 查询；监听结束按压制态恢复
-                _action.Disable();
-
-                _operation = _action.PerformInteractiveRebinding()
-                    // 拦截默认落绑：候选路径先进冲突判定，再由本会话按策略落绑
-                    .OnApplyBinding((operation, path) => _candidatePath = path)
-                    .OnComplete(OnOperationComplete)
-                    .OnCancel(_ =>
-                    {
-                        // 监听期取消（用户按取消控件）：终结为 Cancelled；operation 由 Finish 链路释放
-                        Finish(InputRebindResult.Failed(ERebindOutcome.Cancelled, _actionGroup, _actionName));
-                    });
-
-                if (_options.ExcludeMouse)
+                _mainThreadId = Thread.CurrentThread.ManagedThreadId;
+                if (_cancelToken.CanBeCanceled)
                 {
-                    // 整设备前缀排除：鼠标与触屏不参与匹配（设置页由指针操作，点按钮不应落绑）
-                    _operation.WithControlsExcluding("<Mouse>");
-                    _operation.WithControlsExcluding("<Touchscreen>");
+                    _cancelRegistration = _cancelToken.Register(
+                        static state => ((RebindSession)state).OnTokenCancelled(), this);
+                    if (_finished)
+                    {
+                        // Register 返回后才真正写入 _cancelRegistration，这里补释放避免同步取消留下的令牌注册泄漏
+                        _cancelRegistration.Dispose();
+                        return _completion.Task;
+                    }
                 }
 
-                // 复合部件重绑：WithAction 会按动作期望（Vector2 等复合容器类型）过滤候选，
-                // 把按键控件整体排除——部件期望显式改为按键（数字复合部件都是单控按压）
-                if (!string.IsNullOrEmpty(_options.PartName))
-                    _operation.WithExpectedControlType("Button");
+                try
+                {
+                    _action.Disable();
+                    _operation = _action.PerformInteractiveRebinding()
+                        .OnApplyBinding(OnApplyBinding)
+                        .OnComplete(OnOperationComplete)
+                        .OnCancel(OnOperationCancel);
 
-                // 按钮动作不带默认取消热键（引擎只给非按钮动作加 Esc），这里统一补齐
-                _operation.WithCancelingThrough("<Keyboard>/escape");
-                _operation.Start();
+                    if (_options.ExcludeMouse)
+                    {
+                        _operation.WithControlsExcluding("<Mouse>");
+                        _operation.WithControlsExcluding("<Touchscreen>");
+                    }
 
-                return _completion.Task;
+                    if (!string.IsNullOrEmpty(_options.PartName))
+                        _operation.WithExpectedControlType("Button");
+
+                    _operation.WithCancelingThrough("<Keyboard>/escape");
+                    _operation.Start();
+                    return _completion.Task;
+                }
+                catch
+                {
+                    AbortFailedStart();
+                    throw;
+                }
             }
 
-            /// <summary>
-            /// 以指定终态结束会话（幂等：先到者胜）。
-            /// </summary>
+            private void OnTokenCancelled()
+            {
+                if (Thread.CurrentThread.ManagedThreadId == _mainThreadId)
+                {
+                    CancelOnMainThread();
+                    return;
+                }
+
+                // 不等待主线程：主线程释放令牌注册时可能正在等待此回调返回。
+                if (!MainThreadDispatcher.TryPost(_cancelOnMainThread))
+                {
+                    _completion.TrySetException(new InvalidOperationException(
+                        "Rebind cancellation could not be dispatched: MainThreadDispatcher has shut down."));
+                }
+            }
+
+            private void CancelOnMainThread()
+            {
+                Cancel(ERebindOutcome.Cancelled);
+            }
+
             public void Cancel(ERebindOutcome outcome)
             {
                 if (_finished) return;
                 _finished = true;
 
-                _cancelRegistration.Dispose();
-                _operation?.Cancel();
-                _operation?.Dispose();
-                _operation = null;
-                RestoreActionState();
-                Publish(outcome, null, null);
-                _completion?.TrySetResult(InputRebindResult.Failed(outcome, _actionGroup, _actionName));
+                DisposeSessionResources(cancelOperation: true);
+                CompleteTerminal(outcome, null, null,
+                    InputRebindResult.Failed(outcome, _actionGroup, _actionName));
             }
 
-            private void OnOperationComplete(InputActionRebindingExtensions.RebindingOperation operation)
+            private void OnApplyBinding(InputActionRebindingExtensions.RebindingOperation operation, string path)
             {
-                if (_finished)
-                {
-                    operation.Dispose();
-                    return;
-                }
-                _finished = true;
-
-                _cancelRegistration.Dispose();
-                operation.Dispose();
-                _operation = null;
-
-                string candidatePath = _candidatePath;
-                if (string.IsNullOrEmpty(candidatePath))
-                {
-                    RestoreActionState();
-                    Publish(ERebindOutcome.Cancelled, null, null);
-                    _completion.TrySetResult(InputRebindResult.Failed(ERebindOutcome.Cancelled, _actionGroup, _actionName));
-                    return;
-                }
-
-                int conflictIndex = FindConflictBinding(_owner.InputActions, _action, candidatePath,
-                    out var conflictAction);
-                if (conflictIndex >= 0 && _options.ConflictPolicy != ERebindConflictPolicy.Override)
-                {
-                    ERebindOutcome outcome = _options.ConflictPolicy == ERebindConflictPolicy.Cancel
-                        ? ERebindOutcome.Cancelled
-                        : ERebindOutcome.Conflict;
-                    RestoreActionState();
-                    Publish(outcome, null, GetFullName(conflictAction));
-                    _completion.TrySetResult(InputRebindResult.Conflict(_actionGroup, _actionName, GetFullName(conflictAction)));
-                    return;
-                }
-
-                if (conflictIndex >= 0)
-                {
-                    // Override 策略：抢走冲突控件——冲突绑定本就指回该控件则显式解绑，覆写遮蔽则清覆写回落
-                    var binding = conflictAction.bindings[conflictIndex];
-                    if (string.Equals(binding.path, candidatePath, StringComparison.Ordinal))
-                        conflictAction.ApplyBindingOverride(conflictIndex, string.Empty);
-                    else
-                        conflictAction.RemoveBindingOverride(conflictIndex);
-                }
-
-                int targetIndex = ResolveOverrideTargetIndex(_action, _options.PartName);
-                _action.ApplyBindingOverride(targetIndex, candidatePath);
-
-                // 交互式落绑与显式 ApplyBindingOverride 同一口径：即落即持久化（复合部件带部件名编码）
-                string fullActionName = new InputActionKey(_actionGroup, _actionName).ToFullName();
-                string encoded = InputRebindSettingsPolicy.Encode(new InputBindingData(candidatePath, _options.PartName));
-                if (encoded != null) GameSettings.SetString(InputRebindSettingsPolicy.BindingKey(fullActionName), encoded);
-
-                RestoreActionState();
-                string conflictedName = conflictIndex >= 0 ? GetFullName(conflictAction) : null;
-                Publish(ERebindOutcome.Applied, candidatePath, conflictedName);
-                _completion.TrySetResult(new InputRebindResult(ERebindOutcome.Applied, _actionGroup, _actionName, candidatePath, conflictedName));
+                _candidatePath = path;
             }
 
-            private static string GetFullName(InputAction action)
+            private void OnOperationCancel(InputActionRebindingExtensions.RebindingOperation operation)
             {
-                return new InputActionKey(action.actionMap.name, action.name).ToFullName();
-            }
-
-            /// <summary>
-            /// 监听结束后按压制态恢复动作启停（重绑前曾被禁用）。
-            /// </summary>
-            private void RestoreActionState()
-            {
-                if (_action.enabled) return;
-                if (_owner.IsActionSuppressed(_action)) return;
-
-                _action.Enable();
-            }
-
-            private void Publish(ERebindOutcome outcome, string bindingPath, string conflictedAction)
-            {
-                var result = conflictedAction != null && outcome == ERebindOutcome.Conflict
-                    ? InputRebindResult.Conflict(_actionGroup, _actionName, conflictedAction)
-                    : new InputRebindResult(outcome, _actionGroup, _actionName, bindingPath, conflictedAction);
-                EventBus.Publish(new InputRebindEvent(in result));
+                Finish(InputRebindResult.Failed(ERebindOutcome.Cancelled, _actionGroup, _actionName));
             }
 
             private void Finish(InputRebindResult result)
@@ -412,13 +355,179 @@ namespace Moirai.Atropos.Input
                 if (_finished) return;
                 _finished = true;
 
-                _cancelRegistration.Dispose();
-                // 由 OnCancel 回调链进入：operation 已在取消路径上，这里只做对称释放
-                _operation?.Dispose();
+                // 由引擎 OnCancel 回调链进入：operation 已在取消路径上，不做二次 Cancel
+                DisposeSessionResources(cancelOperation: false);
+                CompleteTerminal(result.Outcome, result.BindingPath, result.ConflictedAction, result);
+            }
+
+            private void OnOperationComplete(InputActionRebindingExtensions.RebindingOperation operation)
+            {
+                if (_finished)
+                {
+                    operation?.Dispose();
+                    return;
+                }
+                _finished = true;
+
+                DisposeSessionResources(cancelOperation: false);
+
+                try
+                {
+                    string candidatePath = _candidatePath;
+                    if (string.IsNullOrEmpty(candidatePath))
+                    {
+                        CompleteTerminal(ERebindOutcome.Cancelled, null, null,
+                            InputRebindResult.Failed(ERebindOutcome.Cancelled, _actionGroup, _actionName));
+                        return;
+                    }
+
+                    int conflictIndex = FindConflictBinding(_owner.InputActions, _action, candidatePath, out var conflictAction);
+                    if (conflictIndex >= 0 && _options.ConflictPolicy != ERebindConflictPolicy.Override)
+                    {
+                        string conflictedName = GetFullName(conflictAction);
+                        ERebindOutcome eventOutcome = _options.ConflictPolicy == ERebindConflictPolicy.Cancel
+                            ? ERebindOutcome.Cancelled
+                            : ERebindOutcome.Conflict;
+                        // Cancel 策略发布 Cancelled 事件、任务结果保持 Conflict 快照
+                        CompleteTerminal(eventOutcome, null, conflictedName,
+                            InputRebindResult.Conflict(_actionGroup, _actionName, conflictedName));
+                        return;
+                    }
+
+                    if (conflictIndex >= 0)
+                    {
+                        // Override 策略：原绑定指回候选路径则显式解绑，否则清掉其覆写回落
+                        var binding = conflictAction.bindings[conflictIndex];
+                        if (string.Equals(binding.path, candidatePath, StringComparison.Ordinal))
+                            conflictAction.ApplyBindingOverride(conflictIndex, string.Empty);
+                        else
+                            conflictAction.RemoveBindingOverride(conflictIndex);
+                    }
+
+                    int targetIndex = ResolveOverrideTargetIndex(_action, _options.PartName);
+                    if (targetIndex < 0)
+                    {
+                        CompleteTerminal(ERebindOutcome.NotRebindable, null, null,
+                            InputRebindResult.Failed(ERebindOutcome.NotRebindable, _actionGroup, _actionName));
+                        return;
+                    }
+
+                    _action.ApplyBindingOverride(targetIndex, candidatePath);
+
+                    string fullActionName = new InputActionKey(_actionGroup, _actionName).ToFullName();
+                    string encoded = InputRebindSettingsPolicy.Encode(new InputBindingData(candidatePath, _options.PartName));
+                    if (encoded != null) GameSettings.SetString(InputRebindSettingsPolicy.BindingKey(fullActionName), encoded);
+
+                    string conflicted = conflictIndex >= 0 ? GetFullName(conflictAction) : null;
+                    CompleteTerminal(ERebindOutcome.Applied, candidatePath, conflicted,
+                        new InputRebindResult(ERebindOutcome.Applied, _actionGroup, _actionName, candidatePath, conflicted));
+                }
+                catch (Exception exception) when (_completion.Task.Status == UniTaskStatus.Pending)
+                {
+                    try
+                    {
+                        RestoreActionState();
+                    }
+                    finally
+                    {
+                        _owner.ClearActiveSession(this);
+                        _completion.TrySetException(exception);
+                    }
+                    throw;
+                }
+            }
+
+            private void CompleteTerminal(ERebindOutcome eventOutcome, string bindingPath, string conflictedAction,
+                InputRebindResult taskResult)
+            {
+                Exception restoreException = null;
+                try
+                {
+                    RestoreActionState();
+                }
+                catch (Exception exception)
+                {
+                    restoreException = exception;
+                    throw;
+                }
+                finally
+                {
+                    _owner.ClearActiveSession(this);
+                    if (restoreException != null) _completion.TrySetException(restoreException);
+                }
+                PublishAndComplete(
+                    new InputRebindResult(eventOutcome, _actionGroup, _actionName, bindingPath, conflictedAction),
+                    taskResult);
+            }
+
+            private void PublishAndComplete(InputRebindResult eventResult, InputRebindResult taskResult)
+            {
+                // 保持「先发事件、后完成任务」顺序；订阅方异常不得吞掉任务完成，避免 await 永久悬挂
+                try
+                {
+                    EventBus.Publish(new InputRebindEvent(in eventResult));
+                }
+                finally
+                {
+                    _completion.TrySetResult(taskResult);
+                }
+            }
+
+            private void DisposeSessionResources(bool cancelOperation)
+            {
+                try
+                {
+                    _cancelRegistration.Dispose();
+                }
+                catch (Exception exception)
+                {
+                    LogUtility.Error(exception.ToString());
+                }
+
+                var operation = _operation;
                 _operation = null;
+                if (operation == null) return;
+
+                try
+                {
+                    if (cancelOperation) operation.Cancel();
+                }
+                catch (Exception exception)
+                {
+                    LogUtility.Error(exception.ToString());
+                }
+                finally
+                {
+                    try
+                    {
+                        operation.Dispose();
+                    }
+                    catch (Exception exception)
+                    {
+                        LogUtility.Error(exception.ToString());
+                    }
+                }
+            }
+
+            private void AbortFailedStart()
+            {
+                if (_finished) return;
+                _finished = true;
+                DisposeSessionResources(cancelOperation: true);
                 RestoreActionState();
-                Publish(result.Outcome, result.BindingPath, result.ConflictedAction);
-                _completion?.TrySetResult(result);
+                _owner.ClearActiveSession(this);
+            }
+
+            private static string GetFullName(InputAction action)
+            {
+                return new InputActionKey(action.actionMap.name, action.name).ToFullName();
+            }
+
+            private void RestoreActionState()
+            {
+                if (_action.enabled) return;
+                if (_owner.IsActionSuppressed(_action)) return;
+                _action.Enable();
             }
         }
     }

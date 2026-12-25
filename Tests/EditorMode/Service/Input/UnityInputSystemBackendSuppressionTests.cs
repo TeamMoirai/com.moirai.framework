@@ -1,5 +1,7 @@
 #if ENABLE_INPUT_SYSTEM
+using Kernel.GameSettings;
 using Moirai.Atropos.Input;
+using GameSettings = Moirai.Atropos.GameSettings;
 using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.InputSystem;
@@ -127,6 +129,149 @@ namespace Service.Input
 
             // TearDown 幂等：重复 Shutdown 不应再触碰资产
             ((Moirai.Atropos.IServiceLifecycle)_handler).Destroy();
+        }
+
+        [Test]
+        public void FullNameQuery_FirstResolution_EnablesAction()
+        {
+            _playerMap.Disable();
+            Assert.IsFalse(_playerMap.enabled);
+
+            _handler.GetBool("Player/Jump");
+
+            var jump = _asset.FindAction("Player/Jump");
+            Assert.IsTrue(jump.enabled, "全名查询键首次解析时启用动作");
+            jump.Disable();
+            _handler.GetBool("Player/Jump");
+            Assert.IsFalse(jump.enabled, "同一查询键缓存命中不重新启用动作");
+            _handler.GetBool("Jump");
+            Assert.IsTrue(jump.enabled, "短名别名首次解析独立启用动作");
+        }
+
+        [Test]
+        public void Query_MalformedFullName_DegradesWithoutThrowing()
+        {
+            Assert.DoesNotThrow(() =>
+            {
+                Assert.IsFalse(_handler.GetBool("/Jump"));
+                Assert.IsFalse(_handler.GetBool("Player/"));
+            });
+        }
+
+        [TestCase(false, false, false, false)]
+        [TestCase(true, true, false, false)]
+        [TestCase(true, false, true, false)]
+        [TestCase(true, false, false, true)]
+        public void Init_PreconfiguredState_PreservesSuppression(bool isEnabled, bool isLocked,
+            bool isUIPrevented, bool hasModal)
+        {
+            var handler = new UnityInputSystemBackend { m_InputActions = _asset };
+            handler.Enabled = isEnabled;
+            handler.LockPlayerController = isLocked;
+            handler.PreventInteractionUI = isUIPrevented;
+            handler.SetUIModal(hasModal);
+            try
+            {
+                ((Moirai.Atropos.IServiceLifecycle)handler).Initialize();
+                Assert.AreEqual(isEnabled, handler.Enabled);
+                Assert.AreEqual(!isEnabled || isLocked || hasModal, handler.LockPlayerController);
+                Assert.AreEqual(!isEnabled || isUIPrevented, handler.PreventInteractionUI);
+                Assert.AreEqual(isEnabled && !isLocked && !hasModal, _playerMap.enabled);
+                Assert.AreEqual(isEnabled && !isUIPrevented, _uiMap.enabled);
+            }
+            finally
+            {
+                ((Moirai.Atropos.IServiceLifecycle)handler).Destroy();
+            }
+        }
+
+        [Test]
+        public void Init_OtherBackendsPreconfigured_PreservesState()
+        {
+            IInputService[] handlers =
+            {
+                new UIMobileInputBackend(),
+#if ENABLE_LEGACY_INPUT_MANAGER
+                new UnityInputManagerBackend(),
+#endif
+            };
+            foreach (var handler in handlers)
+            {
+                handler.Enabled = false;
+                handler.LockPlayerController = true;
+                handler.PreventInteractionUI = true;
+                handler.SetUIModal(true);
+                try
+                {
+                    ((Moirai.Atropos.IServiceLifecycle)handler).Initialize();
+                    Assert.IsFalse(handler.Enabled);
+                    Assert.IsTrue(handler.LockPlayerController);
+                    Assert.IsTrue(handler.PreventInteractionUI);
+                    Assert.IsFalse(handler.GetBool("Jump", "Player"));
+                }
+                finally
+                {
+                    ((Moirai.Atropos.IServiceLifecycle)handler).Destroy();
+                }
+            }
+        }
+
+        [Test]
+        public void Suppression_MapReplacedAfterInit_AlignsCurrentMap()
+        {
+            _asset.Disable();
+            _asset.RemoveActionMap(_playerMap);
+            var map = new InputActionMap("Player");
+            map.AddAction("Jump", InputActionType.Button, "<Keyboard>/space");
+            _asset.AddActionMap(map);
+            map.Enable();
+
+            _handler.LockPlayerController = true;
+            Assert.IsFalse(map.enabled, "压制扫描当前资产中动态替换的 Map");
+            Assert.IsTrue(_uiMap.enabled);
+            _handler.LockPlayerController = false;
+            Assert.IsTrue(map.enabled);
+            Assert.IsFalse(_playerMap.enabled, "已移除的 Map 不再受压制状态驱动");
+        }
+
+        [Test]
+        public void FullNameQuery_PlayerSuppressed_DoesNotEnableAction()
+        {
+            _handler.LockPlayerController = true;
+            _handler.GetBool("Player/Jump");
+            Assert.IsFalse(_asset.FindAction("Player/Jump").enabled);
+        }
+
+        [Test]
+        public void Init_PreEnabledAssetWithDisabledMap_AlignsUnsuppressedMaps()
+        {
+            var previousSettings = GameSettings.Internal_PeekHandler();
+            GameSettings.Internal_UseHandler(new RecordingSettingHandler());
+            var asset = ScriptableObject.CreateInstance<InputActionAsset>();
+            var map = new InputActionMap("Player");
+            map.AddAction("Jump", InputActionType.Button, "<Keyboard>/space");
+            asset.AddActionMap(map);
+            var uiMap = new InputActionMap("UI");
+            uiMap.AddAction("Submit", InputActionType.Button, "<Keyboard>/enter");
+            asset.AddActionMap(uiMap);
+
+            var handler = new UnityInputSystemBackend { m_InputActions = asset };
+            try
+            {
+                asset.Enable();
+                map.Disable();
+                Assert.IsTrue(asset.enabled, "UI Map 保持启用使资产仍处于部分启用态");
+                Assert.IsFalse(map.enabled);
+
+                ((Moirai.Atropos.IServiceLifecycle)handler).Initialize();
+                Assert.IsTrue(map.enabled, "会话初值未压制时初始化必须对齐受管 Map 启用面，即使压制位没有发生翻转");
+            }
+            finally
+            {
+                ((Moirai.Atropos.IServiceLifecycle)handler).Destroy();
+                Object.DestroyImmediate(asset);
+                GameSettings.Internal_UseHandler(previousSettings);
+            }
         }
     }
 }

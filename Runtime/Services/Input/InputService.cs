@@ -1,5 +1,3 @@
-using Moirai.Atropos;
-using Moirai.Atropos.UI.Core;
 using UnityEngine;
 using System.Runtime.CompilerServices;
 
@@ -10,20 +8,15 @@ namespace Moirai.Atropos.Input
     /// </summary>
     /// <remarks>
     /// 懒装配经 <c>GetHandlerFromSettings</c> 从 <see cref="InputServiceSettings"/> 解析， <br />
-    /// 未配置则回退 <see cref="CreateDefaultHandler"/>。
-    /// <c>Handler</c> 属性由 <c>ProviderHandlerHostGenerator</c> 源生成器生成（线程安全懒加载）。
-    /// 全部 API 经 <c>Internal_PeekHandler()?.</c> 静默降级：未注册或未初始化时返回安全默认值。
+    /// 未配置则回退 <see cref="CreateDefaultHandler"/>。 <br />
+    /// <c>Handler</c> 属性由 <c>ProviderHandlerHostGenerator</c> 源生成器生成。 <br />
+    /// 全部 API 经 <c>Internal_PeekHandler()</c> 静默降级：未注册或未初始化时返回安全默认值，不触发懒装配。
     /// </remarks>
-    // 依赖说明：经 GameServices 解析 IUIService 实例读取 CurrentModal；模态位由 UI 服务的 SynchronizeModalSuppression 直接同步。
-    // 依赖单向声明（Input → UI）：UI 侧对 Input 只有静态门面的运行时软消费（PreventInteractionUI 读写，未就绪静默忽略），
-    // 双向硬声明会构成拓扑环，故 UI 侧不反向声明。
     [ProviderHandlerHost(typeof(IInputService))]
     public static partial class InputService
     {
         #region 生命周期 [LIFECYCLE]
 
-        // 保留手写不走声明默认：两支输入后端由引擎宏门控（另一档输入配置下特性里的 typeof 编译不过），
-        // InputServiceSettings 的字段初始化器也依赖本工厂播种
         /// <summary>
         /// 创建默认输入处理器（settings 未配置时的代码兜底，按编译符号选择输入后端）。
         /// </summary>
@@ -42,26 +35,15 @@ namespace Moirai.Atropos.Input
         /// <summary>
         /// 从 <see cref="InputServiceSettings"/> 解析输入处理器。
         /// </summary>
+        /// <remarks>
+        /// 生成宿主装配体的工厂入口（<c>WarmHandler</c> / <c>LazyAssemble</c> 共用）。 <br />
+        /// 焦点订阅由门面启动入口独立建立，不依赖后端生命周期或装配方式。
+        /// </remarks>
         /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultHandler"/>。</returns>
         private static IInputService GetHandlerFromSettings()
         {
+            EnsureFocusSubscription();
             return InputServiceSettings.InputServiceHandler;
-        }
-
-        /// <summary>
-        /// 容器编排（后端 OnInit 经 Manager 钩子调用）：订阅对焦与窗口开合广播。
-        /// </summary>
-        internal static void OnHandlerInitialized()
-        {
-            GameApp.onApplicationFocus += ResetInput;
-        }
-
-        /// <summary>
-        /// 容器收尾（后端 OnShutdown 经 Manager 钩子调用）：摘对焦与窗口开合订阅。
-        /// </summary>
-        internal static void OnHandlerShuttingDown()
-        {
-            GameApp.onApplicationFocus -= ResetInput;
         }
 
         #endregion
@@ -69,44 +51,41 @@ namespace Moirai.Atropos.Input
         #region 状态管理 [STATE MANAGEMENT]
 
         /// <summary>获取或设置是否启用输入（未就绪时读取为 false，写入静默忽略）。</summary>
-        /// <remarks>
-        /// 禁用即全局硬门控：动作类查询（按钮/轴/向量）一律返回默认值，无需消费者自查。 <br />
-        /// Input System 后端同时整体禁用全部上下文 Map；鼠标查询不参与门控。
-        /// </remarks>
+        /// <remarks>禁用即全局硬门控：动作类查询一律返回默认值；Input System 后端同时整体禁用受管上下文 Map；鼠标查询不参与门控。</remarks>
         public static bool Enabled
         {
             get => Internal_PeekHandler()?.Enabled ?? false;
             set
             {
-                if (Internal_PeekHandler() == null) return;
-                Internal_PeekHandler().Enabled = value;
+                var handler = Internal_PeekHandler();
+                if (handler != null) handler.Enabled = value;
             }
         }
 
         /// <summary>获取或设置是否锁定玩家控制器（未就绪时读取为 false，写入静默忽略）。</summary>
         /// <remarks>
-        /// Input System 后端中心化强制：锁定（含 UI 模态联动）时玩家上下文 Map 整体禁用，玩家查询返回默认值而 UI Map 保持可用。 <br />
-        /// 旧版/移动端后端无 Map 概念，该状态仅供消费者协作自查。
+        /// Input System 后端中心化强制：锁定（含 UI 模态联动）时玩家上下文 Map 整体禁用，UI Map 保持可用。 <br />
+        /// 旧版/移动端后端无 Map 概念，该状态供消费者协作自查。
         /// </remarks>
         public static bool LockPlayerController
         {
             get => Internal_PeekHandler()?.LockPlayerController ?? false;
             set
             {
-                if (Internal_PeekHandler() == null) return;
-                Internal_PeekHandler().LockPlayerController = value;
+                var handler = Internal_PeekHandler();
+                if (handler != null) handler.LockPlayerController = value;
             }
         }
 
         /// <summary>获取或设置是否禁止 UI 交互（未就绪时读取为 false，写入静默忽略）。</summary>
-        /// <remarks>Input System 后端中心化强制：禁止时 UI 上下文 Map 整体禁用；UI 侧交互（UIServiceHelper/UIHotKey 等）亦会自查该状态。</remarks>
+        /// <remarks>Input System 后端中心化强制：禁止时 UI 上下文 Map 整体禁用；UI 侧交互亦会自查该状态。</remarks>
         public static bool PreventInteractionUI
         {
             get => Internal_PeekHandler()?.PreventInteractionUI ?? false;
             set
             {
-                if (Internal_PeekHandler() == null) return;
-                Internal_PeekHandler().PreventInteractionUI = value;
+                var handler = Internal_PeekHandler();
+                if (handler != null) handler.PreventInteractionUI = value;
             }
         }
 
@@ -172,7 +151,7 @@ namespace Moirai.Atropos.Input
         /// </summary>
         /// <param name="actionName">输入动作名，如果为全称则 actionGroup 置空。</param>
         /// <param name="actionGroup">输入动作分组。</param>
-        /// <returns>返回驱动此动作的控件或绑定的当前值（未就绪时为 0）。</returns>
+        /// <returns>驱动此动作的控件或绑定当前值（未就绪时为 0）。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static float GetFloat(string actionName, string actionGroup = "") =>
             Internal_PeekHandler()?.GetFloat(actionName, actionGroup) ?? 0f;
@@ -182,7 +161,7 @@ namespace Moirai.Atropos.Input
         /// </summary>
         /// <param name="actionName">输入动作名，如果为全称则 actionGroup 置空。</param>
         /// <param name="actionGroup">输入动作分组。</param>
-        /// <returns>返回驱动此动作的控件或绑定的当前值（未就绪时为 zero）。</returns>
+        /// <returns>驱动此动作的控件或绑定当前值（未就绪时为 zero）。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static Vector2 GetVector2(string actionName, string actionGroup = "") =>
             Internal_PeekHandler()?.GetVector2(actionName, actionGroup) ?? Vector2.zero;
@@ -234,8 +213,7 @@ namespace Moirai.Atropos.Input
 
         #region 事件 [EVENTS]
 
-        // 失焦/回焦联动：重复焦点事件去重，避免连续失焦把记录值覆盖为 false 导致回焦后输入永久关闭
-        private static readonly FocusInputGuard s_FocusGuard = new FocusInputGuard();
+        private static readonly InputFocusLifecycle s_FocusLifecycle = new InputFocusLifecycle();
 
         /// <summary>
         /// 对焦联动：把 <see cref="GameApp.onApplicationFocus"/> 的回执换算成输入总开关的目标值。
@@ -246,12 +224,12 @@ namespace Moirai.Atropos.Input
             var handler = Internal_PeekHandler();
             if (handler == null) return;
 
-            bool? target = s_FocusGuard.Evaluate(hasFocus, handler.Enabled);
+            bool? target = s_FocusLifecycle.Evaluate(hasFocus, handler);
             if (target.HasValue) handler.Enabled = target.Value;
         }
 
         /// <summary>
-        /// 供 UI 服务在模态位翻转时同步输入处理器（替代旧 UI 门面静态开合事件）。
+        /// 供 UI 服务在模态位翻转时同步输入处理器。
         /// </summary>
         /// <param name="hasModal">当前是否存在模态窗。</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -260,17 +238,24 @@ namespace Moirai.Atropos.Input
             Internal_PeekHandler()?.SetUIModal(hasModal);
         }
 
-#if UNITY_EDITOR
         /// <summary>
-        /// 编辑器禁用 Domain Reload 的 Enter Play Mode 设置下重置静态字段——失焦记录不得跨 Play 会话残留。
+        /// 幂等建立焦点订阅，适用于预热装配和直接注册处理器。
         /// </summary>
-        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.SubsystemRegistration)]
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static void ResetStaticsForDomainReloadDisabled()
+        internal static void EnsureFocusSubscription()
         {
-            s_FocusGuard.Reset();
+            GameApp.onApplicationFocus -= ResetInput;
+            GameApp.onApplicationFocus += ResetInput;
         }
-#endif
+
+        /// <summary>
+        /// 重置启动会话的焦点记忆并建立独立订阅，不触发处理器装配。
+        /// </summary>
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void InitializeFocusSubscription()
+        {
+            s_FocusLifecycle.Reset();
+            EnsureFocusSubscription();
+        }
 
         #endregion
     }
