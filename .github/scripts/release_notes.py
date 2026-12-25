@@ -2,7 +2,6 @@
 """Release notes / CHANGELOG helper for build-release.yaml (pure functions + thin CLI)."""
 
 import argparse
-import datetime
 import io
 import re
 import subprocess
@@ -71,18 +70,17 @@ def split_unreleased(changelog_text):
     return prefix, body, rest
 
 
-def advance_changelog(changelog_text, version, date_iso=None):
-    parse_semver(version)
-    date_iso = date_iso or datetime.date.today().isoformat()
-    prefix, body, rest = split_unreleased(changelog_text)
-    version_clean = parse_semver_str(version)
+def reset_changelog(changelog_text):
+    """发版收尾：把整份 CHANGELOG 重置为空白模板（保留文件头说明 + 空白 [Unreleased]）。
+
+    文件只留 [Unreleased] 一段，不累积已发布历史（否则无限膨胀到无法维护）；
+    已发条目随 Release notes 落到 GitHub Releases，并保留在本笔 release commit 的父提交历史里。
+    """
+    prefix, _, _ = split_unreleased(changelog_text)
     blocks = []
     if prefix:
         blocks.append(prefix)
     blocks.append("## [Unreleased]")
-    blocks.append(f"## [{version_clean}] - {date_iso}\n\n{body}")
-    if rest:
-        blocks.append(rest)
     return "\n\n".join(blocks) + "\n"
 
 
@@ -158,7 +156,6 @@ def main(argv=None):
     p_render.add_argument("--tag", required=True)
     p_render.add_argument("--prev-tag", default="")
     p_render.add_argument("--latest", default="")
-    p_render.add_argument("--date", default=None)
     p_render.add_argument("--github-repo", required=True)
     p_render.add_argument("--changelog-in", default="CHANGELOG.md")
     p_render.add_argument("--changelog-out", default="CHANGELOG.md")
@@ -190,7 +187,7 @@ def main(argv=None):
             version, notes, summary = render_release_notes(
                 args.tag, args.prev_tag, body, args.github_repo
             )
-            updated_changelog = advance_changelog(changelog, version, args.date)
+            updated_changelog = reset_changelog(changelog)
             with io.open(args.notes_out, "w", encoding="utf-8", newline="\n") as f:
                 f.write(notes)
             with io.open(args.changelog_out, "w", encoding="utf-8", newline="\n") as f:

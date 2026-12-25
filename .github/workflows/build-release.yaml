@@ -2,12 +2,14 @@
 #
 # 触发：仅 workflow_dispatch（手动），输入 tag + dry-run。
 #
-# 顺序：校验 SemVer 与版本递增策略（含 ⚠ 的破坏性变更必须升主版本）→ 从 CHANGELOG.md 切出 [Unreleased]
-# 生成 Release notes → 一笔 commit 同时写入 package.json 版本号、把 [Unreleased] 定名为版本段并新建空白
-# [Unreleased] 段（保留全部已发布历史）→ 用这笔 commit 打 tag 建 release → 覆盖 release notes 并 Publish。
+# 顺序：校验 SemVer 与版本递增策略（含 ⚠ 的破坏性变更必须升主版本，拒绝重名/回退 tag）→ 从 CHANGELOG.md
+# 切出 [Unreleased] 生成 Release notes → 一笔 commit 同时写入 package.json 版本号并把 CHANGELOG.md
+# 整份重置为空白模板 → 用这笔 commit 打 tag 建 release → 覆盖 release notes 并 Publish。
 # 该 commit 的 subject 是 chore(automate): Bump version to v{版本}，body 取 Release notes 的摘要段。
-# tag 树里的 CHANGELOG.md 自带本次与历史版本条目，changelogUrl 可直接查阅；并发新增与重跑均显式对账，
-# 不再通过整文件重置覆盖并发窗口期内的 [Unreleased] 条目。
+# 文件只留 [Unreleased] 一段不累积已发布历史（否则无限膨胀到无法维护）；已发条目在 GitHub Releases
+# 与该 commit 父提交历史里。两条硬约定（丢的是 CHANGELOG 内容，静默且难捞）：
+# 1. 发版进行中不要往 master 的 [Unreleased] 写新条目——重置会一并清掉窗口期内新写的条目且不进任何 Release。
+# 2. 重跑时若本 tag 的 Release commit 已落地，notes 从其父提交的 CHANGELOG 重新切出，不要手工回填。
 name: build-release
 
 on:
@@ -93,7 +95,7 @@ jobs:
             already_committed=0
           fi
 
-          # ---- 由纯函数脚本切 notes、校验版本策略并推进 CHANGELOG（保留历史段）----
+          # ---- 由纯函数脚本切 notes、校验版本策略并在发版后整份重置 CHANGELOG 为空白模板 ----
           notes="${RUNNER_TEMP}/release-notes.md"
           prev="$(git describe --tags --abbrev=0 "${existing_sha:-HEAD}^" 2>/dev/null || true)"
           extra_args=()

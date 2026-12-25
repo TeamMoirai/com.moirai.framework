@@ -40,21 +40,23 @@ class ReleaseNotesTests(unittest.TestCase):
         self.assertGreater(rn.compare_semver("2.0.1", "2.0.1-rc.1"), 0)
         self.assertEqual(rn.compare_semver("v2.0.1", "2.0.1"), 0)
 
-    def test_advance_changelog_preserves_history_and_creates_blank_unreleased(self):
-        once = rn.advance_changelog(SAMPLE, "2.1.0", "2026-12-24")
-        self.assertIn("## [Unreleased]\n\n## [2.1.0] - 2026-12-24", once)
-        self.assertIn("## [2.0.1] - 2026-12-18", once)
-        self.assertIn("旧版本条目乙。", once)
+    def test_reset_changelog_drops_history_and_leaves_blank_unreleased(self):
+        once = rn.reset_changelog(SAMPLE)
+        self.assertTrue(once.startswith("# Changelog"))
+        self.assertIn("Header policy text.", once)
+        self.assertIn("## [Unreleased]", once)
+        # 已发布历史与本次发行内容都不留在文件里。
+        self.assertNotIn("2.1.0", once)
+        self.assertNotIn("2.0.1", once)
+        self.assertNotIn("旧版本条目乙。", once)
+        self.assertNotIn("修复甲。", once)
 
-        # Second release on result of first must still contain BOTH prior releases.
-        # Fill the fresh Unreleased block before simulating next release.
-        twice_input = once.replace("## [Unreleased]\n", "## [Unreleased]\n\n- 新条目丙。\n", 1)
-        twice = rn.advance_changelog(twice_input, "2.1.1", "2026-12-25")
-        self.assertIn("## [2.1.1] - 2026-12-25", twice)
-        self.assertIn("## [2.1.0] - 2026-12-24", twice)
-        self.assertIn("## [2.0.1] - 2026-12-18", twice)
-        self.assertIn("新条目丙。", twice)
-        self.assertIn("旧版本条目乙。", twice)
+        # 重置后的模板填上新条目仍可再次切出并再次重置。
+        filled = once.replace("## [Unreleased]\n", "## [Unreleased]\n\n- 新条目丙。\n", 1)
+        twice = rn.reset_changelog(filled)
+        self.assertIn("## [Unreleased]", twice)
+        self.assertNotIn("新条目丙。", twice)
+        self.assertNotIn("2.1.0", twice)
 
     def test_split_unreleased_rejects_missing_or_empty(self):
         with self.assertRaises(ValueError):
