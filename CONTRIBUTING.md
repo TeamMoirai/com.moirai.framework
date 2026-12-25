@@ -13,7 +13,7 @@
 
 ## 测试约定
 
-**Wiki 与文档源（`Documentation~/`）**：模块文档的权威源是 `Documentation~/`，push 到 `master` 时由 [.github/workflows/wiki.yaml](.github/workflows/wiki.yaml) 自动同步发布到 GitHub Wiki。**不要直接编辑 Wiki 页面**——直接在 Wiki 上新建或修改的页面会在下一次同步时被覆盖（`rsync --delete`）；改文档请改 `Documentation~/` 下对应的 `.md` 文件。Wiki 未初始化时工作流会尝试自动自举（经 gollum 端点写入首页）；自举失败（如 wiki 功能被禁用）会报错退出，需确认仓库 Settings → Features 勾选 Wikis 并在 Wiki 页面手动建一页后重跑。
+**Wiki 与文档源（`Documentation~/`）**：模块文档的权威源是 `Documentation~/`，push 到 `master` 时由 [.github/workflows/wiki.yaml](.github/workflows/wiki.yaml) 自动同步发布到 GitHub Wiki。**不要直接编辑 Wiki 页面**——直接在 Wiki 上新建或修改的页面会在下一次同步时被覆盖（`rsync --delete`）；改文档请改 `Documentation~/` 下对应的 `.md` 文件。Wiki 仓库由工作流自动检测：未初始化或 Wikis 功能未启用时同步会明确报错并给指引——需在仓库 Settings → Features 勾选 Wikis，然后在 Wiki 页面手动创建第一页（如 Home），这是唯一的一次性人工步骤（GitHub 没有 API 能替 token 首建 wiki 仓库），之后 push master 即自动同步。
 
 **内部状态走 internal，不走反射。** 测试要读或写被测对象的内部状态时，**不用反射取字段/属性**，而是把该成员的访问级别从 `private` 改成 `internal`。本包 `Runtime/AssemblyInfo.cs` 已给 `Moirai.Atropos.Editor` 与三个测试程序集（`.Tests.EditorMode` / `.Tests.PlayMode` / `.Tests.Player`）声明了 `InternalsVisibleTo`，`internal` 成员对测试天然可见。
 

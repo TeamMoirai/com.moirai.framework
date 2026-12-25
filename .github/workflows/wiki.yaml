@@ -10,9 +10,9 @@
 # 两条硬约定（丢的是 Wiki 页面，静默且难捞）：
 # 1. rsync --delete 以 Documentation~/ 为真值源，删除 Wiki 中源目录已不存在的页面——直接在 Wiki 上
 #    新建的页面下次同步会消失。改 Wiki 请改 Documentation~/，不要直接编辑 Wiki。
-# 2. GitHub 的 wiki 仓库只在第一篇页面创建后才存在，git push 无法凭空建仓。clone 失败时本工作流会
-#    尝试经 gollum 的 _new web 端点写入首页自举，成败以重试 clone 为准；仍失败则报错退出——需确认
-#    Settings → Features 勾选 Wikis 并在 Wiki 页面手动创建任意一页后重跑（GitHub 侧设置，文件修不了）。
+# 2. GitHub 的 wiki 仓库只在第一篇页面创建后才存在，且没有任何 API/令牌可以替它首建——gollum 的
+#    _new 端点要浏览器登录会话，GITHUB_TOKEN 过不去（实测 422）。clone 失败 = 未初始化或 Wikis 未启用，
+#    本工作流区分两种情况明确报错退出，一次性人工初始化后再同步（GitHub 侧设置，文件修不了）。
 name: wiki
 
 on:
@@ -59,24 +59,15 @@ jobs:
           if try_clone; then
             echo "Wiki 仓库已存在，开始同步。"
           else
-            echo "::notice::Wiki 仓库不可 clone（未初始化）。尝试经 gollum 的 _new 端点写入首页自举。"
-            # 先从 _new 表单页取 CSRF token（认证请求下未必强制校验，取不到就带空串继续试）。
-            csrf_token="$(curl -sf -H "Authorization: token ${GH_TOKEN}" "https://github.com/${GH_REPO}/wiki/_new" \
-              | grep -o 'name="authenticity_token" value="[^"]*"' | head -1 | sed 's/.*value="//;s/"$//')" || csrf_token=""
-            http_code="$(curl -s -o /dev/null -w '%{http_code}' \
-              -H "Authorization: token ${GH_TOKEN}" \
-              --data-urlencode "authenticity_token=${csrf_token}" \
-              --data-urlencode "page_name=Home" \
-              --data-urlencode "format=markdown" \
-              --data-urlencode "content=# Home" \
-              --data-urlencode "message=Bootstrap wiki page" \
-              "https://github.com/${GH_REPO}/wiki/_new")" || http_code="000"
-            echo "wiki 自举端点响应：HTTP ${http_code}。"
-            # 自举是否成功只认事实：重试 clone，能 clone 才算 wiki 已建（响应码不作为判据）。
-            if ! try_clone; then
-              echo "::error::Wiki 仓库仍不存在（git push 无法创建 wiki 仓库）。请确认仓库 Settings → Features 已勾选 Wikis，然后在 Wiki 页面手动创建任意一页（如 Home），再重跑本工作流。"
-              exit 1
+            # 区分两种不可建仓的原因，报错里给对应的一次性人工初始化路径（没有任何 API 能替 token 建仓）。
+            # 不带 -L：Wikis 禁用时 GitHub 把 /wiki 302 回主仓页，跟随后反而拿到 200 会误判成已启用。
+            http_code="$(curl -s -o /dev/null -w '%{http_code}' "https://github.com/${GH_REPO}/wiki")"
+            if [ "${http_code}" != "200" ]; then
+              echo "::error::Wikis 功能未启用（/wiki 返回 HTTP ${http_code}）。请到仓库 Settings → General → Features 勾选 Wikis，保存后在 Wiki 页面创建任意一页（如 Home，随便写点内容即可），wiki 仓库即被创建，然后重跑本工作流。"
+            else
+              echo "::error::Wikis 已启用但 wiki 仓库不存在——GitHub 只在第一篇页面创建后才建 wiki 仓库，且没有 API 能替 token 首建（gollum _new 端点需要浏览器登录会话，GITHUB_TOKEN 会被 422 拒绝）。请到 Wiki 页面（https://github.com/${GH_REPO}/wiki）手动创建第一页（如 Home），然后重跑本工作流。"
             fi
+            exit 1
           fi
 
           # ---- 同步 Documentation~/ → wiki 工作区 ----
