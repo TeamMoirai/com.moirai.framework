@@ -1,0 +1,88 @@
+# Wiki 同步。
+#
+# 触发：push 到 master 且 Documentation~/ 有变更；workflow_dispatch 手动全量同步。
+#
+# Documentation~/ 是本包的文档源目录（Unity 包文档约定目录，`~` 后缀使其不被 Unity 导入）。
+# 把该目录的 Markdown 与图片同步发布到仓库的 GitHub Wiki（TeamMoirai/com.moirai.framework.wiki.git，
+# 独立 git 仓库）。Wiki 首页必须是 Home.md；文档里的相对链接（含 .src/ 截图）在主仓与 Wiki 两边都能解析。
+# Wiki 页面直接编辑会被下一次同步覆盖，文档源以 Documentation~/ 为准（CONTRIBUTING.md 有说明）。
+#
+# 两条硬约定（丢的是 Wiki 页面，静默且难捞）：
+# 1. rsync --delete 以 Documentation~/ 为真值源，删除 Wiki 中源目录已不存在的页面——直接在 Wiki 上
+#    新建的页面下次同步会消失。改 Wiki 请改 Documentation~/，不要直接编辑 Wiki。
+# 2. GitHub 的 wiki 仓库只在第一篇页面创建后才存在，且没有任何 API/令牌可以替它首建——gollum 的
+#    _new 端点要浏览器登录会话，GITHUB_TOKEN 过不去（实测 422）。clone 失败 = 未初始化或 Wikis 未启用，
+#    本工作流区分两种情况明确报错退出，一次性人工初始化后再同步（GitHub 侧设置，文件修不了）。
+name: wiki
+
+on:
+  push:
+    branches: [master]
+    paths: ['Documentation~/**']
+  workflow_dispatch:
+
+# 并发推送会互相覆盖 wiki 提交，排队而不是中途取消（与 build-release 同款语义）。
+concurrency:
+  group: wiki-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  sync-wiki:
+    name: Sync Documentation~/ to GitHub Wiki
+    permissions:
+      contents: write # 推 wiki 仓库用 GITHUB_TOKEN 的 contents: write 即可，无需额外 PAT
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      # 组织的复合 checkout 硬写 persist-credentials: false，而本 job 要推 wiki 仓库，直接用官方 action。
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.ref }}
+          fetch-depth: 1
+
+      - name: Sync Documentation~/ to the wiki repository
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+
+          WIKI_URL="https://x-access-token:${GH_TOKEN}@github.com/${GH_REPO}.wiki.git"
+          WIKI_DIR="${RUNNER_TEMP}/wiki"
+
+          # ---- 克隆 wiki 仓库；失败 ⇒ wiki 仓库不存在（GitHub 只在第一篇页面创建后才建仓）----
+          try_clone() {
+            rm -rf "${WIKI_DIR}"
+            git clone --depth 1 "${WIKI_URL}" "${WIKI_DIR}" 2>/dev/null
+          }
+
+          if try_clone; then
+            echo "Wiki 仓库已存在，开始同步。"
+          else
+            # 区分两种不可建仓的原因，报错里给对应的一次性人工初始化路径（没有任何 API 能替 token 建仓）。
+            # 不带 -L：Wikis 禁用时 GitHub 把 /wiki 302 回主仓页，跟随后反而拿到 200 会误判成已启用。
+            http_code="$(curl -s -o /dev/null -w '%{http_code}' "https://github.com/${GH_REPO}/wiki")"
+            if [ "${http_code}" != "200" ]; then
+              echo "::error::Wikis 功能未启用（/wiki 返回 HTTP ${http_code}）。请到仓库 Settings → General → Features 勾选 Wikis，保存后在 Wiki 页面创建任意一页（如 Home，随便写点内容即可），wiki 仓库即被创建，然后重跑本工作流。"
+            else
+              echo "::error::Wikis 已启用但 wiki 仓库不存在——GitHub 只在第一篇页面创建后才建 wiki 仓库，且没有 API 能替 token 首建（gollum _new 端点需要浏览器登录会话，GITHUB_TOKEN 会被 422 拒绝）。请到 Wiki 页面（https://github.com/${GH_REPO}/wiki）手动创建第一页（如 Home），然后重跑本工作流。"
+            fi
+            exit 1
+          fi
+
+          # ---- 同步 Documentation~/ → wiki 工作区 ----
+          # 以 Documentation~/ 为真值源：--delete 删掉 Wiki 中源目录已删除的页面。
+          # --exclude .git 必须带：源目录没有 .git，不带的话 --delete 会把 wiki 工作区的 .git 一并删掉。
+          rsync -a --delete --exclude '.git' "Documentation~/" "${WIKI_DIR}/"
+
+          # ---- 有变更才 commit 并推送 ----
+          cd "${WIKI_DIR}"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          if git diff --cached --quiet; then
+            echo "Documentation~/ 与 Wiki 无差异，跳过提交。"
+            exit 0
+          fi
+          git commit -m "docs: sync Documentation~/ from $(git -C "${GITHUB_WORKSPACE}" rev-parse HEAD)"
+          git push origin HEAD
