@@ -14,13 +14,17 @@ namespace Moirai.Atropos.Input.Prompts
     {
         [Tooltip("文本替换要考虑的所有动作列表")]
         [ListDrawerSettings(ShowFoldout = true)]
-        [SerializeField] private List<InputActionAsset> m_InputActionAssets;
+        [SerializeField] private List<InputActionAsset> m_InputActionAssets = new List<InputActionAsset>();
+
+        /// <summary>文本替换要考虑的所有动作资产列表。</summary>
         public List<InputActionAsset> InputActionAssets => m_InputActionAssets;
 
         [Tooltip("默认使用的字形集")]
         [SerializeField] private GlyphCollection m_GlyphCollection;
+
+        /// <summary>默认使用的字形集合。</summary>
         public GlyphCollection GlyphCollection => m_GlyphCollection;
-        
+
         [Tooltip("按下按钮之前提示显示的优先级")]
         [ListDrawerSettings(ShowFoldout = true)]
         [SerializeField] private List<InputDeviceType> m_DefaultDevicePriority = new List<InputDeviceType>
@@ -29,52 +33,58 @@ namespace Moirai.Atropos.Input.Prompts
             InputDeviceType.Keyboard,
             InputDeviceType.Mouse
         };
+
+        /// <summary>默认设备优先级列表。</summary>
         public List<InputDeviceType> DefaultDevicePriority => m_DefaultDevicePriority;
-        
+
         [Tooltip("特定于平台的设备提示的可选覆盖。在这些平台上，将仅使用指定的输入设置，而不是动态的。")]
-        [ListDrawerSettings(ShowFoldout = true)] 
+        [ListDrawerSettings(ShowFoldout = true)]
         [SerializeField] private List<PlatformInputOverride> m_RuntimePlatformsOverride = new List<PlatformInputOverride>();
+
+        /// <summary>特定平台设备提示覆盖列表。</summary>
         public List<PlatformInputOverride> RuntimePlatformsOverride => m_RuntimePlatformsOverride;
 
         [Header("TMP Settings")]
         [Tooltip("额外富文本后缀标记。例如：对输入 sprite 进行重新着色，只有在 sprite 标签中添加 tint=1 时才生效，即<sprite=... tint=1>")]
         [TextAreaResizable]
         [SerializeField] private string m_RichTextTags = "";
+
         /// <summary>用于自定义富文本格式的标记。</summary>
-        /// <remarks>
-        /// 此字段可用于定义可与 PromptSpriteFormatter 结合使用的其他富文本标记。
-        /// </remarks>
+        /// <remarks>可用于定义与 PromptSpriteFormatter 结合使用的其他富文本标记。</remarks>
         public string RichTextTags => m_RichTextTags;
 
         /// <summary>用于标识替换图标占位符的起止。</summary>
         public const string OPEN_TAG = "{action:";
+
+        /// <summary>动作标签结束符。</summary>
         public const string CLOSE_TAG = "}";
-        
-        /// <summary>用于表示 sprite 在 <see cref="m_PromptSpriteFormatter"/> 中的占位符。</summary>
+
+        /// <summary>用于表示 sprite 在 PromptSpriteFormatter 中的占位符。</summary>
         public const string PROMPT_SPRITE_FORMATTER_SPRITE_PLACEHOLDER = "{SPRITE}";
 
         [Tooltip("图片格式化富文本。例如“<size=200%>{SPRITE}</size>”")]
         [TextAreaResizable]
         [SerializeField] private string m_PromptSpriteFormatter = PROMPT_SPRITE_FORMATTER_SPRITE_PLACEHOLDER;
+
         /// <summary>向 <see cref="InputDevicePromptSystem.InsertPromptSprites"/> 返回的字符串添加额外富文本的格式化程序。</summary>
         /// <example>
-        /// 未格式化：<![CDATA[
-        /// {SPRITE} = "<sprite="PS5_Prompts" sprite="ps5_button_cross">"
-        /// ]]>
-        /// 输出双倍大小：<![CDATA[
-        /// <size=200%>{SPRITE}</size> = "<size=200%><sprite="PS5_Prompts" sprite="ps5_button_cross"></size>"
-        /// ]]>
-        /// 修改垂直位置：<![CDATA[
-        /// <voffset=-3px>{SPRITE}</voffset> = "<voffset=-3px><sprite="PS5_Prompts" sprite="ps5_button_cross"></voffset>"
-        /// ]]>
+        /// 未格式化：<c>{SPRITE}</c><br />
+        /// 输出双倍大小：<c>&lt;size=200%&gt;{SPRITE}&lt;/size&gt;</c><br />
+        /// 修改垂直位置：<c>&lt;voffset=-3px&gt;{SPRITE}&lt;/voffset&gt;</c><br />
         /// 富文本语法见 <see href="https://docs.unity3d.com/Packages/com.unity.textmeshpro@3.2/manual/RichText.html"/>。
         /// </example>
         public string PromptSpriteFormatter => m_PromptSpriteFormatter;
-        
+
+        /// <summary>
+        /// 特定平台的提示字形映射覆盖项。
+        /// </summary>
         [System.Serializable]
         public class PlatformInputOverride
         {
+            /// <summary>目标运行平台。</summary>
             public RuntimePlatform platform;
+
+            /// <summary>该平台强制使用的字形映射资产。</summary>
             public GlyphMap devicePromptData;
         }
     }

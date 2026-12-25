@@ -38,7 +38,7 @@ namespace Moirai.Atropos.Input.Prompts
         
         protected override void RefreshPrompt()
         {
-            if (string.IsNullOrEmpty(m_DeviceSpriteName)) return;
+            if (!IsValid || string.IsNullOrEmpty(m_DeviceSpriteName)) return;
             
             var sourceSprite = InputDevicePromptSystem.GetDeviceSprite(m_DeviceSpriteName);
             if (sourceSprite == null) return;

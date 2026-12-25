@@ -1,7 +1,11 @@
-﻿using UnityEngine;
+﻿using System.Runtime.CompilerServices;
+using UnityEngine;
 
 namespace Moirai.Atropos.Input
 {
+    /// <summary>
+    /// 可序列化的浮点输入动作值封装。
+    /// </summary>
     [System.Serializable]
     public struct FloatAction
     {
@@ -17,20 +21,18 @@ namespace Moirai.Atropos.Input
         /// <summary>
         /// 重置该动作的值。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Reset()
         {
             m_Value = 0f;
         }
     }
 
-    // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    // EDITOR ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-    // ─────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────────
-
 #if UNITY_EDITOR
-    
+    /// <summary>
+    /// <see cref="FloatAction"/> 的 Inspector 属性绘制器。
+    /// </summary>
     [UnityEditor.CustomPropertyDrawer(typeof(FloatAction))]
     public class FloatActionEditor : ActionPropertyDrawer { }
-
 #endif
 }

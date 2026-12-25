@@ -11,42 +11,36 @@ namespace Moirai.Atropos.Input
     /// 基于 Unity 旧版输入管理器，需定义 ENABLE_LEGACY_INPUT_MANAGER。
     /// </summary>
     /// <remarks>
-    /// 此方案用于桌面游戏。动作名直接映射 Input Manager（Project Settings &gt; Input Manager）中注册的
-    /// Axis/Button 名称，<paramref name="actionGroup"/> 参数仅为外观契约兼容，此实现忽略分组。
-    /// <para>Vector2 动作遵循约定：读取同名 "X X"/"Y Y" 后缀轴（例如 "Move" 读取 "Move X" 与 "Move Y"）。</para>
-    /// <para>门控能力：旧版 API 无动作分组概念，此后端仅支持 <c>Enabled=false</c> 全局硬门控（动作类查询
-    /// 一律降级返回默认值）；玩家/UI 上下文压制（Action Map 切换）为 Input System 后端专属能力，
-    /// 需要上下文隔离的项目请使用 Input System 后端。</para>
+    /// 此方案用于桌面游戏。动作名直接映射 Input Manager（Project Settings &gt; Input Manager）中注册的 Axis/Button 名称， <br />
+    /// actionGroup 参数仅为外观契约兼容，此实现忽略分组。 <br />
+    /// Vector2 动作遵循约定：读取同名 " X"/" Y" 后缀轴（例如 "Move" 读取 "Move X" 与 "Move Y"）。 <br />
+    /// 仅支持 <c>Enabled=false</c> 全局硬门控；玩家/UI 上下文压制为 Input System 后端专属能力。
     /// </remarks>
     [Serializable]
     [ProviderDisplay(title: "Input Manager（旧版）", description: "映射 Project Settings 轴/键名；无动作分组，仅全局门控")]
     [MovedFrom(true, "Moirai.Atropos.Input", "Moirai.Atropos", "UnityInputManagerHandler")]
-    internal sealed class UnityInputManagerBackend : ServiceBase, IInputService
+    internal sealed class UnityInputManagerBackend : ServiceBase, IInputService, IInputSessionResettable
     {
-        /// <inheritdoc />
-        public override int Priority => ServicePriorityOrder.MID_TIER;
-        private struct Vector2Action
+        private readonly struct Vector2Axes
         {
-            public string X;
-            public string Y;
+            public readonly string X;
+            public readonly string Y;
 
-            public Vector2Action(string x, string y)
+            public Vector2Axes(string x, string y)
             {
                 X = x;
                 Y = y;
             }
         }
 
-        // 状态组合语义（Enabled/Lock/PreventUI/UIModal）——组合持有，压制态自动重置输入轴
         private readonly InputStateMachine _state = new InputStateMachine();
 
-        private readonly Dictionary<string, Vector2Action> _vector2Actions = new Dictionary<string, Vector2Action>();
+        private readonly Dictionary<string, Vector2Axes> _vector2Actions = new Dictionary<string, Vector2Axes>(StringComparer.Ordinal);
+        private readonly Dictionary<string, bool> _registeredButtons = new Dictionary<string, bool>(StringComparer.Ordinal);
+        private readonly Dictionary<string, bool> _registeredAxes = new Dictionary<string, bool>(StringComparer.Ordinal);
 
-        // 注册校验缓存：Input Manager 轴表是构建期静态数据，按调用种类（Button/Axis）惰性探测一次后终身缓存。
-        // 探测借助旧版 Input API 对未注册名称抛 ArgumentException 的行为实现，不依赖编辑器 API；
-        // 探测为只读操作（GetButtonDown/GetAxisRaw 无消费语义），不影响输入状态本身。
-        private readonly Dictionary<string, bool> _registeredButtons = new Dictionary<string, bool>();
-        private readonly Dictionary<string, bool> _registeredAxes = new Dictionary<string, bool>();
+        /// <inheritdoc />
+        public override int Priority => ServicePriorityOrder.MID_TIER;
 
         public bool Enabled
         {
@@ -74,29 +68,24 @@ namespace Moirai.Atropos.Input
 
         protected override void OnInit()
         {
-            if (Context != null)
-            {
-                InputService.OnHandlerInitialized();
-            }
+            _state.onResetRequested -= ResetAllInputStates;
             _state.onResetRequested += ResetAllInputStates;
+            ClearLookupCaches();
         }
 
         protected override void OnShutdown()
         {
-            // 槽位失效只在真实容器拆除时发生（State 门）：handler 内部复用 OnShutdown 做引导重置时不清槽
             if (State >= EServiceState.ShuttingDown)
             {
                 InputService.InvalidateHandler(this);
             }
-            if (Context != null)
-            {
-                InputService.OnHandlerShuttingDown();
-            }
+
             _state.onResetRequested -= ResetAllInputStates;
-            _vector2Actions.Clear();
-            _registeredButtons.Clear();
-            _registeredAxes.Clear();
+            ClearLookupCaches();
         }
+
+        /// <inheritdoc />
+        void IInputSessionResettable.ResetSessionState() => _state.ResetSessionState();
 
         public bool GetButtonDown(string actionName, string actionGroup = "")
         {
@@ -120,62 +109,30 @@ namespace Moirai.Atropos.Input
 
         public Vector2 GetVector2(string actionName, string actionGroup = "")
         {
-            if (!_state.Enabled) return Vector2.zero;
+            if (!_state.Enabled || actionName == null) return Vector2.zero;
 
-            if (!_vector2Actions.TryGetValue(actionName, out Vector2Action vector2Action))
+            if (!_vector2Actions.TryGetValue(actionName, out Vector2Axes axes))
             {
-                vector2Action = new Vector2Action(
-                    string.Concat(actionName, " X"),
-                    string.Concat(actionName, " Y")
-                );
-
-                _vector2Actions.Add(actionName, vector2Action);
+                axes = new Vector2Axes(string.Concat(actionName, " X"), string.Concat(actionName, " Y"));
+                _vector2Actions.Add(actionName, axes);
             }
 
-            float x = IsRegisteredAxis(vector2Action.X) ? UnityEngine.Input.GetAxisRaw(vector2Action.X) : 0f;
-            float y = IsRegisteredAxis(vector2Action.Y) ? UnityEngine.Input.GetAxisRaw(vector2Action.Y) : 0f;
-
+            float x = IsRegisteredAxis(axes.X) ? UnityEngine.Input.GetAxisRaw(axes.X) : 0f;
+            float y = IsRegisteredAxis(axes.Y) ? UnityEngine.Input.GetAxisRaw(axes.Y) : 0f;
             return new Vector2(x, y);
         }
 
-        public bool GetMouseButtonPressed(EMouseButton button)
-        {
-            switch (button)
-            {
-                case EMouseButton.Right:
-                    return UnityEngine.Input.GetMouseButton(1);
-                case EMouseButton.Middle:
-                    return UnityEngine.Input.GetMouseButton(2);
-                default:
-                    return UnityEngine.Input.GetMouseButton(0);
-            }
-        }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool GetMouseButtonPressed(EMouseButton button) =>
+            UnityEngine.Input.GetMouseButton(GetMouseButtonIndex(button));
 
-        public bool GetMouseButtonDown(EMouseButton button)
-        {
-            switch (button)
-            {
-                case EMouseButton.Right:
-                    return UnityEngine.Input.GetMouseButtonDown(1);
-                case EMouseButton.Middle:
-                    return UnityEngine.Input.GetMouseButtonDown(2);
-                default:
-                    return UnityEngine.Input.GetMouseButtonDown(0);
-            }
-        }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool GetMouseButtonDown(EMouseButton button) =>
+            UnityEngine.Input.GetMouseButtonDown(GetMouseButtonIndex(button));
 
-        public bool GetMouseButtonUp(EMouseButton button)
-        {
-            switch (button)
-            {
-                case EMouseButton.Right:
-                    return UnityEngine.Input.GetMouseButtonUp(1);
-                case EMouseButton.Middle:
-                    return UnityEngine.Input.GetMouseButtonUp(2);
-                default:
-                    return UnityEngine.Input.GetMouseButtonUp(0);
-            }
-        }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public bool GetMouseButtonUp(EMouseButton button) =>
+            UnityEngine.Input.GetMouseButtonUp(GetMouseButtonIndex(button));
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public Vector2 GetMousePosition()
@@ -195,11 +152,30 @@ namespace Moirai.Atropos.Input
             UnityEngine.Input.ResetInputAxes();
         }
 
-        /// <summary>
-        /// 校验动作名是否已在 Input Manager 中注册为 Button（未注册时惰性探测一次并缓存，告警只在探测失败时发一次）。
-        /// </summary>
+        private static int GetMouseButtonIndex(EMouseButton button)
+        {
+            switch (button)
+            {
+                case EMouseButton.Right:
+                    return 1;
+                case EMouseButton.Middle:
+                    return 2;
+                default:
+                    return 0;
+            }
+        }
+
+        private void ClearLookupCaches()
+        {
+            _vector2Actions.Clear();
+            _registeredButtons.Clear();
+            _registeredAxes.Clear();
+        }
+
         private bool IsRegisteredButton(string actionName)
         {
+            if (actionName == null) return false;
+
             if (!_registeredButtons.TryGetValue(actionName, out bool registered))
             {
                 try
@@ -220,11 +196,10 @@ namespace Moirai.Atropos.Input
             return registered;
         }
 
-        /// <summary>
-        /// 校验动作名是否已在 Input Manager 中注册为 Axis（未注册时惰性探测一次并缓存，告警只在探测失败时发一次）。
-        /// </summary>
         private bool IsRegisteredAxis(string actionName)
         {
+            if (actionName == null) return false;
+
             if (!_registeredAxes.TryGetValue(actionName, out bool registered))
             {
                 try

@@ -80,5 +80,12 @@ namespace Service.Input
             Assert.IsTrue(InputRebindSettingsPolicy.TryDecode(encoded, out var decoded));
             Assert.AreEqual(original, decoded, "IEquatable 值等价往返");
         }
+
+        [Test]
+        public void TryDecode_EmptyPathSegment_ReturnsFalse()
+        {
+            Assert.IsFalse(InputRebindSettingsPolicy.TryDecode("|up", out _), "缺少控件路径的部件值不可落绑");
+            Assert.IsFalse(InputRebindSettingsPolicy.TryDecode("|", out _), "分隔符两侧均无效时不可解码成功");
+        }
     }
 }

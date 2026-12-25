@@ -64,7 +64,7 @@ namespace Moirai.Atropos.Input.Prompts
 
         protected override void RefreshPrompt()
         {
-            if (string.IsNullOrEmpty(m_Action)) return;
+            if (!IsValid || string.IsNullOrEmpty(m_Action)) return;
 
             var sourceSprite = InputDevicePromptSystem.GetActionPathBindingSprite(m_Action, m_IsComposite);
             if (sourceSprite == null) return;
