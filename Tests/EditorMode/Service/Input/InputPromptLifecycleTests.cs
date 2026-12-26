@@ -68,6 +68,37 @@ namespace Service.Input
             Assert.AreEqual(baseline, after, "组件内部引用失效后 OnDisable 仍必须摘除自己在 OnEnable 注册的订阅");
         }
 
+        [Test]
+        public void PromptIcon_BindingsChangedSubscription_SymmetricWithLifecycle()
+        {
+            // 绑定变化（重绑 / 重置 / 读档）后提示要刷新：订阅同样必须与 OnEnable 对称，引用失效时不订阅
+            _go = new GameObject("prompt-icon", typeof(RectTransform));
+            _go.SetActive(false);
+            _image = _go.AddComponent<Image>();
+            _icon = _go.AddComponent<Prompts.PromptActionIcon>();
+            _go.SetActive(true);
+
+            var so = new SerializedObject(_icon);
+            so.FindProperty("m_Image").objectReferenceValue = _image;
+            so.ApplyModifiedPropertiesWithoutUndo();
+
+            int baseline = Prompts.InputDevicePromptSystem.OnBindingsChanged.GetInvocationList().Length;
+            InvokeBaseLifecycle("OnEnable");
+            Assert.AreEqual(baseline + 1, Prompts.InputDevicePromptSystem.OnBindingsChanged.GetInvocationList().Length,
+                "有效组件在 OnEnable 订阅绑定变化");
+
+            InvokeBaseLifecycle("OnDisable");
+            Assert.AreEqual(baseline, Prompts.InputDevicePromptSystem.OnBindingsChanged.GetInvocationList().Length,
+                "OnDisable 摘除绑定变化订阅");
+
+            var clearSo = new SerializedObject(_icon);
+            clearSo.FindProperty("m_Image").objectReferenceValue = null;
+            clearSo.ApplyModifiedPropertiesWithoutUndo();
+            InvokeBaseLifecycle("OnEnable");
+            Assert.AreEqual(baseline, Prompts.InputDevicePromptSystem.OnBindingsChanged.GetInvocationList().Length,
+                "内部引用失效时不建立订阅");
+        }
+
         private void InvokeBaseLifecycle(string methodName)
         {
             var method = typeof(Prompts.InputSystemPromptBase).GetMethod(methodName, LifecycleFlags);

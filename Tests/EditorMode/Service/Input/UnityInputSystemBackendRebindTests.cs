@@ -14,11 +14,11 @@ using UnityEngine.TestTools;
 namespace Service.Input
 {
     /// <summary>
-    /// 重绑定覆写读写与冲突检测的门禁：代码构造 InputActionAsset，断言覆写落点、回读快照与冲突定位。
+    /// 重绑定覆写读写与会话契约的门禁：代码构造 InputActionAsset，断言覆写落点、回读快照、落盘与监听会话的各项保证。
     /// </summary>
     /// <remarks>
-    /// 只断覆写状态与冲突判定，不模拟设备输入（交互式监听经 RebindingOperation 依赖真实设备事件流， <br />
-    /// 由 PlayMode/Player 侧承担）；设置存储换 RecordingSettingHandler 记数替身，用例不碰 persistentDataPath。
+    /// 只断覆写状态与会话契约，不模拟设备输入（交互式落绑经 RebindingOperation 依赖真实设备事件流，由 PlayMode / Player 侧承担）； <br />
+    /// 设置存储换 RecordingSettingHandler 记数替身，用例不碰 persistentDataPath。
     /// </remarks>
     [TestFixture]
     public sealed class UnityInputSystemBackendRebindTests
@@ -28,6 +28,7 @@ namespace Service.Input
         private InputActionMap _uiMap;
         private UnityInputSystemBackend _handler;
         private GameSettingStore _previousHandler;
+        private RecordingSettingHandler _settings;
         private InputActionAsset _extraAsset;
 
         [SetUp]
@@ -44,8 +45,9 @@ namespace Service.Input
             _handler = new UnityInputSystemBackend();
             _handler.m_InputActions = _asset;
 
+            _settings = new RecordingSettingHandler();
             _previousHandler = GameSettings.Internal_PeekHandler();
-            GameSettings.Internal_UseHandler(new RecordingSettingHandler());
+            GameSettings.Internal_UseHandler(_settings);
             ((IServiceLifecycle)_handler).Initialize();
         }
 
@@ -59,6 +61,31 @@ namespace Service.Input
             GameSettings.Internal_UseHandler(_previousHandler);
         }
 
+        private bool HasStoredOverrides => GameSettings.HasSetting(GameConstant.Setting.INPUT_REBIND_OVERRIDES);
+
+        /// <summary>
+        /// 资产动作启用期间引擎不允许增删动作：关停后端（停用动作表）→ 改结构 → 重新初始化。
+        /// </summary>
+        private void EditAssetAndRestart(Action edit)
+        {
+            ((IServiceLifecycle)_handler).Destroy();
+            edit();
+            ((IServiceLifecycle)_handler).Initialize();
+        }
+
+        /// <summary>
+        /// 模拟进程重启：真实重启后资产从磁盘重新反序列化（不带任何覆写），所以用重绑前克隆的干净资产，
+        /// 而不是复用带着内存覆写的原实例。返回在新资产上完成装配的处理器。
+        /// </summary>
+        private UnityInputSystemBackend RestartOnCleanAsset(InputActionAsset cleanAsset)
+        {
+            ((IServiceLifecycle)_handler).Destroy();
+            var restored = new UnityInputSystemBackend();
+            restored.m_InputActions = cleanAsset;
+            ((IServiceLifecycle)restored).Initialize();
+            return restored;
+        }
+
         [Test]
         public void ApplyBindingOverride_Path_OverridesEffectiveBinding()
         {
@@ -67,6 +94,22 @@ namespace Service.Input
             var action = _asset.FindAction("Player/Jump");
             Assert.AreEqual("<Keyboard>/e", action.bindings[0].effectivePath, "生效路径换为新控件");
             Assert.AreEqual("<Keyboard>/space", action.bindings[0].path, "资产原始绑定不被篡改");
+            Assert.IsTrue(HasStoredOverrides, "落绑即整体落盘");
+        }
+
+        [Test]
+        public void ApplyBindingOverride_GamepadPath_OverridesGamepadBindingOnly()
+        {
+            // B1：落点按路径所属设备类别选择，不得改掉键盘绑定
+            // AddAction 只接一条绑定（第二根字符串实参会被当成 interactions），手柄绑定另行追加
+            EditAssetAndRestart(() => _playerMap.AddAction("Fire", InputActionType.Button, "<Keyboard>/f")
+                .AddBinding("<Gamepad>/buttonNorth"));
+            var fire = _asset.FindAction("Player/Fire");
+
+            _handler.ApplyBindingOverride("Fire", "Player", new InputBindingData("<Gamepad>/buttonSouth"));
+
+            Assert.AreEqual("<Gamepad>/buttonSouth", fire.bindings[1].effectivePath, "手柄路径应落到手柄绑定");
+            Assert.AreEqual("<Keyboard>/f", fire.bindings[0].effectivePath, "键盘绑定不受影响");
         }
 
         [Test]
@@ -77,6 +120,7 @@ namespace Service.Input
             Assert.IsTrue(_handler.TryGetBindingOverride("Jump", "Player", out var data));
             Assert.AreEqual("<Keyboard>/e", data.Path);
             Assert.IsNull(data.PartName);
+            Assert.AreEqual(0, data.BindingIndex, "快照指出覆写所在的绑定索引");
         }
 
         [Test]
@@ -86,7 +130,7 @@ namespace Service.Input
         }
 
         [Test]
-        public void ResetBinding_RemovesOverride_AndClearsPersistedKey()
+        public void ResetBinding_RemovesOverride_AndUpdatesPersistedStore()
         {
             _handler.ApplyBindingOverride("Jump", "Player", new InputBindingData("<Keyboard>/e"));
 
@@ -95,7 +139,20 @@ namespace Service.Input
             var action = _asset.FindAction("Player/Jump");
             Assert.AreEqual("<Keyboard>/space", action.bindings[0].effectivePath, "重置回到资产默认");
             Assert.IsFalse(_handler.TryGetBindingOverride("Jump", "Player", out _));
-            Assert.IsFalse(GameSettings.HasSetting(InputRebindSettingsPolicy.BindingKey("Player/Jump")), "持久化键同步清除");
+            Assert.IsFalse(HasStoredOverrides, "已无覆写时持久化键同步清除");
+        }
+
+        [Test]
+        public void ResetAllBindings_ClearsEveryAction_AndPersistedStore()
+        {
+            _handler.ApplyBindingOverride("Jump", "Player", new InputBindingData("<Keyboard>/e"));
+            _handler.ApplyBindingOverride("Submit", "UI", new InputBindingData("<Keyboard>/q"));
+
+            _handler.ResetAllBindings();
+
+            Assert.AreEqual("<Keyboard>/space", _asset.FindAction("Player/Jump").bindings[0].effectivePath);
+            Assert.AreEqual("<Keyboard>/enter", _asset.FindAction("UI/Submit").bindings[0].effectivePath);
+            Assert.IsFalse(HasStoredOverrides);
         }
 
         [Test]
@@ -118,43 +175,80 @@ namespace Service.Input
         }
 
         [Test]
-        public void FindConflictBinding_SameControlOnOtherAction_LocatesConflictedAction()
+        public void Restart_RestoresOverridesFromPersistedStore()
         {
-            // Jump 占 <Keyboard>/space；对 Submit 发起同路径重绑前，先经冲突检测断言定位与排除自身
-            var submit = _asset.FindAction("UI/Submit");
-            int conflicted = UnityInputSystemBackend.FindConflictBinding(_asset, submit, "<Keyboard>/space",
-                out var conflictAction);
-            Assert.AreEqual(0, conflicted, "冲突定位到占用方绑定的索引");
-            Assert.IsNotNull(conflictAction);
-            Assert.AreEqual("Jump", conflictAction.name);
+            InputActionAsset cleanAsset = UnityEngine.Object.Instantiate(_asset);
+            try
+            {
+                Assert.AreNotSame(_asset, cleanAsset, "前置：重启落在另一份资产实例上，内存覆写不随行");
+                _handler.ApplyBindingOverride("Jump", "Player", new InputBindingData("<Keyboard>/e"));
+                var restored = RestartOnCleanAsset(cleanAsset);
 
-            var jump = _asset.FindAction("Player/Jump");
-            Assert.AreEqual(-1, UnityInputSystemBackend.FindConflictBinding(_asset, jump, "<Keyboard>/space", out _),
-                "自身占用不构成冲突");
-            Assert.AreEqual(-1, UnityInputSystemBackend.FindConflictBinding(_asset, jump, "<Keyboard>/q", out _),
-                "无占用不构成冲突");
+                Assert.AreEqual("<Keyboard>/e", cleanAsset.FindAction("Player/Jump").bindings[0].effectivePath,
+                    "重启后按存档还原覆写");
+                ((IServiceLifecycle)restored).Destroy();
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(cleanAsset);
+            }
         }
 
         [Test]
-        public void FindConflictBinding_OverriddenBinding_MatchesByEffectivePath()
+        public void RebindOptions_Default_ExcludesMouseAndTouch_AndIgnoresNestedConflicts()
         {
-            // Submit 已覆写到 <Keyboard>/q：Jump 重绑到 q 应按生效路径判冲突
-            _handler.ApplyBindingOverride("Submit", "UI", new InputBindingData("<Keyboard>/q"));
-            var jump = _asset.FindAction("Player/Jump");
-
-            int conflicted = UnityInputSystemBackend.FindConflictBinding(_asset, jump, "<Keyboard>/q",
-                out var conflictAction);
-            Assert.AreEqual(0, conflicted, "覆写遮蔽到同控件的绑定同样构成冲突");
-            Assert.AreEqual("Submit", conflictAction.name);
+            Assert.IsFalse(default(InputRebindOptions).IncludeMouseAndTouch, "结构体默认值即屏蔽鼠标触屏，漏传 options 不误落绑");
+            Assert.IsFalse(InputRebindOptions.Default.IncludeMouseAndTouch, "缺省选项屏蔽鼠标触屏");
+            Assert.AreEqual(ERebindConflictPolicy.Fail, InputRebindOptions.Default.ConflictPolicy, "缺省冲突即失败");
+            Assert.IsFalse(InputRebindOptions.Default.ConflictOnNestedControls, "缺省不把父子控件判冲突");
         }
 
         [Test]
         public void RebindAsync_UnknownAction_CompletesNotRebindable()
         {
             var result = _handler.RebindAsync("Missing", "Player", InputRebindOptions.Default,
-                System.Threading.CancellationToken.None).GetAwaiter().GetResult();
+                CancellationToken.None).GetAwaiter().GetResult();
 
             Assert.AreEqual(ERebindOutcome.NotRebindable, result.Outcome);
+        }
+
+        [Test]
+        public void RebindAsync_MalformedActionPath_ReturnsNotRebindable()
+        {
+            Assert.DoesNotThrow(() =>
+            {
+                var task = _handler.RebindAsync("/Jump", "", InputRebindOptions.Default, CancellationToken.None);
+                Assert.IsTrue(task.GetAwaiter().IsCompleted);
+                Assert.AreEqual(ERebindOutcome.NotRebindable, task.GetAwaiter().GetResult().Outcome);
+            });
+        }
+
+        [Test]
+        public void RebindAsync_MissingPartName_CompletesNotRebindable()
+        {
+            EditAssetAndRestart(() =>
+            {
+                var move = _playerMap.AddAction("Move", InputActionType.Value, expectedControlLayout: "Vector2");
+                move.AddCompositeBinding("2DVector").With("Up", "<Keyboard>/w");
+            });
+
+            var task = _handler.RebindAsync("Move", "Player",
+                new InputRebindOptions { ConflictPolicy = ERebindConflictPolicy.Fail, PartName = "Diagonal" },
+                CancellationToken.None);
+
+            Assert.IsTrue(task.GetAwaiter().IsCompleted);
+            Assert.AreEqual(ERebindOutcome.NotRebindable, task.GetAwaiter().GetResult().Outcome, "所指部件不存在时不进入监听");
+        }
+
+        [Test]
+        public void RebindAsync_ExplicitDeviceWithoutBinding_CompletesNotRebindable()
+        {
+            var task = _handler.RebindAsync("Jump", "Player",
+                new InputRebindOptions { ConflictPolicy = ERebindConflictPolicy.Fail, TargetDevice = "Joystick" },
+                CancellationToken.None);
+
+            Assert.IsTrue(task.GetAwaiter().IsCompleted);
+            Assert.AreEqual(ERebindOutcome.NotRebindable, task.GetAwaiter().GetResult().Outcome, "该设备在动作上没有绑定时不进入监听");
         }
 
         [Test]
@@ -162,22 +256,20 @@ namespace Service.Input
         {
             var jump = _asset.FindAction("Player/Jump");
 
-            var first = _handler.RebindAsync("Jump", "Player", InputRebindOptions.Default,
-                System.Threading.CancellationToken.None);
+            var first = _handler.RebindAsync("Jump", "Player", InputRebindOptions.Default, CancellationToken.None);
             Assert.IsFalse(jump.enabled, "监听期动作禁用");
 
-            var second = _handler.RebindAsync("Jump", "Player", InputRebindOptions.Default,
-                System.Threading.CancellationToken.None);
+            var second = _handler.RebindAsync("Jump", "Player", InputRebindOptions.Default, CancellationToken.None);
 
             var firstResult = first.GetAwaiter().GetResult();
             Assert.AreEqual(ERebindOutcome.Cancelled, firstResult.Outcome, "同动作重复发起使前一个取消");
+            Assert.IsFalse(second.GetAwaiter().IsCompleted, "后发起的会话仍在监听");
         }
 
         [Test]
         public void RebindAsync_AfterStart_ActionDisabled()
         {
-            var task = _handler.RebindAsync("Jump", "Player", InputRebindOptions.Default,
-                System.Threading.CancellationToken.None);
+            var task = _handler.RebindAsync("Jump", "Player", InputRebindOptions.Default, CancellationToken.None);
 
             var jump = _asset.FindAction("Player/Jump");
             Assert.IsFalse(jump.enabled, "监听期动作禁用，避免重绑触发 gameplay 查询");
@@ -193,7 +285,7 @@ namespace Service.Input
             var jump = _asset.FindAction("Player/Jump");
             Assert.IsTrue(jump.enabled);
 
-            using (var cts = new System.Threading.CancellationTokenSource())
+            using (var cts = new CancellationTokenSource())
             {
                 cts.Cancel();
                 var task = _handler.RebindAsync("Jump", "Player", InputRebindOptions.Default, cts.Token);
@@ -229,12 +321,39 @@ namespace Service.Input
         }
 
         [Test]
+        public void RebindAsync_CancelEventAndTask_CarrySameResult()
+        {
+            // 终态统一：事件与任务携带同一份结果
+            InputRebindEvent? published = null;
+            void Capture(in InputRebindEvent e) => published = e;
+            EventDelegate<InputRebindEvent> subscriber = Capture;
+            EventBus.Subscribe(subscriber);
+            try
+            {
+                using (var cts = new CancellationTokenSource())
+                {
+                    var task = _handler.RebindAsync("Jump", "Player", InputRebindOptions.Default, cts.Token);
+                    cts.Cancel();
+                    var result = task.GetAwaiter().GetResult();
+
+                    Assert.IsNotNull(published, "终态事件已发布");
+                    Assert.AreEqual(result.Outcome, published.Value.Outcome);
+                    Assert.AreEqual(result.ActionGroup, published.Value.ActionGroup);
+                    Assert.AreEqual(result.ActionName, published.Value.ActionName);
+                }
+            }
+            finally
+            {
+                EventBus.Unsubscribe(subscriber);
+            }
+        }
+
+        [Test]
         public void RebindAsync_EventSubscriberThrowsDuringCancel_TaskStillCompletes()
         {
             // 事件重入口径：终态事件订阅者抛异常（编辑器派发策略向发布调用栈上抛）时，
-            // PublishAndComplete 的 finally 保证任务完成；异常沿关停链冒出由 LifecycleMachine 捕获记 Error（LogAssert 声明预期）
-            var task = _handler.RebindAsync("Jump", "Player", InputRebindOptions.Default,
-                System.Threading.CancellationToken.None);
+            // CompleteTerminal 的 finally 保证任务完成；异常沿关停链冒出由 LifecycleMachine 捕获记 Error（LogAssert 声明预期）
+            var task = _handler.RebindAsync("Jump", "Player", InputRebindOptions.Default, CancellationToken.None);
 
             void ThrowingSubscriber(in InputRebindEvent _) => throw new InvalidOperationException("订阅者爆炸");
             EventDelegate<InputRebindEvent> bomb = ThrowingSubscriber;
@@ -255,10 +374,10 @@ namespace Service.Input
         }
 
         [Test]
-        public void RebindAsync_AssetSwapDuringListening_SessionStaysBoundToOriginalAction()
+        public void RebindAsync_AssetReloadDuringListening_SessionStaysBoundToOriginalAction()
         {
-            // 资产替换期间旧会话归属：会话持有旧资产动作引用，终结（取消）也落在旧资产上；新资产动作不受旧会话终结牵连。
-            // 经取消令牌终结（关停释放资产会整体禁用全部动作，不作启停断言点）
+            // 资产重载期间旧会话归属：会话持有旧资产动作引用，终结（取消）也落在旧资产上；新资产动作不受旧会话终结牵连。
+            // 经取消令牌终结（重载释放旧资产会整体禁用全部动作，不作启停断言点）
             var originalJump = _asset.FindAction("Player/Jump");
             using (var cts = new CancellationTokenSource())
             {
@@ -270,9 +389,7 @@ namespace Service.Input
                 map.AddAction("Jump", InputActionType.Button, "<Keyboard>/space");
                 _extraAsset.AddActionMap(map);
                 _handler.m_InputActions = _extraAsset;
-
-                // 替换后触发缓存重建路径
-                _handler.GetBool("Jump", "Player");
+                _handler.ReloadActions();
                 var newJump = _extraAsset.FindAction("Player/Jump");
 
                 cts.Cancel();
@@ -312,32 +429,33 @@ namespace Service.Input
         }
 
         [Test]
-        public void TryGetBindingOverride_PlayerSuppressed_ReturnsFalse()
+        public void TryGetBindingOverride_PlayerSuppressed_StillReturnsSnapshot()
         {
+            // 设置页在模态打开时仍要能显示当前按键：覆写回读不经压制门控
             _handler.ApplyBindingOverride("Jump", "Player", new InputBindingData("<Keyboard>/e"));
             _handler.LockPlayerController = true;
             Assert.IsTrue(_handler.LockPlayerController);
 
             bool found = _handler.TryGetBindingOverride("Jump", "Player", out var data);
 
-            Assert.IsFalse(found, "覆写回读遵循玩家压制门控");
-            Assert.IsNull(data.Path);
+            Assert.IsTrue(found, "覆写回读不受玩家压制影响");
+            Assert.AreEqual("<Keyboard>/e", data.Path);
         }
 
         [Test]
-        public void TryGetBindingOverride_HandlerDisabled_ReturnsFalse()
+        public void TryGetBindingOverride_HandlerDisabled_StillReturnsSnapshot()
         {
             _handler.ApplyBindingOverride("Jump", "Player", new InputBindingData("<Keyboard>/e"));
             _handler.Enabled = false;
 
             bool found = _handler.TryGetBindingOverride("Jump", "Player", out var data);
 
-            Assert.IsFalse(found, "覆写回读遵循全局 Enabled 门控");
-            Assert.IsNull(data.Path);
+            Assert.IsTrue(found, "覆写回读不受全局 Enabled 门控影响");
+            Assert.AreEqual("<Keyboard>/e", data.Path);
         }
 
         [Test]
-        public void ResetBinding_HandlerDisabled_PreservesOverrideAndSetting()
+        public void ResetBinding_HandlerDisabled_StillResets()
         {
             _handler.ApplyBindingOverride("Jump", "Player", new InputBindingData("<Keyboard>/e"));
             _handler.Enabled = false;
@@ -345,40 +463,28 @@ namespace Service.Input
             _handler.ResetBinding("Jump", "Player");
 
             var action = _asset.FindAction("Player/Jump");
-            Assert.AreEqual("<Keyboard>/e", action.bindings[0].effectivePath);
-            Assert.IsTrue(GameSettings.HasSetting(InputRebindSettingsPolicy.BindingKey("Player/Jump")), "禁用态下单动作重置不改变持久化键");
+            Assert.AreEqual("<Keyboard>/space", action.bindings[0].effectivePath, "禁用态下仍可重置");
+            Assert.IsFalse(action.enabled, "禁用态下重置不得把动作重新启用");
+            Assert.IsFalse(HasStoredOverrides);
         }
 
         [Test]
-        public void ResetBinding_PlayerSuppressed_PreservesOverrideAndSetting()
+        public void ResetBinding_PlayerSuppressed_StillResets()
         {
             _handler.ApplyBindingOverride("Jump", "Player", new InputBindingData("<Keyboard>/e"));
             _handler.LockPlayerController = true;
 
             _handler.ResetBinding("Jump", "Player");
 
-            Assert.AreEqual("<Keyboard>/e", _asset.FindAction("Player/Jump").bindings[0].effectivePath);
-            Assert.IsTrue(GameSettings.HasSetting(InputRebindSettingsPolicy.BindingKey("Player/Jump")));
+            Assert.AreEqual("<Keyboard>/space", _asset.FindAction("Player/Jump").bindings[0].effectivePath, "压制态下仍可重置");
+            Assert.IsFalse(_asset.FindAction("Player/Jump").enabled, "压制态下重置不得把动作重新启用");
         }
 
         [Test]
-        public void RebindAsync_MalformedActionPath_ReturnsNotRebindable()
-        {
-            Assert.DoesNotThrow(() =>
-            {
-                var task = _handler.RebindAsync("/Jump", "", InputRebindOptions.Default,
-                    System.Threading.CancellationToken.None);
-                Assert.IsTrue(task.GetAwaiter().IsCompleted);
-                Assert.AreEqual(ERebindOutcome.NotRebindable, task.GetAwaiter().GetResult().Outcome);
-            });
-        }
-
-        [Test]
-        public void AssetSwap_WithPersistedOverride_DoesNotLoadOrCancelSession()
+        public void AssetReload_WithPersistedOverride_DoesNotLoadOrCancelSession()
         {
             _handler.ApplyBindingOverride("Jump", "Player", new InputBindingData("<Keyboard>/e"));
-            var task = _handler.RebindAsync("Jump", "Player", InputRebindOptions.Default,
-                System.Threading.CancellationToken.None);
+            var task = _handler.RebindAsync("Jump", "Player", InputRebindOptions.Default, CancellationToken.None);
 
             _extraAsset = ScriptableObject.CreateInstance<InputActionAsset>();
             var map = new InputActionMap("Player");
@@ -386,15 +492,15 @@ namespace Service.Input
             _extraAsset.AddActionMap(map);
             _handler.m_InputActions = _extraAsset;
 
-            _handler.GetBool("Jump", "Player");
+            _handler.ReloadActions();
 
             var reboundJump = _extraAsset.FindAction("Player/Jump");
             Assert.AreEqual("<Keyboard>/space", reboundJump.bindings[0].effectivePath,
-                "运行期替换动作资产不加载持久化覆写");
-            Assert.IsFalse(task.GetAwaiter().IsCompleted, "资产替换不取消旧资产上的会话");
+                "重载只更换接管对象，不加载持久化覆写");
+            Assert.IsFalse(task.GetAwaiter().IsCompleted, "重载不取消旧资产上的会话");
             reboundJump.Disable();
             _handler.GetBool("Jump");
-            Assert.IsTrue(reboundJump.enabled, "替换时不预填其他查询键，首次查询仍启用动作");
+            Assert.IsTrue(reboundJump.enabled, "短名查询键首次解析时启用动作，不受重载影响");
             ((IServiceLifecycle)_handler).Destroy();
             Assert.AreEqual(ERebindOutcome.Cancelled, task.GetAwaiter().GetResult().Outcome);
         }

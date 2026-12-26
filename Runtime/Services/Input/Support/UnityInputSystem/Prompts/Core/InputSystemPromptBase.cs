@@ -5,7 +5,7 @@ using UnityEngine.InputSystem;
 namespace Moirai.Atropos.Input.Prompts
 {
     /// <summary>
-    /// InputSystem 提示组件抽象基类：负责设备切换事件订阅与提示刷新时机。
+    /// InputSystem 提示组件抽象基类：负责设备切换与绑定变化的事件订阅及提示刷新时机。
     /// </summary>
     public abstract class InputSystemPromptBase : MonoBehaviour
     {
@@ -15,16 +15,17 @@ namespace Moirai.Atropos.Input.Prompts
         private void OnEnable()
         {
             // 先摘保证重复 OnEnable 不叠加订阅；退订判断不依赖 IsValid，避免内部引用失效后无法退订
-            InputDevicePromptSystem.OnActiveDeviceChanged -= DeviceChanged;
+            Unsubscribe();
             if (!IsValid) return;
 
             RefreshPrompt();
             InputDevicePromptSystem.OnActiveDeviceChanged += DeviceChanged;
+            InputDevicePromptSystem.OnBindingsChanged += BindingsChanged;
         }
 
         private void OnDisable()
         {
-            InputDevicePromptSystem.OnActiveDeviceChanged -= DeviceChanged;
+            Unsubscribe();
         }
 
         /// <summary>
@@ -32,7 +33,19 @@ namespace Moirai.Atropos.Input.Prompts
         /// </summary>
         protected abstract void RefreshPrompt();
 
+        private void Unsubscribe()
+        {
+            InputDevicePromptSystem.OnActiveDeviceChanged -= DeviceChanged;
+            InputDevicePromptSystem.OnBindingsChanged -= BindingsChanged;
+        }
+
         private void DeviceChanged(InputDevice device)
+        {
+            if (!IsValid) return;
+            RefreshPrompt();
+        }
+
+        private void BindingsChanged()
         {
             if (!IsValid) return;
             RefreshPrompt();

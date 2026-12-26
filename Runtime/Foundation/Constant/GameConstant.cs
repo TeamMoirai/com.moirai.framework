@@ -34,8 +34,8 @@
             /// <summary>垂直同步。</summary>
             public const string GRAPHICS_VSYNC = "Setting.Graphics.VSync";
 
-            /// <summary>输入动作的重绑定覆写（格式项为动作全限定名 Group/Name，值为控件路径，复合部件以 | 追加部件名）。</summary>
-            public const string INPUT_REBIND_BINDING = "Setting.Input.Rebind.{0}";
+            /// <summary>输入动作的重绑定覆写：当前输入动作资产全部绑定覆写的原生 JSON（Input System <c>SaveBindingOverridesAsJson</c>），按绑定 id 还原。</summary>
+            public const string INPUT_REBIND_OVERRIDES = "Setting.Input.BindingOverrides";
         }
     }
 }

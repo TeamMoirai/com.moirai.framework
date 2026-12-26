@@ -5,7 +5,7 @@ using Inp = Moirai.Atropos.Input;
 namespace Service.Input
 {
     /// <summary>
-    /// 输入模块基础值类型与状态机的契约测试：默认结构体安全、动作重复初始化归位、帧边沿序列与跨会话状态重置。
+    /// 输入模块基础值类型与门控的契约测试：默认结构体安全、动作重复初始化归位、帧边沿序列与跨会话状态重置。
     /// </summary>
     [TestFixture]
     public sealed class InputPrimitiveContractsTests
@@ -84,9 +84,9 @@ namespace Service.Input
         }
 
         [Test]
-        public void InputStateMachine_ResetSessionState_ClearsEffectiveSuppression()
+        public void InputGate_ResetSessionState_ClearsEffectiveSuppression()
         {
-            var state = new Inp.InputStateMachine();
+            var state = new Inp.InputGate();
             int suppressionNotifications = 0;
             state.onSuppressionChanged += () => suppressionNotifications++;
 
@@ -110,7 +110,7 @@ namespace Service.Input
         [Test]
         public void BackendSessionReset_AfterSuppression_RestoresSessionDefaults()
         {
-            // UIMobileInputBackend 无宏门控恒可编译，作三后端共同契约 IInputSessionResettable 的代表性实现
+            // UIMobileInputBackend 无宏门控恒可编译，作三后端共享基座 InputBackend 会话复位的代表性实现
             var handler = new Inp.UIMobileInputBackend();
             handler.LockPlayerController = true;
             handler.PreventInteractionUI = true;
@@ -118,7 +118,7 @@ namespace Service.Input
             handler.Enabled = false;
             Assert.IsFalse(handler.Enabled);
 
-            ((Inp.IInputSessionResettable)handler).ResetSessionState();
+            handler.ResetSessionState();
 
             Assert.IsTrue(handler.Enabled, "会话复位必须恢复输入启用");
             Assert.IsFalse(handler.LockPlayerController, "会话复位必须清除玩家锁定压制位");

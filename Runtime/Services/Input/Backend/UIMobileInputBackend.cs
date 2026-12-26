@@ -1,8 +1,8 @@
 using UnityEngine.Scripting.APIUpdating;
 using System;
 using System.Collections.Generic;
-using UnityEngine;
 using System.Runtime.CompilerServices;
+using UnityEngine;
 
 namespace Moirai.Atropos.Input
 {
@@ -13,139 +13,136 @@ namespace Moirai.Atropos.Input
     /// 虚拟组件经 <see cref="UIMobileInputRegistry"/> 自注册（OnEnable/OnDisable），延迟实例化与销毁均自动同步，本处理器不做场景扫描。 <br />
     /// GetButtonDown/GetButtonUp 读取组件上的帧闩锁边沿，与查询次数无关，同帧点按不丢边。 <br />
     /// 虚拟输入按组件的 ActionName 寻址：优先解析 Group/Name，未命中回退平铺名称；鼠标查询恒返回默认值。 <br />
-    /// <c>Enabled=false</c> 为全局硬门控；玩家/UI 上下文压制为 Input System 后端专属能力。
+    /// <c>Enabled=false</c> 或应用失焦为全局硬门控；玩家/UI 上下文压制为 Input System 后端专属能力。
     /// </remarks>
     [Serializable]
     [ProviderDisplay(title: "UI 虚拟输入", description: "场景 InputButton/InputAxes 组件自注册，适合移动端虚拟按键")]
     [MovedFrom(true, "Moirai.Atropos.Input", "Moirai.Atropos", "UIMobileInputHandler")]
-    internal sealed class UIMobileInputBackend : ServiceBase, IInputService, IInputSessionResettable
+    internal sealed class UIMobileInputBackend : InputBackend
     {
-        private readonly InputStateMachine _state = new InputStateMachine();
+        #region 字段 [FIELDS]
 
         // 正缓存仅在组件引用失效时重解析；注册表版本变化只清负缓存，允许延迟注册恢复查询
-        private readonly Dictionary<InputActionKey, InputButton> _resolvedButtons = new Dictionary<InputActionKey, InputButton>();
-        private readonly Dictionary<InputActionKey, InputAxes> _resolvedAxes = new Dictionary<InputActionKey, InputAxes>();
-        private readonly HashSet<InputActionKey> _unresolvedButtons = new HashSet<InputActionKey>();
-        private readonly HashSet<InputActionKey> _unresolvedAxes = new HashSet<InputActionKey>();
+        private Dictionary<InputActionKey, InputButton> _resolvedButtons;
+        private Dictionary<InputActionKey, InputAxes> _resolvedAxes;
+        private HashSet<InputActionKey> _unresolvedButtons;
+        private HashSet<InputActionKey> _unresolvedAxes;
         private int _cacheRegistryVersion = -1;
 
-        /// <inheritdoc />
-        public override int Priority => ServicePriorityOrder.MID_TIER;
+        #endregion 字段 [FIELDS]
 
-        public bool Enabled
-        {
-            get => _state.Enabled;
-            set => _state.Enabled = value;
-        }
+        #region 缓存 [CACHES]
 
-        public bool LockPlayerController
-        {
-            get => _state.LockPlayerController;
-            set => _state.LockPlayerController = value;
-        }
+        private Dictionary<InputActionKey, InputButton> ResolvedButtons => _resolvedButtons ??= new Dictionary<InputActionKey, InputButton>();
+        private Dictionary<InputActionKey, InputAxes> ResolvedAxes => _resolvedAxes ??= new Dictionary<InputActionKey, InputAxes>();
+        private HashSet<InputActionKey> UnresolvedButtons => _unresolvedButtons ??= new HashSet<InputActionKey>();
+        private HashSet<InputActionKey> UnresolvedAxes => _unresolvedAxes ??= new HashSet<InputActionKey>();
 
-        public bool PreventInteractionUI
+        #endregion 缓存 [CACHES]
+
+        #region 生命周期 [LIFECYCLE]
+
+        protected override void OnInitBackend()
         {
-            get => _state.PreventInteractionUI;
-            set => _state.PreventInteractionUI = value;
+            _cacheRegistryVersion = -1;
+            ClearResolutionCaches();
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void SetUIModal(bool hasModal)
+        protected override void OnShutdownBackend()
         {
-            _state.SetUIModal(hasModal);
-        }
-
-        protected override void OnInit()
-        {
-            _state.onResetRequested -= ResetAllInputStates;
-            _state.onResetRequested += ResetAllInputStates;
             ClearResolutionCaches();
         }
 
-        protected override void OnShutdown()
-        {
-            if (State >= EServiceState.ShuttingDown)
-            {
-                InputService.InvalidateHandler(this);
-            }
+        #endregion 生命周期 [LIFECYCLE]
 
-            _state.onResetRequested -= ResetAllInputStates;
-            ClearResolutionCaches();
+        #region 读取面 [QUERIES]
+
+        /// <inheritdoc />
+        public override bool GetButtonDown(string actionName, string actionGroup = "")
+        {
+            return IsAcceptingInput && TryResolveButton(actionName, actionGroup, out InputButton button) && button.WasPressedThisFrame;
         }
 
         /// <inheritdoc />
-        void IInputSessionResettable.ResetSessionState() => _state.ResetSessionState();
-
-        public bool GetButtonDown(string actionName, string actionGroup = "")
+        public override bool GetButtonUp(string actionName, string actionGroup = "")
         {
-            return _state.Enabled && TryResolveButton(actionName, actionGroup, out InputButton button) && button.WasPressedThisFrame;
+            return IsAcceptingInput && TryResolveButton(actionName, actionGroup, out InputButton button) && button.WasReleasedThisFrame;
         }
 
-        public bool GetButtonUp(string actionName, string actionGroup = "")
+        /// <inheritdoc />
+        public override bool GetBool(string actionName, string actionGroup = "")
         {
-            return _state.Enabled && TryResolveButton(actionName, actionGroup, out InputButton button) && button.WasReleasedThisFrame;
+            return IsAcceptingInput && TryResolveButton(actionName, actionGroup, out InputButton inputButton) && inputButton.BoolValue;
         }
 
-        public bool GetBool(string actionName, string actionGroup = "")
-        {
-            return _state.Enabled && TryResolveButton(actionName, actionGroup, out InputButton inputButton) && inputButton.BoolValue;
-        }
-
-        // IUIFloatAction 尚无对应虚拟组件，按降级契约返回默认值
-        public float GetFloat(string actionName, string actionGroup = "")
+        /// <summary>IUIFloatAction 尚无对应虚拟组件，按降级契约返回默认值。</summary>
+        /// <inheritdoc />
+        public override float GetFloat(string actionName, string actionGroup = "")
         {
             return 0f;
         }
 
-        public Vector2 GetVector2(string actionName, string actionGroup = "")
+        /// <inheritdoc />
+        public override Vector2 GetVector2(string actionName, string actionGroup = "")
         {
-            return _state.Enabled && TryResolveAxes(actionName, actionGroup, out InputAxes axes)
+            return IsAcceptingInput && TryResolveAxes(actionName, actionGroup, out InputAxes axes)
                 ? axes.Vector2Value
                 : Vector2.zero;
         }
 
-        public bool GetMouseButtonDown(EMouseButton button)
+        /// <inheritdoc />
+        public override bool GetMouseButtonDown(EMouseButton button)
         {
             return false;
         }
 
-        public bool GetMouseButtonUp(EMouseButton button)
+        /// <inheritdoc />
+        public override bool GetMouseButtonUp(EMouseButton button)
         {
             return false;
         }
 
-        public bool GetMouseButtonPressed(EMouseButton button)
+        /// <inheritdoc />
+        public override bool GetMouseButtonPressed(EMouseButton button)
         {
             return false;
         }
 
-        public Vector2 GetMousePosition()
+        /// <inheritdoc />
+        public override Vector2 GetMousePosition()
         {
             return Vector2.zero;
         }
 
-        public Vector2 GetScrollDelta()
+        /// <inheritdoc />
+        public override Vector2 GetScrollDelta()
         {
             return Vector2.zero;
         }
 
-        public void ResetAllInputStates()
+        /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public override void ResetAllInputStates()
         {
             UIMobileInputRegistry.ResetAllStates();
         }
+
+        #endregion 读取面 [QUERIES]
+
+        #region 解析 [RESOLUTION]
 
         private bool TryResolveButton(string actionName, string actionGroup, out InputButton button)
         {
             SyncRegistryVersion();
             var key = new InputActionKey(actionGroup, actionName);
-            if (_resolvedButtons.TryGetValue(key, out button))
+            if (ResolvedButtons.TryGetValue(key, out button))
             {
                 if (button != null) return true;
                 _resolvedButtons.Remove(key);
             }
 
-            if (_unresolvedButtons.Contains(key))
+            if (UnresolvedButtons.Contains(key))
             {
                 button = null;
                 return false;
@@ -154,11 +151,11 @@ namespace Moirai.Atropos.Input
             if ((key.HasGroup && UIMobileInputRegistry.TryGetButton(key.ToFullName(), out button)) ||
                 UIMobileInputRegistry.TryGetButton(actionName, out button))
             {
-                _resolvedButtons[key] = button;
+                ResolvedButtons[key] = button;
                 return true;
             }
 
-            _unresolvedButtons.Add(key);
+            UnresolvedButtons.Add(key);
             button = null;
             return false;
         }
@@ -167,13 +164,13 @@ namespace Moirai.Atropos.Input
         {
             SyncRegistryVersion();
             var key = new InputActionKey(actionGroup, actionName);
-            if (_resolvedAxes.TryGetValue(key, out axes))
+            if (ResolvedAxes.TryGetValue(key, out axes))
             {
                 if (axes != null) return true;
                 _resolvedAxes.Remove(key);
             }
 
-            if (_unresolvedAxes.Contains(key))
+            if (UnresolvedAxes.Contains(key))
             {
                 axes = null;
                 return false;
@@ -182,11 +179,11 @@ namespace Moirai.Atropos.Input
             if ((key.HasGroup && UIMobileInputRegistry.TryGetAxes(key.ToFullName(), out axes)) ||
                 UIMobileInputRegistry.TryGetAxes(actionName, out axes))
             {
-                _resolvedAxes[key] = axes;
+                ResolvedAxes[key] = axes;
                 return true;
             }
 
-            _unresolvedAxes.Add(key);
+            UnresolvedAxes.Add(key);
             axes = null;
             return false;
         }
@@ -195,17 +192,19 @@ namespace Moirai.Atropos.Input
         {
             int version = UIMobileInputRegistry.Version;
             if (version == _cacheRegistryVersion) return;
-            _unresolvedButtons.Clear();
-            _unresolvedAxes.Clear();
+            UnresolvedButtons.Clear();
+            UnresolvedAxes.Clear();
             _cacheRegistryVersion = version;
         }
 
         private void ClearResolutionCaches()
         {
-            _resolvedButtons.Clear();
-            _resolvedAxes.Clear();
-            _unresolvedButtons.Clear();
-            _unresolvedAxes.Clear();
+            _resolvedButtons?.Clear();
+            _resolvedAxes?.Clear();
+            _unresolvedButtons?.Clear();
+            _unresolvedAxes?.Clear();
         }
+
+        #endregion 解析 [RESOLUTION]
     }
 }

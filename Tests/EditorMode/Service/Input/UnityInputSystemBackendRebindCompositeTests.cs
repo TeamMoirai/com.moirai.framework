@@ -9,18 +9,15 @@ using UnityEngine.InputSystem;
 namespace Service.Input
 {
     /// <summary>
-    /// 复合绑定（WASD 类）重绑的门禁：部件定位覆写、部件快照回读、持久化编码往返、 <br />
-    /// 重启恢复与冲突检测对部件的参与、重置清尾。
+    /// 复合绑定（WASD 类）重绑的门禁：部件定位覆写、部件快照回读、多个部件覆写的整体落盘与重启还原、重置清尾。
     /// </summary>
     /// <remarks>
     /// 动作显式 <c>expectedControlLayout="Vector2"</c> 贴合真实 WASD 配置（交互监听经 PlayMode 设备流承担， <br />
-    /// 此处只断覆写状态与冲突判定）；设置存储换 RecordingSettingHandler 记数替身，不碰 persistentDataPath。
+    /// 此处只断覆写状态与持久化）；设置存储换 RecordingSettingHandler 记数替身，不碰 persistentDataPath。
     /// </remarks>
     [TestFixture]
     public sealed class UnityInputSystemBackendRebindCompositeTests
     {
-        private const string MOVE_KEY = "Setting.Input.Rebind.Player/Move";
-
         private InputActionAsset _asset;
         private UnityInputSystemBackend _handler;
         private GameSettingStore _previousHandler;
@@ -56,6 +53,28 @@ namespace Service.Input
             GameSettings.Internal_UseHandler(_previousHandler);
         }
 
+        private static string StoredOverrides
+        {
+            get
+            {
+                Assert.IsTrue(GameSettings.HasSetting(GameConstant.Setting.INPUT_REBIND_OVERRIDES), "覆写应已整体落盘");
+                return GameSettings.GetString(GameConstant.Setting.INPUT_REBIND_OVERRIDES);
+            }
+        }
+
+        /// <summary>
+        /// 模拟进程重启：真实重启后资产从磁盘重新反序列化（不带任何覆写），所以用重绑前克隆的干净资产，
+        /// 而不是复用带着内存覆写的原实例。返回在新资产上完成装配的处理器。
+        /// </summary>
+        private UnityInputSystemBackend RestartOnCleanAsset(InputActionAsset cleanAsset)
+        {
+            ((IServiceLifecycle)_handler).Destroy();
+            var restored = new UnityInputSystemBackend();
+            restored.m_InputActions = cleanAsset;
+            ((IServiceLifecycle)restored).Initialize();
+            return restored;
+        }
+
         [Test]
         public void ApplyBindingOverride_ByPartName_OverridesOnlyThatPart()
         {
@@ -80,40 +99,51 @@ namespace Service.Input
         }
 
         [Test]
-        public void ApplyBindingOverride_CompositePart_PersistsEncodedPartName()
+        public void ApplyBindingOverride_CompositePart_PersistsInOverrideStore()
         {
             _handler.ApplyBindingOverride("Move", "Player", new InputBindingData("<Keyboard>/i", "Up"));
 
-            Assert.IsTrue(GameSettings.HasSetting(MOVE_KEY), "部件覆写即落键");
-            Assert.AreEqual("<Keyboard>/i|Up", GameSettings.GetString(MOVE_KEY), "编码保留部件定位");
+            StringAssert.Contains("\"path\":\"<Keyboard>/i\"", StoredOverrides, "部件覆写以绑定 id 入档");
         }
 
         [Test]
-        public void Restart_RestoresCompositePartOverride_FromPersistedKey()
+        public void Restart_RestoresCompositePartOverride_FromPersistedStore()
         {
-            _handler.ApplyBindingOverride("Move", "Player", new InputBindingData("<Keyboard>/i", "Up"));
-            ((IServiceLifecycle)_handler).Destroy();
+            InputActionAsset cleanAsset = UnityEngine.Object.Instantiate(_asset);
+            try
+            {
+                _handler.ApplyBindingOverride("Move", "Player", new InputBindingData("<Keyboard>/i", "Up"));
+                _handler = RestartOnCleanAsset(cleanAsset);
 
-            var restored = new UnityInputSystemBackend();
-            restored.m_InputActions = _asset;
-            ((IServiceLifecycle)restored).Initialize();
-
-            var bindings = _asset.FindAction("Player/Move").bindings;
-            Assert.AreEqual("<Keyboard>/i", bindings[1].effectivePath, "重启后按部件恢复覆写");
-            Assert.AreEqual("<Keyboard>/s", bindings[2].effectivePath, "其余部件保持默认");
-            ((IServiceLifecycle)restored).Destroy();
+                var bindings = cleanAsset.FindAction("Player/Move").bindings;
+                Assert.AreEqual("<Keyboard>/i", bindings[1].effectivePath, "重启后按部件恢复覆写");
+                Assert.AreEqual("<Keyboard>/s", bindings[2].effectivePath, "其余部件保持默认");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(cleanAsset);
+            }
         }
 
         [Test]
-        public void FindConflictBinding_CandidateHitsPart_LocatesCompositeAction()
+        public void Restart_RestoresAllReboundCompositeParts()
         {
-            // Jump 重绑到 w：占用方是 Move 的 Up 部件（部件按生效路径参与冲突判定）
-            var jump = _asset.FindAction("Player/Jump");
-            int conflicted = UnityInputSystemBackend.FindConflictBinding(_asset, jump, "<Keyboard>/w",
-                out var conflictAction);
+            // B2：按动作单键持久化会让后写的部件覆盖先写的，重启只剩最后一个
+            InputActionAsset cleanAsset = UnityEngine.Object.Instantiate(_asset);
+            try
+            {
+                _handler.ApplyBindingOverride("Move", "Player", new InputBindingData("<Keyboard>/i", "Up"));
+                _handler.ApplyBindingOverride("Move", "Player", new InputBindingData("<Keyboard>/k", "Down"));
+                _handler = RestartOnCleanAsset(cleanAsset);
 
-            Assert.AreEqual(1, conflicted, "冲突定位到 Up 部件绑定索引");
-            Assert.AreEqual("Move", conflictAction.name);
+                var bindings = cleanAsset.FindAction("Player/Move").bindings;
+                Assert.AreEqual("<Keyboard>/i", bindings[1].effectivePath, "重启后 Up 部件覆写保留");
+                Assert.AreEqual("<Keyboard>/k", bindings[2].effectivePath, "重启后 Down 部件覆写保留");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(cleanAsset);
+            }
         }
 
         [Test]
@@ -127,7 +157,7 @@ namespace Service.Input
             var bindings = _asset.FindAction("Player/Move").bindings;
             Assert.AreEqual("<Keyboard>/w", bindings[1].effectivePath, "Up 回落默认");
             Assert.AreEqual("<Keyboard>/s", bindings[2].effectivePath, "Down 回落默认");
-            Assert.IsFalse(GameSettings.HasSetting(MOVE_KEY), "持久化键同步清除");
+            Assert.IsFalse(GameSettings.HasSetting(GameConstant.Setting.INPUT_REBIND_OVERRIDES), "已无覆写时持久化键同步清除");
         }
     }
 }

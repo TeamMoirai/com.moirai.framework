@@ -11,7 +11,11 @@ namespace Moirai.Atropos.Input.Prompts
     /// <summary>
     /// 按键提示绑定目录：实例持有动作绑定索引、设备字形映射与活动设备状态，由静态门面持有唯一实例。
     /// </summary>
-    /// <remarks>仅允许主线程同步调用；复用缓冲非重入，调用方不得在外部回调中重入本实例查询。</remarks>
+    /// <remarks>
+    /// 动作索引按各动作资产的当前生效绑定建立；绑定覆写变化（重绑、重置、读档还原）或设备增删触发
+    /// <see cref="InputSystem.onActionChange"/> 时立即重建动作索引，再通知订阅方刷新已显示的提示（设备字形映射只建一次）。 <br />
+    /// 仅允许主线程同步调用；复用缓冲非重入，调用方不得在外部回调中重入本实例查询。
+    /// </remarks>
     internal sealed class InputPromptCatalog
     {
         private static readonly Regex s_ActionTagRegex = new Regex(
@@ -28,14 +32,38 @@ namespace Moirai.Atropos.Input.Prompts
         private readonly StringBuilder _tagScratch = new StringBuilder(128);
         private InputDevice _activeDevice;
 
+        /// <summary>绑定变化使动作索引重建后触发；供已显示的提示刷新。</summary>
+        internal event Action onBindingsChanged;
+
         internal InputDevice ActiveDevice => _activeDevice;
 
         internal InputPromptCatalog(InputSystemDevicePromptSettings settings, GlyphMap platformDeviceOverride = null)
         {
             _settings = settings;
             _platformDeviceOverride = platformDeviceOverride;
-            BuildBindingMaps();
+            BuildActionBindingMap();
+            BuildDeviceBindingMap();
             FindDefaultDevice();
+            InputSystem.onActionChange += HandleActionChange;
+        }
+
+        /// <summary>
+        /// 释放对 Input System 全局事件的订阅；目录弃用后必须调用。
+        /// </summary>
+        internal void Dispose()
+        {
+            InputSystem.onActionChange -= HandleActionChange;
+            onBindingsChanged = null;
+        }
+
+        private void HandleActionChange(object actionOrMap, InputActionChange change)
+        {
+            // 覆写改写后引擎对曾启用过的动作表立即重新解析（当前停用也不例外）；先重建索引再通知，
+            // 订阅组件在回调里立即查询时读到新绑定，且不会把重建推迟到可能占用复用缓冲的查询栈内
+            if (change != InputActionChange.BoundControlsChanged) return;
+
+            BuildActionBindingMap();
+            onBindingsChanged?.Invoke();
         }
 
         internal bool HandleButtonPressed(InputControl button)
@@ -442,25 +470,34 @@ namespace Moirai.Atropos.Input.Prompts
             };
         }
 
-        private void BuildBindingMaps()
+        /// <summary>
+        /// 按各动作资产的当前生效绑定重建动作索引（覆写变化后调用）。
+        /// </summary>
+        private void BuildActionBindingMap()
         {
             _actionBindingMap = new Dictionary<string, List<ActionBindingMapEntry>>(StringComparer.Ordinal);
-            _deviceDataBindingMap.Clear();
 
             var actionAssets = _settings?.InputActionAssets;
-            if (actionAssets != null)
+            if (actionAssets == null) return;
+
+            for (int a = 0; a < actionAssets.Count; a++)
             {
-                for (int a = 0; a < actionAssets.Count; a++)
+                var inputActionAsset = actionAssets[a];
+                if (inputActionAsset == null) continue;
+                var allActionMaps = inputActionAsset.actionMaps;
+                for (int m = 0; m < allActionMaps.Count; m++)
                 {
-                    var inputActionAsset = actionAssets[a];
-                    if (inputActionAsset == null) continue;
-                    var allActionMaps = inputActionAsset.actionMaps;
-                    for (int m = 0; m < allActionMaps.Count; m++)
-                    {
-                        BuildActionMapEntries(allActionMaps[m]);
-                    }
+                    BuildActionMapEntries(allActionMaps[m]);
                 }
             }
+        }
+
+        /// <summary>
+        /// 建立设备名到字形映射的索引；设备字形配置在运行期不变，只建一次。
+        /// </summary>
+        private void BuildDeviceBindingMap()
+        {
+            _deviceDataBindingMap.Clear();
 
             var promptMaps = _settings?.GlyphCollection?.PromptMaps;
             if (promptMaps == null) return;
@@ -519,7 +556,8 @@ namespace Moirai.Atropos.Input.Prompts
                 if (binding.isPartOfComposite)
                 {
                     if (partsBuilder.Length > 0) partsBuilder.Append('+');
-                    partsBuilder.Append(binding.path);
+                    // 按生效路径聚合：部件重绑后带修饰符的标签（:up 等）才会取到新键的图标
+                    partsBuilder.Append(binding.effectivePath);
                     if (currentActionKey == null) currentActionKey = $"{actionMap.name}/{binding.action}";
                     if (!hasCompositeHeader) headerEffectivePath = binding.effectivePath;
 

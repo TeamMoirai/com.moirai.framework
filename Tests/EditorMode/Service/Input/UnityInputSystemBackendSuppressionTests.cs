@@ -108,6 +108,30 @@ namespace Service.Input
         }
 
         [Test]
+        public void FocusLoss_SuppressesAllContextMaps_RegainRestores()
+        {
+            try
+            {
+                Moirai.Atropos.GameApp.InvokeApplicationFocus(false);
+
+                Assert.IsFalse(_playerMap.enabled, "失焦应断开玩家 Map");
+                Assert.IsFalse(_uiMap.enabled, "失焦应断开 UI Map");
+                Assert.IsFalse(_handler.GetBool("Jump", "Player"), "失焦期间动作查询应降级");
+                Assert.IsTrue(_handler.Enabled, "失焦不改写显式启用位");
+
+                Moirai.Atropos.GameApp.InvokeApplicationFocus(true);
+            }
+            finally
+            {
+                // 焦点广播是全局的：回焦，避免把失焦状态泄漏给其他仍存活的后端
+                Moirai.Atropos.GameApp.InvokeApplicationFocus(true);
+            }
+
+            Assert.IsTrue(_playerMap.enabled, "回焦应恢复玩家 Map");
+            Assert.IsTrue(_uiMap.enabled, "回焦应恢复 UI Map");
+        }
+
+        [Test]
         public void OverlappingSuppression_PlayerMapStaysDisabledUntilAllCleared()
         {
             _handler.LockPlayerController = true;
@@ -232,6 +256,63 @@ namespace Service.Input
             _handler.LockPlayerController = false;
             Assert.IsTrue(map.enabled);
             Assert.IsFalse(_playerMap.enabled, "已移除的 Map 不再受压制状态驱动");
+        }
+
+        [Test]
+        public void AssetSwappedWithoutReload_QueriesKeepServingBoundAsset()
+        {
+            // 运行期直接改 m_InputActions 不再于下次查询时被自动接管：接管须显式调用 ReloadActions()
+            var extraAsset = ScriptableObject.CreateInstance<InputActionAsset>();
+            var map = new InputActionMap("Player");
+            map.AddAction("Jump", InputActionType.Button, "<Keyboard>/space");
+            extraAsset.AddActionMap(map);
+            try
+            {
+                _handler.m_InputActions = extraAsset;
+
+                _handler.GetBool("Player/Jump");
+
+                Assert.IsFalse(extraAsset.enabled, "未显式重载前不接管新资产");
+                Assert.IsTrue(_asset.enabled, "查询仍服务已接管的资产");
+            }
+            finally
+            {
+                // 旧实现会把接管对象留在新资产上：先切回去再销毁，避免关停时对已销毁资产停用
+                _handler.m_InputActions = _asset;
+                _handler.GetBool("Player/Jump");
+                Object.DestroyImmediate(extraAsset);
+            }
+        }
+
+        [Test]
+        public void ReloadActions_TakesOverNewAsset_AndReleasesPrevious()
+        {
+            var extraAsset = ScriptableObject.CreateInstance<InputActionAsset>();
+            var extraPlayerMap = new InputActionMap("Player");
+            extraPlayerMap.AddAction("Jump", InputActionType.Button, "<Keyboard>/space");
+            extraAsset.AddActionMap(extraPlayerMap);
+            try
+            {
+                _handler.m_InputActions = extraAsset;
+
+                _handler.ReloadActions();
+
+                Assert.IsFalse(_asset.enabled, "重载时对称停用此前由处理器启用的资产");
+                Assert.IsTrue(extraAsset.enabled, "新资产被接管启用");
+                Assert.IsFalse(_handler.GetBool("Jump", "Player"), "新资产动作经查询键解析，无按键时为默认值");
+
+                _handler.LockPlayerController = true;
+                Assert.IsFalse(extraPlayerMap.enabled, "当前压制状态同步到新资产的上下文 Map");
+                _handler.LockPlayerController = false;
+                Assert.IsTrue(extraPlayerMap.enabled, "压制解除后新资产的 Map 恢复");
+            }
+            finally
+            {
+                // 切回原资产再销毁，避免关停时对已销毁资产停用
+                _handler.m_InputActions = _asset;
+                _handler.ReloadActions();
+                Object.DestroyImmediate(extraAsset);
+            }
         }
 
         [Test]

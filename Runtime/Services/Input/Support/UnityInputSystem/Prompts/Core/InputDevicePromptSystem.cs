@@ -29,6 +29,9 @@ namespace Moirai.Atropos.Input.Prompts
         /// <summary>当活动设备更改时委派。</summary>
         public static Action<InputDevice> OnActiveDeviceChanged = delegate { };
 
+        /// <summary>当绑定变化（重绑、重置、读档还原覆写）时委派：已显示的按键提示需重新取图标。</summary>
+        public static Action OnBindingsChanged = delegate { };
+
         /// <summary>输入系统上按钮按下的事件侦听器。</summary>
         private static IDisposable s_EventListener;
 
@@ -97,6 +100,7 @@ namespace Moirai.Atropos.Input.Prompts
 
             GetPlatformDeviceOverride(out s_PlatformDeviceOverride);
             s_Catalog = new InputPromptCatalog(s_Settings, s_PlatformDeviceOverride);
+            s_Catalog.onBindingsChanged += HandleBindingsChanged;
 
             s_EventListener = InputSystem.onAnyButtonPress.Call(OnButtonPressed);
             InputSystem.onDeviceChange += OnDeviceChange;
@@ -118,7 +122,13 @@ namespace Moirai.Atropos.Input.Prompts
             s_EventListener = null;
             InputSystem.onDeviceChange -= OnDeviceChange;
 
-            s_Catalog = null;
+            if (s_Catalog != null)
+            {
+                s_Catalog.onBindingsChanged -= HandleBindingsChanged;
+                s_Catalog.Dispose();
+                s_Catalog = null;
+            }
+
             s_PlatformDeviceOverride = null;
             s_Settings = null;
             s_Initialized = false;
@@ -137,6 +147,11 @@ namespace Moirai.Atropos.Input.Prompts
         {
             if (s_Catalog != null && s_Catalog.HandleDeviceChange(device, change))
                 OnActiveDeviceChanged?.Invoke(s_Catalog.ActiveDevice);
+        }
+
+        private static void HandleBindingsChanged()
+        {
+            OnBindingsChanged?.Invoke();
         }
 
         /// <summary>

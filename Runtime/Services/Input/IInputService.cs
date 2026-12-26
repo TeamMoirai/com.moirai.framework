@@ -6,26 +6,27 @@ namespace Moirai.Atropos.Input
     /// 输入服务契约（策略模式契约接口，纯契约，不含状态字段）：输入后端的唯一实现契约，也是服务互调与单测的注入契约。
     /// </summary>
     /// <remarks>
-    /// 状态组合语义（Enabled/LockPlayerController/PreventInteractionUI/UIModal）由实现类经 <see cref="InputStateMachine"/> 组合持有。 <br />
-    /// 门控契约：<c>Enabled=false</c> 为全局硬门控，所有后端必须在动作类查询入口检查并降级。 <br />
+    /// 状态组合语义（Enabled/应用焦点/LockPlayerController/PreventInteractionUI/UIModal）由实现类经 <see cref="InputGate"/> 组合持有：
+    /// <see cref="LockPlayerController"/> / <see cref="PreventInteractionUI"/> 读有效值、写裸标志。 <br />
+    /// 门控契约：<c>Enabled=false</c> 或应用失焦为全局硬门控，所有后端必须在动作类查询入口检查并降级。 <br />
     /// 玩家/UI 上下文压制的强制方式由后端能力决定（Input System 经 Action Map 切换中心强制，无 Map 概念的后端仅供消费者协作自查）。 <br />
-    /// 鼠标查询不参与门控。实现约束：实现类须继承 <see cref="Moirai.Atropos.ServiceBase"/>（绑定即注册进容器，生命周期由容器拓扑驱动）。
+    /// 鼠标查询不参与门控。实现约束：实现类须继承 <see cref="InputBackend"/>（公开契约基座，绑定即注册进容器，生命周期由容器拓扑驱动）。
     /// </remarks>
     public interface IInputService
     {
         #region 状态契约 [STATE CONTRACT]
 
-        /// <summary>获取或设置是否启用输入。</summary>
+        /// <summary>获取或设置是否启用输入（显式位；应用焦点联动不改写本位，只并入有效压制）。</summary>
         bool Enabled { get; set; }
 
-        /// <summary>获取或设置是否锁定玩家控制器。</summary>
+        /// <summary>获取或设置是否锁定玩家控制器（读取为有效值：未启用、失焦、被计数锁持有或有 UI 模态时为 true；写入只改这一位）。</summary>
         bool LockPlayerController { get; set; }
 
-        /// <summary>获取或设置是否禁止 UI 交互。</summary>
+        /// <summary>获取或设置是否禁止 UI 交互（读取为有效值：未启用、失焦或被计数锁持有时为 true；写入只改这一位）。</summary>
         bool PreventInteractionUI { get; set; }
 
         /// <summary>
-        /// 设置 UI 模态状态。由 <see cref="InputService"/> 的事件回调驱动。
+        /// 设置 UI 模态状态。由 UI 服务后端在模态位翻转时同步（经容器按本契约解析）。
         /// </summary>
         void SetUIModal(bool hasModal);
 

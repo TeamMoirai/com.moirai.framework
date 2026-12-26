@@ -3,22 +3,26 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Reflection;
+using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 using UnityEngine.InputSystem;
+using UnityEngine.TestTools;
 using Prompts = Moirai.Atropos.Input.Prompts;
 
 namespace Service.Input
 {
     /// <summary>
-    /// 按键提示目录的纯逻辑契约：文本标签替换、相邻复合索引、修饰符边界与字形设备名缓存失效。
+    /// 按键提示目录的纯逻辑契约：文本标签替换、相邻复合索引、修饰符边界、字形设备名缓存失效，
+    /// 以及绑定覆写变化后的动作索引失效。
     /// </summary>
     /// <remarks>配置字段通过 SerializedObject 写入测试自建的内存对象，不使用字段反射；OnValidate 调用属生命周期白名单。</remarks>
     [TestFixture]
     public sealed class InputPromptCatalogTests
     {
         private readonly List<UnityEngine.Object> _objects = new List<UnityEngine.Object>();
+        private readonly List<Prompts.InputPromptCatalog> _catalogs = new List<Prompts.InputPromptCatalog>();
         private Texture2D _texture;
 
         [SetUp]
@@ -31,11 +35,22 @@ namespace Service.Input
         [TearDown]
         public void TearDown()
         {
+            // 目录订阅了 Input System 全局事件，用例结束必须释放，避免跨用例残留订阅
+            for (int i = _catalogs.Count - 1; i >= 0; i--) _catalogs[i].Dispose();
+            _catalogs.Clear();
+
             for (int i = _objects.Count - 1; i >= 0; i--)
             {
                 if (_objects[i] != null) UnityEngine.Object.DestroyImmediate(_objects[i]);
             }
             _objects.Clear();
+        }
+
+        /// <summary>登记目录实例， TearDown 统一释放其对 Input System 全局事件的订阅。</summary>
+        private Prompts.InputPromptCatalog Track(Prompts.InputPromptCatalog catalog)
+        {
+            _catalogs.Add(catalog);
+            return catalog;
         }
 
         [Test]
@@ -45,7 +60,7 @@ namespace Service.Input
                 new[] { "<Gamepad>/buttonSouth" }, new[] { CreateSprite("SouthIcon") });
             var asset = CreateJumpAsset("<Gamepad>/buttonSouth");
             var settings = CreateSettings(new[] { asset }, CreateGlyphCollection(glyphMap));
-            var catalog = new Prompts.InputPromptCatalog(settings, glyphMap);
+            var catalog = Track(new Prompts.InputPromptCatalog(settings, glyphMap));
 
             string result = catalog.InsertPromptSprites("Press {action:UI/Submit}", false);
             Assert.AreEqual("Press MISSING_ACTION ui/submit", result);
@@ -61,7 +76,7 @@ namespace Service.Input
                 new[] { "<Gamepad>/buttonSouth" }, new[] { CreateSprite("SouthIcon") });
             var asset = CreateJumpAsset("<Gamepad>/buttonSouth", actionName: "Jump", mapName: "Player");
             var settings = CreateSettings(new[] { asset }, CreateGlyphCollection(glyphMap));
-            var catalog = new Prompts.InputPromptCatalog(settings, glyphMap);
+            var catalog = Track(new Prompts.InputPromptCatalog(settings, glyphMap));
 
             string result = catalog.InsertPromptSprites("Press {action:Player/Jump}", false);
 
@@ -75,7 +90,7 @@ namespace Service.Input
                 new[] { "<Gamepad>/buttonSouth" }, new[] { CreateSprite("SouthIcon") });
             var asset = CreateJumpAsset("<Gamepad>/buttonSouth", actionName: "Jump", mapName: "Player");
             var settings = CreateSettings(new[] { asset }, CreateGlyphCollection(glyphMap));
-            var catalog = new Prompts.InputPromptCatalog(settings, glyphMap);
+            var catalog = Track(new Prompts.InputPromptCatalog(settings, glyphMap));
 
             string result = catalog.InsertPromptSprites("A {action: Player/Jump } B", false);
 
@@ -94,7 +109,7 @@ namespace Service.Input
             var so = new SerializedObject(settings);
             so.FindProperty("m_PromptSpriteFormatter").stringValue = formatter;
             so.ApplyModifiedPropertiesWithoutUndo();
-            var catalog = new Prompts.InputPromptCatalog(settings, glyphMap);
+            var catalog = Track(new Prompts.InputPromptCatalog(settings, glyphMap));
 
             Assert.AreEqual($"A {expected} B {expected}",
                 catalog.InsertPromptSprites("A {action: Player/Jump } B {action:Player/Jump}", false));
@@ -116,7 +131,7 @@ namespace Service.Input
                 var glyphMap = CreateGlyphMap("TestPad", new[] { "<Gamepad>/buttonSouth" }, new[] { icon });
                 var asset = CreateJumpAsset("<Gamepad>/buttonSouth", actionName);
                 var settings = CreateSettings(new[] { asset }, CreateGlyphCollection(glyphMap));
-                var catalog = new Prompts.InputPromptCatalog(settings, glyphMap);
+                var catalog = Track(new Prompts.InputPromptCatalog(settings, glyphMap));
                 string key = $"Player/{actionName}".ToLower();
                 string query = $"Player/{queryName}";
                 bool matches = string.Equals(key, query.ToLower(), StringComparison.Ordinal);
@@ -157,7 +172,7 @@ namespace Service.Input
             asset.AddActionMap(map);
 
             var settings = CreateSettings(new[] { asset }, CreateGlyphCollection(glyphMap));
-            var catalog = new Prompts.InputPromptCatalog(settings, glyphMap);
+            var catalog = Track(new Prompts.InputPromptCatalog(settings, glyphMap));
 
             Assert.AreSame(icon2D, catalog.GetActionPathBindingSprite("Player/Move", true),
                 "前一个动作的复合聚合不得串用紧邻后一个动作的复合 effectivePath");
@@ -178,12 +193,85 @@ namespace Service.Input
                 .With("Positive", "<Keyboard>/e");
             asset.AddActionMap(map);
             var settings = CreateSettings(new[] { asset }, CreateGlyphCollection(glyphMap));
-            var catalog = new Prompts.InputPromptCatalog(settings, glyphMap);
+            var catalog = Track(new Prompts.InputPromptCatalog(settings, glyphMap));
 
             string result = null;
             Assert.DoesNotThrow(() => result = catalog.InsertPromptSprites("{action:Player/Axis2:left}", false));
             Assert.IsNotNull(result);
             Assert.IsFalse(result.Contains("{action:"), "修饰符不适配时不应遗留未替换的标签");
+        }
+
+        [Test]
+        public void GetActionPathBindingSprite_AfterOverrideChange_ReflectsEffectiveBinding()
+        {
+            // B5：提示索引只在构造时建一次——重绑 / 读档 / 重置改写覆写后，提示必须跟随新的生效绑定
+            var southIcon = CreateSprite("SouthIcon");
+            var northIcon = CreateSprite("NorthIcon");
+            var glyphMap = CreateGlyphMap("TestPad",
+                new[] { "<Gamepad>/buttonSouth", "<Gamepad>/buttonNorth" }, new[] { southIcon, northIcon });
+            var asset = CreateJumpAsset("<Gamepad>/buttonSouth", actionName: "Jump", mapName: "Player");
+            // 字形表里有重复设备名：构造时告警一次，之后仅重建动作索引时不得重复告警
+            var duplicateMap = CreateGlyphMap("TestPad", new[] { "<Gamepad>/buttonSouth" }, new[] { southIcon });
+            var settings = CreateSettings(new[] { asset }, CreateGlyphCollection(glyphMap, duplicateMap));
+            LogAssert.Expect(LogType.Warning, new Regex("Duplicate device name"));
+            var catalog = Track(new Prompts.InputPromptCatalog(settings, glyphMap));
+            Assert.AreSame(southIcon, catalog.GetActionPathBindingSprite("Player/Jump", false), "前置：默认绑定的图标");
+
+            // 曾启用过的动作表上改写覆写：引擎重新解析绑定并发 BoundControlsChanged
+            asset.Enable();
+            try
+            {
+                var jump = asset.FindAction("Player/Jump");
+                jump.ApplyBindingOverride(0, "<Gamepad>/buttonNorth");
+                Assert.AreSame(northIcon, catalog.GetActionPathBindingSprite("Player/Jump", false),
+                    "覆写变化后提示应跟随新的生效绑定");
+                Assert.IsTrue(catalog.InsertPromptSprites("{action:Player/Jump}", false).Contains("NorthIcon"),
+                    "文本替换同样跟随新的生效绑定");
+
+                jump.RemoveBindingOverride(0);
+                Assert.AreSame(southIcon, catalog.GetActionPathBindingSprite("Player/Jump", false),
+                    "覆写移除后提示回到默认绑定");
+            }
+            finally
+            {
+                asset.Disable();
+            }
+
+            LogAssert.NoUnexpectedReceived();
+        }
+
+        [Test]
+        public void GetActionPathBindingSprite_CompositePartOverride_ModifierTagFollowsEffectivePart()
+        {
+            // B5：复合部件重绑后，带修饰符的标签（:up）必须按生效部件路径取图标，不能停在默认键
+            var wIcon = CreateSprite("WIcon");
+            var iIcon = CreateSprite("IIcon");
+            var glyphMap = CreateGlyphMap("TestPad",
+                new[] { "<Keyboard>/w", "<Keyboard>/i" }, new[] { wIcon, iIcon });
+            var asset = ScriptableObject.CreateInstance<InputActionAsset>();
+            _objects.Add(asset);
+            var map = new InputActionMap("Player");
+            var move = map.AddAction("Move", InputActionType.Value, expectedControlLayout: "Vector2");
+            move.AddCompositeBinding("2DVector")
+                .With("Up", "<Keyboard>/w")
+                .With("Down", "<Keyboard>/s");
+            asset.AddActionMap(map);
+            var settings = CreateSettings(new[] { asset }, CreateGlyphCollection(glyphMap));
+            var catalog = Track(new Prompts.InputPromptCatalog(settings, glyphMap));
+            Assert.AreSame(wIcon, catalog.GetActionPathBindingSprite("Player/Move:up", false), "前置：默认 Up 部件的图标");
+
+            asset.Enable();
+            try
+            {
+                move.ApplyBindingOverride(1, "<Keyboard>/i");
+
+                Assert.AreSame(iIcon, catalog.GetActionPathBindingSprite("Player/Move:up", false),
+                    "部件重绑后修饰符标签跟随新的生效部件");
+            }
+            finally
+            {
+                asset.Disable();
+            }
         }
 
         [Test]

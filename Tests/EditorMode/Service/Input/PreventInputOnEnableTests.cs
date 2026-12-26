@@ -146,5 +146,76 @@ namespace Service.Input
             Invoke(component, "OnDisable");
             Assert.IsFalse(InputService.LockPlayerController);
         }
+
+        [Test]
+        public void EnabledWhileModalOpen_DisableAfterModalCloses_DoesNotLeaveStickyLock()
+        {
+            // 回归 B8：模态期间启用时，「原值」若取含模态派生的有效读数就会存成 true，禁用时写回造成锁死
+            _handler.SetUIModal(true);
+            var component = CreateComponent(lockPlayer: true, preventUi: false);
+            Invoke(component, "OnEnable");
+            _handler.SetUIModal(false);
+            Assert.IsTrue(InputService.LockPlayerController, "模态关闭后组件仍启用，锁必须保持");
+
+            Invoke(component, "OnDisable");
+
+            Assert.IsFalse(InputService.LockPlayerController, "组件禁用后不得把模态派生值当原值写回造成锁死");
+        }
+
+        [Test]
+        public void EnabledWhileInputDisabled_ReenableThenDisable_DoesNotLeaveStickyPreventUI()
+        {
+            _handler.Enabled = false;
+            var component = CreateComponent(lockPlayer: false, preventUi: true);
+            Invoke(component, "OnEnable");
+            _handler.Enabled = true;
+            Assert.IsTrue(InputService.PreventInteractionUI, "输入恢复后组件仍启用，UI 禁止必须保持");
+
+            Invoke(component, "OnDisable");
+
+            Assert.IsFalse(InputService.PreventInteractionUI, "组件禁用后不得把「未启用」派生值当原值写回造成锁死");
+        }
+
+        [Test]
+        public void TwoInstances_FirstDisabledWhileSecondEnabled_KeepsLock()
+        {
+            // 回归 B7：布尔标志无所有权，先禁用的实例不得把另一实例仍需要的锁一并解除
+            var first = CreateComponent(lockPlayer: true, preventUi: false);
+            var second = CreateComponent(lockPlayer: true, preventUi: false);
+            Invoke(first, "OnEnable");
+            Invoke(second, "OnEnable");
+
+            Invoke(first, "OnDisable");
+
+            Assert.IsTrue(InputService.LockPlayerController, "另一实例仍启用，玩家锁必须保持");
+
+            Invoke(second, "OnDisable");
+
+            Assert.IsFalse(InputService.LockPlayerController, "全部实例禁用后才解锁");
+        }
+
+        [Test]
+        public void EnabledBeforeHandlerReady_StartRetry_AcquiresLocks()
+        {
+            // 首场景组件 OnEnable 早于组合根装配（AfterSceneLoad）：处理器未就绪时先不取锁，Start 补取
+            InputService.Internal_UseHandler(null);
+            var component = CreateComponent(lockPlayer: true, preventUi: true);
+
+            Invoke(component, "OnEnable");
+            Assert.IsFalse(InputService.LockPlayerController, "前置：处理器未就绪时玩家锁不得生效");
+            Assert.IsFalse(InputService.PreventInteractionUI, "前置：处理器未就绪时 UI 锁不得生效");
+
+            _handler = new UIMobileInputBackend();
+            ((Moirai.Atropos.IServiceLifecycle)_handler).Initialize();
+            InputService.Internal_UseHandler(_handler);
+            Invoke(component, "Start");
+
+            Assert.IsTrue(InputService.LockPlayerController, "Start 补取后玩家锁生效");
+            Assert.IsTrue(InputService.PreventInteractionUI, "Start 补取后 UI 锁生效");
+
+            Invoke(component, "OnDisable");
+            Assert.IsFalse(InputService.LockPlayerController, "禁用后玩家锁释放");
+            Assert.IsFalse(InputService.PreventInteractionUI, "禁用后 UI 锁释放");
+        }
     }
 }

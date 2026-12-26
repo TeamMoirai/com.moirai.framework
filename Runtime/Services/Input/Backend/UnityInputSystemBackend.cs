@@ -13,18 +13,19 @@ namespace Moirai.Atropos.Input
     /// 基于 Unity Input System（Package）的输入处理器，需定义 ENABLE_INPUT_SYSTEM。
     /// </summary>
     /// <remarks>
-    /// 压制门控由后端中心化：<c>Enabled=false</c> 时动作类查询一律返回默认值（硬门控）。 <br />
+    /// 压制门控由后端中心化：<c>Enabled=false</c> 或应用失焦时动作类查询一律返回默认值（硬门控）。 <br />
     /// 玩家压制（锁定/模态/禁用）整体禁用玩家上下文 Map（默认 Player）；UI 压制整体禁用 UI 上下文 Map（默认 UI）。 <br />
     /// 模态打开时玩家 Map 断开而 UI Map 保持可用；未列入两类 Map 的动作不受上下文压制。 <br />
-    /// 鼠标查询不参与门控。
+    /// 鼠标查询不参与门控。 <br />
+    /// 查询 = 一次字典查找 + 槽内判断：动作所属上下文在解析时记入槽位，查询热路径不做 Map 名查找。 <br />
+    /// 运行期替换 <see cref="m_InputActions"/> 后须显式调用 <see cref="ReloadActions"/>，查询不再自动检测资产变化。
     /// </remarks>
     [Serializable]
     [ProviderDisplay(title: "Input System（新版）", description: "Input System 包，支持玩家/UI 上下文 Map 压制与模态门控")]
     [MovedFrom(true, "Moirai.Atropos.Input", "Moirai.Atropos", "UnityInputSystemHandler")]
-    internal sealed partial class UnityInputSystemBackend : ServiceBase, IInputService, IInputSessionResettable
+    internal sealed partial class UnityInputSystemBackend : InputBackend
     {
-        /// <inheritdoc />
-        public override int Priority => ServicePriorityOrder.MID_TIER;
+        #region 字段 [FIELDS]
 
         [Tooltip("留空使用 Edit > Project Settings > Input System Package 中的设置。")]
         [SerializeField] internal InputActionAsset m_InputActions;
@@ -36,100 +37,72 @@ namespace Moirai.Atropos.Input
         [Tooltip("UI 上下文动作 Map 名——UI 压制（PreventInteractionUI/禁用）时整体禁用。")]
         [SerializeField] private string[] m_UIActionMaps = { "UI" };
 
-        /// <summary>当前生效的输入动作资产（未指定自定义资产时为项目级 InputSystem.actions）。</summary>
-        public InputActionAsset InputActions => m_InputActions ?? InputSystem.actions;
+        /// <summary>动作所属的压制上下文，解析查询键时按其 Map 名确定。</summary>
+        private enum EActionContext : byte
+        {
+            /// <summary>不属于玩家 / UI 上下文 Map：不受上下文压制。</summary>
+            None = 0,
 
-        private readonly InputStateMachine _state = new InputStateMachine();
+            /// <summary>玩家上下文 Map：玩家压制时禁用。</summary>
+            Player,
 
-        // 值类型组合键缓存：Action 为 null 表示未找到负缓存；类型不匹配按读取类型各记录一次，之后直接降级不再抛异常
-        private sealed class CachedAction
+            /// <summary>UI 上下文 Map：UI 压制时禁用。</summary>
+            UI,
+        }
+
+        // 值类型组合键的动作槽：Action 为 null 表示未找到负缓存；类型不匹配按读取类型各记录一次，之后直接降级不再抛异常
+        private sealed class ActionSlot
         {
             public InputAction Action;
+            public EActionContext Context;
             public bool FloatMismatch;
             public bool Vector2Mismatch;
         }
 
-        private readonly Dictionary<InputActionKey, CachedAction> _actionCache = new Dictionary<InputActionKey, CachedAction>();
-        private readonly HashSet<string> _playerMapNames = new HashSet<string>(StringComparer.Ordinal);
-        private readonly HashSet<string> _uiMapNames = new HashSet<string>(StringComparer.Ordinal);
+        private Dictionary<InputActionKey, ActionSlot> _actionCache;
+        private HashSet<string> _playerMapNames;
+        private HashSet<string> _uiMapNames;
 
+        // 已接管的动作资产；null = 尚未接管（未配置资产）
         private InputActionAsset _boundActions;
         private bool _assetEnabledByUs;
 
         // 进行中的重绑会话（实现在 .Rebind 分部；null = 无监听）
-        private RebindSession _activeSession;
+        private InteractiveRebindSession _activeSession;
 
         private static readonly Vector2 s_ScalingFactor = new Vector2(0.00833f, 0.00833f); // 1/120 量级归一
 
-        public bool Enabled
-        {
-            get => _state.Enabled;
-            set => _state.Enabled = value;
-        }
+        #endregion 字段 [FIELDS]
 
-        public bool LockPlayerController
-        {
-            get => _state.LockPlayerController;
-            set => _state.LockPlayerController = value;
-        }
+        #region 属性 [PROPERTIES]
 
-        public bool PreventInteractionUI
-        {
-            get => _state.PreventInteractionUI;
-            set => _state.PreventInteractionUI = value;
-        }
+        /// <summary>当前配置的输入动作资产（未指定自定义资产时为项目级 InputSystem.actions）；运行期替换后须经 <see cref="ReloadActions"/> 接管。</summary>
+        public InputActionAsset InputActions => m_InputActions ?? InputSystem.actions;
 
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void SetUIModal(bool hasModal)
-        {
-            _state.SetUIModal(hasModal);
-        }
+        private Dictionary<InputActionKey, ActionSlot> ActionCache => _actionCache ??= new Dictionary<InputActionKey, ActionSlot>();
+        private HashSet<string> PlayerMapNames => _playerMapNames ??= new HashSet<string>(StringComparer.Ordinal);
+        private HashSet<string> UIMapNames => _uiMapNames ??= new HashSet<string>(StringComparer.Ordinal);
 
-        protected override void OnInit()
+        #endregion 属性 [PROPERTIES]
+
+        #region 生命周期 [LIFECYCLE]
+
+        protected override void OnInitBackend()
         {
-            // 先摘后挂保证幂等：上次初始化若在半途抛异常，重复装配也不会累积状态机订阅
-            _state.onResetRequested -= ResetAllInputStates;
-            _state.onResetRequested += ResetAllInputStates;
-            _state.onSuppressionChanged -= ApplySuppressionState;
-            _state.onSuppressionChanged += ApplySuppressionState;
+            // 先摘后挂保证幂等：上次初始化若在半途抛异常，重复装配也不会累积压制订阅
+            var gate = Gate;
+            gate.onSuppressionChanged -= ApplySuppressionState;
+            gate.onSuppressionChanged += ApplySuppressionState;
 
             RebuildMapNameSets();
-            ReleaseAssetIfOwned();
-            _boundActions = null;
-            _actionCache.Clear();
-            var asset = InputActions;
-            if (asset == null)
-            {
-                LogUtility.Error("Please set Input Actions in {0} or 'Project Settings -> Input System Package'", nameof(InputServiceSettings));
-                return;
-            }
-
-            EnsureAssetEnabled(asset);
-            for (int i = 0; i < asset.actionMaps.Count; i++)
-            {
-                InputActionMap map = asset.actionMaps[i];
-                for (int j = 0; j < map.actions.Count; j++)
-                {
-                    InputAction action = map.actions[j];
-                    _actionCache.Add(new InputActionKey(map.name, action.name), new CachedAction { Action = action });
-                }
-            }
-            _boundActions = asset;
-            ApplySuppressionState();
+            BindAsset();
             LoadPersistedOverrides();
         }
 
-        protected override void OnShutdown()
+        protected override void OnShutdownBackend()
         {
-            // 槽位失效只在真实容器拆除时发生（State 门）：handler 内部复用 OnShutdown 做引导重置时不清槽
-            if (State >= EServiceState.ShuttingDown)
-            {
-                InputService.InvalidateHandler(this);
-            }
-
-            _state.onResetRequested -= ResetAllInputStates;
-            _state.onSuppressionChanged -= ApplySuppressionState;
-            _actionCache.Clear();
+            Gate.onSuppressionChanged -= ApplySuppressionState;
+            _actionCache?.Clear();
 
             _activeSession?.Cancel(ERebindOutcome.Cancelled);
             _activeSession = null;
@@ -138,71 +111,96 @@ namespace Moirai.Atropos.Input
             _boundActions = null;
         }
 
-        /// <inheritdoc />
-        void IInputSessionResettable.ResetSessionState() => _state.ResetSessionState();
+        #endregion 生命周期 [LIFECYCLE]
 
-        public bool GetButtonDown(string actionName, string actionGroup = "")
+        #region 读取面 [QUERIES]
+
+        /// <inheritdoc />
+        public override bool GetButtonDown(string actionName, string actionGroup = "")
         {
             var action = GetInputAction(actionGroup, actionName);
             return action != null && action.WasPressedThisFrame();
         }
 
-        public bool GetButtonUp(string actionName, string actionGroup = "")
+        /// <inheritdoc />
+        public override bool GetButtonUp(string actionName, string actionGroup = "")
         {
             var action = GetInputAction(actionGroup, actionName);
             return action != null && action.WasReleasedThisFrame();
         }
 
-        public bool GetBool(string actionName, string actionGroup = "")
+        /// <inheritdoc />
+        public override bool GetBool(string actionName, string actionGroup = "")
         {
             var action = GetInputAction(actionGroup, actionName);
             return action != null && action.IsPressed();
         }
 
-        public float GetFloat(string actionName, string actionGroup = "")
+        /// <inheritdoc />
+        public override float GetFloat(string actionName, string actionGroup = "")
         {
             var entry = GetCachedAction(actionGroup, actionName);
-            if (entry == null || entry.Action == null || entry.FloatMismatch) return 0f;
+            if (entry == null || entry.FloatMismatch) return 0f;
             return ReadFloatValue(entry, actionGroup, actionName);
         }
 
-        public Vector2 GetVector2(string actionName, string actionGroup = "")
+        /// <inheritdoc />
+        public override Vector2 GetVector2(string actionName, string actionGroup = "")
         {
             var entry = GetCachedAction(actionGroup, actionName);
-            if (entry == null || entry.Action == null || entry.Vector2Mismatch) return Vector2.zero;
+            if (entry == null || entry.Vector2Mismatch) return Vector2.zero;
             return ReadVector2Value(entry, actionGroup, actionName);
         }
 
+        /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool GetMouseButtonDown(EMouseButton button)
+        public override bool GetMouseButtonDown(EMouseButton button)
         {
             return GetMouseButtonControl(button)?.wasPressedThisFrame ?? false;
         }
 
+        /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool GetMouseButtonUp(EMouseButton button)
+        public override bool GetMouseButtonUp(EMouseButton button)
         {
             return GetMouseButtonControl(button)?.wasReleasedThisFrame ?? false;
         }
 
+        /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool GetMouseButtonPressed(EMouseButton button)
+        public override bool GetMouseButtonPressed(EMouseButton button)
         {
             return GetMouseButtonControl(button)?.isPressed ?? false;
         }
 
-        public Vector2 GetMousePosition()
+        /// <inheritdoc />
+        public override Vector2 GetMousePosition()
         {
             var mouse = Mouse.current;
             return mouse != null ? mouse.position.ReadValue() : Vector2.zero;
         }
 
-        public Vector2 GetScrollDelta()
+        /// <inheritdoc />
+        public override Vector2 GetScrollDelta()
         {
             var mouse = Mouse.current;
             if (mouse == null) return Vector2.zero;
             return Vector2.Scale(mouse.scroll.ReadValue(), s_ScalingFactor);
         }
+
+        /// <inheritdoc />
+        public override void ResetAllInputStates()
+        {
+            InputSystem.FlushDisconnectedDevices();
+            foreach (var device in InputSystem.devices)
+            {
+                if (device.added) InputSystem.ResetDevice(device);
+            }
+        }
+
+        #endregion 读取面 [QUERIES]
+
+        #region 动作解析 [ACTION RESOLUTION]
 
         private static ButtonControl GetMouseButtonControl(EMouseButton button)
         {
@@ -220,18 +218,9 @@ namespace Moirai.Atropos.Input
             }
         }
 
-        public void ResetAllInputStates()
-        {
-            InputSystem.FlushDisconnectedDevices();
-            foreach (var device in InputSystem.devices)
-            {
-                if (device.added) InputSystem.ResetDevice(device);
-            }
-        }
-
-        // 类型校验仅在动作阶段进行中真正读取控件值，异常路径隔离到独立方法：负缓存命中后热路径无 try/catch、无重复告警
+        // 类型校验仅在动作阶段中真正读取控件值，异常路径隔离到独立方法：负缓存命中后热路径无 try/catch、无重复告警
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private float ReadFloatValue(CachedAction entry, string actionGroup, string actionName)
+        private float ReadFloatValue(ActionSlot entry, string actionGroup, string actionName)
         {
             try
             {
@@ -252,7 +241,7 @@ namespace Moirai.Atropos.Input
         }
 
         [MethodImpl(MethodImplOptions.NoInlining)]
-        private Vector2 ReadVector2Value(CachedAction entry, string actionGroup, string actionName)
+        private Vector2 ReadVector2Value(ActionSlot entry, string actionGroup, string actionName)
         {
             try
             {
@@ -279,52 +268,40 @@ namespace Moirai.Atropos.Input
         }
 
         /// <summary>
-        /// 解析动作缓存条目，全局硬门控与上下文压制门控在此收敛。
+        /// 解析动作槽位，全局硬门控与上下文压制门控在此收敛。
         /// </summary>
         /// <remarks>
-        /// 返回 null 表示查询降级（未启用/被压制/资产缺失）；返回条目的 Action 为 null 表示未找到负缓存。 <br />
+        /// 返回 null 表示查询降级（未启用/失焦/被压制/资产缺失/动作不存在）；槽位的 Action 为 null 表示未找到负缓存。 <br />
         /// 查询键首次解析成功且未被压制时启用动作；缓存命中不改变启停状态。
         /// </remarks>
-        private CachedAction GetCachedAction(string actionGroup, string actionName)
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private ActionSlot GetCachedAction(string actionGroup, string actionName)
         {
-            if (!_state.Enabled) return null;
-
-            var asset = InputActions;
-            if (asset == null) return null;
-
-            if (!ReferenceEquals(asset, _boundActions))
-            {
-                ReleaseAssetIfOwned();
-                _actionCache.Clear();
-                _boundActions = asset;
-                EnsureAssetEnabled(asset);
-                ApplySuppressionState();
-            }
+            if (!IsAcceptingInput || _boundActions == null) return null;
 
             var key = new InputActionKey(actionGroup, actionName);
-            if (!_actionCache.TryGetValue(key, out CachedAction entry))
-                entry = ResolveAndCacheAction(asset, key);
+            if (!ActionCache.TryGetValue(key, out ActionSlot slot)) slot = ResolveAndCacheAction(key);
 
-            if (entry.Action != null && IsActionSuppressed(entry.Action)) return null;
-            return entry;
+            if (slot.Action == null || IsSuppressed(slot.Context)) return null;
+            return slot;
         }
 
-        private CachedAction ResolveAndCacheAction(InputActionAsset asset, in InputActionKey key)
+        private ActionSlot ResolveAndCacheAction(InputActionKey key)
         {
             string fullActionName = key.ToFullName();
-            InputAction action = FindActionSafe(asset, fullActionName);
+            InputAction action = FindActionSafe(_boundActions, fullActionName);
 
-            var entry = new CachedAction { Action = action };
-            _actionCache.Add(key, entry);
+            var slot = new ActionSlot { Action = action, Context = GetContext(action) };
+            ActionCache.Add(key, slot);
             if (action != null)
             {
-                if (!IsActionSuppressed(action)) action.Enable();
+                if (!IsSuppressed(slot.Context)) action.Enable();
             }
             else
             {
                 LogUtility.Warning($"Action '{fullActionName}' not found! Please check Input Action Asset configuration.");
             }
-            return entry;
+            return slot;
         }
 
         private static InputAction FindActionSafe(InputActionAsset asset, string fullName)
@@ -345,23 +322,28 @@ namespace Moirai.Atropos.Input
             }
         }
 
+        #endregion 动作解析 [ACTION RESOLUTION]
+
+        #region 上下文压制 [CONTEXT SUPPRESSION]
+
         private void ApplySuppressionState()
         {
             var asset = _boundActions;
             if (asset == null) return;
 
-            bool playerSuppressed = _state.IsPlayerInputSuppressed;
-            bool uiSuppressed = _state.IsUIInteractionSuppressed;
+            var gate = Gate;
+            bool playerSuppressed = gate.IsPlayerInputSuppressed;
+            bool uiSuppressed = gate.IsUIInteractionSuppressed;
 
             for (int i = 0; i < asset.actionMaps.Count; i++)
             {
                 var map = asset.actionMaps[i];
-                if (_playerMapNames.Contains(map.name))
+                if (PlayerMapNames.Contains(map.name))
                 {
                     if (playerSuppressed) map.Disable();
                     else map.Enable();
                 }
-                else if (_uiMapNames.Contains(map.name))
+                else if (UIMapNames.Contains(map.name))
                 {
                     if (uiSuppressed) map.Disable();
                     else map.Enable();
@@ -370,18 +352,92 @@ namespace Moirai.Atropos.Input
 
             // 交互重绑监听期目标动作保持禁用：引擎 Map.Enable() 无条件复活单独 Disable 的动作，
             // 压制解除的恢复路径会把监听中的重绑目标漏回 gameplay 查询
-            var session = _activeSession;
-            if (session != null) session.KeepTargetDisabled();
+            _activeSession?.KeepTargetDisabled();
         }
 
-        private bool IsActionSuppressed(InputAction action)
+        /// <summary>
+        /// 按动作所属上下文判断当前是否被压制（压制翻转、覆写变更、重绑会话结束时按需调用，不在查询热路径）。
+        /// </summary>
+        internal bool IsActionSuppressed(InputAction action)
+        {
+            return action != null && IsSuppressed(GetContext(action));
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        private bool IsSuppressed(EActionContext context)
+        {
+            var gate = Gate;
+            switch (context)
+            {
+                case EActionContext.Player:
+                    return gate.IsPlayerInputSuppressed;
+                case EActionContext.UI:
+                    return gate.IsUIInteractionSuppressed;
+                default:
+                    return false;
+            }
+        }
+
+        private EActionContext GetContext(InputAction action)
         {
             var map = action?.actionMap;
-            if (map == null) return false;
+            return map != null ? GetContext(map.name) : EActionContext.None;
+        }
 
-            if (_playerMapNames.Contains(map.name)) return _state.IsPlayerInputSuppressed;
-            if (_uiMapNames.Contains(map.name)) return _state.IsUIInteractionSuppressed;
-            return false;
+        private EActionContext GetContext(string mapName)
+        {
+            if (PlayerMapNames.Contains(mapName)) return EActionContext.Player;
+            if (UIMapNames.Contains(mapName)) return EActionContext.UI;
+            return EActionContext.None;
+        }
+
+        #endregion 上下文压制 [CONTEXT SUPPRESSION]
+
+        #region 资产持有 [ASSET OWNERSHIP]
+
+        /// <summary>
+        /// 重新接管当前配置的动作资产：运行期替换 <see cref="m_InputActions"/> 后显式调用。
+        /// </summary>
+        /// <remarks>
+        /// 查询不再自动检测资产变化。重载只更换接管对象：不加载持久化覆写，也不取消旧资产上进行中的重绑会话。
+        /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal void ReloadActions()
+        {
+            BindAsset();
+        }
+
+        /// <summary>
+        /// 接管当前配置的动作资产：启用、建全量动作槽、按压制态对齐 Map 启停。不加载持久化覆写（仅初始化装配时加载）。
+        /// </summary>
+        private void BindAsset()
+        {
+            ReleaseAssetIfOwned();
+            _boundActions = null;
+            ActionCache.Clear();
+
+            var asset = InputActions;
+            if (asset == null)
+            {
+                LogUtility.Error("Please set Input Actions in {0} or 'Project Settings -> Input System Package'", nameof(InputServiceSettings));
+                return;
+            }
+
+            EnsureAssetEnabled(asset);
+            var maps = asset.actionMaps;
+            for (int i = 0; i < maps.Count; i++)
+            {
+                InputActionMap map = maps[i];
+                EActionContext context = GetContext(map.name);
+                var actions = map.actions;
+                for (int j = 0; j < actions.Count; j++)
+                {
+                    ActionCache.Add(new InputActionKey(map.name, actions[j].name),
+                        new ActionSlot { Action = actions[j], Context = context });
+                }
+            }
+            _boundActions = asset;
+            ApplySuppressionState();
         }
 
         private void EnsureAssetEnabled(InputActionAsset asset)
@@ -406,14 +462,14 @@ namespace Moirai.Atropos.Input
 
         private void RebuildMapNameSets()
         {
-            _playerMapNames.Clear();
-            _uiMapNames.Clear();
+            PlayerMapNames.Clear();
+            UIMapNames.Clear();
 
             if (m_PlayerActionMaps != null)
             {
                 for (int i = 0; i < m_PlayerActionMaps.Length; i++)
                 {
-                    if (!string.IsNullOrEmpty(m_PlayerActionMaps[i])) _playerMapNames.Add(m_PlayerActionMaps[i]);
+                    if (!string.IsNullOrEmpty(m_PlayerActionMaps[i])) PlayerMapNames.Add(m_PlayerActionMaps[i]);
                 }
             }
 
@@ -421,7 +477,7 @@ namespace Moirai.Atropos.Input
             {
                 for (int i = 0; i < m_UIActionMaps.Length; i++)
                 {
-                    if (!string.IsNullOrEmpty(m_UIActionMaps[i])) _uiMapNames.Add(m_UIActionMaps[i]);
+                    if (!string.IsNullOrEmpty(m_UIActionMaps[i])) UIMapNames.Add(m_UIActionMaps[i]);
                 }
             }
         }
@@ -432,6 +488,8 @@ namespace Moirai.Atropos.Input
             LogUtility.Warning($"Action '{fullActionName}' value type is not compatible with {readType}. " +
                              $"Expected control type: '{action.expectedControlType}'. Returning default value.");
         }
+
+        #endregion 资产持有 [ASSET OWNERSHIP]
     }
 }
 #endif
