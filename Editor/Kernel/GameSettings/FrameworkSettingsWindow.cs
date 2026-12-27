@@ -435,7 +435,9 @@ namespace Moirai.Atropos.FrameworkSetting
         private static IEnumerable<Type> FindSettingsTypes()
         {
             return TypeCache.GetTypesDerivedFrom(typeof(FrameworkSettings<>))
-                .Where(t => !t.IsAbstract && !t.IsGenericTypeDefinition && !t.IsInterface);
+                .Where(t => !t.IsAbstract && !t.IsGenericTypeDefinition && !t.IsInterface)
+                // 宿主专属设置（标 HideInSettingsWindow）由宿主自己的窗口展示，不进框架配置列表
+                .Where(t => t.GetCustomAttribute<FrameworkSettingAttribute>() is not { HideInSettingsWindow: true });
         }
 
         /// <summary>

@@ -25,6 +25,11 @@ namespace Moirai.Atropos
         /// <summary>配置所在目录。</summary>
         public string SaveFolder { get; }
 
+        /// <summary>
+        /// 是否从 <see cref="FrameworkSettingsWindow"/> 的配置列表中隐藏（宿主专属设置由宿主自己的窗口展示）。
+        /// </summary>
+        public bool HideInSettingsWindow { get; set; }
+
         /// <summary>创建设置元数据。</summary>
         /// <param name="title">显示标题。</param>
         /// <param name="description">描述说明。</param>
