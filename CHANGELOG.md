@@ -33,6 +33,18 @@
 - 门面 `LocalizationService` 不再强转具体后端：预览与诊断读数经 `ILocalizationEngineAccess` 协商取引擎；内部门面钩子改名 `Internal_NotifyHandlerInitialized` / `Internal_NotifyHandlerShuttingDown`。
 - 缺译告警只在编辑器与开发构建生效，发布构建不再追踪缺译。
 
+#### ConfigTable
+
+- `IConfigTableService` 收敛为纯注册契约：查表能力拆成 `IConfigTableLocalizationCapability`（语言自报与按语言取列）、`IConfigTableUIWindowCapability`（窗口地址）与 `IConfigTableSpriteCapability`（图标）三个能力接口，外观、UI 开窗、本地化与资产服务按需协商。
+- ⚠ `IConfigTableService` 原成员 `GetAllLocalizedStrings` / `GetLocalizationLanguageCodes` / `SupportsPerLanguageLocalizationLoad` / `GetLocalizedStringsByLanguage` / `LoadSpriteByID` / `GetUIWindowLocation` 移出契约：游戏侧后端改为实现对应的能力接口，窗口地址改写为 `TryGetUIWindowLocation(id, out location)`。
+- ⚠ 外观 `ConfigTableService` 移除 `GetAllLocalizedStrings` / `GetLocalizationLanguageCodes` / `SupportsPerLanguageLocalizationLoad` / `GetLocalizedStringsByLanguage` 与编辑器入口 `GetAllLocalizedStringsForEditor`：编辑器直读改用 `GetLocalizationLanguageCodesForEditor` / `GetLocalizedStringsByLanguageForEditor`，运行期取数经容器按能力接口协商。
+- `DefaultConfigTableBackend` 不再实现任何查表方法、不再声明 `IAssetService` 依赖：它不提供任何能力，外观查询返回 `null` 并只提示一次（原每次调用一条 `Generate Config first!` Error），带能力的后端接管后提示闸门复位。
+- 配置表后端不提供窗口地址能力时，UI 开窗回退窗口自身地址并提示一次原因，不再按「窗口不存在」处理。
+- `ConfigTableService` 懒装配改经 `ConfigTableSettingsPolicy` 取设置里配置的后端（原绕过取数口直读设置类型）。
+- 转表模板与产物 `LubanHandler` 删除整批多语言形态（`GetAllLocalizedStrings` / `BuildAllLocalizedStrings` / `SupportsPerLanguageLocalizationLoad`），改为实现 `IConfigTableService` 与三个能力接口。
+- 转表模板 `tables.sbn` 生成框架装载入口 `FromByteSource`（按不含扩展名的数据文件名取字节构造，路线与扩展名封在模板里）：`LubanHandler_Init` 不再按构造器反射建表，读表不再逐张打 Info 日志；多语言表按语言各建一份 `L10nTables`（懒加载，只装用到的表）。
+- ⚠ `--load=eager` / `LAZY_LOAD=false` 改用 `Templates/Client_Eager/<codeTarget>/tables.sbn`（Luban 内置模板 + 同一装载入口），`gen.sh` 缺加载类型模板时直接失败而不再静默退回内置模板：已有配置工程从 `Templates~/Config/Templates/Client_Eager` 补拷两份模板。
+
 ### Fixed
 
 #### Input
@@ -54,3 +66,8 @@
 
 - `LocalizationService.onLanguageChanged` 在服务就绪之后才订阅的回调从不触发、摘除也不生效（门面挂上的是初始化那一刻的委托快照）：改为中继派发，订阅与摘除在任何时刻都有效。
 - 表里发行的自定义语言按语言码切换、或按存档恢复时落到默认语言：语言头就位后先按语言头认身份，内置语言与自定义语言一视同仁。
+
+#### ConfigTable
+
+- `ConfigTableServiceSettings` 在设置资产未就绪时读取后端不再空引用：返回 `null`，由外观回退默认后端（与本地化设置同口径）。
+- 配置表缺失或资源系统未就绪时，`LubanHandler` 抛带完整路径的 `GameException`（`Config asset is missing or not loadable yet`），不再空引用。

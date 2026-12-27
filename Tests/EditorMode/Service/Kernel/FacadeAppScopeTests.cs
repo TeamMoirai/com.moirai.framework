@@ -22,18 +22,10 @@ namespace Service.Kernel
     {
         private sealed class StubConfigTableHandler : ServiceBase, IConfigTableService
         {
-            public Dictionary<string, List<string>> GetAllLocalizedStrings() => new Dictionary<string, List<string>>();
-            public IReadOnlyList<string> GetLocalizationLanguageCodes() => Array.Empty<string>();
-            public UniTask<Sprite> LoadSpriteByID(string id, CancellationToken cancellationToken) => default;
-            public string GetUIWindowLocation(string id) => null;
         }
 
         private sealed class GameplayConfigTableStub : ServiceBase, IConfigTableService
         {
-            public Dictionary<string, List<string>> GetAllLocalizedStrings() => new Dictionary<string, List<string>>();
-            public IReadOnlyList<string> GetLocalizationLanguageCodes() => Array.Empty<string>();
-            public UniTask<Sprite> LoadSpriteByID(string id, CancellationToken cancellationToken) => default;
-            public string GetUIWindowLocation(string id) => null;
         }
 
         [SetUp]

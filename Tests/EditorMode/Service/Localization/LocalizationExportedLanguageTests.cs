@@ -1,6 +1,5 @@
 using Moirai.Atropos.ConfigTable;
 using Moirai.Atropos.Localization;
-using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
 
 namespace Service.Localization
@@ -163,7 +162,7 @@ namespace Service.Localization
         [Test]
         public void LanguageCandidateCodes_KeepOnlyTheSentinelWhileNothingIsReported()
         {
-            UtfLogExpect.Error();
+            // 兜底后端不提供多语言能力：自报为空，且它自己不再逐调用报错
             ConfigTableService.Internal_UseHandler(new DefaultConfigTableBackend());
 
             Assert.AreEqual(0, LocalizationService.ExportedLanguages.Count, "兜底后端不自报语言");

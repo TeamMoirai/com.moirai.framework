@@ -1,7 +1,3 @@
-using System;
-using System.Reflection;
-using Luban;
-using Luban.SimpleJSON;
 using Moirai.Atropos;
 using UnityEngine;
 using Moirai.Atropos.Asset;
@@ -23,88 +19,30 @@ namespace Moirai.GameProto.Config
 		{
 			get
 			{
-				s_Tables ??= LoadTables();
+				s_Tables ??= global::Moirai.GameProto.Config.Tables.FromByteSource(LoadConfigBytes);
 				return s_Tables;
 			}
 		}
-		
-		/// <summary>
-		/// 加载配置。
-		/// <remarks>自动判断加载bin或json配置</remarks>
-		/// </summary>
-		private static Tables LoadTables()
-		{
-			ConstructorInfo tablesCtor = typeof(Tables).GetConstructors()[0];
-			Type loaderReturnType = tablesCtor.GetParameters()[0].ParameterType.GetGenericArguments()[1];
-			// 根据 Tables 的构造函数的 Loader 的返回值类型决定使用 json 还是 ByteBuf Loader
-			System.Delegate loader = loaderReturnType == typeof(ByteBuf)
-				? new System.Func<string, ByteBuf>(LoadByteBuf)
-				: (System.Delegate)new System.Func<string, JSONNode>(LoadJson);
-
-			// 表是逐张懒读的：这里建出的对象还不会碰任何资源，因此建不成只可能是反射对不上
-			// 或构造器自己抛。失败一律不落状态，下次访问照常重来
-			if (tablesCtor.Invoke(new object[] { loader }) is not Tables tables)
-			{
-				throw new GameException(StringUtility.Format(
-					"Failed to construct '{0}' via its constructor '{1}'.",
-					typeof(Tables).FullName, tablesCtor));
-			}
-
-			return tables;
-		}
 
 		/// <summary>
-		/// 按当前生成路线装载一张不在 <see cref="Tables"/> 里的独立表。
+		/// 按数据文件名（不含扩展名）读取配置字节。
 		/// </summary>
 		/// <remarks>
-		/// 判据与 <see cref="LoadTables"/> 同一个：路线写在转表配置里（bin 或 json），落到代码上就是生成表的构造器收 ByteBuf 还是 JSONNode，所以换 <c>--format=json</c> 不必改读取代码。
+		/// 路线（bin / json）与扩展名封在生成的装载入口 <c>FromByteSource</c> 里，这里只负责取字节； <br />
+		/// 读不到就带着路径抛出，不留下半初始化状态，下次访问照常重来。
 		/// </remarks>
-		/// <param name="relativePath">相对 CONFIG_PATH 的路径，不含扩展名（多语言按语言子目录传 <c>语言码/表名</c>）。</param>
-		private static T LoadLanguageTable<T>(string relativePath) where T : class
+		/// <param name="file">相对 CONFIG_PATH 的数据文件名，不含扩展名（多语言为 <c>语言码/表名</c>）。</param>
+		private static byte[] LoadConfigBytes(string file)
 		{
-			ConstructorInfo tableCtor = typeof(T).GetConstructors()[0];
-			Type bufferType = tableCtor.GetParameters()[0].ParameterType;
-			object buffer = bufferType == typeof(ByteBuf)
-				? LoadByteBuf(relativePath)
-				: LoadJson(relativePath);
-
-			// 与 Tables 同理：建不出来只可能是反射对不上或构造器自己抛，失败不落状态
-			if (tableCtor.Invoke(new[] { buffer }) is not T table)
+			string location = CONFIG_PATH + file;
+			if (!AssetService.TryLoadAsset<TextAsset>(location, out TextAsset asset) || asset == null)
 			{
 				throw new GameException(StringUtility.Format(
-					"Failed to construct '{0}' via its constructor '{1}'.",
-					typeof(T).FullName, tableCtor));
+					"Config asset is missing or not loadable yet: '{0}'. Generate config first, or make sure the resource service is ready.",
+					location));
 			}
 
-			return table;
-		}
-
-		/// <summary>
-		/// 加载二进制配置。
-		/// </summary>
-		/// <param name="file">FileName</param>
-		/// <returns>ByteBuf</returns>
-		private static ByteBuf LoadByteBuf(string file)
-		{
-			string location = CONFIG_PATH + file + ".bytes";
-			LogUtility.Info("[Config] Load bin config: {0}", location);
-			AssetService.TryLoadAsset<TextAsset>(location, out TextAsset textAsset);
-			byte[] bytes = textAsset.bytes;
-			return new ByteBuf(bytes);
-		}
-
-		/// <summary>
-		/// 从文件中加载 json 配置。
-		/// </summary>
-		/// <param name="file"></param>
-		/// <returns></returns>
-		private static JSONNode LoadJson(string file)
-		{
-			string location = CONFIG_PATH + file + ".json";
-			LogUtility.Info("[Config] Load json config: {0}", location);
-			AssetService.TryLoadAsset<TextAsset>(location, out TextAsset textAsset);
-			string json = textAsset.text;
-			return JSON.Parse(json);
+			return asset.bytes;
 		}
 	}
 }

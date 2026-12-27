@@ -146,7 +146,7 @@ namespace Service.Kernel
         {
             // 注：s_Handler 为跨用例静态状态——同域内更早的会话可能已懒加载本处理器
             //（配置表数据非 null 属合法历史状态）。降级契约断言"不抛异常"而非"必须为 null"。
-            Assert.DoesNotThrow(() => Cfg.ConfigTableService.GetAllLocalizedStrings());
+            Assert.DoesNotThrow(() => Cfg.ConfigTableService.LoadSpriteByID("any").GetAwaiter().GetResult());
             Assert.DoesNotThrow(() => Cfg.ConfigTableService.GetUIWindowLocation("any"));
         }
 

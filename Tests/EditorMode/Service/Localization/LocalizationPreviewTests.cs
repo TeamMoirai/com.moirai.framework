@@ -64,14 +64,13 @@ namespace Service.Localization
             // 能力探测：MissingId 分档的前提是预览管线就绪——宿主工程有可读的表且预览语言可用。
             // 表/语言缺失时任何 ID 都解析为 Unavailable，本格无从验证「没这条」的分档语义。
             // 恢复条件：宿主工程配置可读的本地化表且预览语言可用（与同文件正向用例同一门禁）。
-            var strings = ConfigTableService.GetAllLocalizedStringsForEditor();
-            if (strings == null || strings.Count == 0)
+            if (FirstDirectReadKey() == null)
             {
                 Assert.Ignore("工程里没有可直读的多语言表，预览解析恒为 Unavailable。");
                 return;
             }
 
-            var probe = LocalizationService.ResolvePreviewText(strings.Keys.First(), out _, out _);
+            var probe = LocalizationService.ResolvePreviewText(FirstDirectReadKey(), out _, out _);
             if (probe == EPreviewResolveStatus.Unavailable)
             {
                 Assert.Ignore("预览语言未自报或表未就绪，任何 ID 均解析为 Unavailable，MissingId 分档无从验证。");
@@ -97,17 +96,14 @@ namespace Service.Localization
 
             try
             {
-                // 前置只能问"工程里有没有可读的表"，不能问运行期入口——未注册时它恒为 null，
+                // 前置只能问"工程里有没有可读的表"，不能问运行期入口——未注册时它恒为降级值，
                 // 拿它当门禁等于让本用例在自己要验的那个缺陷上永远 Ignore
-                var strings = ConfigTableService.GetAllLocalizedStringsForEditor();
-                if (strings == null || strings.Count == 0)
+                if (FirstDirectReadKey() == null)
                 {
                     Assert.Ignore("工程里没有可直读的多语言表（Settings 未配处理器或表未生成）。");
                     return;
                 }
 
-                Assert.IsNull(ConfigTableService.GetAllLocalizedStrings(),
-                    "对照：运行期入口只认已注册的处理器，摘掉就取不到表");
                 Assert.IsTrue(LocalizationService.IsEditorPreviewAvailable,
                     "摘掉运行期注册的处理器后预览也应可用：它读的是 Settings 里那份处理器");
             }
@@ -124,33 +120,26 @@ namespace Service.Localization
         [Test]
         public void PreviewResolvesFromTheSameTableTheEditorReadsDirectly()
         {
-            var strings = ConfigTableService.GetAllLocalizedStringsForEditor();
-            if (strings == null || strings.Count == 0)
+            var codes = ConfigTableService.GetLocalizationLanguageCodesForEditor();
+            var firstColumn = codes.Count > 0 ? ConfigTableService.GetLocalizedStringsByLanguageForEditor(codes[0]) : null;
+            if (firstColumn == null || firstColumn.Count == 0)
             {
                 Assert.Ignore("工程里没有可直读的多语言表，预览正向用例无从验证。");
                 return;
             }
 
             LocalizationService.InvalidateEditorPreview();
-            var status = LocalizationService.ResolvePreviewText(strings.Keys.First(), out var text, out var language);
-            if (status == EPreviewResolveStatus.Unavailable)
-            {
-                Assert.Ignore("预览语言未自报或表未就绪，同源用例无从验证。");
-                return;
-            }
 
-            // 任选一条能命中的 key，要求译文与直读表同一格逐字相等
-            foreach (var pair in strings)
+            // 每种语言那份数据都含全部键：拿任一列的键去预览，再按预览实际使用的语言回读同一格，要求逐字相等
+            foreach (var pair in firstColumn)
             {
                 var resolveStatus = LocalizationService.ResolvePreviewText(pair.Key, out var resolved, out var usedLanguage);
                 if (resolveStatus != EPreviewResolveStatus.Resolved) continue;
 
-                var column = IndexOfLanguage(strings, pair.Key, usedLanguage);
-                if (column < 0 || column >= pair.Value.Count) continue;
-
-                Assert.AreEqual(pair.Value[column], resolved,
+                var column = ConfigTableService.GetLocalizedStringsByLanguageForEditor(usedLanguage.Code);
+                Assert.IsNotNull(column, "预览用的语言必须是数据源自报过的语言");
+                Assert.AreEqual(column[pair.Key], resolved,
                     "预览译文与 ConfigTable 编辑器直读不是同一格：两条解析路径分叉了");
-                Assert.IsNotNull(usedLanguage);
                 return;
             }
 
@@ -238,23 +227,23 @@ namespace Service.Localization
         }
 
         /// <summary>
-        /// 按解析出的语言取它在直读表里的列下标；对不上时返回 -1。
+        /// 编辑器直读的第一条词条 key（任一语言列）；工程里没有可直读的多语言表时为 <c>null</c>。
         /// </summary>
-        private static int IndexOfLanguage(
-            Dictionary<string, List<string>> strings, string key, Language language)
+        private static string FirstDirectReadKey()
         {
-            if (language == null || !strings.TryGetValue(key, out var row)) return -1;
-
-            // 直读表的列序与预览存储同一批语言自报；用行宽与语言列表对齐（问预览入口，非播放态运行期入口恒空）
             var codes = ConfigTableService.GetLocalizationLanguageCodesForEditor();
-            if (codes == null) return -1;
-
-            for (var i = 0; i < codes.Count && i < row.Count; i++)
+            for (var i = 0; i < codes.Count; i++)
             {
-                if (string.Equals(codes[i], language.Code, StringComparison.OrdinalIgnoreCase)) return i;
+                var column = ConfigTableService.GetLocalizedStringsByLanguageForEditor(codes[i]);
+                if (column == null || column.Count == 0) continue;
+
+                foreach (var key in column.Keys)
+                {
+                    return key;
+                }
             }
 
-            return -1;
+            return null;
         }
     }
 }

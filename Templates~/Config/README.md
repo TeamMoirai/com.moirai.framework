@@ -11,7 +11,7 @@
     ./gen.sh server           服务端导出（不含多语言）
     ./gen.sh all              客户端 + 服务端
     ./gen.sh client --format=json   当次改用 json 路线
-    ./gen.sh client --load=eager    当次退回内置模板（构造期加载全部表）
+    ./gen.sh client --load=eager    当次用 Client_Eager 模板（构造期加载全部表）
     ./gen.sh client --check   校验模式：真实产物零写入，插件把暂存产物与已提交产物
                               逐字节比对；CI 里用它防止「改了表忘了重新导出」
 

@@ -82,6 +82,15 @@ public partial class Tables
         }
     }
 
+    /// <summary>
+    /// 按「不含扩展名的数据文件名」向字节来源取原始字节构造表集合，构造期不读任何表。
+    /// </summary>
+    /// <remarks>数据格式（bin / json）与扩展名封在此处：字节来源只管按文件名给字节，调用方不必关心生成路线。</remarks>
+    public static Tables FromByteSource(System.Func<string, byte[]> dataOf)
+    {
+        return new Tables(file => new ByteBuf(dataOf(file + ".bytes")));
+    }
+
     public Tables(System.Func<string, ByteBuf> loader)
     {
         _loader = loader;

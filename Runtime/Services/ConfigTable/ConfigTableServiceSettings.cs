@@ -6,13 +6,18 @@ namespace Moirai.Atropos.ConfigTable
     [FrameworkSetting("[服务]配置表设置", "配置表后端选择", -510)]
     public sealed class ConfigTableServiceSettings : FrameworkSettings<ConfigTableServiceSettings>
     {
-        [InfoBox("默认使用兜底实现（记录错误并返回空结果）。游戏侧生成代码后应替换为自定义处理器。", InfoMessageType.None)]
+        [InfoBox("默认是兜底后端（不提供任何查表能力）。游戏侧生成代码后应替换为实现了所需能力接口的后端。", InfoMessageType.None)]
         [ProviderDropdown]
         [SerializeReference] private IConfigTableService m_ConfigTableServiceHandler = ConfigTableService.CreateDefaultHandler();
-        /// <summary>配置表处理器（后端）。</summary>
+        /// <summary>配置表后端（经 Inspector 序列化配置，可替换数据源策略）。</summary>
+        /// <remarks>资产导入完成前 <c>Instance</c> 取不到（见 <see cref="FrameworkSettings{T}"/>）：返回 <c>null</c> 即「暂无后端」，门面回退默认后端。</remarks>
         internal static IConfigTableService ConfigTableServiceHandler
         {
-            get => Instance.m_ConfigTableServiceHandler;
+            get
+            {
+                var settings = Instance;
+                return settings != null ? settings.m_ConfigTableServiceHandler : null;
+            }
             private set => Instance.m_ConfigTableServiceHandler = value;
         }
 

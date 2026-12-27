@@ -4,7 +4,6 @@ using System.Linq;
 using System.Reflection;
 using Moirai.Atropos;
 using Moirai.Atropos.ConfigTable;
-using Moirai.Atropos.Asset;
 using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
 using UnityEngine;
@@ -16,9 +15,8 @@ namespace Service.ConfigTable
     /// <see cref="ConfigTableService"/> 外观与默认后端的契约测试。
     /// </summary>
     /// <remarks>
-    /// 钉三件事：外观在无后端时的降级值、默认后端的兜底语义、服务依赖声明的存在性。 <br />
-    /// 本组不建自定义 Handler 子类：<see cref="IConfigTableService"/> 契约实现经 [SerializeReference] 用在设置资产里，经 [SerializeReference] 用在设置资产里，
-    /// 测试程序集里的派生类会污染生产资产的 Inspector 下拉框；需要「已安装后端」的场景直接用包内默认实现 <c>DefaultConfigTableBackend</c>（internal）。
+    /// 钉四件事：外观在无后端时的降级值、默认后端不提供任何能力、外观按能力接口协商转发、服务契约声明的存在性。 <br />
+    /// 带能力的后端用 <see cref="ConfigTableCapabilityStub"/> 造；它不标 <c>[Serializable]</c>，且测试程序集被 Provider 目录排除，不进设置资产的下拉框。
     /// </remarks>
     [TestFixture]
     public sealed class ConfigTableServiceContractTests
@@ -49,25 +47,6 @@ namespace Service.ConfigTable
         #region 无后端时的降级值 [DEGRADED VALUES]
 
         [Test]
-        public void NoHandler_GetAllLocalizedStrings_ReturnsNull()
-        {
-            Assert.IsNull(ConfigTableService.GetAllLocalizedStrings());
-        }
-
-        /// <summary>
-        /// 语言自报在未就绪时必须返回空列表而非 null。
-        /// </summary>
-        /// <remarks>调用方（本地化）直接遍历它，返回 null 会把「数据未就绪」变成 NRE。</remarks>
-        [Test]
-        public void NoHandler_GetLocalizationLanguageCodes_ReturnsEmptyNotNull()
-        {
-            IReadOnlyList<string> codes = ConfigTableService.GetLocalizationLanguageCodes();
-
-            Assert.IsNotNull(codes, "未就绪时必须回空列表，不得回 null（调用方直接遍历）。");
-            Assert.IsEmpty(codes);
-        }
-
-        [Test]
         public void NoHandler_GetUIWindowLocation_ReturnsNull()
         {
             Assert.IsNull(ConfigTableService.GetUIWindowLocation("any"));
@@ -82,95 +61,127 @@ namespace Service.ConfigTable
         }
 
         /// <summary>
-        /// 按语言取列的开关在无后端时必须为 <c>false</c>。
+        /// 未注册后端时，编辑器直读退到 Settings 里配置的那份实例（不装进容器、不初始化）。
         /// </summary>
-        /// <remarks>本地化侧据此留在整批路径，而不是进了列模式却永远取不到列。</remarks>
+        /// <remarks>配置的后端因工程而异（ Luban 处理器或兜底后端），断言只钉「与配置的那份一致」；语言自报在任何情况下都不得为 <c>null</c>。</remarks>
         [Test]
-        public void NoHandler_SupportsPerLanguageLocalizationLoad_IsFalse()
+        public void NoHandler_EditorDirectRead_FallsBackToTheConfiguredHandler()
         {
-            Assert.IsFalse(ConfigTableService.SupportsPerLanguageLocalizationLoad);
-        }
+            var configured = ConfigTableSettingsPolicy.ConfiguredHandler as IConfigTableLocalizationCapability;
+            var expected = configured?.GetLocalizationLanguageCodes() ?? Array.Empty<string>();
 
-        [Test]
-        public void NoHandler_GetLocalizedStringsByLanguage_ReturnsNull()
-        {
-            Assert.IsNull(ConfigTableService.GetLocalizedStringsByLanguage("en"));
+            IReadOnlyList<string> codes = ConfigTableService.GetLocalizationLanguageCodesForEditor();
+
+            Assert.IsNotNull(codes, "未就绪时必须回空列表，不得回 null（调用方直接遍历）。");
+            CollectionAssert.AreEqual(expected, codes, "未注册后端时直读的是 Settings 里配置的后端");
+
+            if (codes.Count > 0)
+            {
+                Assert.IsNotNull(ConfigTableService.GetLocalizedStringsByLanguageForEditor(codes[0]), "自报过的语言取得到列");
+            }
+
+            Assert.IsNull(ConfigTableService.GetLocalizedStringsByLanguageForEditor("__no_such_language__"), "没自报过的语言取不到列");
         }
 
         #endregion
 
-        #region 默认后端兜底语义 [DEFAULT BACKEND FALLBACK]
+        #region 默认后端 [DEFAULT BACKEND]
+
+        /// <summary>
+        /// 兜底后端不实现任何能力接口：消费方各自按能力协商降级，它自己不再有「报错返回空」的方法。
+        /// </summary>
+        [Test]
+        public void DefaultBackend_ProvidesNoCapability()
+        {
+            IConfigTableService contract = new DefaultConfigTableBackend();
+
+            Assert.IsFalse(contract is IConfigTableLocalizationCapability);
+            Assert.IsFalse(contract is IConfigTableUIWindowCapability);
+            Assert.IsFalse(contract is IConfigTableSpriteCapability);
+        }
 
         [Test]
-        public void DefaultHandler_GetAllLocalizedStrings_ReturnsNullAndLogs()
+        public void DefaultBackend_EditorDirectRead_IsEmptyAndNull()
         {
             InstallDefaultHandler();
 
-            using (LogCapture capture = new LogCapture())
-            {
-                Assert.IsNull(ConfigTableService.GetAllLocalizedStrings());
+            Assert.IsEmpty(ConfigTableService.GetLocalizationLanguageCodesForEditor());
+            Assert.IsNull(ConfigTableService.GetLocalizedStringsByLanguageForEditor("en"));
+        }
 
-                Assert.IsTrue(capture.Mentions("Generate Config first!"),
-                    "默认后端必须把「未生成配置」喊出来，否则读表失败会静默。");
+        #endregion
+
+        #region 能力协商 [CAPABILITY NEGOTIATION]
+
+        [Test]
+        public void SpriteCapability_IsForwardedToTheBackend()
+        {
+            var stub = ConfigTableCapabilityStub.CreateBilingual();
+            var texture = new Texture2D(2, 2);
+            var sprite = Sprite.Create(texture, new Rect(0f, 0f, 2f, 2f), Vector2.zero);
+            stub.Sprite = sprite;
+            ConfigTableService.Internal_UseHandler(stub);
+
+            try
+            {
+                Sprite loaded = ConfigTableService.LoadSpriteByID("icon.sword").GetAwaiter().GetResult();
+
+                Assert.AreSame(sprite, loaded);
+                Assert.AreEqual(1, stub.SpriteLoadCount);
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(sprite);
+                UnityEngine.Object.DestroyImmediate(texture);
             }
         }
 
         [Test]
-        public void DefaultHandler_GetLocalizationLanguageCodes_ReturnsEmpty()
+        public void WindowCapability_ResolvesKnownIds_LeavesUnknownOnesNull()
         {
-            InstallDefaultHandler();
+            var stub = ConfigTableCapabilityStub.CreateBilingual();
+            ConfigTableService.Internal_UseHandler(stub);
 
-            using (LogCapture capture = new LogCapture())
-            {
-                Assert.IsEmpty(ConfigTableService.GetLocalizationLanguageCodes());
-                Assert.IsTrue(capture.Mentions("Generate Config first!"));
-            }
-        }
-
-        [Test]
-        public void DefaultHandler_LoadSpriteByID_ReturnsNullSprite()
-        {
-            InstallDefaultHandler();
-
-            using (LogCapture capture = new LogCapture())
-            {
-                Assert.IsNull(ConfigTableService.LoadSpriteByID("any").GetAwaiter().GetResult());
-                Assert.IsTrue(capture.Mentions("Generate Config first!"));
-            }
+            Assert.AreEqual("Assets/UI/MainWindow.prefab", ConfigTableService.GetUIWindowLocation("MainWindow"));
+            Assert.IsNull(ConfigTableService.GetUIWindowLocation("__no_such_window__"), "表内没有的窗口回 null，由开窗协调器回退窗口自身地址");
+            Assert.AreEqual(2, stub.WindowResolveCount);
         }
 
         /// <summary>
-        /// 已安装后端时外观确实转发到后端：默认后端回 <c>string.Empty</c>，与「无后端」的 null 可区分。
+        /// 能力缺失只提示一次（每种能力一条），带能力的后端接管后闸门复位。
         /// </summary>
-        /// <remarks>顺带用日志证明是后端被调到，而不是外观自己编了个值。</remarks>
+        /// <remarks>逐调用刷屏会让未转表的工程每开一个窗口、每加载一个图标都报一条，把真正有用的日志淹掉。</remarks>
         [Test]
-        public void DefaultHandler_GetUIWindowLocation_ForwardsToHandler()
+        public void MissingCapability_HintsOncePerCapability_AndResetsWhenACapableBackendTakesOver()
         {
-            InstallDefaultHandler();
+            // 先让带能力的后端走一趟成功路径：闸门复位，断言不依赖前序用例留下的闸门状态
+            ConfigTableService.Internal_UseHandler(ConfigTableCapabilityStub.CreateBilingual());
+            _ = ConfigTableService.LoadSpriteByID("icon.sword").GetAwaiter().GetResult();
+            Assert.IsNotNull(ConfigTableService.GetUIWindowLocation("MainWindow"));
 
+            InstallDefaultHandler();
             using (LogCapture capture = new LogCapture())
             {
-                Assert.AreEqual(string.Empty, ConfigTableService.GetUIWindowLocation("any"),
-                    "无后端是 null，有后端应转发到后端的 string.Empty。");
-                Assert.IsTrue(capture.Mentions("Generate Config first!"), "转发证据：后端确实被调到。");
+                for (var i = 0; i < 2; i++)
+                {
+                    Assert.IsNull(ConfigTableService.LoadSpriteByID("icon.sword").GetAwaiter().GetResult());
+                    Assert.IsNull(ConfigTableService.GetUIWindowLocation("MainWindow"));
+                }
+
+                Assert.AreEqual(2, capture.Count(ELogLevel.Warning, "provides no"),
+                    "图标与窗口地址各提示一次，重复调用不再刷");
             }
         }
 
-        /// <summary>
-        /// 默认后端按语言取列：开关停在整批模式，未覆写的取列实现回 null（视为未就绪）。
-        /// </summary>
-        /// <remarks>回空字典会冒充「已加载的空列」，本地化会把空列当真；回 null 让调用方留在整批路径。</remarks>
         [Test]
-        public void DefaultHandler_GetLocalizedStringsByLanguage_ReturnsNullAndStaysInBatchMode()
+        public void LocalizationCapability_IsExposedForEditorDirectRead()
         {
-            var defaultHandler = new DefaultConfigTableBackend();
+            var stub = ConfigTableCapabilityStub.CreateBilingual();
+            ConfigTableService.Internal_UseHandler(stub);
 
-            // DIM 成员只能经接口访问：经契约面验证默认实现
-            IConfigTableService contract = defaultHandler;
-            Assert.IsFalse(contract.SupportsPerLanguageLocalizationLoad,
-                "未覆写的后端必须留在整批路径。");
-            Assert.IsNull(contract.GetLocalizedStringsByLanguage("en"),
-                "未覆写的取列实现必须回 null（视为未就绪），不得回空字典冒充已加载的空列。");
+            CollectionAssert.AreEqual(new[] { "en", "zh-Hans" }, ConfigTableService.GetLocalizationLanguageCodesForEditor());
+            Assert.AreEqual("标题", ConfigTableService.GetLocalizedStringsByLanguageForEditor("zh-Hans")["ui.title"]);
+            Assert.IsNull(ConfigTableService.GetLocalizedStringsByLanguageForEditor("ja"), "没自报过的语言取不到列");
         }
 
         #endregion
@@ -206,26 +217,6 @@ namespace Service.ConfigTable
 
         #region 服务契约 [SERVICE CONTRACT]
 
-        /// <summary>
-        /// 资源依赖必须显式声明，否则初始化序会退化为注册序。
-        /// </summary>
-        /// <remarks>配置表后端（游戏侧 Luban 处理器）经资源系统装载表字节；依赖缺失时本地化先于资源初始化读表即失败，并停在半初始化态持续报 NRE。</remarks>
-        [Test]
-        public void Service_DeclaresAssetDependency()
-        {
-            // 回摆后依赖声明随后端走
-            ServiceDependencyAttribute[] declared = typeof(DefaultConfigTableBackend)
-                .GetCustomAttributes(typeof(ServiceDependencyAttribute), false)
-                .Cast<ServiceDependencyAttribute>()
-                .ToArray();
-
-            Assert.IsNotEmpty(declared, "DefaultConfigTableBackend 必须声明服务依赖（首读表依赖资源系统就绪）。");
-
-            Type[] dependencies = declared.SelectMany(attribute => attribute.DependencyTypes).ToArray();
-            CollectionAssert.Contains(dependencies, typeof(IAssetService),
-                "配置表首读表经资源系统装载，IAssetService 契约依赖必须显式声明（Phase 2 注入互调）。");
-        }
-
         [Test]
         public void Service_IsRegisteredViaBinding()
         {
@@ -243,6 +234,21 @@ namespace Service.ConfigTable
             Assert.AreEqual(ServicePriorityOrder.MID_TIER, new DefaultConfigTableBackend().Priority);
         }
 
+        /// <summary>
+        /// 兜底后端不读任何资源：它不该替游戏侧后端预占初始化序位。
+        /// </summary>
+        /// <remarks>读表的真实后端（如 Luban 处理器）按需在首次访问时取数，届时资源服务必然已就绪。</remarks>
+        [Test]
+        public void DefaultBackend_DeclaresNoServiceDependency()
+        {
+            ServiceDependencyAttribute[] declared = typeof(DefaultConfigTableBackend)
+                .GetCustomAttributes(typeof(ServiceDependencyAttribute), false)
+                .Cast<ServiceDependencyAttribute>()
+                .ToArray();
+
+            Assert.IsEmpty(declared);
+        }
+
         #endregion
 
         #region 辅助 [HELPERS]
@@ -253,24 +259,31 @@ namespace Service.ConfigTable
         }
 
         /// <summary>
-        /// 经 <see cref="LogUtility.onMessageLogged"/> 捕获日志内容（Handler 无关的唯一稳定通道）。
+        /// 经 <see cref="LogUtility.onMessageLogged"/> 捕获日志（Handler 无关的唯一稳定通道）。
         /// </summary>
-        /// <remarks>同时经 <see cref="UtfLogExpect"/> 声明一条 UTF 预期：默认后端走 LogUtility 的 Error 级发射， <br />
-        /// 当前 Handler 对 UTF 可见时不声明会把测试判成「未处理日志」而失败。</remarks>
         private sealed class LogCapture : IDisposable
         {
-            private readonly List<string> _messages = new List<string>();
+            private readonly List<(ELogLevel Level, string Message)> _entries = new List<(ELogLevel, string)>();
 
             public LogCapture()
             {
-                UtfLogExpect.Error();
-
                 LogUtility.onMessageLogged += OnLogged;
             }
 
-            public bool Mentions(string fragment)
+            /// <summary>统计指定级别、正文含指定片段的日志条数。</summary>
+            public int Count(ELogLevel level, string fragment)
             {
-                return _messages.Exists(message => message != null && message.Contains(fragment, StringComparison.Ordinal));
+                var count = 0;
+                for (var i = 0; i < _entries.Count; i++)
+                {
+                    if (_entries[i].Level == level && _entries[i].Message != null
+                        && _entries[i].Message.Contains(fragment, StringComparison.Ordinal))
+                    {
+                        count++;
+                    }
+                }
+
+                return count;
             }
 
             public void Dispose()
@@ -280,7 +293,7 @@ namespace Service.ConfigTable
 
             private void OnLogged(ELogLevel level, string message, Exception exception)
             {
-                _messages.Add(message);
+                _entries.Add((level, message));
             }
         }
 

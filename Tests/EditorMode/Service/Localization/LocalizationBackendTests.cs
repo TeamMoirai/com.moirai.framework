@@ -739,21 +739,19 @@ namespace Service.Localization
         #region 配置表数据源 [CONFIG TABLE SOURCE]
 
         [Test]
-        public void ConfigTableHandler_WithoutSelfReportedLanguages_RejectsBatchAndKeepsRetryable()
+        public void ConfigTableBackendWithoutLocalizationCapability_StaysNotReadyAndRetryable()
         {
-            // 语言必须随表自报：数据源没有可读的自报（兜底后端）→ 保持未就绪可重试，不回落任何全局注册表。
-            // 非播放态下默认数据源读配置表的编辑器直读入口，所以把兜底后端换进配置表门面来造「没有自报」
+            // 配置表后端不提供多语言能力（兜底后端）：没有可读的语言自报 → 保持未就绪可重试，不回落任何全局注册表
             var original = ConfigTableService.Internal_PeekHandler();
             ConfigTableService.Internal_UseHandler(new DefaultConfigTableBackend());
             var handler = new ConfigTableLocalizationBackend();
-            // 关掉重试节流：兜底后端逐调用报错，节流内的重试会让日志条数随机器快慢漂移
+            // 关掉重试节流：节流内的重试会让日志条数随机器快慢漂移
             handler.Engine.RetryIntervalSeconds = 60f;
             ((IServiceLifecycle)handler).Initialize();
 
             try
             {
-                // 兜底后端自报一次 Error ＋ 引擎拒载一次 Error
-                UtfLogExpect.Error();
+                // 兜底后端自己不再报错；只有引擎拒载那一条 Error
                 UtfLogExpect.Error();
 
                 Assert.AreEqual("ui.title", handler.GetTextFromId("ui.title"));
@@ -770,36 +768,30 @@ namespace Service.Localization
         }
 
         [Test]
-        public void DeriveColumn_SplitsADenseOnlyTableByTheReportedCode()
+        public void ConfigTableBackendWithLocalizationCapability_SuppliesHeaderAndColumns()
         {
-            // 配置表后端只给整批（每键一行、列序即自报序）时：按自报语言码切列，Name 与 Code 两种写法命中的是同一门
-            var rows = new Dictionary<string, List<string>>
+            // 配置表后端提供多语言能力：语言头与词条列都经它取，不存在「整批行表再切列」的第二条路径
+            var original = ConfigTableService.Internal_PeekHandler();
+            var stub = ConfigTable.ConfigTableCapabilityStub.CreateBilingual();
+            ConfigTableService.Internal_UseHandler(stub);
+            var handler = new ConfigTableLocalizationBackend();
+            handler.Engine.ApplyPreference("en", "SavedSetting");
+            ((IServiceLifecycle)handler).Initialize();
+
+            try
             {
-                ["ui.title"] = new List<string> { "标题", "Title" },
-                ["ui.greeting"] = new List<string> { "你好", "Hello" },
-            };
+                Assert.AreEqual("Title", handler.GetTextFromId("ui.title"), "首启语言（英语）的列经多语言能力取到");
+                Assert.AreEqual(2, handler.LoadedLanguages.Count, "语言头即配置表的自报");
+                Assert.AreEqual(1, stub.CodeReadCount, "语言自报只读一次");
 
-            var byCode = ConfigTableLocalizationBackend.DeriveColumn(rows, new[] { "zh-Hans", "en" }, "en");
-            Assert.AreEqual("Title", byCode["ui.title"]);
-            Assert.AreEqual("Hello", byCode["ui.greeting"]);
-
-            var byName = ConfigTableLocalizationBackend.DeriveColumn(rows, new[] { "ChineseSimplified", "English" }, "zh-Hans");
-            Assert.AreEqual("标题", byName["ui.title"], "自报写 Name、查询用 Code：按语言身份对齐");
-        }
-
-        [Test]
-        public void DeriveColumn_RejectsMissingLanguageAndRaggedRows()
-        {
-            var ragged = new Dictionary<string, List<string>>
+                handler.ChangeLanguage("zh-Hans");
+                Assert.AreEqual("标题", handler.GetTextFromId("ui.title"), "切换只装目标列");
+            }
+            finally
             {
-                ["ui.short"] = new List<string> { "只有一列" },
-            };
-
-            Assert.IsNull(ConfigTableLocalizationBackend.DeriveColumn(ragged, new[] { "zh-Hans", "en" }, "en"),
-                "行宽对不上语言数：整列视为未就绪，不得错位显示别的语言");
-            Assert.IsNull(ConfigTableLocalizationBackend.DeriveColumn(ragged, new[] { "zh-Hans", "en" }, "ja"),
-                "语言没自报过：没有列可切");
-            Assert.IsNull(ConfigTableLocalizationBackend.DeriveColumn(null, new[] { "en" }, "en"));
+                ((IServiceLifecycle)handler).Destroy();
+                ConfigTableService.Internal_UseHandler(original);
+            }
         }
 
         [Test]

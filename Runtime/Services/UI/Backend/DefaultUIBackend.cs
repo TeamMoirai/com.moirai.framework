@@ -123,8 +123,11 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>调试器服务契约（调试窗口注册/注销经实例）。</summary>
         private IDebuggerService _debugger;
 
-        /// <summary>配置表服务契约（窗口资产地址解析经实例）。</summary>
+        /// <summary>配置表服务契约（窗口资产地址经其窗口地址能力解析）。</summary>
         private IConfigTableService _configTable;
+
+        /// <summary>「配置表后端不提供窗口地址能力」一次性诊断闸门（不序列化；随 OnInit 复位）。</summary>
+        private bool _hasWarnedNoWindowCapability;
 
         /// <summary>本地化服务契约（窗口文本经实例）。</summary>
         private ILocalizationService _localization;
@@ -445,6 +448,7 @@ namespace Moirai.Atropos.UI.Runtime
             // 复活：关闭标记/异步阶段标记复位，已 Dispose 的令牌源重建；代际递增使旧会话续体失效
             _isShutdown = false;
             _asyncShutdownStarted = false;
+            _hasWarnedNoWindowCapability = false;
             _lifecycleGeneration++;
             _shutdownCancellation?.Dispose();
             _shutdownCancellation = new CancellationTokenSource();
@@ -863,7 +867,7 @@ namespace Moirai.Atropos.UI.Runtime
         }
 
         /// <summary>
-        /// 直连配置表与设置解析窗口资产地址（与门面地址解析同口径）。
+        /// 解析窗口资产地址：内置资源档取资源目录，其余向配置表后端的窗口地址能力要（与门面地址解析同口径）。
         /// </summary>
         /// <param name="windowId">窗口标识。</param>
         /// <param name="fromResources">是否内置资源档。</param>
@@ -872,11 +876,34 @@ namespace Moirai.Atropos.UI.Runtime
         {
             if (!fromResources)
             {
-                return _configTable?.GetUIWindowLocation(windowId);
+                return ResolveConfigWindowLocation(windowId);
             }
 
             var folder = UIServiceSettings.Instance.ResourcesFolder;
             return string.IsNullOrEmpty(folder) ? windowId : string.Concat(folder, "/", windowId);
+        }
+
+        /// <summary>
+        /// 向配置表后端要窗口资产地址：按 <see cref="IConfigTableUIWindowCapability"/> 协商。
+        /// </summary>
+        /// <returns>解析出的地址；后端未注册或不提供该能力时提示一次并返回 <c>null</c>，表内没有该窗口时为 <c>null</c>。</returns>
+        private string ResolveConfigWindowLocation(string windowId)
+        {
+            if (_configTable is IConfigTableUIWindowCapability windows)
+            {
+                _hasWarnedNoWindowCapability = false;
+                return windows.TryGetUIWindowLocation(windowId, out var location) ? location : null;
+            }
+
+            if (!_hasWarnedNoWindowCapability)
+            {
+                _hasWarnedNoWindowCapability = true;
+                var backend = _configTable == null ? "not registered" : _configTable.GetType().Name;
+                LogUtility.Warning("UISERVICE: config table backend ({0}) provides no window-location capability; window '{1}' falls back to its own address.",
+                    backend, windowId);
+            }
+
+            return null;
         }
 
         /// <summary>

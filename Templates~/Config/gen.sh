@@ -5,7 +5,7 @@
 #   ./gen.sh server                服务端表（不含多语言，故不涉及变体）
 #   ./gen.sh all                   客户端 + 服务端
 #   ./gen.sh client --format=json  当次改用 json 路线（缺省 bin）
-#   ./gen.sh client --load=eager   当次退回内置模板：构造期加载全部表（缺省 lazy）
+#   ./gen.sh client --load=eager   当次用 Client_Eager 模板：构造期加载全部表（缺省 lazy）
 #   ./gen.sh client --check        校验模式：真实产物零写入，由插件把暂存产物与已提交
 #                                  产物逐字节比对（CI 防漂移；--format/--load 仍生效）
 #
@@ -119,19 +119,14 @@ if [ "$CHECK_MODE" = 1 ]; then
     rm -rf "$CHECK_STAGE"
 fi
 
-# 懒加载模板按 code target 分目录（Luban 找的是 <dir>/<codeTarget>/tables.sbn）：
-# 少一份就只是那一趟静默退回内置模板，症状是"换了 json 路线就不懒加载了"，所以逐份确认。
-LAZY_TEMPLATE_DIR="${CFG_CUSTOM_TEMPLATE_ROOT:-Templates/}Client_LazyLoad"
-template_args=()
-if [ "$LOAD" = eager ]; then
-    echo "[gen.sh] 路线 ${FORMAT}，加载类型 eager：用内置模板（构造期加载全部表）"
-elif [ -f "$LAZY_TEMPLATE_DIR/$CODE_TARGET/tables.sbn" ]; then
-    template_args=(--customTemplateDir "$LAZY_TEMPLATE_DIR")
-    echo "[gen.sh] 路线 ${FORMAT}，加载类型 lazy（模板 $LAZY_TEMPLATE_DIR/$CODE_TARGET/tables.sbn）"
-else
-    echo "[WARN] 懒加载模板缺失：$LAZY_TEMPLATE_DIR/$CODE_TARGET/tables.sbn"
-    echo "[WARN] 退回内置模板（构造期加载全部表）"
-fi
+# 加载类型模板按 code target 分目录（Luban 找的是 <dir>/<codeTarget>/tables.sbn）。
+# 两套模板都必须带框架装载入口 FromByteSource：运行期处理器只认它，不再按构造器反射，
+# 所以缺一份不能静默退回内置模板（那一趟的产物编不过），直接失败。
+if [ "$LOAD" = eager ]; then LOAD_TEMPLATE="Client_Eager"; else LOAD_TEMPLATE="Client_LazyLoad"; fi
+TEMPLATE_DIR="${CFG_CUSTOM_TEMPLATE_ROOT:-Templates/}${LOAD_TEMPLATE}"
+[ -f "$TEMPLATE_DIR/$CODE_TARGET/tables.sbn" ] || fail "加载类型模板缺失：$TEMPLATE_DIR/$CODE_TARGET/tables.sbn（不能退回内置模板：运行期处理器只认模板里的装载入口）"
+template_args=(--customTemplateDir "$TEMPLATE_DIR")
+echo "[gen.sh] 路线 ${FORMAT}，加载类型 ${LOAD}（模板 $TEMPLATE_DIR/$CODE_TARGET/tables.sbn）"
 
 # 语言清单：唯一真源，空格分隔
 read -r -a LANGUAGES <<< "${CFG_L10N_LANGUAGES}"
