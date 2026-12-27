@@ -23,7 +23,7 @@ namespace Service.Localization
         public void SetUp()
         {
             _savedConfigTableHandler = ConfigTableService.Internal_PeekHandler();
-            // 本组主语优先读外观上注册的那份处理器；别的夹具会往里塞探针，不快照就会看错对象
+            // 本组主语优先读外观上注册的那份后端；别的夹具会往里塞探针，不快照就会看错对象
             _savedFacadeHandler = LocalizationService.Internal_PeekHandler();
             _savedEditorLanguage = LocalizationServiceSettings.EditorLanguage;
         }
@@ -38,7 +38,7 @@ namespace Service.Localization
         }
 
         [Test]
-        public void ExportedLanguageCodes_FollowTheSelfReportedOrder()
+        public void ExportedLanguages_FollowTheSelfReportedOrder()
         {
             var reported = ConfigTableService.GetLocalizationLanguageCodesForEditor();
             if (reported.Count == 0)
@@ -47,16 +47,16 @@ namespace Service.Localization
                 return;
             }
 
-            var exported = LocalizationService.ExportedLanguageCodes;
+            var exported = LocalizationService.ExportedLanguages;
             Assert.AreEqual(reported.Count, exported.Count, "导出语言数等于数据源自报数");
             for (var i = 0; i < reported.Count; i++)
             {
-                Assert.AreEqual(reported[i], exported[i], "列序即自报序，第 " + i + " 格不得错位");
+                Assert.AreEqual(reported[i], exported[i].Code, "列序即自报序，第 " + i + " 格不得错位");
             }
         }
 
         [Test]
-        public void ExportedLanguages_PairWithTheirCodesAndSkipTheSentinel()
+        public void ExportedLanguages_SkipTheSentinelAndPairWithTheirCodes()
         {
             var languages = LocalizationService.ExportedLanguages;
             if (languages.Count == 0)
@@ -65,41 +65,59 @@ namespace Service.Localization
                 return;
             }
 
-            var codes = LocalizationService.ExportedLanguageCodes;
-            // 先钉长度再逐格比：自报里有空码或重码时 resolved 会比 raw 短，只比下标就永远指错格子
-            Assert.AreEqual(codes.Count, languages.Count, "本宿主的自报没有空码与重码，两列应等长");
+            // 候选值即语言 Code：先钉长度再逐格比（自报里有空码或重码时 resolved 会比 raw 短，只比下标会指错格子）
+            var codes = LocalizationServiceSettings.GetLanguageCandidateCodes();
+            Assert.AreEqual(languages.Count + 1, codes.Count, "本宿主的自报没有空码与重码，两列应等长");
             for (var i = 0; i < languages.Count; i++)
             {
-                Assert.AreEqual(codes[i], languages[i].Code, "本宿主自报的码本就是解析出的那门语言，逐格对齐");
-                Assert.AreNotEqual(Language.Unspecified, languages[i], "Unspecified 是未选哨兵，不该由后端当语言报出来");
+                Assert.AreEqual(codes[i + 1], languages[i].Code, "逐格对齐");
+                Assert.AreNotEqual(Language.Unspecified, languages[i], "Unspecified 是未选哨兵，不该由数据源当语言报出来");
             }
-        }
-
-        [Test]
-        public void CapturePreference_IgnoresAnEmptyEditorSettingWithoutShortCircuiting()
-        {
-            LocalizationServiceSettings.EditorLanguage = string.Empty;
-
-            // 空值必须继续往下走存档/系统语言，而不是当"用户选了空串"提前返回
-            Assert.AreNotEqual("EditorSetting", LocalizationService.CapturePreference().Source,
-                "空字符串不是语言选择：它曾把整条检测链跳掉，最终静默落成默认语言");
         }
 
         [Test]
         public void HandlerWithoutSelfReport_YieldsNoLanguages()
         {
-            // 契约的默认实现：后端不覆写 ExportedLanguageCodes 就没有语言可报，框架不替它编一份
+            // 数据源不覆写语言自报就没有语言可报，框架不替它编一份
             var handler = new L10nProbeHandler();
-            Assert.AreEqual(0, handler.ExportedLanguageCodes.Count, "不自报的后端给出空序列");
-            Assert.AreEqual(0, handler.ExportedLanguages.Count);
+            Assert.AreEqual(0, handler.Engine.ExportedLanguageCodes.Length, "不自报的数据源给出空序列");
+            Assert.AreEqual(0, handler.Engine.ExportedLanguages.Count);
+        }
+
+        [Test]
+        public void ExportedLanguages_AreResolvedOncePerDataSourceInstance()
+        {
+            var handler = new L10nProbeHandler { Languages = { Language.ChineseSimplified, Language.English } };
+
+            var first = handler.Engine.ExportedLanguages;
+            var second = handler.Engine.ExportedLanguages;
+
+            Assert.AreSame(second, first, "自报序列没换就不重解析：候选每次重绘都读，语言数组不该重复分配");
+            Assert.AreEqual(1, handler.LoadCallCount, "自报只问数据源一次");
+            Assert.AreEqual(0, handler.ColumnLoadCount, "读自报不得装载任何列");
+        }
+
+        [Test]
+        public void InvalidatingExportedLanguages_RereadsTheDataSource()
+        {
+            // 转表回写后数据源的语言集合可能已变：显式作废后下一次读数重新问数据源
+            var handler = new L10nProbeHandler { Languages = { Language.English } };
+            Assert.AreEqual(1, handler.Engine.ExportedLanguages.Count);
+
+            handler.Languages.Add(Language.ChineseSimplified);
+            Assert.AreEqual(1, handler.Engine.ExportedLanguages.Count, "没作废之前仍是旧读数");
+
+            handler.Engine.InvalidateExportedLanguages();
+            Assert.AreEqual(2, handler.Engine.ExportedLanguages.Count);
+            Assert.AreEqual(2, handler.LoadCallCount);
         }
 
         /// <summary>
-        /// 自报面与装载面分档：后端未注册时语言头仍按「未就绪」给空，而自报面从 Settings 那份读得到。
+        /// 自报面与装载面分档：数据源自报了语言，不代表运行期已经可用。
         /// </summary>
-        /// <remarks>把两档钉在同一格里，是因为把它们并成一条读取会让「未就绪保持重试」的语义静默失效。</remarks>
+        /// <remarks>把它们并成一条读取会让「未就绪保持重试」的语义静默失效。</remarks>
         [Test]
-        public void SelfReportStaysAvailableWhileTheLoadPathStillSeesNoBackend()
+        public void SelfReportStaysAvailableWhileTheLoadPathIsStillNotReady()
         {
             var reported = ConfigTableService.GetLocalizationLanguageCodesForEditor();
             if (reported.Count == 0)
@@ -108,19 +126,10 @@ namespace Service.Localization
                 return;
             }
 
-            var original = ConfigTableService.Internal_PeekHandler();
-            ConfigTableService.Internal_UseHandler(null);
-            try
-            {
-                var probe = new LocalizationWave2Tests.ConfigTableBridgeProbe();
-
-                Assert.AreEqual(0, probe.PeekHeader().Count, "装载路径只认已注册的后端：未注册时语言头为空、按未就绪重试");
-                Assert.AreEqual(reported.Count, probe.ExportedLanguageCodes.Count, "自报面在非播放态仍从 Settings 里那份取数");
-            }
-            finally
-            {
-                ConfigTableService.Internal_UseHandler(original);
-            }
+            // 默认数据源在非播放态的自报读 Settings 里配置的那份；它不在容器里，运行期装载面恒为未就绪
+            var probe = new ConfigTableLocalizationBackend();
+            Assert.IsFalse(probe.IsDataLoaded, "装载面：不在容器里就没有可取的列，按未就绪处理");
+            Assert.AreEqual(reported.Count, probe.Engine.ExportedLanguageCodes.Length, "自报面在非播放态仍读得到");
         }
 
         [Test]
@@ -141,13 +150,13 @@ namespace Service.Localization
         public void LanguageCandidateCodes_ListTheSentinelThenEveryExportedCode()
         {
             var candidates = LocalizationServiceSettings.GetLanguageCandidateCodes();
-            var exported = LocalizationService.ExportedLanguageCodes;
+            var exported = LocalizationService.ExportedLanguages;
 
             Assert.AreEqual(Language.Unspecified.Code, candidates[0], "首格恒为未选哨兵");
             Assert.AreEqual(exported.Count + 1, candidates.Count, "候选 = 哨兵 + 导出语言，不铺内置语言全集");
             for (var i = 0; i < exported.Count; i++)
             {
-                Assert.AreEqual(exported[i], candidates[i + 1], "候选值即落盘值：语言 Code");
+                Assert.AreEqual(exported[i].Code, candidates[i + 1], "候选值即落盘值：语言 Code");
             }
         }
 
@@ -157,8 +166,7 @@ namespace Service.Localization
             UtfLogExpect.Error();
             ConfigTableService.Internal_UseHandler(new DefaultConfigTableBackend());
 
-            Assert.AreEqual(0, LocalizationService.ExportedLanguageCodes.Count, "兜底后端不自报语言");
-            Assert.AreEqual(0, LocalizationService.ExportedLanguages.Count);
+            Assert.AreEqual(0, LocalizationService.ExportedLanguages.Count, "兜底后端不自报语言");
 
             var candidates = LocalizationServiceSettings.GetLanguageCandidateCodes();
             Assert.AreEqual(1, candidates.Count, "数据源没自报语言时只剩未选哨兵");

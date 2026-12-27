@@ -1,4 +1,5 @@
 using System.Collections.Generic;
+using Moirai.Atropos;
 using Moirai.Atropos.Localization;
 using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
@@ -6,11 +7,11 @@ using NUnit.Framework;
 namespace Service.Localization
 {
     /// <summary>
-    /// 可用性判定的归一门禁：公共 ToLanguage(str, onlySupported: true) 与处理器自己的判定必须同源同结果。
+    /// 可用性判定的归一门禁：公共 ToLanguage(str, onlySupported: true) 与处理器引擎自己的判定必须同源同结果。
     /// </summary>
     /// <remarks>
     /// 判定曾经有两份实现：外观那份问「已注册的处理器」，处理器那份按自己判。独立实例因此会被别人的批态改写答案。
-    /// 本组钉的是「实现只剩一份」：外观在判定档委派处理器的 <c>ResolvePreference</c>。
+    /// 本组钉的是「实现只剩一份」：外观在判定档委派引擎的 <c>ResolvePreference</c>。
     /// </remarks>
     [TestFixture]
     public sealed class LocalizationBoundaryC1Tests
@@ -40,10 +41,10 @@ namespace Service.Localization
         {
             var probe = new L10nProbeHandler { Languages = { Language.Japanese, Language.English } };
             probe.Strings["ui.title"] = new List<string> { "タイトル", "Title" };
-            // 处理器不再自行走检测链：探针也得有人把偏好交给它，交给批内的英语，首启结果因此与机器无关
-            probe.ApplyPreference(Language.English.Code, "EditorSetting");
-            ((Moirai.Atropos.IServiceLifecycle)probe).Initialize();
-            // 批得真的装上：处理器在批未就绪时把可用性判定退化成身份解析，那时这一组断言测不到判定档
+            // 探针的偏好钉在批内的英语，首启结果因此与机器无关
+            probe.PinnedTo(Language.English);
+            ((IServiceLifecycle)probe).Initialize();
+            // 列得真的装上：引擎在语言头未就绪时把可用性判定退化成身份解析，那时这一组断言测不到判定档
             _ = probe.GetTextFromId("ui.title");
             return probe;
         }
@@ -58,12 +59,12 @@ namespace Service.Localization
 
                 // zh-Hans 是内置语言但不在本批 ⇒ 两扇门必须给同一个答案
                 Assert.AreEqual(LocalizationService.DefaultLanguage, LocalizationService.ToLanguage("zh-Hans", true));
-                Assert.AreEqual(LocalizationService.DefaultLanguage, probe.ResolvePreference("zh-Hans"));
-                Assert.AreEqual(Language.Japanese, probe.ResolvePreference("ja"), "批内的语言按批内结果给");
+                Assert.AreEqual(LocalizationService.DefaultLanguage, probe.Engine.ResolvePreference("zh-Hans"));
+                Assert.AreEqual(Language.Japanese, probe.Engine.ResolvePreference("ja"), "批内的语言按批内结果给");
             }
             finally
             {
-                ((Moirai.Atropos.IServiceLifecycle)probe).Destroy();
+                ((IServiceLifecycle)probe).Destroy();
             }
         }
 
@@ -74,17 +75,17 @@ namespace Service.Localization
             try
             {
                 LocalizationService.Internal_UseHandler(probe);
-                var reported = probe.ExportedLanguageCodes;
+                var reported = probe.Engine.ExportedLanguageCodes;
 
-                for (var i = 0; i < reported.Count; i++)
+                for (var i = 0; i < reported.Length; i++)
                 {
-                    Assert.AreEqual(probe.ResolvePreference(reported[i]), LocalizationService.ToLanguage(reported[i], true),
+                    Assert.AreEqual(probe.Engine.ResolvePreference(reported[i]), LocalizationService.ToLanguage(reported[i], true),
                         $"第 {i} 格两扇门必须同解：判定实现只剩一份");
                 }
             }
             finally
             {
-                ((Moirai.Atropos.IServiceLifecycle)probe).Destroy();
+                ((IServiceLifecycle)probe).Destroy();
             }
         }
 
@@ -112,7 +113,7 @@ namespace Service.Localization
             }
             finally
             {
-                ((Moirai.Atropos.IServiceLifecycle)probe).Destroy();
+                ((IServiceLifecycle)probe).Destroy();
             }
         }
 
@@ -132,7 +133,7 @@ namespace Service.Localization
             }
             finally
             {
-                ((Moirai.Atropos.IServiceLifecycle)probe).Destroy();
+                ((IServiceLifecycle)probe).Destroy();
             }
         }
 
@@ -150,7 +151,7 @@ namespace Service.Localization
             }
             finally
             {
-                ((Moirai.Atropos.IServiceLifecycle)probe).Destroy();
+                ((IServiceLifecycle)probe).Destroy();
             }
         }
 
@@ -162,7 +163,7 @@ namespace Service.Localization
             UtfLogExpect.Error();
 
             var probe = new L10nProbeHandler();
-            ((Moirai.Atropos.IServiceLifecycle)probe).Initialize();
+            ((IServiceLifecycle)probe).Initialize();
             try
             {
                 LocalizationService.Internal_UseHandler(probe);
@@ -175,7 +176,46 @@ namespace Service.Localization
             }
             finally
             {
-                ((Moirai.Atropos.IServiceLifecycle)probe).Destroy();
+                ((IServiceLifecycle)probe).Destroy();
+            }
+        }
+
+        [Test]
+        public void SwitchingToTheCurrentLanguage_DoesNotPersist()
+        {
+            var probe = CreateTwoLanguageProbe();
+            try
+            {
+                LocalizationService.Internal_UseHandler(probe);
+                var current = probe.CurrentLanguage;
+
+                // 重复选当前语言没有发生切换：不得被当成用户选择落存档
+                LocalizationService.ChangeLanguage(current);
+
+                Assert.IsFalse(LocalizationSettingsPolicy.TryLoad(out _), "同语言早退不写键");
+            }
+            finally
+            {
+                ((IServiceLifecycle)probe).Destroy();
+            }
+        }
+
+        [Test]
+        public void UnavailableLanguage_DoesNotPersist()
+        {
+            var probe = CreateTwoLanguageProbe();
+            try
+            {
+                LocalizationService.Internal_UseHandler(probe);
+
+                // 语言没随数据源发行：切换被拒，也不落存档
+                LocalizationService.ChangeLanguage(Language.ChineseSimplified);
+
+                Assert.IsFalse(LocalizationSettingsPolicy.TryLoad(out _), "被拒的切换不得写键");
+            }
+            finally
+            {
+                ((IServiceLifecycle)probe).Destroy();
             }
         }
     }

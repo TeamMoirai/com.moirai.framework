@@ -22,9 +22,9 @@ namespace Moirai.Atropos.Localization
             LocalizationPreviewState.s_IsInvalidating = true;
             try
             {
-                // 转表回写之后数据源的语言集合可能已变：候选缓存跟着作废（换批那侧由基类在装载成功时自动作废）
-                ExportedLanguageSource?.InvalidateExportedLanguages();
-                // 编辑器语言是检测链的一环：改它就等于改了处理器该用的偏好，趁这一次作废一起交接过去
+                // 转表回写之后数据源的语言集合可能已变：候选缓存跟着作废
+                ReadEngine?.InvalidateExportedLanguages();
+                // 编辑器语言是检测链的一环：改它就等于改了处理器该用的偏好，趁这一次作废一起生效
                 ApplyEditorLanguagePreference();
             }
             finally
@@ -36,19 +36,19 @@ namespace Moirai.Atropos.Localization
         /// <summary>编辑器预览是否已就绪（非播放态、且表数据取到了）。</summary>
         internal static bool IsEditorPreviewAvailable => GetEditorPreviewStore() != null;
 
-        /// <summary>编辑器预览用的语言：Inspector 里设的编辑器语言优先，未设或该语言不在表内时取表内的英语列，再退到首列。</summary>
+        /// <summary>编辑器预览用的语言：Inspector 里设的编辑器语言优先，未设或该语言不在表内时取表内的默认语言列，再退到首列。</summary>
         internal static Language EditorPreviewLanguage
         {
             get
             {
                 var store = GetEditorPreviewStore();
                 var index = GetPreviewLanguageIndex(store);
-                return index < 0 ? DefaultLanguage : store.Batch.Languages[index];
+                return index < 0 ? DefaultLanguage : store.Languages[index];
             }
         }
 
         /// <summary>
-        /// 解析预览译文：播放态走服务，非播放态走配置表的编辑器直读。
+        /// 解析预览译文：播放态走服务，非播放态走数据源的编辑器直读。
         /// </summary>
         /// <remarks>
         /// 唯一的预览解析入口，按 <see cref="EPreviewResolveStatus"/> 分得开「表内无此 ID」与「该语言留空」——
@@ -69,12 +69,15 @@ namespace Moirai.Atropos.Localization
             {
                 if (!IsValid) return EPreviewResolveStatus.Unavailable;
 
-                language = CurrentLanguage;
-                text = Internal_PeekHandler() is LocalizationBackend engine ? engine.PeekText(id, language) : null;
+                var engine = ActiveEngine;
+                if (engine == null) return EPreviewResolveStatus.Unavailable;
+
+                language = engine.CurrentLanguage;
+                text = engine.PeekText(id, language);
                 if (text != null) return EPreviewResolveStatus.Resolved;
 
                 // PeekText 不计缺译；Has 只断言词条存在，用来拆开「没这条」与「这格没翻」
-                return Internal_PeekHandler().Has(id) ? EPreviewResolveStatus.BlankCell : EPreviewResolveStatus.MissingId;
+                return engine.Has(id) ? EPreviewResolveStatus.BlankCell : EPreviewResolveStatus.MissingId;
             }
 
             var store = GetEditorPreviewStore();
@@ -83,8 +86,8 @@ namespace Moirai.Atropos.Localization
             var index = GetPreviewLanguageIndex(store);
             if (index < 0) return EPreviewResolveStatus.Unavailable;
 
-            language = store.Batch.Languages[index];
-            text = store.Resolve(id, language, index);
+            language = store.Languages[index];
+            text = store.Resolve(id, index);
             if (text != null) return EPreviewResolveStatus.Resolved;
 
             return store.HasKey(id) ? EPreviewResolveStatus.BlankCell : EPreviewResolveStatus.MissingId;
@@ -93,11 +96,12 @@ namespace Moirai.Atropos.Localization
         /// <summary>编辑器预览用的语言列下标（预览不可用时为 -1）。</summary>
         internal static int EditorPreviewLanguageIndex => GetPreviewLanguageIndex(GetEditorPreviewStore());
 
-        private static int GetPreviewLanguageIndex(LocalizationStore store)
+        /// <summary>
+        /// 取预览用的语言列下标：编辑器语言优先，其次默认语言，再退到首列。
+        /// </summary>
+        private static int GetPreviewLanguageIndex(LocalizationTextStore store)
         {
             if (store == null) return -1;
-
-            var languages = store.Batch.Languages;
 
             if (TryGetBuiltInLanguage(LocalizationSettingsPolicy.EditorLanguage, out var preferred))
             {
@@ -106,14 +110,14 @@ namespace Moirai.Atropos.Localization
             }
 
             var fallbackIndex = store.IndexOf(DefaultLanguage);
-            return fallbackIndex >= 0 ? fallbackIndex : (languages.Length > 0 ? 0 : -1);
+            return fallbackIndex >= 0 ? fallbackIndex : (store.LanguageCount > 0 ? 0 : -1);
         }
 
         /// <summary>
         /// 取（并按需重建）编辑器预览用的存储。
         /// </summary>
         /// <remarks>播放态恒返回 <c>null</c>：预览只服务非播放态的 Inspector/Scene，运行期只允许一条数据路径。</remarks>
-        private static LocalizationStore GetEditorPreviewStore()
+        private static LocalizationTextStore GetEditorPreviewStore()
         {
             if (Application.isPlaying) return null;
 
@@ -130,32 +134,23 @@ namespace Moirai.Atropos.Localization
             try
             {
                 // 取数向数据源要：预览用哪份处理器与导出语言同源（已注册的那份优先，非播放态退到 Settings 里配置的那份）
-                var source = ExportedLanguageSource;
-                var batch = source != null ? source.LoadEditorPreviewBatch() : null;
-                if (batch == null || batch.Languages.Length == 0)
+                var engine = ReadEngine;
+                var store = engine?.BuildPreviewStore();
+                if (store == null || store.LanguageCount == 0)
                 {
                     LocalizationPreviewState.s_PreviewFailed = true;
-                    var reported = source != null ? source.ExportedLanguageCodes : Array.Empty<string>();
-                    // 分得开「没转表」与「转了表却给不出预览批」：后者念"先生成配置"会把人引去重转一遍，而重转不修这个问题
-                    if (reported.Count == 0)
+                    var reportedCount = engine?.ExportedLanguageCodes.Length ?? 0;
+                    // 分得开「没转表」与「转了表却给不出预览列」：后者念"先生成配置"会把人引去重转一遍，而重转不修这个问题
+                    if (reportedCount == 0)
                     {
                         LogUtility.Warning("Localization preview unavailable: generate config first!");
                     }
                     else
                     {
-                        LogUtility.Error("Localization preview unavailable: {0} reports {1} language(s) but supplies no preview batch.",
-                            source.GetType().Name, reported.Count);
+                        LogUtility.Error("Localization preview unavailable: {0} reports {1} language(s) but supplies no preview column.",
+                            engine.SourceName, reportedCount);
                     }
 
-                    return null;
-                }
-
-                var store = new LocalizationStore();
-                if (!store.TryApply(batch, out var rejectedKey))
-                {
-                    LocalizationPreviewState.s_PreviewFailed = true;
-                    LogUtility.Error("Localization preview unavailable: entry '{0}' column count mismatches {1} languages.",
-                        rejectedKey, batch.Languages.Length);
                     return null;
                 }
 

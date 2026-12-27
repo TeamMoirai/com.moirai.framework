@@ -18,6 +18,21 @@
 - Input System 后端查询改为一次字典查找加槽内判断（动作所属上下文在解析时记入槽位），运行期替换动作资产改经 `ReloadActions()`（internal）显式接管。
 - 按键提示系统在绑定覆写变化后重建动作索引，并经 `InputDevicePromptSystem.OnBindingsChanged` 通知已显示的提示刷新。
 
+#### Localization
+
+- `LocalizationBackend` 收敛为薄适配基座：只声明 `LoadLanguageCodes` / `LoadLanguageColumn` / `LoadLanguageColumnAsync` 三个数据源扩展点，装载、切换、重注入与广播由内置引擎承接；引擎是随会话复位的普通对象，不再寄生在 `[SerializeReference]` 实例里。
+- 词条统一按列装载：常驻语言头与当前语言的一列，切换只装目标列，目标列取不到时拒绝切换并保持当前语言。
+- ⚠ 自定义数据源的扩展点全部更换：`SelfReportedLanguageCodes` / `LoadLocalizedData` / `LoadLocalizedTextBatch` / `LoadLocalizedTextBatchAsync` / `SupportsPerLanguageLoad` / `LoadLanguageHeader` / `LoadLanguageColumn(Language)` 移除，派生类按「语言自报 + 按语言码取一列（`null` 表示未就绪）」重写。
+- ⚠ `ILocalizationService` 契约收敛为当前语言读数、语言切换与文本查询：`ActivatePreviousLanguage` / `ActivateNextLanguage` / `LanguageCount` / `GetTextFromIdLanguage` / `GetDictionaryFromId` / `GetAllIds` / 四个泛型 `GetTextFromId` 重载 / `ExportedLanguageCodes` 移除；循环切换用 `LoadedLanguages` 加 `ChangeLanguage(int)` 自行实现，按其他语言读值改用编辑器预览 `LocalizationService.ResolvePreviewText`，语言候选取 `ExportedLanguages`。
+- ⚠ 运行时覆盖层 `SetStringOverlay` / `ClearStringOverlay` / `ClearAllStringOverlays` / `StringOverlayLayerCount` 移除：热改文案改由数据源供数，下发后调 `ReloadTexts()`。
+- ⚠ 缺译计数 `MissingKeyCount` / `MissingKeyEventCount` / `GetMissingKeys` / `ClearMissingKeys` 与调试面板「MISSING KEYS」区移除：缺译仍每 key 告警一次，巡检改看日志。
+- ⚠ 句柄式订阅 `SubscribeLanguageChanged` 移除：改用静态事件 `LocalizationService.onLanguageChanged`，服务关闭时订阅表整体清空。
+- 带参取文只保留 `GetTextFromId(id, params object[])` 一条路径，格式化文化统一跟随游戏语言；需要不装箱格式化时改用 `StringUtility.Format(LocalizationService.GetTextFromId(id), ...)`。
+- 数据未就绪时的自动重试按时间节流（默认 1 秒一次），不再每次查询重试；未就绪与取数失败的日志各只报一次，读表出错与「没生成配置」分开提示。
+- 语言偏好检测链收进引擎并在每次语言操作前重走，不再有门面向处理器的偏好交接；`LocalizationBackend` 不再依赖 `IConfigTableService`，该依赖移到默认后端 `ConfigTableLocalizationBackend`。
+- 门面 `LocalizationService` 不再强转具体后端：预览与诊断读数经 `ILocalizationEngineAccess` 协商取引擎；内部门面钩子改名 `Internal_NotifyHandlerInitialized` / `Internal_NotifyHandlerShuttingDown`。
+- 缺译告警只在编辑器与开发构建生效，发布构建不再追踪缺译。
+
 ### Fixed
 
 #### Input
@@ -34,3 +49,8 @@
 - 重绑终态事件订阅者抛异常不再使等待任务悬挂；交互监听期压制翻转解除后目标动作保持禁用（修复重绑输入泄漏进 gameplay 查询）。
 - 按键提示动作标签忽略首尾空白后匹配；相邻复合绑定的字形聚合按复合头结算，不再把相邻复合串成一条路径。
 - 虚拟输入组件禁用时清理按住与摇杆偏移状态，重新启用不恢复残留值；注册表支持组件改名后精确注销旧键。
+
+#### Localization
+
+- `LocalizationService.onLanguageChanged` 在服务就绪之后才订阅的回调从不触发、摘除也不生效（门面挂上的是初始化那一刻的委托快照）：改为中继派发，订阅与摘除在任何时刻都有效。
+- 表里发行的自定义语言按语言码切换、或按存档恢复时落到默认语言：语言头就位后先按语言头认身份，内置语言与自定义语言一视同仁。

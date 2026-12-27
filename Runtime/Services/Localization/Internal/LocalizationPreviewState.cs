@@ -7,9 +7,10 @@ namespace Moirai.Atropos.Localization
     /// <remarks>门面不持有业务静态字段，状态集中在门面外的域内容器；播放态恒不使用。</remarks>
     internal static class LocalizationPreviewState
     {
-        internal static LocalizationStore s_PreviewStore;
+        // 预览用全语言列的存储；语言变了就重取
+        internal static LocalizationTextStore s_PreviewStore;
 
-        // 缓存键 = 当时的编辑器语言；语言变了就重取
+        // 缓存键 = 当时的编辑器语言
         internal static string s_PreviewLanguageSetting;
 
         // 预览数据取不到时只认一次，Inspector 每帧重绘不能每帧刷一条 Error

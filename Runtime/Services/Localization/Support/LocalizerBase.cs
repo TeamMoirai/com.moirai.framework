@@ -111,6 +111,11 @@ namespace Moirai.Atropos.Localization
 		internal void Internal_Prepare() => Prepare();
 
 		/// <summary>
+		/// 当前注入器的只读视图：非播放态 <c>Localize</c> 不注入，<see cref="Prepare"/> 的产物只能从这里读。
+		/// </summary>
+		internal ILocalizationInjector Injector => _injector;
+
+		/// <summary>
 		/// Inspector 预览用的可读文本（当前 ID 解析出的译文 / 资源名）。
 		/// </summary>
 		/// <remarks>只在编辑器里跑，取不到数据时返回 <c>null</c> 由绘制侧退化为显示 ID。

@@ -1,7 +1,7 @@
 using System;
 using System.Collections.Generic;
-using Kernel.GameSettings;
 using Moirai.Atropos;
+using Moirai.Atropos.ConfigTable;
 using Moirai.Atropos.Localization;
 using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
@@ -11,14 +11,14 @@ using static Moirai.Atropos.LogSink;
 namespace Service.Localization
 {
     /// <summary>
-    /// 本地化处理器（<see cref="LocalizationBackend"/>）行为测试：首启语言可解析性、首查询取译、缺译即露 key、重注入与事件时序、格式化异常隔离、加载期校验。
+    /// 本地化后端（<see cref="LocalizationBackend"/> 及其引擎）行为测试：首启语言可解析性、首查询取译、缺译即露 key、重注入与事件时序、格式化异常隔离、装载失败闸门与重试节流。
     /// </summary>
     /// <remarks>
-    /// 处理器级用例直接构造桩数据源（与 <c>DefaultProcedureHandlerTests</c> 同约定），不碰 <see cref="LocalizationService"/> <br />
+    /// 后端级用例直接构造桩数据源（与 <c>DefaultProcedureHandlerTests</c> 同约定），不碰 <see cref="LocalizationService"/> <br />
     /// 的静态 Handler——那是跨用例状态， <br />
     /// 写脏会让 <c>ServiceContractTests</c> 的降级断言按执行顺序随机失败。 <br />
-    /// 首启语言取自检测链（命令行 → 编辑器设置 → 存档 → 系统语言），机器相关，因此需要「确实发生切换」的用例一律经 <see cref="OtherLoadedLanguage"/> 取目标语言，不硬编码。 <br />
-    /// 失败路径的日志内容断言经 <see cref="Moirai.Atropos.LogUtility.onMessageLogged"/> 捕获（与处理器无关）；UTF 消噪经 <c>UtfLogExpect</c> 统一声明。
+    /// 首启语言由检测链决定、机器相关：探针经 <see cref="L10nProbeHandler.PinnedTo"/> 钉住偏好，读数因此与机器、存档无关； <br />
+    /// 失败路径的日志内容断言经 <see cref="Moirai.Atropos.LogUtility.onMessageLogged"/> 捕获（与后端无关）；UTF 消噪经 <c>UtfLogExpect</c> 统一声明。
     /// </remarks>
     [TestFixture]
     public sealed class LocalizationBackendTests
@@ -34,9 +34,8 @@ namespace Service.Localization
         [SetUp]
         public void SetUp()
         {
-            _handler = new L10nProbeHandler();
-            // 处理器不回身问检测链：探针的首启语言要由夹具交接，交给批内首列的英语，读数因此与机器与存档无关
-            _handler.ApplyPreference(English.Code, "EditorSetting");
+            // 探针的首启语言由夹具钉在批内首列的英语，读数因此与机器、存档无关
+            _handler = new L10nProbeHandler().PinnedTo(English);
             ((IServiceLifecycle)_handler).Initialize();
 
             _logs = new List<(ELogLevel, string)>();
@@ -53,7 +52,7 @@ namespace Service.Localization
         }
 
         /// <summary>
-        /// 断言捕获到正文含指定片段的某级别日志（内容断言通道，与处理器无关）。
+        /// 断言捕获到正文含指定片段的某级别日志（内容断言通道，与后端无关）。
         /// </summary>
         private void AssertLogCaptured(ELogLevel level, string fragment)
         {
@@ -81,7 +80,7 @@ namespace Service.Localization
         }
 
         /// <summary>
-        /// 取一个必定与当前不同的已加载语言——首启语言由检测链决定，用例不能假定。
+        /// 取一个必定与当前不同的已加载语言——首启语言由钉住的偏好决定，用例仍不硬编码。
         /// </summary>
         private Language OtherLoadedLanguage()
         {
@@ -103,8 +102,70 @@ namespace Service.Localization
             };
 
             Assert.GreaterOrEqual(_handler.CurrentLanguageIndex, 0);
-            Assert.AreEqual(_handler.CurrentLanguage, _handler.Languages[_handler.CurrentLanguageIndex]);
+            Assert.AreEqual(_handler.CurrentLanguage, _handler.LoadedLanguages[_handler.CurrentLanguageIndex]);
             Assert.AreNotEqual("ui.title", _handler.GetTextFromId("ui.title"));
+        }
+
+        [Test]
+        public void InitialLanguage_NotShipped_FallsBackToDefaultThenFirstColumn()
+        {
+            // 钉住的语言没随包发行：先落默认语言（英语）；默认语言也没发行才落语言头首项——两级兜底都不让当前语言停在表外
+            var withDefault = new L10nProbeHandler
+            {
+                Languages = new List<Language> { Japanese, English },
+                Strings = new Dictionary<string, List<string>>
+                {
+                    ["ui.title"] = new List<string> { "タイトル", "Title" },
+                },
+            }.PinnedTo(Chinese);
+            Assert.AreEqual("Title", withDefault.GetTextFromId("ui.title"), "第一级：默认语言在批内");
+            Assert.AreEqual(English, withDefault.CurrentLanguage);
+
+            var firstColumn = new L10nProbeHandler
+            {
+                Languages = new List<Language> { Japanese, Chinese },
+                Strings = new Dictionary<string, List<string>>
+                {
+                    ["ui.title"] = new List<string> { "タイトル", "标题" },
+                },
+            }.PinnedTo(English);
+            Assert.AreEqual("タイトル", firstColumn.GetTextFromId("ui.title"), "第二级：默认语言不在批内时落首项");
+            Assert.AreEqual(Japanese, firstColumn.CurrentLanguage);
+        }
+
+        [Test]
+        public void CustomLanguage_SavedPreference_ResolvesToTheShippedColumn()
+        {
+            // 表里发行的自定义语言不在内置语言表里：存档记下的 Code 只能在语言头里认回来，否则用户的选择下次启动就丢了
+            var klingon = new Language("tlh", "tlh");
+            _handler.Languages = new List<Language> { English, klingon };
+            _handler.Strings = new Dictionary<string, List<string>>
+            {
+                ["ui.title"] = new List<string> { "Title", "Qapla'" },
+            };
+            _handler.Engine.ApplyPreference("tlh", "SavedSetting");
+
+            // 语言头就位后才谈得上按语言头认身份：先触发装载再读
+            Assert.AreEqual("Qapla'", _handler.GetTextFromId("ui.title"));
+            Assert.AreEqual(klingon, _handler.CurrentLanguage);
+            Assert.AreEqual(1, _handler.CurrentLanguageIndex);
+        }
+
+        [Test]
+        public void CustomLanguage_CanBeSelectedByCode()
+        {
+            var klingon = new Language("tlh", "tlh");
+            _handler.Languages = new List<Language> { English, klingon };
+            _handler.Strings = new Dictionary<string, List<string>>
+            {
+                ["ui.title"] = new List<string> { "Title", "Qapla'" },
+            };
+            _ = _handler.GetTextFromId("ui.title");
+
+            _handler.ChangeLanguage("tlh");
+
+            Assert.AreEqual("Qapla'", _handler.GetTextFromId("ui.title"));
+            Assert.AreEqual(klingon, _handler.CurrentLanguage);
         }
 
         [Test]
@@ -118,7 +179,8 @@ namespace Service.Localization
             var expected = _handler.CurrentLanguage == Chinese ? "标题" : "Title";
             Assert.AreEqual(expected, text);
             Assert.AreNotEqual("ui.title", text);
-            Assert.AreEqual(1, _handler.LoadCallCount, "数据只应加载一次");
+            Assert.AreEqual(1, _handler.LoadCallCount, "语言自报只应读一次");
+            Assert.AreEqual(1, _handler.ColumnLoadCount, "首查询只装当前语言一列");
         }
 
         [Test]
@@ -129,7 +191,7 @@ namespace Service.Localization
             _handler.ChangeLanguage(target);
 
             var expected = target == English ? "Title" : "标题";
-            Assert.AreEqual(expected, _handler.GetTextFromIdLanguage("ui.title", null));
+            Assert.AreEqual(expected, _handler.Engine.PeekText("ui.title", null));
         }
 
         #endregion
@@ -183,26 +245,36 @@ namespace Service.Localization
         public void ChangeLanguage_BeforeDataReady_AppliesIntentOnceLoaded()
         {
             // 启动早期（表未就绪）切语言不得被静默吞掉：数据加载成功时应落在意图语言，而非检测链默认。
-            // 意图语言取"与检测链不同的那个"，让"意图被忽略"在此处必败
-            var source = string.Empty;
-            var detected = LocalizationService.GetCurrentLanguage(false, ref source);
-            var intent = detected == English ? Chinese : English;
+            var intent = Chinese;
 
             // 桩数据源保持全空（无任何语言自报）→ 未就绪语义
             UtfLogExpect.Error();
             UtfLogExpect.Error();
             _handler.ChangeLanguage(intent);
 
-            _handler.Languages = new List<Language> { English, Chinese };
-            _handler.Strings = new Dictionary<string, List<string>>
-            {
-                ["ui.title"] = new List<string> { "Title", "标题" },
-            };
+            LoadStrings("ui.title", "Title", "标题");
             _ = _handler.EntryCount; // 触发加载
 
-            Assert.AreEqual(intent, _handler.CurrentLanguage);
+            Assert.AreEqual(intent, _handler.CurrentLanguage, "数据就绪后优先应用待应用意图");
+            Assert.AreEqual("标题", _handler.GetTextFromId("ui.title"));
             AssertLogCaptured(ELogLevel.Error, "generate config first");
             AssertLogCaptured(ELogLevel.Error, "No language available");
+        }
+
+        [Test]
+        public void PendingIntent_NotShipped_FallsBackToTheDetectedLanguage()
+        {
+            // 意图记下时数据未就绪；就绪后意图语言已不在语言头里：退回检测链给的语言，并说明意图落空
+            UtfLogExpect.Error();
+            UtfLogExpect.Error();
+            UtfLogExpect.Warning();
+            _handler.ChangeLanguage(Japanese);
+
+            LoadStrings("ui.title", "Title", "标题");
+
+            Assert.AreEqual("Title", _handler.GetTextFromId("ui.title"));
+            Assert.AreEqual(English, _handler.CurrentLanguage);
+            AssertLogCaptured(ELogLevel.Warning, "Japanese is not available");
         }
 
         [Test]
@@ -223,43 +295,29 @@ namespace Service.Localization
         }
 
         [Test]
-        public void ChangeLanguage_AllThreeOverloads_HandPreferenceToHandler()
+        public void ChangeLanguage_AllThreeOverloads_ResolveThePreferenceThemselves()
         {
-            // 交接点漏一处不会编译报错，只会表现为「语言选错且没人报错」：
-            // 全新处理器（没交接过）经外观切语言后，来路必须非 null——三个重载齐一（Localization.md 偏好交接节）。
-            // 回归：ChangeLanguage(Language) 重载曾漏 HandPreferenceToHandler。
-            LoadStrings("ui.title", "Title", "标题");
-            _ = _handler.EntryCount; // 数据就绪后切换不再走首启解析，观测面集中在交接本身
-
-            var intent = OtherLoadedLanguage();
+            // 引擎在每次语言操作前自己走一遍检测链：三个重载齐一，不靠调用方交接
+            // （交接点漏一处不会编译报错，只会表现为「语言选错且没人报错」）
             ((IServiceLifecycle)_handler).Destroy();
-            var fresh = new L10nProbeHandler(); // 未 ApplyPreference：AppliedPreferenceSource 为 null
+            var fresh = new L10nProbeHandler(); // 未钉住：读数只能来自引擎自己的检测链
             ((IServiceLifecycle)fresh).Initialize();
             _handler = fresh;
 
-            // 外观 ChangeLanguage 的接受写入只记键不 flush：量具换只记数的设置处理器，隔离真档
-            var savedSettingHandler = GameSettings.Internal_PeekHandler();
-            GameSettings.Internal_UseHandler(new RecordingSettingHandler());
-            var savedFacadeHandler = LocalizationService.Internal_PeekHandler();
-            LocalizationService.Internal_UseHandler(fresh);
-            try
-            {
-                // fresh 是空数据源：切换触发加载失败（generate config first）、
-                // 首启解析无可用语言（No language available），两条 Error 均与本用例的交接判据无关
-                UtfLogExpect.Error();
-                UtfLogExpect.Error();
-                LocalizationService.ChangeLanguage(intent);
+            // 空数据源：装载失败（generate config first）＋ 无语言可用（No language available）各报一次，之后被闸门吞掉；
+            // 下标重载在语言头为空时另报一次下标越界
+            UtfLogExpect.Error();
+            UtfLogExpect.Error();
+            UtfLogExpect.Error();
 
-                Assert.AreEqual(intent, fresh.CurrentLanguage, "切换本身必须生效");
-                Assert.IsNotNull(fresh.AppliedPreferenceSource,
-                    "枚举重载切语言前必须先交接检测链读数（同 string/int 重载齐一）");
-            }
-            finally
-            {
-                LocalizationService.Internal_UseHandler(savedFacadeHandler);
-                GameSettings.Internal_UseHandler(savedSettingHandler);
-                ((IServiceLifecycle)fresh).Destroy();
-            }
+            fresh.ChangeLanguage(English);
+            Assert.IsNotNull(fresh.Engine.PreferredSource, "枚举重载切语言前必须先解析检测链读数");
+
+            fresh.ChangeLanguage(English.Code);
+            Assert.IsNotNull(fresh.Engine.PreferredSource, "string 重载与枚举重载齐一");
+
+            fresh.ChangeLanguage(0);
+            Assert.IsNotNull(fresh.Engine.PreferredSource, "下标重载与枚举重载齐一");
         }
 
         #endregion
@@ -278,14 +336,13 @@ namespace Service.Localization
         public void LocalizeCore_NoMarker_ReturnsSameInstanceWithoutAlloc()
         {
             var input = "plain text without markers";
-            Assert.AreSame(input, LocalizationService.Localize(input, ProbeResolve));
+            Assert.AreSame(input, LocalizationMarker.Replace(input, ProbeResolve));
         }
 
         [Test]
         public void LocalizeCore_ReplacesMarkersAcrossFamiliesAndCase()
         {
-            var result = LocalizationService.Localize(
-                "A {l10n:title} B {i18n:NAME} C {G11n:title} D", ProbeResolve);
+            var result = LocalizationMarker.Replace("A {l10n:title} B {i18n:NAME} C {G11n:title} D", ProbeResolve);
             Assert.AreEqual("A 标题 B 名字 C 标题 D", result);
         }
 
@@ -293,21 +350,21 @@ namespace Service.Localization
         public void LocalizeCore_UnknownMarker_StaysVerbatim()
         {
             var input = "X {l10n:missing} Y";
-            Assert.AreSame(input, LocalizationService.Localize(input, ProbeResolve), "未解析标记原样保留且直返原串");
+            Assert.AreSame(input, LocalizationMarker.Replace(input, ProbeResolve), "未解析标记原样保留且直返原串");
         }
 
         [Test]
         public void LocalizeCore_MixedResolvedAndUnknown_KeepsUnresolvedVerbatim()
         {
             // 部分替换时，未解析标记必须按原文带回，不得被吃掉或提前截断
-            var result = LocalizationService.Localize("{l10n:missing} A {l10n:title} B {i18n:nope}", ProbeResolve);
+            var result = LocalizationMarker.Replace("{l10n:missing} A {l10n:title} B {i18n:nope}", ProbeResolve);
             Assert.AreEqual("{l10n:missing} A 标题 B {i18n:nope}", result);
         }
 
         [Test]
         public void LocalizeCore_TrimsIdWhitespace()
         {
-            var result = LocalizationService.Localize("{l10n:  title  }", ProbeResolve);
+            var result = LocalizationMarker.Replace("{l10n:  title  }", ProbeResolve);
             Assert.AreEqual("标题", result);
         }
 
@@ -315,13 +372,13 @@ namespace Service.Localization
         public void LocalizeCore_UnterminatedMarker_StaysVerbatim()
         {
             var input = "a {l10n:title b";
-            Assert.AreSame(input, LocalizationService.Localize(input, ProbeResolve));
+            Assert.AreSame(input, LocalizationMarker.Replace(input, ProbeResolve));
         }
 
         [Test]
         public void LocalizeCore_DuplicateMarkers_BothReplacedOnce()
         {
-            var result = LocalizationService.Localize("{l10n:title} and {l10n:title}", ProbeResolve);
+            var result = LocalizationMarker.Replace("{l10n:title} and {l10n:title}", ProbeResolve);
             Assert.AreEqual("标题 and 标题", result);
         }
 
@@ -329,14 +386,14 @@ namespace Service.Localization
         public void LocalizeCore_EmptyTranslation_ReplacesWithEmpty()
         {
             // 译文为空字符串是合法解析结果（与"未解析"不同），标记位应被抹掉
-            var result = LocalizationService.Localize("[{l10n:empty}]", ProbeResolve);
+            var result = LocalizationMarker.Replace("[{l10n:empty}]", ProbeResolve);
             Assert.AreEqual("[]", result);
         }
 
         [Test]
         public void ResolveRaw_CurrentLanguage_UsesCachedIndex()
         {
-            // 快路径：当前语言查询不再线性扫语言表（行为等价由全夹具锁，这里钉死快路径结果）
+            // 快路径：当前语言查询按缓存的列下标取值（行为等价由全夹具锁，这里钉死快路径结果）
             LoadStrings("ui.title", "Title", "标题");
             var target = OtherLoadedLanguage();
             _handler.ChangeLanguage(target);
@@ -454,16 +511,28 @@ namespace Service.Localization
         }
 
         [Test]
-        public void ActivateNextLanguage_WrapsAroundLoadedLanguages()
+        public void ChangeLanguage_ByIndex_OutOfRange_IsReportedAndIgnored()
         {
             LoadStrings("ui.title", "Title", "标题");
-            var from = OtherLoadedLanguage();
-            _handler.ChangeLanguage(from);
+            var before = _handler.CurrentLanguage;
+            UtfLogExpect.Error();
 
-            var next = _handler.ActivateNextLanguage();
+            _handler.ChangeLanguage(5);
 
-            Assert.AreEqual(from == English ? Chinese.Name : English.Name, next);
-            Assert.AreEqual(_handler.CurrentLanguage, from == English ? Chinese : English);
+            Assert.AreEqual(before, _handler.CurrentLanguage);
+            AssertLogCaptured(ELogLevel.Error, "out of range");
+        }
+
+        [Test]
+        public void ChangeLanguage_SameAsCurrent_IsNotAccepted()
+        {
+            // 重复选当前语言：没有发生切换，门面也就不会把它当作用户选择落存档
+            LoadStrings("ui.title", "Title", "标题");
+            var current = _handler.CurrentLanguage;
+
+            _handler.ChangeLanguage(current);
+
+            Assert.IsNull(_handler.Engine.LastAcceptedLanguage, "同语言早退不记受理结果");
         }
 
         #endregion
@@ -492,6 +561,15 @@ namespace Service.Localization
         }
 
         [Test]
+        public void GetTextFromId_WithArguments_CurrentLanguageMissing_ExposesKey()
+        {
+            LoadStrings("fmt.a", "A:{0}", null);
+            _handler.ChangeLanguage(Chinese);
+
+            Assert.AreEqual("fmt.a", _handler.GetTextFromId("fmt.a", 7), "当前语言缺译时带参调用同样露 key");
+        }
+
+        [Test]
         public void MissingKey_ReturnsKey()
         {
             LoadStrings("ui.title", "Title", "标题");
@@ -516,12 +594,31 @@ namespace Service.Localization
         }
 
         [Test]
+        public void DataNotReady_RetryIsThrottledToOneAttemptPerInterval()
+        {
+            // 运行期默认 1 秒节流：数据未就绪期间每个本地化器、每条查询都在重试，不节流就是逐帧打数据源
+            ((IServiceLifecycle)_handler).Destroy();
+            var throttled = new L10nProbeHandler();
+            throttled.Engine.RetryIntervalSeconds = 60f;
+            ((IServiceLifecycle)throttled).Initialize();
+            _handler = throttled;
+            UtfLogExpect.Error();
+
+            Assert.AreEqual("ui.title", throttled.GetTextFromId("ui.title"));
+            Assert.AreEqual("ui.title", throttled.GetTextFromId("ui.title"));
+            Assert.AreEqual("ui.title", throttled.GetTextFromId("ui.title"));
+
+            Assert.AreEqual(1, throttled.LoadCallCount, "间隔内的查询不得再打数据源");
+            Assert.AreEqual(0, throttled.ColumnLoadCount);
+            Assert.IsFalse(throttled.IsDataLoaded);
+        }
+
+        [Test]
         public void DataSourceThrows_ReportsCauseInsteadOfMissingConfig()
         {
             // 读表抛异常≠没生成配置：兜底语会把排查方向整个带偏
             _handler.ThrowOnLoad = new InvalidOperationException("table read failed");
-            // 只声明一条：既锁住真因可见，也锁住"不随每次查询重播异常"——多落一条按意外日志判负。
-            // 异常在该日志里是格式参数（非专用异常参），任何处理器下都落 Error 通道，声明 Error 即可
+            // 只声明一条：既锁住真因可见，也锁住"不随每次查询重播异常"——多落一条按意外日志判负
             UtfLogExpect.Error();
 
             var attempts = _handler.LoadCallCount;
@@ -532,20 +629,24 @@ namespace Service.Localization
         }
 
         [Test]
-        public void ColumnCountMismatch_RejectsWholeDataset()
+        public void ExplicitSwitch_ColumnLoadFailure_IsReportedEvenAfterAnEarlierLazyFailure()
         {
-            // 语言列数错位表现为"显示了别的语言"而不是报错，必须在加载期整批拦下
+            // 懒装载的首列取不到（报一次）之后，用户显式切到另一门同样取不到的语言：这次失败必须报出来
             _handler.Languages = new List<Language> { English, Chinese };
             _handler.Strings = new Dictionary<string, List<string>>
             {
-                ["ui.title"] = new List<string> { "Title" },
+                ["ui.title"] = new List<string> { "Title", "标题" },
             };
+            _handler.BrokenColumns.Add(English.Code);
+            _handler.BrokenColumns.Add(Chinese.Code);
+            UtfLogExpect.Error();
             UtfLogExpect.Error();
 
             Assert.AreEqual("ui.title", _handler.GetTextFromId("ui.title"));
-            Assert.AreEqual(0, _handler.LanguageCount);
-            Assert.AreEqual(0, _handler.ResidentChars, "半损坏数据不得留下可读的规模统计");
-            AssertLogCaptured(ELogLevel.Error, "column count that mismatches the 2 declared languages");
+            _handler.ChangeLanguage(Chinese);
+
+            AssertLogCaptured(ELogLevel.Error, "Failed to load localized column for English");
+            AssertLogCaptured(ELogLevel.Error, "Failed to load localized column for ChineseSimplified");
         }
 
         [Test]
@@ -571,271 +672,92 @@ namespace Service.Localization
         {
             LoadStrings("ui.title", "Title", "标题");
 
+            // 列模型只常驻已装载的列：首载只有当前语言一列
             Assert.AreEqual(1, _handler.EntryCount);
             Assert.AreEqual(2, _handler.LanguageCount);
-            Assert.AreEqual("Title".Length + "标题".Length, _handler.ResidentChars);
-        }
+            Assert.AreEqual(1, _handler.LoadedColumnCount);
+            Assert.AreEqual((_handler.CurrentLanguage == Chinese ? "标题" : "Title").Length, _handler.ResidentChars);
 
-        #endregion
-
-        #region 运行时覆盖 [OVERLAY]
-
-        [Test]
-        public void Overlay_WinsOverTableText()
-        {
-            LoadStrings("ui.title", "Title", "标题");
-            _handler.ChangeLanguage(English);
-
-            Assert.AreEqual(1, _handler.SetStringOverlay("remote-ops", English,
-                new[] { new KeyValuePair<string, string>("ui.title", "Title!") }));
-            Assert.AreEqual("Title!", _handler.GetTextFromId("ui.title"));
-        }
-
-        [Test]
-        public void Overlay_IsPerLanguageAndDoesNotCoverAnotherLanguage()
-        {
-            LoadStrings("ui.title", "Title", null);
-            _handler.ChangeLanguage(Chinese);
-
-            // 覆盖英语列不替中文兜底：当前语言缺译仍是缺译
-            _handler.SetStringOverlay("remote-ops", English, new[] { new KeyValuePair<string, string>("ui.title", "Title!") });
-            Assert.AreEqual("ui.title", _handler.GetTextFromId("ui.title"));
-
-            // 覆盖只落在被指定的那一门语言
-            _handler.SetStringOverlay("qa-force", Chinese, new[] { new KeyValuePair<string, string>("ui.title", "标题QA") });
-            Assert.AreEqual("标题QA", _handler.GetTextFromId("ui.title"));
-        }
-
-        [Test]
-        public void Overlay_EmptyValueIsNotAnOverride()
-        {
-            LoadStrings("ui.title", "Title", "标题");
-            _handler.ChangeLanguage(English);
-
-            _handler.SetStringOverlay("remote-ops", English, new[] { new KeyValuePair<string, string>("ui.title", "   ") });
-
-            Assert.AreEqual("Title", _handler.GetTextFromId("ui.title"));
-        }
-
-        [Test]
-        public void Overlay_ClearBySource_LeavesOtherSourcesAlone()
-        {
-            LoadStrings("ui.title", "Title", "标题");
-            _handler.ChangeLanguage(English);
-            _handler.SetStringOverlay("remote-ops", English, new[] { new KeyValuePair<string, string>("ui.title", "A") });
-            _handler.SetStringOverlay("qa-force", English, new[] { new KeyValuePair<string, string>("ui.title", "B") });
-
-            // 后注册的一层优先
-            Assert.AreEqual("B", _handler.GetTextFromId("ui.title"));
-            Assert.AreEqual(2, _handler.StringOverlayLayerCount);
-
-            Assert.IsTrue(_handler.ClearStringOverlay("qa-force"));
-            Assert.AreEqual("A", _handler.GetTextFromId("ui.title"));
-            Assert.IsFalse(_handler.ClearStringOverlay("qa-force"));
-
-            _handler.ClearAllStringOverlays();
-            Assert.AreEqual("Title", _handler.GetTextFromId("ui.title"));
-            Assert.AreEqual(0, _handler.StringOverlayLayerCount);
-        }
-
-        [Test]
-        public void Overlay_RejectsLanguageAbsentFromBatch()
-        {
-            LoadStrings("ui.title", "Title", "标题");
-
-            Assert.AreEqual(-1, _handler.SetStringOverlay("remote-ops", Japanese,
-                new[] { new KeyValuePair<string, string>("ui.title", "X") }));
-            Assert.AreEqual(0, _handler.StringOverlayLayerCount);
-        }
-
-        [Test]
-        public void Overlay_DoesNotOutliveShutdown()
-        {
-            LoadStrings("ui.title", "Title", "标题");
-            _handler.ChangeLanguage(English);
-            _handler.SetStringOverlay("remote-ops", English, new[] { new KeyValuePair<string, string>("ui.title", "Title!") });
-            Assert.AreEqual("Title!", _handler.GetTextFromId("ui.title"));
-
-            ((IServiceLifecycle)_handler).Destroy();
-            ((IServiceLifecycle)_handler).Initialize();
-
-            // 关服后热改内容不得串进下一次会话（此时数据源仍是同一批，只有覆盖层被丢弃）
-            // 重开后是哪门语言由检测链定，用例只判「文本回到源文」，不假定源文是哪一列
-            Assert.AreEqual(0, _handler.StringOverlayLayerCount);
-            Assert.AreEqual(_handler.CurrentLanguage == English ? "Title" : "标题",
-                _handler.GetTextFromId("ui.title"));
-        }
-
-        #endregion
-
-        #region 不装箱格式化 [TYPED FORMAT]
-
-        [Test]
-        public void TypedOverloads_FormatByArity()
-        {
-            // 一批四键：批只会被加载一次（后改数据源不会生效，要重取得 Shutdown+Init），
-            // 所以四种 arity 必须落在同一批数据上验
-            _handler.Languages = new List<Language> { English, Chinese };
-            _handler.Strings = new Dictionary<string, List<string>>
-            {
-                ["fmt.a"] = new List<string> { "A:{0}", "甲:{0}" },
-                ["fmt.b"] = new List<string> { "B:{0}/{1}", null },
-                ["fmt.c"] = new List<string> { "C:{0}/{1}/{2}", null },
-                ["fmt.d"] = new List<string> { "D:{0}/{1}/{2}/{3}", null },
-            };
-            _handler.ChangeLanguage(English);
-
-            Assert.AreEqual("A:1", _handler.GetTextFromId("fmt.a", 1));
-            Assert.AreEqual("B:1/2", _handler.GetTextFromId("fmt.b", 1, 2));
-            Assert.AreEqual("C:1/2/3", _handler.GetTextFromId("fmt.c", 1, 2, 3));
-            Assert.AreEqual("D:1/2/3/4", _handler.GetTextFromId("fmt.d", 1, 2, 3, 4));
-            Assert.AreEqual("甲:7", _handler.GetTextFromIdLanguage("fmt.a", Chinese, 7));
-        }
-
-        [Test]
-        public void TypedOverloads_MissingKeyReturnsKey_AndBadPlaceholderDoesNotThrow()
-        {
-            LoadStrings("fmt.a", "A:{0} and {1}", null);
-            _handler.ChangeLanguage(English);
-            UtfLogExpect.Error();
-
-            Assert.AreEqual("A:{0} and {1}", _handler.GetTextFromId("fmt.a", 1));
-            Assert.AreEqual("nope", _handler.GetTextFromId<int>("nope", 1));
-            AssertLogCaptured(ELogLevel.Error, "invalid placeholders for 1 argument");
-        }
-
-        [Test]
-        public void TypedOverloads_FollowTheSameResolutionAsPlainGet()
-        {
-            LoadStrings("fmt.a", "A:{0}", null);
-            _handler.ChangeLanguage(Chinese);
-
-            Assert.AreEqual("fmt.a", _handler.GetTextFromId("fmt.a", 7), "当前语言缺译时带参调用同样露 key");
-            Assert.AreEqual("fmt.a", _handler.GetTextFromId<int>("fmt.a", 7));
-
-            _handler.ChangeLanguage(English);
-            Assert.AreEqual("A:7", _handler.GetTextFromId<int>("fmt.a", 7), "该语言有译文时照常格式化");
-        }
-
-        #endregion
-
-        #region 句柄订阅 [SUBSCRIPTION]
-
-        [Test]
-        public void SubscribeLanguageChanged_FiresWithEvent_AndStopsOnDispose()
-        {
-            LoadStrings("ui.title", "Title", "标题");
-            var target = OtherLoadedLanguage();   // 先把首启那一轮切换走完再挂订阅，否则派发计数里混着首启那次
-            var order = new List<string>();
-            var handle = _handler.SubscribeLanguageChanged(language => order.Add("Handle"));
-            _handler.onLanguageChanged += language => order.Add("Event");
-
-            _handler.ChangeLanguage(target);
-            CollectionAssert.AreEquivalent(new[] { "Event", "Handle" }, order, "静态事件与句柄订阅应在同一次派发里各命中一次");
-
-            order.Clear();
-            handle.Dispose();
             _handler.ChangeLanguage(OtherLoadedLanguage());
-            CollectionAssert.AreEqual(new[] { "Event" }, order);
-        }
 
-        [Test]
-        public void SubscribeLanguageChanged_InvalidatedOnShutdown()
-        {
-            LoadStrings("ui.title", "Title", "标题");
-            var subscription = (LanguageChangeSubscription)_handler.SubscribeLanguageChanged(_ => { });
-
-            Assert.IsTrue(subscription.IsSubscribed);
-            ((IServiceLifecycle)_handler).Destroy();
-            Assert.IsFalse(subscription.IsSubscribed);
-
-            // 作废之后再 Dispose 只是空操作，不该抛也不该碰到已释放的表
-            Assert.DoesNotThrow(() => subscription.Dispose());
-        }
-
-        [Test]
-        public void SubscribeLanguageChanged_ThrowingSubscriberDoesNotBlockOthers()
-        {
-            LoadStrings("ui.title", "Title", "标题");
-            var target = OtherLoadedLanguage();   // 先走完首启那一轮，否则一次派发会算成两次
-            var second = new List<string>();
-            UtfLogExpect.ErrorWithException("probe subscriber failed");
-
-            _handler.SubscribeLanguageChanged(_ => throw new InvalidOperationException("probe subscriber failed"));
-            _handler.SubscribeLanguageChanged(language => second.Add(language.Name));
-
-            _handler.ChangeLanguage(target);
-
-            Assert.AreEqual(1, second.Count, "抛出异常的订阅者不得挡掉同一次派发里的其余订阅者");
+            Assert.AreEqual(2, _handler.LoadedColumnCount);
+            Assert.AreEqual("Title".Length + "标题".Length, _handler.ResidentChars, "两列都装载后合计");
         }
 
         #endregion
 
-        #region 数据交付契约 [BATCH CONTRACT]
+        #region 词条存储 [TEXT STORE]
 
         [Test]
-        public void Batch_DefinesColumnOrder_NotTheGlobalLanguageRegistry()
+        public void TextStore_ResolveDistinguishesUnloadedBlankAndMissing()
         {
-            // 语言头随批自报：列序与注册先后无关，也不必再靠"先取词条才会填注册表"的求值顺序
-            _handler.Languages = new List<Language> { Chinese, English };
-            _handler.Strings = new Dictionary<string, List<string>>
-            {
-                ["ui.title"] = new List<string> { "标题", "Title" },
-            };
-            _handler.ChangeLanguage(English);
+            var store = new LocalizationTextStore();
+            store.Begin(new[] { English, Chinese });
+            Assert.IsNull(store.Resolve("k", 0), "未装载的列给 null");
+            Assert.IsFalse(store.IsColumnLoaded(0));
 
-            Assert.AreEqual(1, _handler.CurrentLanguageIndex);
-            Assert.AreEqual("Title", _handler.GetTextFromId("ui.title"));
+            store.ApplyColumn(0, new Dictionary<string, string> { ["k"] = "Title", ["blank"] = "   " });
+            Assert.AreEqual("Title", store.Resolve("k", 0));
+            Assert.IsNull(store.Resolve("blank", 0), "空白格不进查找表");
+            Assert.IsNull(store.Resolve("absent", 0));
+            Assert.IsTrue(store.HasKey("blank"), "留空的 key 仍在列里");
+            Assert.IsFalse(store.HasKey("absent"));
+            Assert.AreEqual(2, store.GetEntryCount(), "词条数含留空格");
+            Assert.AreEqual("Title".Length, store.ResidentChars, "空白格不计入常驻字符");
         }
 
         [Test]
-        public void Store_RejectsBadBatchAndKeepsLastGoodSnapshot()
+        public void TextStore_SwappingTheHeaderDropsLoadedColumns()
         {
-            var store = new LocalizationStore();
-            var good = new LocalizationTextBatch(new[] { English },
-                new Dictionary<string, List<string>> { ["k"] = new List<string> { "T" } }, "test");
-            Assert.IsTrue(store.TryApply(good, out _));
+            var store = new LocalizationTextStore();
+            store.Begin(new[] { English });
+            store.ApplyColumn(0, new Dictionary<string, string> { ["k"] = "T" });
+            Assert.AreEqual("T", store.Resolve("k", 0));
 
-            var bad = new LocalizationTextBatch(new[] { English, Chinese },
-                new Dictionary<string, List<string>> { ["k"] = new List<string> { "T" } }, "test");
+            store.Begin(new[] { Chinese, English });
 
-            Assert.IsFalse(store.TryApply(bad, out var rejectedKey));
-            Assert.AreEqual("k", rejectedKey);
-            // 换批失败不该把本来能显示的文案一起抹掉
-            Assert.AreEqual(1, store.EntryCount);
-            Assert.AreEqual(1, store.LanguageCount);
-            Assert.AreEqual("T", store.Resolve("k", English, 0));
+            Assert.AreEqual(0, store.ResidentChars);
+            Assert.IsNull(store.Resolve("k", 1), "换语言头后旧列全部失效");
+            Assert.AreEqual(1, store.IndexOf(English), "下标跟随新语言头");
         }
 
         [Test]
-        public void Store_ReportsResidentCharsAndRejectsEmptyBatch()
+        public void TextStore_NullColumn_IsLoadedAndEmpty()
         {
-            var store = new LocalizationStore();
+            // 存储层把显式换入的 null 列当作空列：引擎已在换入前把 null 当未就绪拦下，这里只锁存储层自己的口径
+            var store = new LocalizationTextStore();
+            store.Begin(new[] { English });
 
-            Assert.IsFalse(store.TryApply(LocalizationTextBatch.Empty, out _));
-            Assert.AreEqual(0, store.EntryCount);
+            store.ApplyColumn(0, null);
 
-            var batch = new LocalizationTextBatch(new[] { English, Chinese },
-                new Dictionary<string, List<string>> { ["k"] = new List<string> { "Title", "标题" } }, "test");
-            Assert.IsTrue(store.TryApply(batch, out _));
-            Assert.AreEqual("Title".Length + "标题".Length, batch.ResidentChars);
-            Assert.AreEqual("test", batch.SourceId);
+            Assert.IsTrue(store.IsColumnLoaded(0));
+            Assert.AreEqual(0, store.GetEntryCount());
         }
+
+        #endregion
+
+        #region 配置表数据源 [CONFIG TABLE SOURCE]
 
         [Test]
         public void ConfigTableHandler_WithoutSelfReportedLanguages_RejectsBatchAndKeepsRetryable()
         {
-            // 语言必须随表自报：EditMode 下 ConfigTableService 降级（无处理器），codes 为空 →
-            // 整批拒载、保持未就绪可重试，不再回落任何全局注册表
+            // 语言必须随表自报：数据源没有可读的自报（兜底后端）→ 保持未就绪可重试，不回落任何全局注册表。
+            // 非播放态下默认数据源读配置表的编辑器直读入口，所以把兜底后端换进配置表门面来造「没有自报」
+            var original = ConfigTableService.Internal_PeekHandler();
+            ConfigTableService.Internal_UseHandler(new DefaultConfigTableBackend());
             var handler = new ConfigTableLocalizationBackend();
+            // 关掉重试节流：兜底后端逐调用报错，节流内的重试会让日志条数随机器快慢漂移
+            handler.Engine.RetryIntervalSeconds = 60f;
             ((IServiceLifecycle)handler).Initialize();
 
             try
             {
+                // 兜底后端自报一次 Error ＋ 引擎拒载一次 Error
+                UtfLogExpect.Error();
                 UtfLogExpect.Error();
 
                 Assert.AreEqual("ui.title", handler.GetTextFromId("ui.title"));
-                Assert.AreEqual("ui.title", handler.GetTextFromId("ui.title"), "拒载后必须保持重试语义而非哑死");
+                Assert.AreEqual("ui.title", handler.GetTextFromId("ui.title"), "未就绪后必须保持可重试而非哑死");
                 Assert.AreEqual(0, handler.EntryCount);
                 Assert.AreEqual(0, handler.LoadedLanguages.Count);
                 AssertLogCaptured(ELogLevel.Error, "generate config first");
@@ -843,7 +765,41 @@ namespace Service.Localization
             finally
             {
                 ((IServiceLifecycle)handler).Destroy();
+                ConfigTableService.Internal_UseHandler(original);
             }
+        }
+
+        [Test]
+        public void DeriveColumn_SplitsADenseOnlyTableByTheReportedCode()
+        {
+            // 配置表后端只给整批（每键一行、列序即自报序）时：按自报语言码切列，Name 与 Code 两种写法命中的是同一门
+            var rows = new Dictionary<string, List<string>>
+            {
+                ["ui.title"] = new List<string> { "标题", "Title" },
+                ["ui.greeting"] = new List<string> { "你好", "Hello" },
+            };
+
+            var byCode = ConfigTableLocalizationBackend.DeriveColumn(rows, new[] { "zh-Hans", "en" }, "en");
+            Assert.AreEqual("Title", byCode["ui.title"]);
+            Assert.AreEqual("Hello", byCode["ui.greeting"]);
+
+            var byName = ConfigTableLocalizationBackend.DeriveColumn(rows, new[] { "ChineseSimplified", "English" }, "zh-Hans");
+            Assert.AreEqual("标题", byName["ui.title"], "自报写 Name、查询用 Code：按语言身份对齐");
+        }
+
+        [Test]
+        public void DeriveColumn_RejectsMissingLanguageAndRaggedRows()
+        {
+            var ragged = new Dictionary<string, List<string>>
+            {
+                ["ui.short"] = new List<string> { "只有一列" },
+            };
+
+            Assert.IsNull(ConfigTableLocalizationBackend.DeriveColumn(ragged, new[] { "zh-Hans", "en" }, "en"),
+                "行宽对不上语言数：整列视为未就绪，不得错位显示别的语言");
+            Assert.IsNull(ConfigTableLocalizationBackend.DeriveColumn(ragged, new[] { "zh-Hans", "en" }, "ja"),
+                "语言没自报过：没有列可切");
+            Assert.IsNull(ConfigTableLocalizationBackend.DeriveColumn(null, new[] { "en" }, "en"));
         }
 
         [Test]
@@ -866,7 +822,6 @@ namespace Service.Localization
         public void LoadThrowing_LogsOnlyOnceAcrossQueries()
         {
             // 数据源抛异常必须与空批同待遇：表未就绪期间每个 localizer/查询都在重试，无闸门即异常堆栈风暴
-            // 注：异常作为格式参数嵌入消息（ApplyLoadedBatch），任何处理器下都落 Error 通道，不涉 Exception 通道判定
             _handler.ThrowOnLoad = new InvalidOperationException("probe tables not ready");
             UtfLogExpect.Error();
 
@@ -885,8 +840,6 @@ namespace Service.Localization
 
             _handler.ChangeLanguage(English);
             _handler.ChangeLanguage(Chinese);
-            Assert.IsNull(_handler.ActivateNextLanguage());
-            Assert.IsNull(_handler.ActivatePreviousLanguage());
             AssertLogCaptured(ELogLevel.Error, "generate config first");
             AssertLogCaptured(ELogLevel.Error, "No language available");
         }
@@ -916,13 +869,44 @@ namespace Service.Localization
             _handler.ChangeLanguage(English);
 
             _handler.ThrowOnLoad = new InvalidOperationException("probe hotfix corrupted");
-            // 同 ApplyLoadedBatch 的格式参数路径：Error 通道
+            // 自报抛出经格式参数路径落 Error 通道
             UtfLogExpect.Error();
             _handler.ReloadTexts();
 
             Assert.AreEqual("Title", _handler.GetTextFromId("ui.title"), "重载失败必须保留上一份可用快照");
             Assert.AreEqual(English, _handler.CurrentLanguage);
             AssertLogCaptured(ELogLevel.Error, "probe hotfix corrupted");
+        }
+
+        [Test]
+        public void ReloadTexts_WhenTheTargetColumnIsMissing_KeepsPreviousSnapshot()
+        {
+            LoadStrings("ui.title", "Title", "标题");
+            _handler.ChangeLanguage(English);
+
+            _handler.BrokenColumns.Add(English.Code);
+            UtfLogExpect.Error();
+            _handler.ReloadTexts();
+
+            Assert.AreEqual("Title", _handler.GetTextFromId("ui.title"), "新语言头下取不到当前语言的列：上一份快照原样保留");
+            Assert.AreEqual(English, _handler.CurrentLanguage);
+        }
+
+        [Test]
+        public void ReloadTexts_WhenCurrentLanguageIsDropped_FallsBackToTheDetectedLanguage()
+        {
+            LoadStrings("ui.title", "Title", "标题");
+            _handler.ChangeLanguage(Chinese);
+            Assert.AreEqual(Chinese, _handler.CurrentLanguage);
+
+            // 热更后新语言头砍掉了中文：回到检测链给的语言（英语），而不是停在已不存在的语言上
+            _handler.Languages = new List<Language> { English };
+            _handler.Strings = new Dictionary<string, List<string>> { ["ui.title"] = new List<string> { "TitleV2" } };
+            _handler.ReloadTexts();
+
+            Assert.AreEqual(English, _handler.CurrentLanguage);
+            Assert.AreEqual(0, _handler.CurrentLanguageIndex);
+            Assert.AreEqual("TitleV2", _handler.GetTextFromId("ui.title"));
         }
 
         [Test]
@@ -952,6 +936,32 @@ namespace Service.Localization
             }
         }
 
+        [Test]
+        public void ReloadTexts_DuringReinjection_IsIgnored()
+        {
+            // 重注入回调里触发重载会让快照与事件顺序失效：拦下并说明，而不是在半切换状态里换批
+            LoadStrings("ui.title", "Title", "标题");
+            var target = OtherLoadedLanguage();
+            var container = new GameObject(nameof(ReloadTexts_DuringReinjection_IsIgnored));
+            var localizer = container.AddComponent<L10nProbeLocalizer>();
+
+            try
+            {
+                _handler.AddLocalizer(localizer);
+                localizer.OnLocalized = () => _handler.ReloadTexts();
+                UtfLogExpect.Error();
+
+                _handler.ChangeLanguage(target);
+
+                AssertLogCaptured(ELogLevel.Error, "a language switch is already in progress");
+                Assert.AreEqual(target, _handler.CurrentLanguage, "被拦下的重载不得打断本次切换");
+            }
+            finally
+            {
+                UnityEngine.Object.DestroyImmediate(container);
+            }
+        }
+
         #endregion
 
         #region 外观注册挂起 [FACADE PENDING]
@@ -959,16 +969,7 @@ namespace Service.Localization
         // 外观静态状态跨用例共享：经生成的 Internal_PeekHandler / Internal_UseHandler 快照与复位，
         // 保证 ServiceContractTests 的降级断言不受执行顺序影响
 
-        private int CountRegistrationOf(LocalizerBase localizer)
-        {
-            var count = 0;
-            foreach (var item in _handler._localizers)
-            {
-                if (ReferenceEquals(item, localizer)) count++;
-            }
-
-            return count;
-        }
+        private int CountRegistrationOf(LocalizerBase localizer) => _handler.Engine.IsRegistered(localizer) ? 1 : 0;
 
         [Test]
         public void AddLocalizer_BeforeHandlerReady_PendsAndReplaysOnce()
@@ -984,7 +985,7 @@ namespace Service.Localization
                 LocalizationService.AddLocalizer(localizer); // 重复注册不得重复入队
 
                 LocalizationService.Internal_UseHandler(_handler);
-                LocalizationService.ReplayPendingLocalizers();
+                LocalizationService.Internal_ReplayPendingLocalizers();
 
                 Assert.AreEqual(1, CountRegistrationOf(localizer), "挂起注册应回放一次且仅一次");
             }
@@ -1009,9 +1010,9 @@ namespace Service.Localization
                 LocalizationService.RemoveLocalizer(localizer); // 尚在挂起即取消
 
                 LocalizationService.Internal_UseHandler(_handler);
-                LocalizationService.ReplayPendingLocalizers();
+                LocalizationService.Internal_ReplayPendingLocalizers();
 
-                Assert.AreEqual(0, CountRegistrationOf(localizer), "已取消的挂起注册不得回放进处理器");
+                Assert.AreEqual(0, CountRegistrationOf(localizer), "已取消的挂起注册不得回放进后端");
             }
             finally
             {
@@ -1033,6 +1034,7 @@ namespace Service.Localization
                 _handler.AddLocalizer(null); // 空引用直接忽略
 
                 Assert.AreEqual(1, CountRegistrationOf(localizer));
+                Assert.AreEqual(1, _handler.Engine.LocalizerCount);
             }
             finally
             {
@@ -1111,24 +1113,87 @@ namespace Service.Localization
     }
 
     /// <summary>
-    /// 桩本地化数据源——语言经返回元组随批自报（语言头与词条同源同序）。
+    /// 桩本地化数据源：用例以整批形态（语言序列 + 每键一行）描述数据，取数口按语言码切出单列。
     /// </summary>
     // 缓解口径（三条禁令 #1）：派生框架基类但不带 [Serializable] 且 internal——[Serializable] 不被
     // 继承，SerializeReference 的 Inspector 下拉只收录带该特性的派生，替身不进生产资产下拉。
-    internal sealed class L10nProbeHandler : LocalizationBackend
+    internal class L10nProbeHandler : LocalizationBackend
     {
         public List<Language> Languages = new List<Language>();
         public Dictionary<string, List<string>> Strings = new Dictionary<string, List<string>>();
+
+        /// <summary>语言自报被读取的次数（≈ 旧「整批加载次数」）。</summary>
         public int LoadCallCount;
-        /// <summary>非空即在本次取数时抛出，用于走数据源失败的回路。</summary>
+
+        /// <summary>单列被请求的次数。</summary>
+        public int ColumnLoadCount;
+
+        /// <summary>列取不到（返回 null）的语言码，用于走「目标列缺失」的回路。</summary>
+        public readonly HashSet<string> BrokenColumns = new HashSet<string>(StringComparer.Ordinal);
+
+        /// <summary>非空即在取数时抛出，用于走数据源失败的回路。</summary>
         public Exception ThrowOnLoad;
 
-        protected override (List<Language> languages, Dictionary<string, List<string>> strings) LoadLocalizedData()
+        /// <summary>钉住首启语言并关掉重试节流：用例里的连续查询要立刻重试（运行期默认 1 秒）。</summary>
+        internal L10nProbeHandler PinnedTo(Language language)
+        {
+            Engine.ApplyPreference(language.Code, "EditorSetting");
+            Engine.RetryIntervalSeconds = 0f;
+            return this;
+        }
+
+        /// <summary>已装载的列数。</summary>
+        internal int LoadedColumnCount
+        {
+            get
+            {
+                var count = 0;
+                for (var i = 0; i < Engine.LoadedLanguages.Count; i++)
+                {
+                    if (!Engine.IsColumnLoaded(i)) continue;
+                    count++;
+                }
+
+                return count;
+            }
+        }
+
+        protected override IReadOnlyList<string> LoadLanguageCodes()
         {
             LoadCallCount++;
             if (ThrowOnLoad != null) throw ThrowOnLoad;
 
-            return (Languages, Strings);
+            var codes = new string[Languages.Count];
+            for (var i = 0; i < codes.Length; i++) codes[i] = Languages[i].Code;
+            return codes;
+        }
+
+        protected override Dictionary<string, string> LoadLanguageColumn(string languageCode)
+        {
+            ColumnLoadCount++;
+            if (ThrowOnLoad != null) throw ThrowOnLoad;
+            if (BrokenColumns.Contains(languageCode)) return null;
+
+            var index = -1;
+            for (var i = 0; i < Languages.Count; i++)
+            {
+                if (Languages[i].Code == languageCode)
+                {
+                    index = i;
+                    break;
+                }
+            }
+
+            if (index < 0) return null;
+
+            var column = new Dictionary<string, string>();
+            foreach (var row in Strings)
+            {
+                var cells = row.Value;
+                column[row.Key] = cells != null && index < cells.Count ? cells[index] : null;
+            }
+
+            return column;
         }
     }
 }

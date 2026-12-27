@@ -1,8 +1,11 @@
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using Moirai.Atropos;
 using Moirai.Atropos.ConfigTable;
 using Moirai.Atropos.Localization;
 using NUnit.Framework;
+using static Moirai.Atropos.LogSink;
 
 namespace Service.Localization
 {
@@ -12,11 +15,35 @@ namespace Service.Localization
     /// <remarks>预览不把缺译伪装成 ID——组件预览要能说出「这一格没翻」，才谈得上拿译文当地址去查资产；要露 ID 的调用方（<c>Localize</c> 标记）按状态自己决定。</remarks>
     public sealed class LocalizationPreviewTests
     {
+        private List<(ELogLevel, string)> _logs;
+        private Action<ELogLevel, string, Exception> _logCallback;
+
+        [SetUp]
+        public void SetUp()
+        {
+            _logs = new List<(ELogLevel, string)>();
+            _logCallback = (level, message, _) => _logs.Add((level, message));
+            LogUtility.onMessageLogged += _logCallback;
+        }
+
         [TearDown]
         public void TearDown()
         {
+            LogUtility.onMessageLogged -= _logCallback;
+
             // 预览存储是静态缓存：用完就丢，别把这一格读到的表带给下一条用例
             LocalizationService.InvalidateEditorPreview();
+        }
+
+        private int CountWarnings(string fragment)
+        {
+            var count = 0;
+            for (var i = 0; i < _logs.Count; i++)
+            {
+                if (_logs[i].Item1 == ELogLevel.Warning && _logs[i].Item2.Contains(fragment, StringComparison.Ordinal)) count++;
+            }
+
+            return count;
         }
 
         [Test]
@@ -58,9 +85,9 @@ namespace Service.Localization
         }
 
         /// <summary>
-        /// 预览不要求服务世界：摘掉运行期注册的那份处理器，预览仍该从 Settings 里那份读到同一张表。
+        /// 预览不要求服务世界：摘掉运行期注册的那份后端，预览仍该从 Settings 里那份读到同一张表。
         /// </summary>
-        /// <remarks>它借的是 Settings 里那份实例，而不是已注册、已初始化的运行期处理器。</remarks>
+        /// <remarks>它借的是 Settings 里那份实例，而不是已注册、已初始化的运行期后端。</remarks>
         [Test]
         public void PreviewWorksWhileTheServiceIsNotRegistered()
         {
@@ -151,13 +178,13 @@ namespace Service.Localization
         }
 
         /// <summary>
-        /// 预览只读：PeekText 不得把编辑器自身的重复查询算进 QA 的缺译计数与事件数。
+        /// 预览只读：PeekText 不得把编辑器自身的重复查询算进缺译告警。
         /// </summary>
         [Test]
-        public void PeekText_Miss_DoesNotTrackMissingKey()
+        public void PeekText_Miss_DoesNotWarnOnMissingKey()
         {
-            var handler = new L10nProbeHandler();
-            ((Moirai.Atropos.IServiceLifecycle)handler).Initialize();
+            var handler = new L10nProbeHandler().PinnedTo(Language.English);
+            ((IServiceLifecycle)handler).Initialize();
             try
             {
                 handler.Languages = new List<Language> { Language.English, Language.ChineseSimplified };
@@ -167,17 +194,16 @@ namespace Service.Localization
                 };
                 _ = handler.EntryCount;
 
-                Assert.IsNull(handler.PeekText("preview.peek", Language.English));
-                Assert.AreEqual(0, handler.MissingKeyEventCount, "PeekText 不计缺译事件");
-                Assert.AreEqual(0, handler.MissingKeyCount, "PeekText 不进缺译集合");
+                Assert.IsNull(handler.Engine.PeekText("preview.peek", Language.English));
+                Assert.AreEqual(0, CountWarnings("is missing"), "PeekText 不按缺译告警");
 
-                // 对照：走正式取文路径才计缺译——证明上面的 0 不是夹具根本没计数能力
+                // 对照：走正式取文路径才告警——证明上面的 0 不是夹具根本没计数能力
                 handler.GetTextFromId("__peek_contrast_missing__");
-                Assert.Greater(handler.MissingKeyEventCount, 0);
+                Assert.AreEqual(1, CountWarnings("is missing"));
             }
             finally
             {
-                ((Moirai.Atropos.IServiceLifecycle)handler).Destroy();
+                ((IServiceLifecycle)handler).Destroy();
             }
         }
 
@@ -187,8 +213,8 @@ namespace Service.Localization
         [Test]
         public void PeekText_BlankCell_IsBlankNotMissing()
         {
-            var handler = new L10nProbeHandler();
-            ((Moirai.Atropos.IServiceLifecycle)handler).Initialize();
+            var handler = new L10nProbeHandler().PinnedTo(Language.English);
+            ((IServiceLifecycle)handler).Initialize();
             try
             {
                 handler.Languages = new List<Language> { Language.English, Language.ChineseSimplified };
@@ -199,15 +225,15 @@ namespace Service.Localization
                 };
                 _ = handler.EntryCount;
 
-                Assert.IsNull(handler.PeekText("preview.blank", Language.English), "空白应视作没翻");
+                Assert.IsNull(handler.Engine.PeekText("preview.blank", Language.English), "空白应视作没翻");
                 Assert.IsTrue(handler.Has("preview.blank"), "有条目 ≠ 已翻");
                 Assert.IsFalse(handler.Has("preview.__absent__"));
 
-                Assert.AreEqual("hit", handler.PeekText("preview.hit", Language.English));
+                Assert.AreEqual("hit", handler.Engine.PeekText("preview.hit", Language.English));
             }
             finally
             {
-                ((Moirai.Atropos.IServiceLifecycle)handler).Destroy();
+                ((IServiceLifecycle)handler).Destroy();
             }
         }
 
@@ -225,7 +251,7 @@ namespace Service.Localization
 
             for (var i = 0; i < codes.Count && i < row.Count; i++)
             {
-                if (string.Equals(codes[i], language.Code, System.StringComparison.OrdinalIgnoreCase)) return i;
+                if (string.Equals(codes[i], language.Code, StringComparison.OrdinalIgnoreCase)) return i;
             }
 
             return -1;

@@ -7,7 +7,7 @@ using NUnit.Framework;
 namespace Service.Localization
 {
     /// <summary>
-    /// 语言偏好的写入时机：显式切换只写键、一次都不 flush，首启自动解析与直接调处理器连键都不写。
+    /// 语言偏好的写入时机：显式切换只写键、一次都不 flush，首启自动落实与直接调后端连键都不写。
     /// </summary>
     /// <remarks>
     /// 落盘归设置界面那一次确认：预览过又放弃的切换不该已经写进档，所以服务侧的显式入口只把 Code 记进配置项。
@@ -42,7 +42,7 @@ namespace Service.Localization
         }
 
         /// <summary>
-        /// 两语言批：首列日语、次列英语；首启交接成英语，之后的「切到日语」才是一次真切换。
+        /// 两语言批：首列日语、次列英语；偏好钉成英语，之后的「切到日语」才是一次真切换。
         /// </summary>
         private static L10nProbeHandler NewEnglishFirstProbe()
         {
@@ -52,10 +52,9 @@ namespace Service.Localization
                 Strings = new Dictionary<string, List<string>>
                 {
                     ["ui.title"] = new List<string> { "タイトル", "Title" }
-                }
-            };
-            probe.ApplyPreference(Language.English.Code, "EditorSetting");
-            ((Moirai.Atropos.IServiceLifecycle)probe).Initialize();
+                },
+            }.PinnedTo(Language.English);
+            ((IServiceLifecycle)probe).Initialize();
             return probe;
         }
 
@@ -74,7 +73,7 @@ namespace Service.Localization
             }
             finally
             {
-                ((Moirai.Atropos.IServiceLifecycle)probe).Destroy();
+                ((IServiceLifecycle)probe).Destroy();
             }
         }
 
@@ -85,7 +84,7 @@ namespace Service.Localization
             LocalizationService.Internal_UseHandler(probe);
             try
             {
-                // 越过服务直接调处理器：换语言照常发生，但持久化是服务的政策（本刀的边界）
+                // 越过服务直接调后端：换语言照常发生，但持久化是服务的政策（本刀的边界）
                 probe.ChangeLanguage(Language.Japanese);
 
                 Assert.AreEqual(Language.Japanese, probe.CurrentLanguage, "切换真的发生了，否则这条判据恒真");
@@ -94,7 +93,7 @@ namespace Service.Localization
             }
             finally
             {
-                ((Moirai.Atropos.IServiceLifecycle)probe).Destroy();
+                ((IServiceLifecycle)probe).Destroy();
             }
         }
 
@@ -106,13 +105,13 @@ namespace Service.Localization
             {
                 _ = probe.GetTextFromId("ui.title");   // 装载并落实首启语言
 
-                Assert.AreEqual(Language.English, probe.CurrentLanguage, "首启解析按交接来的偏好落到了英语，装载确实发生过");
+                Assert.AreEqual(Language.English, probe.CurrentLanguage, "首启解析按钉住的偏好落到了英语，装载确实发生过");
                 Assert.AreEqual(0, _recording.SaveCount, "首启自动解析不落盘：不能把检测出来的语言固化进档");
                 Assert.IsNull(ReadStoredLanguage(_recording));
             }
             finally
             {
-                ((Moirai.Atropos.IServiceLifecycle)probe).Destroy();
+                ((IServiceLifecycle)probe).Destroy();
             }
         }
 

@@ -58,7 +58,7 @@ namespace Moirai.Atropos.Localization
                 : code;
 
         /// <summary>获取或设置编辑器语言（仅编辑器内有效）。</summary>
-        /// <remarks>值为语言 Code（<see cref="LocalizationService.ExportedLanguageCodes"/> 那一族）， <br />
+        /// <remarks>值为语言 Code（数据源自报的那一族，见 <see cref="LocalizationService.ExportedLanguages"/>）， <br />
         /// <see cref="Language.Unspecified"/> 的 Code 表示未选。</remarks>
         public static string EditorLanguage
         {

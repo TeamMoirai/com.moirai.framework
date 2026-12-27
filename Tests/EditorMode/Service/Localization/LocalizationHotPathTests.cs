@@ -1,14 +1,16 @@
 using System;
 using System.Collections.Generic;
+using Moirai.Atropos;
 using Moirai.Atropos.Localization;
 using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
 using UnityEngine;
 using UObject = UnityEngine.Object;
+using static Moirai.Atropos.LogSink;
 
 namespace Service.Localization
 {
-    /// <summary>热路径契约：注册去重集合与列表的并进退一致性、重注入/广播的池化快照遍历语义、单趟取值 <c>TryGetTextFromId</c>、 <br />
+    /// <summary>热路径契约：注册去重集合与列表的并进退一致性、重注入的池化快照遍历语义、单趟取值 <c>TryGetTextFromId</c>、 <br />
     /// 空白格在两条取值入口上的口径分叉（露 key / 给 null）与注入器载荷类型派发。</summary>。
     /// <remarks>锁的是只有改坏内部容器才暴露的失效（快照遍历期间集合被改动、HashSet 与 List 失同步）；0-GC 在编辑器 Mono 下不可计量（分配计数器恒 0），不在本夹具断言。</remarks>
     [TestFixture]
@@ -20,20 +22,27 @@ namespace Service.Localization
         private L10nProbeHandler _handler;
         private ILocalizationService _originalFacadeHandler;
         private GameObject _container;
+        private List<(ELogLevel, string)> _logs;
+        private Action<ELogLevel, string, Exception> _logCallback;
 
         [SetUp]
         public void SetUp()
         {
-            _handler = new L10nProbeHandler();
-            // 处理器不回身问检测链：探针的首启语言由夹具交接，交给批内首列的英语
-            _handler.ApplyPreference(English.Code, "EditorSetting");
-            ((Moirai.Atropos.IServiceLifecycle)_handler).Initialize();
+            // 探针的首启语言由夹具钉在批内首列的英语
+            _handler = new L10nProbeHandler().PinnedTo(English);
+            ((IServiceLifecycle)_handler).Initialize();
             _originalFacadeHandler = LocalizationService.Internal_PeekHandler();
+
+            _logs = new List<(ELogLevel, string)>();
+            _logCallback = (level, message, _) => _logs.Add((level, message));
+            LogUtility.onMessageLogged += _logCallback;
         }
 
         [TearDown]
         public void TearDown()
         {
+            LogUtility.onMessageLogged -= _logCallback;
+
             if (_container != null)
             {
                 UObject.DestroyImmediate(_container);
@@ -43,7 +52,7 @@ namespace Service.Localization
             LocalizationService.Internal_UseHandler(_originalFacadeHandler);
             _originalFacadeHandler = null;
 
-            ((Moirai.Atropos.IServiceLifecycle)_handler)?.Destroy();
+            ((IServiceLifecycle)_handler)?.Destroy();
             _handler = null;
         }
 
@@ -81,6 +90,17 @@ namespace Service.Localization
         {
             _container ??= new GameObject(nameof(LocalizationHotPathTests));
             return _container.AddComponent<L10nProbeLocalizer>();
+        }
+
+        private int CountWarnings(string fragment)
+        {
+            var count = 0;
+            for (var i = 0; i < _logs.Count; i++)
+            {
+                if (_logs[i].Item1 == ELogLevel.Warning && _logs[i].Item2.Contains(fragment, StringComparison.Ordinal)) count++;
+            }
+
+            return count;
         }
 
         #region 注册表并进退 [REGISTRY LOCKSTEP]
@@ -150,34 +170,6 @@ namespace Service.Localization
             Assert.AreEqual(1, late.LocalizeCount, "下一轮正常注入");
         }
 
-        [Test]
-        public void LanguageChanged_SelfDisposeDuringCallback_OthersStillNotified()
-        {
-            var target = LoadAndResolveTargetLanguage();
-
-            var selfDisposingCalls = 0;
-            var otherCalls = 0;
-
-            IDisposable selfDisposing = null;
-            selfDisposing = _handler.SubscribeLanguageChanged(_ =>
-            {
-                selfDisposingCalls++;
-                selfDisposing?.Dispose();
-            });
-            _handler.SubscribeLanguageChanged(_ => otherCalls++);
-
-            _handler.ChangeLanguage(target);
-
-            Assert.AreEqual(1, selfDisposingCalls);
-            Assert.AreEqual(1, otherCalls, "订阅者回调内自 Dispose 不得截断同一次派发的其余订阅者");
-
-            var next = target == English ? Chinese : English;
-            _handler.ChangeLanguage(next);
-
-            Assert.AreEqual(1, selfDisposingCalls, "Dispose 后不再收到派发");
-            Assert.AreEqual(2, otherCalls);
-        }
-
         #endregion
 
         #region 单趟取值 [TRY-GET QUERIES]
@@ -192,18 +184,16 @@ namespace Service.Localization
         }
 
         [Test]
-        public void TryGetTextFromId_Missing_ReturnsFalseWithoutIdEcho_AndTracksOnce()
+        public void TryGetTextFromId_Missing_ReturnsFalseWithoutIdEcho_AndWarnsOnce()
         {
             LoadAndResolveTargetLanguage();
 
-            UtfLogExpect.Warning();
             Assert.IsFalse(_handler.TryGetTextFromId("ui.missing", out var first));
             Assert.IsNull(first, "缺失时给 null，不得把 ID 伪装成译文");
             Assert.IsFalse(_handler.TryGetTextFromId("ui.missing", out var second));
             Assert.IsNull(second);
 
-            Assert.AreEqual(1, _handler.MissingKeyCount, "同一 key 只追踪一次（与 GetTextFromId 同口径）");
-            Assert.AreEqual(2, _handler.MissingKeyEventCount);
+            Assert.AreEqual(1, CountWarnings("'ui.missing' is missing"), "同一 key 只告警一次（与 GetTextFromId 同口径）");
         }
 
         [Test]
@@ -211,22 +201,9 @@ namespace Service.Localization
         {
             LoadBlankChineseCellAndSwitchToChinese();
 
-            UtfLogExpect.Warning();
             Assert.IsFalse(_handler.TryGetTextFromId("ui.title", out var text));
             Assert.IsNull(text, "当前语言留空即缺译，命中判定必须为 false");
-            Assert.AreEqual(1, _handler.MissingKeyCount);
-        }
-
-        [Test]
-        public void TryGetTextFromId_OverlayWinsOverTableText()
-        {
-            LoadAndResolveTargetLanguage();
-            var current = _handler.CurrentLanguage;
-
-            _handler.SetStringOverlay("hot-ops", current, new Dictionary<string, string> { ["ui.title"] = "Hot Ops Text" });
-
-            Assert.IsTrue(_handler.TryGetTextFromId("ui.title", out var text));
-            Assert.AreEqual("Hot Ops Text", text, "覆盖层优先于批内译文");
+            Assert.AreEqual(1, CountWarnings("'ui.title' is missing"));
         }
 
         [Test]
@@ -245,8 +222,9 @@ namespace Service.Localization
             LoadAndResolveTargetLanguage();
 
             Assert.IsTrue(LocalizationService.TryGetTextFromId("ui.title", out var text));
+            Assert.AreEqual(_handler.CurrentLanguage == English ? "Title" : "标题", text);
             Assert.IsFalse(LocalizationService.TryGetTextFromId("ui.absent", out _));
-            Assert.AreEqual(1, LocalizationService.MissingKeyCount, "外观入口同样喂缺译追踪");
+            Assert.AreEqual(1, CountWarnings("'ui.absent' is missing"), "外观入口同样吃缺译告警");
         }
 
         #endregion
@@ -260,13 +238,13 @@ namespace Service.Localization
 
             // 同一张空白格在两条入口上的口径分叉：展示用的 GetTextFromId 露 key，
             // 资源模式用的 TryGet 判 false —— 后者绝不能把 ID 当 location 去加载。
-            // 缺译 Warning 每 key 只打一次（TrackMissingKey），故两条查询合起来只期望一条。
-            UtfLogExpect.Warning();
+            // 缺译 Warning 每 key 只打一次，故两条查询合起来只期望一条。
             Assert.AreEqual("ui.title", _handler.GetTextFromId("ui.title"), "缺译即露 key");
             Assert.IsFalse(_handler.TryGetTextFromId("ui.title", out var location), "空白格即无 location");
             Assert.IsNull(location);
+            Assert.AreEqual(1, CountWarnings("'ui.title' is missing"));
 
-            // 本用例锁的是处理器侧两条入口的口径；TextLocalizer 展示接的是哪一条锁不到——
+            // 本用例锁的是后端侧两条入口的口径；TextLocalizer 展示接的是哪一条锁不到——
             // Apply 在非播放态于查询之前就早退，要锁那一步得开 PlayMode 夹具
         }
 

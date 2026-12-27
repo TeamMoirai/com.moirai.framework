@@ -1,227 +1,104 @@
 using System;
 using System.Collections.Generic;
-using System.Globalization;
 using Cysharp.Threading.Tasks;
 
 namespace Moirai.Atropos.Localization
 {
     /// <summary>
-    /// 本地化服务契约（策略模式契约接口）：本地化后端的唯一消费契约，也是服务互调与单测的注入契约。
+    /// 本地化服务契约：当前语言、语言切换、词条查询与本地化器登记。
     /// </summary>
     /// <remarks>
     /// 默认实现为 <see cref="ConfigTableLocalizationBackend"/>，可在 <see cref="LocalizationServiceSettings"/> 中替换。 <br />
-    /// 本契约与引擎基座 <see cref="LocalizationBackend"/> 分层：基座承载语言切换引擎、装载管线、缺失键统计与订阅管理（1500+ 行共享实现，豁免契约化）， <br />
-    /// 后端经派生基座落地；本接口只收编门面公共 API（消费面），供服务互调与单测注入。 <br />
-    /// internal 协作面（偏好解析/编辑器预览 PeekText 等）不进公共契约，框架内部按引擎基座引用访问。 <br />
-    /// 实现约束：实现类须继承 <see cref="LocalizationBackend"/>（家族基座，挂 <see cref="Moirai.Atropos.ServiceBase"/> <br />
-    /// 生命周期——绑定即注册进容器）。 <br />
-    /// 语义文档与 <see cref="LocalizationService"/> 门面对应 API 同源。
+    /// 实现须继承 <see cref="LocalizationBackend"/>（家族基座）：装载管线、语言状态机与重注入在基座的引擎里， <br />
+    /// 数据源只覆写三个取数口。门面只面向本契约；预览与诊断读数经 <c>ILocalizationEngineAccess</c> 能力协商，不进契约。
     /// </remarks>
     public interface ILocalizationService
     {
-        #region 语言状态 [LANGUAGE STATE]
-
-        /// <summary>当前生效语言。</summary>
+        /// <summary>当前使用的语言；语言尚未解析时按检测链给的语言身份解析。</summary>
         Language CurrentLanguage { get; }
 
-        /// <summary>当前生效语言的下标（<see cref="LoadedLanguages"/> 序）。</summary>
+        /// <summary>当前语言在语言头内的列下标；数据未就绪或语言未落实时为 -1。</summary>
         int CurrentLanguageIndex { get; }
 
-        /// <summary>已装载语言清单。</summary>
+        /// <summary>语言头内收录的语言，列序即语言列下标顺序；未就绪时为空。</summary>
         IReadOnlyList<Language> LoadedLanguages { get; }
 
-        /// <summary>当前语言是否从右到左书写。</summary>
-        bool IsCurrentLanguageRightToLeft { get; }
-
-        /// <summary>数据是否已装载完成。</summary>
+        /// <summary>语言头是否已就位（只读快照，不触发懒装载）。</summary>
         bool IsDataLoaded { get; }
 
-        /// <summary>当生效语言变化时触发（订阅走 <see cref="SubscribeLanguageChanged"/> 的 IDisposable 通道）。</summary>
+        /// <summary>当前语言是否从右向左书写（未就绪为 <c>false</c>）。</summary>
+        bool IsCurrentLanguageRightToLeft { get; }
+
+        /// <summary>当语言改变时调用；在全部本地化器重注入<em>之后</em>触发，回调内查询文本即已是新语言。</summary>
         event Action<Language> onLanguageChanged;
 
         /// <summary>
         /// 切换到指定语言。
         /// </summary>
+        /// <param name="language">目标语言，例如 <see cref="Language.ChineseSimplified"/>。</param>
+        /// <param name="logSource">是否在日志里标注检测链来路。</param>
         void ChangeLanguage(Language language, bool logSource = false);
 
         /// <summary>
-        /// 按语言码或名称切换。
+        /// 切换到指定语言（按 Name 或 Code；认不出时落默认语言）。
         /// </summary>
+        /// <param name="language">要切换的语言 Name 或 Code。</param>
         void ChangeLanguage(string language);
 
         /// <summary>
-        /// 按下标切换。
+        /// 切换到语言头内指定下标的语言。
         /// </summary>
+        /// <param name="index">语言列下标。</param>
         void ChangeLanguage(int index);
 
         /// <summary>
-        /// 切换到上一支可用语言。
+        /// 强制重载词条（配置表热更、远程词库下发后调用；重载失败保留上一份可用快照）。
         /// </summary>
-        string ActivatePreviousLanguage();
+        void ReloadTexts();
 
         /// <summary>
-        /// 切换到下一支可用语言。
-        /// </summary>
-        string ActivateNextLanguage();
-
-        #endregion 语言状态 [LANGUAGE STATE]
-
-        #region 装载 [LOADING]
-
-        /// <summary>
-        /// 异步装载本地化数据（幂等且在途去重）。
+        /// 异步装载语言头与首启语言的列（在途去重；已就绪时立即完成）。
         /// </summary>
         UniTask LoadAsync();
 
         /// <summary>
-        /// 同步重载本地化文本。
+        /// 词条是否存在于任一已装载的语言列（留空的词条也算存在；未就绪时为 <c>false</c>）。
         /// </summary>
-        void ReloadTexts();
-
-        /// <summary>已装载语言数量。</summary>
-        int LanguageCount { get; }
-
-        /// <summary>词条总数。</summary>
-        int EntryCount { get; }
-
-        /// <summary>常驻字符数（内存占用量级指标）。</summary>
-        long ResidentChars { get; }
-
-        #endregion 装载 [LOADING]
-
-        #region 文本查询 [TEXT QUERIES]
-
-        /// <summary>
-        /// 词条是否存在。
-        /// </summary>
+        /// <param name="id">词条 ID。</param>
         bool Has(string id);
 
         /// <summary>
-        /// 取文本（取不到返回 false，不触发缺译统计——低频诊断用）。
+        /// 单趟按 ID 取当前语言译文，缺译按口径追踪一次，不返回 ID 原文。
         /// </summary>
+        /// <param name="id">词条 ID。</param>
+        /// <param name="text">命中的译文；缺失、留空或数据未就绪时为 <c>null</c>。</param>
+        /// <returns>取到译文时为 <c>true</c>；缺译或数据未就绪时为 <c>false</c>。</returns>
         bool TryGetTextFromId(string id, out string text);
 
         /// <summary>
-        /// 取文本（缺译露 key）。
+        /// 按 ID 取当前语言译文（无格式化参数路径：不经 params 数组，零分配）。
         /// </summary>
+        /// <param name="id">词条 ID。</param>
+        /// <returns>译文；缺译或数据未就绪时返回 ID 原文——保证 UI 可见键名而非空白。</returns>
         string GetTextFromId(string id);
 
         /// <summary>
-        /// 取文本并格式化（缺译露 key）。
+        /// 按 ID 取当前语言译文并按游戏语言文化格式化；缺译返回 ID 原文，占位符非法时返回未格式化译文。
         /// </summary>
-        string GetTextFromId(string id, params object[] p);
+        /// <param name="id">词条 ID。</param>
+        /// <param name="args">格式化实参。</param>
+        string GetTextFromId(string id, params object[] args);
 
         /// <summary>
-        /// 取文本并格式化（单参强类型重载）。
+        /// 登记本地化器（去重），语言落实与切换时随批次重注入。
         /// </summary>
-        string GetTextFromId<T1>(string id, T1 arg1);
-
-        /// <summary>
-        /// 取文本并格式化（双参强类型重载）。
-        /// </summary>
-        string GetTextFromId<T1, T2>(string id, T1 arg1, T2 arg2);
-
-        /// <summary>
-        /// 取文本并格式化（三参强类型重载）。
-        /// </summary>
-        string GetTextFromId<T1, T2, T3>(string id, T1 arg1, T2 arg2, T3 arg3);
-
-        /// <summary>
-        /// 取文本并格式化（四参强类型重载）。
-        /// </summary>
-        string GetTextFromId<T1, T2, T3, T4>(string id, T1 arg1, T2 arg2, T3 arg3, T4 arg4);
-
-        /// <summary>
-        /// 按指定语言取文本（不切当前语言）。
-        /// </summary>
-        string GetTextFromIdLanguage(string id, Language language);
-
-        /// <summary>
-        /// 按指定语言取文本并格式化（不切当前语言）。
-        /// </summary>
-        string GetTextFromIdLanguage(string id, Language language, params object[] p);
-
-        /// <summary>
-        /// 取词条字典（整表键值）。
-        /// </summary>
-        Dictionary<string, string> GetDictionaryFromId(string id);
-
-        /// <summary>
-        /// 取全部词条 id。
-        /// </summary>
-        List<string> GetAllIds();
-
-        #endregion 文本查询 [TEXT QUERIES]
-
-        #region 缺失键统计 [MISSING KEYS]
-
-        /// <summary>缺译键数量。</summary>
-        int MissingKeyCount { get; }
-
-        /// <summary>缺译事件计数。</summary>
-        int MissingKeyEventCount { get; }
-
-        /// <summary>
-        /// 取缺译键快照。
-        /// </summary>
-        string[] GetMissingKeys();
-
-        /// <summary>
-        /// 清空缺译键统计。
-        /// </summary>
-        void ClearMissingKeys();
-
-        #endregion 缺失键统计 [MISSING KEYS]
-
-        #region 本地化器与订阅 [LOCALIZERS & SUBSCRIPTIONS]
-
-        /// <summary>
-        /// 登记本地化器（装载完成后自动重注入）。
-        /// </summary>
+        /// <param name="localizer">本地化器。</param>
         void AddLocalizer(LocalizerBase localizer);
 
         /// <summary>
-        /// 移除本地化器。
+        /// 摘除本地化器。
         /// </summary>
+        /// <param name="localizer">本地化器。</param>
         void RemoveLocalizer(LocalizerBase localizer);
-
-        /// <summary>
-        /// 订阅语言变化，返回退订句柄。
-        /// </summary>
-        IDisposable SubscribeLanguageChanged(Action<Language> callback);
-
-        #endregion 本地化器与订阅 [LOCALIZERS & SUBSCRIPTIONS]
-
-        #region 字符串覆层 [STRING OVERLAY]
-
-        /// <summary>当前覆层数量。</summary>
-        int StringOverlayLayerCount { get; }
-
-        /// <summary>
-        /// 压入一层字符串覆层（返回层句柄）。
-        /// </summary>
-        int SetStringOverlay(string sourceId, Language language, IEnumerable<KeyValuePair<string, string>> entries);
-
-        /// <summary>
-        /// 摘除指定来源的覆层。
-        /// </summary>
-        bool ClearStringOverlay(string sourceId);
-
-        /// <summary>
-        /// 摘除全部覆层。
-        /// </summary>
-        void ClearAllStringOverlays();
-
-        #endregion 字符串覆层 [STRING OVERLAY]
-
-        #region 导出语言 [EXPORTED LANGUAGES]
-
-        /// <summary>导出语言码清单（数据源自报）。</summary>
-        IReadOnlyList<string> ExportedLanguageCodes { get; }
-
-        /// <summary>导出语言清单（数据源自报）。</summary>
-        IReadOnlyList<Language> ExportedLanguages { get; }
-
-        #endregion 导出语言 [EXPORTED LANGUAGES]
     }
 }

@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Globalization;
 using System.Threading;
+using Moirai.Atropos;
 using Moirai.Atropos.Asset;
 using Moirai.Atropos.Localization;
 using Moirai.Atropos.Tests.EditorMode;
@@ -9,13 +10,14 @@ using NUnit.Framework;
 using UnityEngine;
 using UnityEngine.TestTools;
 using UObject = UnityEngine.Object;
+using static Moirai.Atropos.LogSink;
 
 namespace Service.Localization
 {
     /// <summary>
-    /// 本地化商业化加固测试：数据未就绪时的本地化器静默延迟、缺译追踪、格式化文化跟随游戏语言。
+    /// 本地化商业化加固测试：数据未就绪时的本地化器静默延迟、缺译告警、格式化文化跟随游戏语言。
     /// </summary>
-    /// <remarks>处理器级用例直接构造桩数据源（复用 <see cref="L10nProbeHandler"/>）； <br />
+    /// <remarks>后端级用例直接构造桩数据源（复用 <see cref="L10nProbeHandler"/>）； <br />
     /// 外观级用例走生成的 <c>Internal_PeekHandler()</c> / <c>Internal_UseHandler(next)</c> 换入换出，不反射私有字段，也不污染跨夹具的静态状态。</remarks>
     [TestFixture]
     public sealed class LocalizationServiceHardeningTests
@@ -26,20 +28,27 @@ namespace Service.Localization
         private L10nProbeHandler _handler;
         private ILocalizationService _originalFacadeHandler;
         private GameObject _gameObject;
+        private List<(ELogLevel, string)> _logs;
+        private Action<ELogLevel, string, Exception> _logCallback;
 
         [SetUp]
         public void SetUp()
         {
-            _handler = new L10nProbeHandler();
-            // 处理器不回身问检测链：探针的首启语言由夹具交接，交给批内首列的英语
-            _handler.ApplyPreference(English.Code, "EditorSetting");
-            ((Moirai.Atropos.IServiceLifecycle)_handler).Initialize();
+            // 探针的首启语言由夹具钉在批内首列的英语
+            _handler = new L10nProbeHandler().PinnedTo(English);
+            ((IServiceLifecycle)_handler).Initialize();
             _originalFacadeHandler = LocalizationService.Internal_PeekHandler();
+
+            _logs = new List<(ELogLevel, string)>();
+            _logCallback = (level, message, _) => _logs.Add((level, message));
+            LogUtility.onMessageLogged += _logCallback;
         }
 
         [TearDown]
         public void TearDown()
         {
+            LogUtility.onMessageLogged -= _logCallback;
+
             if (_gameObject != null)
             {
                 UObject.DestroyImmediate(_gameObject);
@@ -49,7 +58,7 @@ namespace Service.Localization
             LocalizationService.Internal_UseHandler(_originalFacadeHandler);
             _originalFacadeHandler = null;
 
-            ((Moirai.Atropos.IServiceLifecycle)_handler)?.Destroy();
+            ((IServiceLifecycle)_handler)?.Destroy();
             _handler = null;
         }
 
@@ -101,11 +110,25 @@ namespace Service.Localization
         }
 
         /// <summary>
-        /// 把桩处理器装到外观静态位（本用例内外观调用都落到它）。
+        /// 把桩后端装到外观静态位（本用例内外观调用都落到它）。
         /// </summary>
         private void InstallFacadeHandler()
         {
             LocalizationService.Internal_UseHandler(_handler);
+        }
+
+        /// <summary>
+        /// 统计正文含指定片段的告警条数。
+        /// </summary>
+        private int CountWarnings(string fragment)
+        {
+            var count = 0;
+            for (var i = 0; i < _logs.Count; i++)
+            {
+                if (_logs[i].Item1 == ELogLevel.Warning && _logs[i].Item2.Contains(fragment, StringComparison.Ordinal)) count++;
+            }
+
+            return count;
         }
 
         #region 启动静默延迟 [STARTUP DEFERRAL]
@@ -186,11 +209,12 @@ namespace Service.Localization
                 // 数据未就绪：静默推迟，不得注入也不得按缺译处理
                 localizer.Localize();
                 Assert.IsNull(rawImage.texture, "数据未就绪时不应注入任何内容");
+                Assert.AreEqual(0, CountWarnings("is missing"), "数据未就绪时的漏 key 不得按缺译告警");
 
                 // 数据就绪：按当前语言索引注入（编辑态经资产库回退直读）
                 LoadStrings("ui.title", "Title", "标题");
                 var index = LocalizationService.CurrentLanguageIndex;
-                Assert.GreaterOrEqual(index, 0, "首载后当前语言必须落在批内");
+                Assert.GreaterOrEqual(index, 0, "首载后当前语言必须落在语言头内");
                 Assert.AreEqual(index, LocalizationService.CurrentLanguageIndex);
 
                 localizer.Localize();
@@ -244,11 +268,12 @@ namespace Service.Localization
                 // 数据未就绪：静默推迟，不得触碰音源
                 localizer.Localize();
                 Assert.IsNull(audioSource.clip, "数据未就绪时不应注入任何内容");
+                Assert.AreEqual(0, CountWarnings("is missing"), "数据未就绪时的漏 key 不得按缺译告警");
 
                 // 数据就绪：按当前语言索引注入（编辑态走资产库回退，再经 AudioClip 直注分支播放）
                 LoadStrings("ui.title", "Title", "标题");
                 var index = LocalizationService.CurrentLanguageIndex;
-                Assert.GreaterOrEqual(index, 0, "首载后当前语言必须落在批内");
+                Assert.GreaterOrEqual(index, 0, "首载后当前语言必须落在语言头内");
 
                 localizer.Localize();
                 var expectedClip = index == 0
@@ -268,103 +293,85 @@ namespace Service.Localization
 
         #endregion
 
-        #region 缺译追踪 [MISSING TRACKING]
+        #region 缺译告警 [MISSING WARNINGS]
 
         [Test]
-        public void MissingKey_TrackedOncePerKey_AndCountedPerEvent()
+        public void MissingKey_WarnsOncePerKey()
         {
             LoadStrings("ui.title", "Title", "标题");
             _ = _handler.EntryCount; // 完成加载
 
-            UtfLogExpect.Warning();
             var first = _handler.GetTextFromId("ui.missing");
             var second = _handler.GetTextFromId("ui.missing");
 
             Assert.AreEqual("ui.missing", first);
             Assert.AreEqual("ui.missing", second);
-            Assert.AreEqual(1, _handler.MissingKeyCount, "同一 key 只记录一次");
-            Assert.AreEqual(2, _handler.MissingKeyEventCount, "重复命中仍计事件数");
-            CollectionAssert.AreEqual(new[] { "ui.missing" }, _handler.GetMissingKeys());
+            Assert.AreEqual(1, CountWarnings("'ui.missing' is missing"), "同一 key 只告警一次");
         }
 
         [Test]
-        public void MissingKey_BlankCurrentLanguage_IsTracked()
+        public void MissingKey_FacadeEntry_WarnsThroughTheInstalledHandler()
+        {
+            InstallFacadeHandler();
+            LoadStrings("ui.title", "Title", "标题");
+
+            Assert.AreEqual("ui.missing", LocalizationService.GetTextFromId("ui.missing"));
+            Assert.AreEqual("ui.missing", LocalizationService.GetTextFromId("ui.missing"));
+
+            Assert.AreEqual(1, CountWarnings("'ui.missing' is missing"), "外观入口与后端入口同一套告警");
+        }
+
+        [Test]
+        public void MissingKey_BlankCurrentLanguage_Warns()
         {
             LoadStrings("ui.title", "Title", null);
             _handler.ChangeLanguage(Chinese);
 
-            UtfLogExpect.Warning();
             Assert.AreEqual("ui.title", _handler.GetTextFromId("ui.title"), "该格留空即缺译");
-            Assert.AreEqual(1, _handler.MissingKeyCount, "缺译必须进追踪");
-            Assert.AreEqual(1, _handler.MissingKeyEventCount);
+            Assert.AreEqual(1, CountWarnings("'ui.title' is missing"));
         }
 
         [Test]
-        public void MissingKey_NotTracked_WhenDataNotReady()
+        public void MissingKey_NotWarned_WhenDataNotReady()
         {
-            // 桩数据源全空 → 加载失败（报一次错），「查不到」不等于「缺译」
+            // 桩数据源全空 → 装载失败（报一次错），「查不到」不等于「缺译」
             UtfLogExpect.Error();
             Assert.AreEqual("ui.title", _handler.GetTextFromId("ui.title"));
 
-            Assert.AreEqual(0, _handler.MissingKeyCount);
-            Assert.AreEqual(0, _handler.MissingKeyEventCount);
+            Assert.AreEqual(0, CountWarnings("is missing"));
         }
 
         [Test]
-        public void MissingKeys_ClearAndShutdown_Reset()
+        public void MissingKey_WarningResetsOnShutdown()
         {
             LoadStrings("ui.title", "Title", "标题");
             _ = _handler.EntryCount;
 
-            UtfLogExpect.Warning();
             _ = _handler.GetTextFromId("ui.missing");
-            Assert.AreEqual(1, _handler.MissingKeyCount);
+            Assert.AreEqual(1, CountWarnings("'ui.missing' is missing"));
 
-            _handler.ClearMissingKeys();
-            Assert.AreEqual(0, _handler.MissingKeyCount);
-            Assert.AreEqual(0, _handler.MissingKeyEventCount);
+            ((IServiceLifecycle)_handler).Destroy();
+            ((IServiceLifecycle)_handler).Initialize();
+            _ = _handler.GetTextFromId("ui.missing");
 
-            UtfLogExpect.Warning();
-            _ = _handler.GetTextFromId("ui.missing.again");
-            Assert.AreEqual(1, _handler.MissingKeyCount);
-
-            ((Moirai.Atropos.IServiceLifecycle)_handler).Destroy();
-            Assert.AreEqual(0, _handler.MissingKeyCount, "关服后缺译记录不跨会话存活");
-            Assert.AreEqual(0, _handler.MissingKeyEventCount);
+            Assert.AreEqual(2, CountWarnings("'ui.missing' is missing"), "已告警的 key 不跨会话存活");
         }
 
         [Test]
-        public void MissingKey_TrackingCap_SaturatesWithSingleNotice()
+        public void MissingKey_WarningCap_SaturatesWithSingleNotice()
         {
             LoadStrings("ui.title", "Title", "标题");
             _ = _handler.EntryCount;
 
-            const int CAP = 256; // 与处理器 MAX_TRACKED_MISSING_KEYS 对齐
+            const int CAP = 256; // 与引擎 MAX_TRACKED_MISSING_KEYS 对齐
             // 注意：本用例会向日志管道输出 256 条逐 key 告警 + 1 条饱和告警，这是被测特性本身的预期输出
             for (var i = 0; i < CAP + 4; i++)
             {
                 _ = _handler.GetTextFromId("miss." + i);
             }
 
-            Assert.AreEqual(CAP, _handler.MissingKeyCount, "超出容量的 key 不再逐个记录");
-            Assert.AreEqual(CAP + 4, _handler.MissingKeyEventCount, "事件计数不受容量上限影响");
-            Assert.AreEqual(CAP, _handler.GetMissingKeys().Length);
-        }
-
-        [Test]
-        public void MissingKey_Facade_ExposesTracking()
-        {
-            InstallFacadeHandler();
-            LoadStrings("ui.title", "Title", "标题");
-
-            UtfLogExpect.Warning();
-            Assert.AreEqual("ui.missing", LocalizationService.GetTextFromId("ui.missing"));
-
-            Assert.AreEqual(1, LocalizationService.MissingKeyCount);
-            CollectionAssert.AreEqual(new[] { "ui.missing" }, LocalizationService.GetMissingKeys());
-
-            LocalizationService.ClearMissingKeys();
-            Assert.AreEqual(0, LocalizationService.MissingKeyCount);
+            Assert.AreEqual(CAP, CountWarnings("is missing for language"), "超出容量的 key 不再逐个告警");
+            Assert.AreEqual(1, CountWarnings("Missing localization keys exceeded"), "容量饱和只提示一次");
         }
 
         #endregion
@@ -384,8 +391,6 @@ namespace Service.Localization
                 // 设备文化设为德语：不受控的 string.Format 会把 1.5 显示成 "1,5"
                 Thread.CurrentThread.CurrentCulture = new CultureInfo("de-DE");
 
-                // 必须显式走 params 重载：单个 double 实参会优先绑定不装箱泛型重载（ZString 快路径本就不随文化），
-                // 那样测不到文化受控的 string.Format 路径
                 var text = _handler.GetTextFromId("ui.price", new object[] { 1.5 });
                 Assert.AreEqual("Price: 1.5", text, "格式化文化必须跟随游戏语言，而非设备文化");
             }
@@ -402,10 +407,10 @@ namespace Service.Localization
             _ = _handler.EntryCount;
 
             _handler.ChangeLanguage(Chinese);
-            Assert.AreEqual("zh-Hans", _handler.FormatCulture.Name);
+            Assert.AreEqual("zh-Hans", _handler.Engine.FormatCulture.Name);
 
             _handler.ChangeLanguage(English);
-            Assert.AreEqual("en", _handler.FormatCulture.Name);
+            Assert.AreEqual("en", _handler.Engine.FormatCulture.Name);
         }
 
         [Test]
@@ -421,7 +426,7 @@ namespace Service.Localization
 
             _handler.ChangeLanguage(custom);
 
-            Assert.AreEqual(CultureInfo.InvariantCulture, _handler.FormatCulture,
+            Assert.AreEqual(CultureInfo.InvariantCulture, _handler.Engine.FormatCulture,
                 "无法解析为 CultureInfo 的语言 Code 必须回落不变文化");
         }
 

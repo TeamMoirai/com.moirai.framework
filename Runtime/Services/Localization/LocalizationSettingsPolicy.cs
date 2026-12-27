@@ -4,7 +4,7 @@ namespace Moirai.Atropos.Localization
     /// 语言设置政策：存档键名与读写口径在此定义一次，写入时机由 <see cref="LocalizationService"/> 的显式切换入口决定。
     /// </summary>
     /// <remarks>
-    /// 本地化处理器只切换语言，不再自己决定要不要记住用户的选择；
+    /// 本地化后端只切换语言，不再自己决定要不要记住用户的选择；
     /// 首启自动解析（检测链给的语言）因此没有写入点，也就不会被固化进存档。
     /// </remarks>
     internal static class LocalizationSettingsPolicy
@@ -47,17 +47,7 @@ namespace Moirai.Atropos.Localization
             }
         }
 
-        /// <summary>编辑器里未注册处理器时设置中配置的处理器（仅编辑器有值；供语言导出读数）。</summary>
-        internal static LocalizationBackend ExportedLanguageHandler
-        {
-            get
-            {
-#if UNITY_EDITOR
-                return LocalizationServiceSettings.LocalizationBackend as LocalizationBackend;
-#else
-                return null;
-#endif
-            }
-        }
+        /// <summary>设置资产里配置的处理器（未入容器、不触发初始化；供运行期懒装配与编辑器读数取用，资产未就绪时为 <c>null</c>）。</summary>
+        internal static ILocalizationService ConfiguredHandler => LocalizationServiceSettings.LocalizationBackend;
     }
 }

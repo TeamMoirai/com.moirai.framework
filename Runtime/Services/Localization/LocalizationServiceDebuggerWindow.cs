@@ -1,4 +1,3 @@
-using System;
 using System.Collections.Generic;
 using Moirai.Atropos.Debugger;
 using UnityEngine.UIElements;
@@ -6,7 +5,7 @@ using UnityEngine.UIElements;
 namespace Moirai.Atropos.Localization
 {
     /// <summary>
-    /// 本地化服务调试视图（原生 UI Toolkit，经 <see cref="LocalizationService.OnInit"/> 注册进调试器 "Profiler/Localization"）。
+    /// 本地化服务调试视图（原生 UI Toolkit，后端初始化时经 <see cref="LocalizationService"/> 注册进调试器 "Profiler/Localization"）。
     /// </summary>
     /// <remarks>
     /// 展示当前语言与常驻词条规模，支持点击切换可用语言，按 1s 节流重建。 <br />
@@ -51,29 +50,9 @@ namespace Moirai.Atropos.Localization
             VisualElement dataCard = AddSection(root, "DATA FOOTPRINT");
             AddRow(dataCard, "Entries", LocalizationService.EntryCount.ToString());
             AddRow(dataCard, "Languages", LocalizationService.LoadedLanguageCount.ToString());
-            AddRow(dataCard, "Overlay", LocalizationService.StringOverlayLayerCount.ToString());
             // 常驻下限：UTF-16 每字符 2 字节，未计字符串对象头与字典开销
             long characters = LocalizationService.ResidentChars;
             AddRow(dataCard, "Resident Chars", $"{characters:N0} (~{characters * 2 / 1024:N0} KB lower bound)");
-
-            VisualElement missingCard = AddSection(root, "MISSING KEYS");
-            int missingCount = LocalizationService.MissingKeyCount;
-            AddRow(missingCard, "Distinct", missingCount.ToString());
-            AddRow(missingCard, "Events", LocalizationService.MissingKeyEventCount.ToString());
-            if (missingCount > 0)
-            {
-                string[] keys = LocalizationService.GetMissingKeys();
-                int shown = Math.Min(keys.Length, 8);
-                for (int i = 0; i < shown; i++)
-                {
-                    missingCard.Add(DebuggerUI.CreateHintLabel(keys[i]));
-                }
-
-                if (keys.Length > shown)
-                {
-                    missingCard.Add(DebuggerUI.CreateHintLabel($"... and {keys.Length - shown} more"));
-                }
-            }
 
             VisualElement switchCard = AddSection(root, "SWITCH LANGUAGE");
             _languages.Clear();
