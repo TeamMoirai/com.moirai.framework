@@ -2,7 +2,6 @@ using UnityEngine.Scripting.APIUpdating;
 using System;
 using System.IO;
 using Sirenix.OdinInspector;
-using Moirai.Atropos.Debugger;
 using UnityEngine;
 
 namespace Moirai.Atropos.Save
@@ -16,7 +15,6 @@ namespace Moirai.Atropos.Save
     /// 派生材料由提供方按参数缓存；提供方须为纯 .NET，工作线程调用安全。
     /// </remarks>
     [Serializable]
-    [ServiceDependency(typeof(IDebuggerService))]
     [ProviderDisplay(title: "AES 加密存档", description: "AES-256-CBC + HMAC（encrypt-then-MAC）；密钥经下方提供方注入，上线前须换掉占位密钥")]
     // ReSharper disable once InconsistentNaming
     [MovedFrom(true, "Moirai.Atropos.Save", "Moirai.Atropos", "AESEncryptedSaveHandler")]

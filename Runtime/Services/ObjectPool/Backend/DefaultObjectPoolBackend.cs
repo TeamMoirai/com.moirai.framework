@@ -19,10 +19,10 @@ namespace Moirai.Atropos.ObjectPool
     /// </remarks>
     [Serializable]
     [UnityEngine.Scripting.Preserve]
-    [ServiceDependency(typeof(IDebuggerService), typeof(IAssetService))]
+    [ServiceDependency(typeof(IAssetService))]
     [ProviderDisplay(title: "默认 GameObject 池", description: "分页槽位 + 代系句柄校验 + 最小堆维护调度，PoolCatalog 数据驱动")]
     [MovedFrom(true, "Moirai.Atropos.ObjectPool", "Moirai.Atropos", "DefaultObjectPoolHandler")]
-    internal sealed class DefaultObjectPoolBackend : ServiceBase, IServiceTickable, IObjectPoolService, IObjectPoolInternals
+    internal sealed class DefaultObjectPoolBackend : ServiceBase, IServiceTickable, IObjectPoolService, IObjectPoolInternals, IServiceDebuggerPanels
     {
         /// <inheritdoc />
         public override int Priority => ServicePriorityOrder.OBJECT_POOL;
@@ -77,6 +77,22 @@ namespace Moirai.Atropos.ObjectPool
 
         #endregion
 
+        #region 调试面板 [DEBUGGER PANELS]
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IServiceDebuggerPanels.RegisterDebuggerPanels(IDebuggerService debugger)
+        {
+            debugger?.RegisterDebuggerWindow("Profiler/GameObject Pool", new ObjectPoolServiceDebuggerWindow());
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IServiceDebuggerPanels.UnregisterDebuggerPanels(IDebuggerService debugger)
+        {
+            debugger?.UnregisterDebuggerWindow("Profiler/GameObject Pool");
+        }
+
+        #endregion
+
         #region 生命周期 [LIFECYCLE]
 
         /// <summary>
@@ -85,11 +101,6 @@ namespace Moirai.Atropos.ObjectPool
         /// </summary>
         protected override void OnInit()
         {
-            if (Context != null)
-            {
-                ObjectPoolService.OnHandlerInitialized(Context.GetRequiredService<IDebuggerService>());
-            }
-
             _scheduler = new PoolMaintenanceScheduler();
             _pools = new RuntimeObjectPool[INITIAL_POOL_CAPACITY];
             _poolCount = 0;
@@ -139,12 +150,6 @@ namespace Moirai.Atropos.ObjectPool
             {
                 ObjectPoolService.InvalidateHandler(this);
             }
-            // 编排收尾以「装配过」为闸（就绪判据在关停体内恒假）：世界销毁兜底会对未 OnInit 的服务也驱动 OnShutdown，此时依赖可能已先被拆走
-            if (WasInitialized && Context != null)
-            {
-                ObjectPoolService.OnHandlerShuttingDown(Context.GetService<IDebuggerService>());
-            }
-
             Application.lowMemory -= OnLowMemory;
 
             ClearAllPools();

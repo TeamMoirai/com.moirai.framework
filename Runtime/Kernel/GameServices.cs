@@ -376,6 +376,15 @@ namespace Moirai.Atropos
         internal static ServiceWorld GetDefaultWorldOrNull() => s_World;
 
         /// <summary>
+        /// 按作用域快照默认世界已激活（OnInit 已完成）的服务（主线程；按激活序追加到 <paramref name="results"/>）。
+        /// </summary>
+        internal static void SnapshotRegisteredServices(EServiceScopeKind scope, List<IService> results)
+        {
+            EnsureMainThread();
+            s_World?.CollectRegisteredServices(scope, results);
+        }
+
+        /// <summary>
         /// 获取 App 作用域服务（未找到返回 null；不看 Gameplay/Scene 覆盖）。
         /// </summary>
         /// <remarks>

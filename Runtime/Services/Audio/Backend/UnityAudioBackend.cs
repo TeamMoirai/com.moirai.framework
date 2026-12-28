@@ -24,13 +24,12 @@ namespace Moirai.Atropos.Audio
     /// 与 <see cref="Middleware.MiddlewareAudioBackend"/> 共享同一套语义。
     /// </remarks>
     [Serializable]
-    [ServiceDependency(typeof(ITimerService), typeof(IDebuggerService), typeof(IAssetService))]
+    [ServiceDependency(typeof(ITimerService), typeof(IAssetService))]
     [ProviderDisplay(title: "Unity 音频", description: "默认：AudioSource/AudioMixer 直驱，无中间件依赖")]
-    internal sealed class UnityAudioBackend : ServiceBase, IServiceTickable, IAudioService, IAudioFadeTarget
+    internal sealed class UnityAudioBackend : ServiceBase, IServiceTickable, IAudioService, IAudioFadeTarget, IServiceDebuggerPanels
     {
         /// <summary>依赖契约实例（OnInit 经上下文解析，Phase 2 注入互调）。</summary>
         [NonSerialized] private ITimerService _timer;
-        [NonSerialized] private IDebuggerService _debugger;
 
         /// <inheritdoc />
         public override int Priority => ServicePriorityOrder.MID_TIER;
@@ -279,7 +278,6 @@ namespace Moirai.Atropos.Audio
             if (containerDriven)
             {
                 _timer = Context.GetRequiredService<ITimerService>();
-                _debugger = Context.GetRequiredService<IDebuggerService>();
             }
 
             Initialize(null, null, null);
@@ -296,8 +294,6 @@ namespace Moirai.Atropos.Audio
 
                 // 加载音频设置：初始化当帧写 AudioMixer 不生效，排到下一帧再应用；回调闭包本实例，不经自身门面静态转发
                 _timer.WaitFrame(1, ApplySettingsDeferred);
-
-                _debugger.RegisterDebuggerWindow("Profiler/Audio", new AudioServiceDebuggerWindow());
 
                 // 移动端只有 OnApplicationPause 可靠（Focus 在桌面切窗时也会触发，不应据此静音）
                 AttachPauseSubscription();
@@ -371,13 +367,28 @@ namespace Moirai.Atropos.Audio
             // 门面侧收尾仅容器路径执行（与 OnInit 编排一一对应）；直驱路径按旧 Internal_Shutdown 语义只收后端
             if (Context != null)
             {
-                _debugger?.UnregisterDebuggerWindow("Profiler/Audio");
                 DetachPauseSubscription();
                 AudioMixController.Shutdown();
                 AudioFault.Reset();
                 AudioWarnOnce.Reset();
             }
         }
+
+        #region 调试面板 [DEBUGGER PANELS]
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IServiceDebuggerPanels.RegisterDebuggerPanels(IDebuggerService debugger)
+        {
+            debugger?.RegisterDebuggerWindow("Profiler/Audio", new AudioServiceDebuggerWindow());
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IServiceDebuggerPanels.UnregisterDebuggerPanels(IDebuggerService debugger)
+        {
+            debugger?.UnregisterDebuggerWindow("Profiler/Audio");
+        }
+
+        #endregion
 
         /// <inheritdoc />
         /// <remarks>隔离边界收口在本 handler：容器 tick 保护在开发构建下会重抛并打断整轮，一条音的异常不该冻住同帧的输入/UI/存档；退避上报使两种构建行为一致且不刷屏。</remarks>

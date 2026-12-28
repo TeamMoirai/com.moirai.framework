@@ -59,7 +59,7 @@ namespace Service.Localization
         /// <summary>
         /// 把处理器接到门面上：等价于容器内 <c>OnInit</c> 经钩子完成的中继挂接。
         /// </summary>
-        private void AttachHandler() => LocalizationService.Internal_NotifyHandlerInitialized(_handler, _debugger);
+        private void AttachHandler() => LocalizationService.Internal_NotifyHandlerInitialized(_handler);
 
         private void OnLanguageChanged(Language language) => _received.Add(language);
 

@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos.ConfigTable;
-using Moirai.Atropos.Debugger;
 using UnityEngine;
 
 namespace Moirai.Atropos.Localization
@@ -16,7 +15,7 @@ namespace Moirai.Atropos.Localization
     /// 运行期经容器上下文取兄弟服务（依赖反转）；编辑器非播放态没有已注册的配置表后端，改走配置表门面的编辑器直读入口。
     /// </remarks>
     [Serializable]
-    [ServiceDependency(typeof(IDebuggerService), typeof(IConfigTableService))]
+    [ServiceDependency(typeof(IConfigTableService))]
     [ProviderDisplay(title: "配置表数据源", description: "默认：语言代码与各语言词条列读自配置表后端的多语言能力")]
     [MovedFrom(true, "Moirai.Atropos.Localization", "Moirai.Atropos", "ConfigTableLocalizationHandler")]
     internal class ConfigTableLocalizationBackend : LocalizationBackend

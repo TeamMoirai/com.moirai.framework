@@ -21,7 +21,7 @@ namespace Service.Kernel
     /// </summary>
     /// <remarks>
     /// ① 外观在 Handler 未就绪时全部 API 静默降级为安全默认值，不抛异常； <br />
-    /// ② <c>[ServiceDependency]</c> 声明的类型必须实现 IService、依赖图无环、OnInit 注册调试面板的服务必须声明 DebuggerService； <br />
+    /// ② <c>[ServiceDependency]</c> 声明的类型必须实现 IService、依赖图无环、服务不得声明 DebuggerService 依赖（调试面板由能力接口发现）； <br />
     /// ③ 外观 OnShutdown 后 IsValid 为 false 且重复 OnShutdown 幂等。全部为 EditMode 纯静态契约验证，不启动服务世界。
     /// </remarks>
     [TestFixture]
@@ -246,42 +246,26 @@ namespace Service.Kernel
         }
 
         [Test]
-        public void ServiceDependency_DebugWindowRegistrants_DeclareDebuggerService()
+        public void ServiceDependency_Services_DoNotDeclareDebuggerService()
         {
-            // OnInit 注册调试面板的服务必须声明 DebuggerService（拓扑序保证 Debugger 先行就绪）
-            var mustDeclare = new Dictionary<Type, bool>
+            // 调试面板经 IServiceDebuggerPanels 能力接口由调试器按作用域发现，服务不得再声明 DebuggerService 拓扑依赖
+            var offenders = new List<string>();
+            foreach (Type type in typeof(ServiceBase).Assembly.GetTypes())
             {
-                // 迁移期混合态：音频的调试面板注册编排已并入 UnityAudioBackend.OnInit
-                [typeof(Aud.UnityAudioBackend)] = true,
-                // 迁移期混合态：资源的调试面板注册编排已并入家族基座（YooAssetBackend 为默认后端）
-                [typeof(Res.YooAssetBackend)] = true,
-                // 迁移期混合态：计时器的调试面板注册编排已并入 DefaultTimerBackend
-                [typeof(Tim.DefaultTimerBackend)] = true,
-                // 迁移期混合态：本地化的调试面板注册编排已并入家族基座（ConfigTableLocalizationBackend 继承）
-                [typeof(Loc.ConfigTableLocalizationBackend)] = true,
-                // 迁移期混合态：流程的调试面板注册编排已并入 DefaultProcedureBackend
-                [typeof(Proc.DefaultProcedureBackend)] = true,
-                // 显式豁免：ConfigTable（无轮询状态）、Input/Save/Scene/ObjectPool（无调试面板）
-            };
+                if (type.IsAbstract || type.IsInterface || !typeof(IService).IsAssignableFrom(type)) continue;
 
-            foreach (var pair in mustDeclare)
-            {
-                Assert.IsTrue(DeclaresDependency(pair.Key, typeof(Dbg.IDebuggerService)),
-                    $"{pair.Key.Name} OnInit 注册调试面板，必须声明 [ServiceDependency(typeof(IDebuggerService))]");
-            }
-        }
-
-        private static bool DeclaresDependency(Type serviceType, Type dependencyType)
-        {
-            foreach (ServiceDependencyAttribute attr in
-                serviceType.GetCustomAttributes(typeof(ServiceDependencyAttribute), false))
-            {
-                foreach (Type dep in attr.DependencyTypes)
+                foreach (ServiceDependencyAttribute attr in type.GetCustomAttributes(typeof(ServiceDependencyAttribute), false))
                 {
-                    if (dep == dependencyType) return true;
+                    foreach (Type dep in attr.DependencyTypes)
+                    {
+                        if (dep == typeof(Dbg.IDebuggerService)) offenders.Add(type.FullName);
+                    }
                 }
             }
-            return false;
+
+            Assert.IsEmpty(offenders,
+                "服务不得声明 [ServiceDependency(typeof(IDebuggerService))]（调试面板由调试器按能力接口发现）："
+                + Environment.NewLine + string.Join(Environment.NewLine, offenders));
         }
 
         #endregion

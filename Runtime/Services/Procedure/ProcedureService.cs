@@ -1,6 +1,5 @@
 using System;
 using System.Collections.Generic;
-using Moirai.Atropos.Debugger;
 using Moirai.Atropos.Localization;
 using Moirai.Atropos.Asset;
 using Moirai.Atropos.Timer;
@@ -12,7 +11,7 @@ namespace Moirai.Atropos.Procedure
     /// 流程服务外观（Facade）；流程状态机后端经 <see cref="ProcedureServiceSettings"/> 选择。
     /// </summary>
     /// <remarks>
-    /// 依赖组合：世界初始化按 <c>[ServiceDependency]</c> 声明拓扑排序，缺失/循环 fail-fast；调试面板注册要求 <see cref="DebuggerService"/> 拓扑先行。<br />
+    /// 依赖组合：世界初始化按 <c>[ServiceDependency]</c> 声明拓扑排序，缺失/循环 fail-fast。<br />
     /// 处理器懒加载：优先经 <c>GetHandlerFromSettings</c> 从 <see cref="ProcedureServiceSettings"/> 解析，未配置回退 <br />
     /// <see cref="CreateDefaultHandler"/>。<br />
     /// <see cref="Handler"/> 由 <c>ProviderHandlerHostGenerator</c> 生成（线程安全懒加载）。<br />
@@ -55,24 +54,6 @@ namespace Moirai.Atropos.Procedure
         private static IProcedureService GetHandlerFromSettings()
         {
             return ProcedureServiceSettings.ProcedureServiceHandler;
-        }
-
-        /// <summary>
-        /// 容器编排（后端 OnInit 经 Manager 钩子调用）：注册调试面板。
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void OnHandlerInitialized(IDebuggerService debugger)
-        {
-            debugger.RegisterDebuggerWindow("Profiler/Procedure", new ProcedureServiceDebuggerWindow());
-        }
-
-        /// <summary>
-        /// 容器收尾（后端 OnShutdown 经 Manager 钩子调用）：注销调试面板。
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void OnHandlerShuttingDown(IDebuggerService debugger)
-        {
-            debugger?.UnregisterDebuggerWindow("Profiler/Procedure");
         }
         #endregion
 

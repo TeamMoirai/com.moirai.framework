@@ -18,9 +18,8 @@ namespace Moirai.Atropos.Localization
     /// 返回 <c>null</c>（或空语言自报）表示数据未就绪：引擎按节流重试，并只报一次。
     /// </remarks>
     [Serializable]
-    [ServiceDependency(typeof(IDebuggerService))]
     [MovedFrom(true, "Moirai.Atropos.Localization", "Moirai.Atropos", "LocalizationServiceHandler")]
-    public abstract class LocalizationBackend : ServiceBase, ILocalizationService, IAsyncShutdownService, ILocalizationSource, ILocalizationEngineAccess
+    public abstract class LocalizationBackend : ServiceBase, ILocalizationService, IAsyncShutdownService, ILocalizationSource, ILocalizationEngineAccess, IServiceDebuggerPanels
     {
         /// <inheritdoc />
         public override int Priority => ServicePriorityOrder.MID_TIER;
@@ -51,7 +50,7 @@ namespace Moirai.Atropos.Localization
             Engine.LanguageChanged += RaiseLanguageChanged;
             if (Context != null)
             {
-                LocalizationService.Internal_NotifyHandlerInitialized(this, Context.GetRequiredService<IDebuggerService>());
+                LocalizationService.Internal_NotifyHandlerInitialized(this);
             }
         }
 
@@ -77,6 +76,22 @@ namespace Moirai.Atropos.Localization
             _engine.LanguageChanged -= RaiseLanguageChanged;
             _engine.Reset();
         }
+
+        #region 调试面板 [DEBUGGER PANELS]
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IServiceDebuggerPanels.RegisterDebuggerPanels(IDebuggerService debugger)
+        {
+            debugger?.RegisterDebuggerWindow("Profiler/Localization", new LocalizationInformationWindow());
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IServiceDebuggerPanels.UnregisterDebuggerPanels(IDebuggerService debugger)
+        {
+            debugger?.UnregisterDebuggerWindow("Profiler/Localization");
+        }
+
+        #endregion
 
         /// <summary>
         /// 异步关闭：预算内等待在途装载收尾，再放行同步兜底。

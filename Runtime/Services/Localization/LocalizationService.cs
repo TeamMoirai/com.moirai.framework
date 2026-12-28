@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Runtime.CompilerServices;
 using Cysharp.Threading.Tasks;
-using Moirai.Atropos.Debugger;
 using UnityEngine;
 
 namespace Moirai.Atropos.Localization
@@ -44,15 +43,14 @@ namespace Moirai.Atropos.Localization
         private static ILocalizationService GetHandlerFromSettings() => LocalizationSettingsPolicy.ConfiguredHandler;
 
         /// <summary>
-        /// 容器编排（后端 OnInit 经钩子调用）：语言事件中继、挂起本地化器回灌、调试面板。
+        /// 容器编排（后端 OnInit 经钩子调用）：语言事件中继、挂起本地化器回灌。
         /// </summary>
-        internal static void Internal_NotifyHandlerInitialized(ILocalizationService handler, IDebuggerService debugger)
+        internal static void Internal_NotifyHandlerInitialized(ILocalizationService handler)
         {
             // 同一实例可能被重复驱动初始化（引导重置、复活）：先摘再挂，中继只挂一次
             handler.onLanguageChanged -= RaiseLanguageChanged;
             handler.onLanguageChanged += RaiseLanguageChanged;
             Internal_ReplayPendingLocalizers();
-            debugger.RegisterDebuggerWindow("Profiler/Localization", new LocalizationInformationWindow());
         }
 
         /// <summary>

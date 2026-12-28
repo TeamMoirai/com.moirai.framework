@@ -19,9 +19,8 @@ namespace Moirai.Atropos.Asset
     /// 由 <see cref="AssetServiceSettings"/> 序列化配置，<see cref="AssetService"/> 外观转发调用。
     /// </remarks>
     [Serializable]
-    [ServiceDependency(typeof(IDebuggerService))]
     [MovedFrom(true, "Moirai.Atropos.Asset", "Moirai.Atropos", "AssetServiceHandler")]
-    public abstract class AssetBackend : ServiceBase, IServiceTickable, IAssetService, IAssetLeaseSource, IAssetServiceBackend
+    public abstract class AssetBackend : ServiceBase, IServiceTickable, IAssetService, IAssetLeaseSource, IAssetServiceBackend, IServiceDebuggerPanels
     {
         /// <inheritdoc />
         public override int Priority => ServicePriorityOrder.RESOURCE;
@@ -47,13 +46,13 @@ namespace Moirai.Atropos.Asset
 
         /// <summary>
         /// 同步初始化回调。由容器在拓扑位驱动；容器编排（配置推送、后端 Initialize、自检、
-        /// 低内存订阅、调试面板）以 Context 就位为闸随行。默认实现为空，由具体后端覆写以接管资源。
+        /// 低内存订阅）以 Context 就位为闸随行。默认实现为空，由具体后端覆写以接管资源。
         /// </summary>
         protected override void OnInit()
         {
             if (Context != null)
             {
-                AssetService.OnHandlerInitialized(this, Context.GetRequiredService<IDebuggerService>());
+                AssetService.OnHandlerInitialized(this);
             }
         }
 
@@ -69,11 +68,27 @@ namespace Moirai.Atropos.Asset
                 AssetService.InvalidateHandler(this);
             }
             // 编排收尾以「装配过」为闸（就绪判据在关停体内恒假）：世界销毁兜底会对未 OnInit 的服务也驱动 OnShutdown，此时依赖可能已先被拆走
-            if (WasInitialized && Context != null)
+            if (WasInitialized)
             {
-                AssetService.OnHandlerShuttingDown(this, Context.GetService<IDebuggerService>());
+                AssetService.OnHandlerShuttingDown(this);
             }
         }
+
+        #region 调试面板 [DEBUGGER PANELS]
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IServiceDebuggerPanels.RegisterDebuggerPanels(IDebuggerService debugger)
+        {
+            debugger?.RegisterDebuggerWindow("Profiler/Resource", new AssetServiceDebuggerWindow());
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IServiceDebuggerPanels.UnregisterDebuggerPanels(IDebuggerService debugger)
+        {
+            debugger?.UnregisterDebuggerWindow("Profiler/Resource");
+        }
+
+        #endregion
 
         /// <summary>绑定服务。</summary>
         public abstract IAssetBindingRegistry Bindings { get; }

@@ -85,6 +85,27 @@ namespace Service.Debugger
             }
         }
 
+        private sealed class PanelRegistryProbe : ServiceBase, Dbg.IServiceDebuggerPanels
+        {
+            public string PanelPath { get; } = "UnitTest/Panel Probe";
+            public int RegisterCount { get; private set; }
+            public int UnregisterCount { get; private set; }
+            public TestWindow LastWindow { get; private set; }
+
+            public void RegisterDebuggerPanels(Dbg.IDebuggerService debugger)
+            {
+                RegisterCount++;
+                LastWindow = new TestWindow();
+                debugger.RegisterDebuggerWindow(PanelPath, LastWindow);
+            }
+
+            public void UnregisterDebuggerPanels(Dbg.IDebuggerService debugger)
+            {
+                UnregisterCount++;
+                debugger.UnregisterDebuggerWindow(PanelPath);
+            }
+        }
+
         #endregion
 
         #region 架构锁 [ARCHITECTURE LOCKS]
@@ -286,6 +307,105 @@ namespace Service.Debugger
             Assert.IsTrue(window.ShuttedDown, "解除注册时应调用 Shutdown");
             GameServices.UnregisterService(EServiceScopeKind.App, typeof(Dbg.IDebuggerService));
         }
+
+        #region 服务调试面板发现 [PANEL DISCOVERY]
+
+        [Test]
+        public void DebuggerService_Panels_DiscoverAlreadyActivatedService()
+        {
+            var world = new ServiceWorld();
+            try
+            {
+                var probe = new PanelRegistryProbe();
+                world.Register(EServiceScopeKind.App, probe);
+                world.Initialize();
+                Assert.AreEqual(0, probe.RegisterCount, "调试器未注册时面板不应被登记");
+
+                world.Register(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), new Dbg.DefaultDebuggerBackend());
+                Assert.IsTrue(world.TryGetService<Dbg.IDebuggerService>(out Dbg.IDebuggerService debugger),
+                    "调试器服务应可解析");
+
+                Assert.AreEqual(1, probe.RegisterCount, "调试器初始化应扫描并登记已激活服务的面板");
+                Assert.IsNotNull(debugger.GetDebuggerWindow(probe.PanelPath), "面板应进入调试器窗口注册表");
+            }
+            finally
+            {
+                world.Dispose();
+            }
+        }
+
+        [Test]
+        public void DebuggerService_Panels_DiscoverServiceRegisteredAtRuntime()
+        {
+            var world = new ServiceWorld();
+            try
+            {
+                world.Register(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), new Dbg.DefaultDebuggerBackend());
+                world.Initialize();
+                Assert.IsTrue(world.TryGetService<Dbg.IDebuggerService>(out Dbg.IDebuggerService debugger),
+                    "调试器服务应可解析");
+
+                var probe = new PanelRegistryProbe();
+                world.Register(EServiceScopeKind.App, probe);
+
+                Assert.AreEqual(1, probe.RegisterCount, "运行期注册服务应经生命周期拦截器登记面板");
+                Assert.IsNotNull(debugger.GetDebuggerWindow(probe.PanelPath), "运行期注册服务的面板应进入注册表");
+            }
+            finally
+            {
+                world.Dispose();
+            }
+        }
+
+        [Test]
+        public void DebuggerService_Panels_RegisterOnceForMultiContractService()
+        {
+            var world = new ServiceWorld();
+            try
+            {
+                world.Register(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), new Dbg.DefaultDebuggerBackend());
+                world.Initialize();
+
+                var probe = new PanelRegistryProbe();
+                world.Register(EServiceScopeKind.App, typeof(PanelRegistryProbe), probe);
+                world.Register(EServiceScopeKind.App, typeof(Dbg.IServiceDebuggerPanels), probe);
+
+                Assert.AreEqual(1, probe.RegisterCount, "同一服务多契约注册只应登记一次面板");
+            }
+            finally
+            {
+                world.Dispose();
+            }
+        }
+
+        [Test]
+        public void DebuggerService_Panels_UnregisterWhenServiceUnregistered()
+        {
+            var world = new ServiceWorld();
+            try
+            {
+                world.Register(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), new Dbg.DefaultDebuggerBackend());
+                world.Initialize();
+                Assert.IsTrue(world.TryGetService<Dbg.IDebuggerService>(out Dbg.IDebuggerService debugger),
+                    "调试器服务应可解析");
+
+                var probe = new PanelRegistryProbe();
+                world.Register(EServiceScopeKind.App, probe);
+
+                Assert.IsTrue(world.Unregister(EServiceScopeKind.App, typeof(PanelRegistryProbe)),
+                    "注销服务应成功");
+
+                Assert.AreEqual(1, probe.UnregisterCount, "服务注销时应调用 UnregisterDebuggerPanels");
+                Assert.IsNull(debugger.GetDebuggerWindow(probe.PanelPath), "服务注销后应移除其面板");
+                Assert.IsTrue(probe.LastWindow.ShuttedDown, "解除注册应调用窗口 Shutdown");
+            }
+            finally
+            {
+                world.Dispose();
+            }
+        }
+
+        #endregion
 
         #endregion
     }

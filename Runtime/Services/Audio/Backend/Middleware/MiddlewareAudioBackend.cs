@@ -23,12 +23,8 @@ namespace Moirai.Atropos.Audio.Middleware
     /// 后端插件既不提供也不实现它，把它挂到本公共契约基类的基列表上会让调度器的内部面漏进公共 API。
     /// </remarks>
     [Serializable]
-    [ServiceDependency(typeof(IDebuggerService))]
-    public abstract class MiddlewareAudioBackend : ServiceBase, IServiceTickable, IAudioService
+    public abstract class MiddlewareAudioBackend : ServiceBase, IServiceTickable, IAudioService, IServiceDebuggerPanels
     {
-        /// <summary>依赖契约实例（OnInit 经上下文解析，Phase 2 注入互调）。</summary>
-        [NonSerialized] private IDebuggerService _debugger;
-
         /// <inheritdoc />
         public override int Priority => ServicePriorityOrder.MID_TIER;
 
@@ -393,18 +389,12 @@ namespace Moirai.Atropos.Audio.Middleware
         #region 服务方法 [SERVICE METHOD]
 
         /// <summary>
-        /// 初始化中间件桥接。由容器在拓扑位驱动（调试面板注册随编排并入）。
+        /// 初始化中间件桥接。由容器在拓扑位驱动。
         /// </summary>
-        /// <remarks>容器外直驱（测试沙盒）只做桥接初始化；编排以 Context 就位为闸。</remarks>
+        /// <remarks>容器外直驱（测试沙盒）只做桥接初始化。</remarks>
         protected override void OnInit()
         {
             if (!Application.isPlaying) return;
-
-            bool containerDriven = Context != null;
-            if (containerDriven)
-            {
-                _debugger = Context.GetRequiredService<IDebuggerService>();
-            }
 
             _bridge ??= CreateDefaultBridge();
 
@@ -429,11 +419,6 @@ namespace Moirai.Atropos.Audio.Middleware
                 _bridge = null;
                 // 音量面随之转 inert：getter 报 0、写入无效，避免面板在引擎已死时仍显示有效音量。
                 _engineUnavailable = true;
-            }
-
-            if (containerDriven)
-            {
-                _debugger.RegisterDebuggerWindow("Profiler/Audio", new AudioServiceDebuggerWindow());
             }
         }
 
@@ -467,11 +452,26 @@ namespace Moirai.Atropos.Audio.Middleware
             // 门面侧收尾仅容器路径执行（与 OnInit 编排一一对应）；直驱路径按旧 Internal_Shutdown 语义只收后端
             if (Context != null)
             {
-                _debugger?.UnregisterDebuggerWindow("Profiler/Audio");
                 AudioFault.Reset();
                 AudioWarnOnce.Reset();
             }
         }
+
+        #region 调试面板 [DEBUGGER PANELS]
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IServiceDebuggerPanels.RegisterDebuggerPanels(IDebuggerService debugger)
+        {
+            debugger?.RegisterDebuggerWindow("Profiler/Audio", new AudioServiceDebuggerWindow());
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IServiceDebuggerPanels.UnregisterDebuggerPanels(IDebuggerService debugger)
+        {
+            debugger?.UnregisterDebuggerWindow("Profiler/Audio");
+        }
+
+        #endregion
 
         /// <inheritdoc />
         /// <remarks>隔离边界收口在本 handler（与 Unity 后端同一口径）：容器 tick 保护在开发构建下会重抛并打断整轮。</remarks>

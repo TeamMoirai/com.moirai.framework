@@ -21,9 +21,8 @@ namespace Moirai.Atropos.Save
     /// 实例由 <see cref="SaveServiceSettings"/> 序列化持有，经 <see cref="SaveService"/> 静态外观访问。
     /// </remarks>
     [Serializable]
-    [ServiceDependency(typeof(IDebuggerService))]
     [MovedFrom(true, "Moirai.Atropos.Save", "Moirai.Atropos", "SaveServiceHandler")]
-    public abstract partial class SaveBackend : ServiceBase, ISaveService, ISaveBackend, ISaveBackendScreenshotCapability, ISaveBackendSyncBlockWriteCapability, ISaveBackendEntityRestoreCapability, ISaveBackendCloudSyncCapability, IAsyncShutdownService
+    public abstract partial class SaveBackend : ServiceBase, ISaveService, ISaveBackend, ISaveBackendScreenshotCapability, ISaveBackendSyncBlockWriteCapability, ISaveBackendEntityRestoreCapability, ISaveBackendCloudSyncCapability, IAsyncShutdownService, IServiceDebuggerPanels
     {
         /// <summary>存档数据根目录名（persistentDataPath 下）。源自 <see cref="SaveServiceDefaults"/>（中立宿主）。</summary>
         public const string DATA_FOLDER_NAME = SaveServiceDefaults.DATA_FOLDER_NAME;
@@ -260,11 +259,6 @@ namespace Moirai.Atropos.Save
                 _shutdownCoordinator = new AsyncShutdownCoordinator();
             }
 
-            if (Context != null)
-            {
-                SaveService.OnHandlerInitialized(Context.GetRequiredService<IDebuggerService>());
-            }
-
             if (m_StorageBackend == null)
             {
                 LogUtility.Warning("[SaveService] Storage backend is not configured, falling back to FileSaveStorageBackend.");
@@ -386,11 +380,22 @@ namespace Moirai.Atropos.Save
             {
                 SaveService.InvalidateHandler(this);
             }
-            // 编排收尾以「装配过」为闸（就绪判据在关停体内恒假）：世界销毁兜底会对未 OnInit 的服务也驱动 OnShutdown，此时依赖可能已先被拆走
-            if (WasInitialized && Context != null)
-            {
-                SaveService.OnHandlerShuttingDown(Context.GetService<IDebuggerService>());
-            }
+        }
+
+        #endregion
+
+        #region 调试面板 [DEBUGGER PANELS]
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IServiceDebuggerPanels.RegisterDebuggerPanels(IDebuggerService debugger)
+        {
+            debugger?.RegisterDebuggerWindow("Profiler/Save", new SaveServiceDebuggerWindow());
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IServiceDebuggerPanels.UnregisterDebuggerPanels(IDebuggerService debugger)
+        {
+            debugger?.UnregisterDebuggerWindow("Profiler/Save");
         }
 
         #endregion

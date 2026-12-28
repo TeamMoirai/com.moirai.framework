@@ -18,10 +18,10 @@ namespace Moirai.Atropos.Procedure
     /// 嵌套切换语义：OnEnter/OnLeave 内的合法重定向（如闪屏直切）会递归完成再逐层记录；中间流程可能未走 OnLeave，历史记录以最外层完成态为准（每条记录的 To 即广播时刻的当前流程）。
     /// </remarks>
     [Serializable]
-    [ServiceDependency(typeof(IDebuggerService), typeof(IAssetService), typeof(ILocalizationService), typeof(ITimerService))]
+    [ServiceDependency(typeof(IAssetService), typeof(ILocalizationService), typeof(ITimerService))]
     [ProviderDisplay(title: "默认流程机", description: "纯 C# 状态机：嵌套切换递归完成、切换环深度上限 fail-fast")]
     [MovedFrom(true, "Moirai.Atropos.Procedure", "Moirai.Atropos", "DefaultProcedureHandler")]
-    internal sealed class DefaultProcedureBackend : ServiceBase, IServiceTickable, IProcedureService
+    internal sealed class DefaultProcedureBackend : ServiceBase, IServiceTickable, IProcedureService, IServiceDebuggerPanels
     {
         /// <inheritdoc />
         public override int Priority => ServicePriorityOrder.PROCEDURE;
@@ -59,6 +59,22 @@ namespace Moirai.Atropos.Procedure
         private bool IsBroadcastingTransition => _isBroadcastingTransition;
 
         #endregion 切换记录承载 [TRANSITION RECORDING]
+
+        #region 调试面板 [DEBUGGER PANELS]
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IServiceDebuggerPanels.RegisterDebuggerPanels(IDebuggerService debugger)
+        {
+            debugger?.RegisterDebuggerWindow("Profiler/Procedure", new ProcedureServiceDebuggerWindow());
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IServiceDebuggerPanels.UnregisterDebuggerPanels(IDebuggerService debugger)
+        {
+            debugger?.UnregisterDebuggerWindow("Profiler/Procedure");
+        }
+
+        #endregion
 
         /// <summary>状态机是否已就绪（已 <see cref="Initialize"/> 且未关停）。</summary>
         public bool IsStateReady => _isStateReady;
@@ -100,11 +116,6 @@ namespace Moirai.Atropos.Procedure
         /// </summary>
         protected override void OnInit()
         {
-            if (Context != null)
-            {
-                ProcedureService.OnHandlerInitialized(Context.GetRequiredService<IDebuggerService>());
-            }
-
             _states ??= new Dictionary<Type, ProcedureBase>();
             _currentState = null;
             _currentStateTime = 0f;
@@ -126,12 +137,6 @@ namespace Moirai.Atropos.Procedure
             {
                 ProcedureService.InvalidateHandler(this);
             }
-            // 编排收尾以「装配过」为闸（就绪判据在关停体内恒假）：世界销毁兜底会对未 OnInit 的服务也驱动 OnShutdown，此时依赖可能已先被拆走
-            if (WasInitialized && Context != null)
-            {
-                ProcedureService.OnHandlerShuttingDown(Context.GetService<IDebuggerService>());
-            }
-
             if (_isStateReady)
             {
                 if (_currentState != null)

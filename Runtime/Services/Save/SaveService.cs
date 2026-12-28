@@ -2,7 +2,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using Moirai.Atropos.Debugger;
 using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.Save
@@ -148,24 +147,6 @@ namespace Moirai.Atropos.Save
         /// <remarks>
         /// 调用时触发 <see cref="Handler"/> 懒加载并完成赋值。
         /// </remarks>
-        /// <summary>
-        /// 容器编排（后端 OnInit 经 Manager 钩子调用）：注册调试面板。
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void OnHandlerInitialized(IDebuggerService debugger)
-        {
-            debugger.RegisterDebuggerWindow("Profiler/Save", new SaveServiceDebuggerWindow());
-        }
-
-        /// <summary>
-        /// 容器收尾（后端 OnShutdown 经 Manager 钩子调用）：注销调试面板。
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void OnHandlerShuttingDown(IDebuggerService debugger)
-        {
-            debugger?.UnregisterDebuggerWindow("Profiler/Save");
-        }
-
         #endregion
 
         #region 块级读写 [BLOCK SAVE / LOAD]

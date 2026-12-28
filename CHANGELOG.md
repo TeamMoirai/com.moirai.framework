@@ -8,12 +8,20 @@
 
 ### Added
 
+#### Debugger
+
+- 新增可选能力接口 `IServiceDebuggerPanels`（`RegisterDebuggerPanels` / `UnregisterDebuggerPanels`）：服务后端实现后由调试器按作用域自动登记与注销其调试面板，插件后端同样适用。
+
 #### PackageManager
 
 - 插件宿主目录新增带尾 `~` 的写法（`<id>~/`，与 `<id>/` 并存，清单文件名不变）：Unity 忽略这类目录，分支被整条检出成嵌入包时它们不参与编译；包管理器照常装卸，安装落点仍是 `Packages/<检出目录名>.<id>/`，不带 `~`。
 - `<id>/` 与 `<id>~/` 同时在场按同 id 多目录判冲突；`可更新` 判定与反向同步落点跨目录改名兼容，纯改名不改内容不报可更新。
 
 ### Changed
+
+#### Debugger
+
+- 服务调试面板改经 `IServiceDebuggerPanels` 能力接口发现：调试器初始化时扫描各作用域已激活服务，并经生命周期拦截器跟进运行期注册、注销与关停；计时器、对象池、流程、资源、音频、本地化、存档与 UI 后端移除 `IDebuggerService` 依赖，服务门面移除调试器钩子。
 
 #### Input
 
@@ -56,6 +64,10 @@
 - ⚠ Luban 钉到 v5.3.0：表定义 `__tables__.xlsx` 的 `input` 指定 sheet 时须写 `Sheet@目录/File.xlsx`，旧的 `目录/Sheet@File.xlsx` 会被判未找到输入文件；改写后重新转表，数据不变。
 
 ### Fixed
+
+#### Kernel
+
+- 运行时注册的服务在 `OnInit` 前注入 `IServiceContext`，与两阶段注册路径一致，后端在 `OnInit` 中可经上下文解析依赖。
 
 #### Input
 

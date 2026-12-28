@@ -125,6 +125,47 @@ namespace Service.Kernel
         }
 
         [Test]
+        public void Backends_DoNotDependOnDebuggerService()
+        {
+            // 调试面板经 IServiceDebuggerPanels 能力接口由调试器发现：后端不得再声明依赖或经上下文解析调试器
+            string servicesRoot = Path.Combine(ResolvePackageRoot(), "Runtime", "Services");
+            Assert.IsTrue(Directory.Exists(servicesRoot), "取不到 Runtime/Services 目录：" + servicesRoot);
+
+            var dependencyAttr = new Regex(@"ServiceDependency\s*\([^)]*\)", RegexOptions.Singleline);
+            var resolver = new Regex(@"(?:GetRequiredService|GetService|TryGetService)\s*<\s*(?:[\w.]+\.)?IDebuggerService\s*>");
+            var offenders = new List<string>();
+            int scanned = 0;
+
+            foreach (var dir in Directory.GetDirectories(servicesRoot, "Backend", SearchOption.AllDirectories))
+            {
+                foreach (var file in Directory.GetFiles(dir, "*.cs"))
+                {
+                    scanned++;
+                    string text = File.ReadAllText(file);
+                    string relative = file.Substring(ResolvePackageRoot().Length + 1);
+
+                    foreach (Match m in dependencyAttr.Matches(text))
+                    {
+                        if (!Regex.IsMatch(m.Value, @"\bIDebuggerService\b")) continue;
+                        int lineNo = text.Substring(0, m.Index).Split('\n').Length;
+                        offenders.Add(relative + "(" + lineNo + "): " + m.Value);
+                    }
+
+                    foreach (Match m in resolver.Matches(text))
+                    {
+                        int lineNo = text.Substring(0, m.Index).Split('\n').Length;
+                        offenders.Add(relative + "(" + lineNo + "): " + m.Value);
+                    }
+                }
+            }
+
+            Assert.Greater(scanned, 0, "没有扫到任何 Backend 文件，守卫空转");
+            Assert.IsEmpty(offenders,
+                "Backend 不得依赖 IDebuggerService（调试面板经 IServiceDebuggerPanels 能力接口由调试器发现）："
+                + Environment.NewLine + string.Join(Environment.NewLine, offenders));
+        }
+
+        [Test]
         public void FacadeFiles_DeclareNoStaticFields_BeyondDiagnosticLatches()
         {
             var offenders = new List<string>();

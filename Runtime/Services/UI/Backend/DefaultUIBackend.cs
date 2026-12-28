@@ -28,7 +28,7 @@ namespace Moirai.Atropos.UI.Runtime
     /// 组合根只做装配：开窗/关窗主干在 <see cref="UIOpenCoordinator"/>/<see cref="UICloseCoordinator"/>，栈与模态在 <see cref="UIWindowLedger"/>。
     /// </remarks>
     [MovedFrom(true, "Moirai.Atropos.UI.Runtime", "Moirai.Atropos", "DefaultUIHandler")]
-    public sealed class DefaultUIBackend : ServiceBase, IUIService, IServiceTickable, IAsyncShutdownService
+    public sealed class DefaultUIBackend : ServiceBase, IUIService, IServiceTickable, IAsyncShutdownService, IServiceDebuggerPanels
     {
         /// <summary>共享窗口栈。</summary>
         private readonly UIWindowLedger _ledger = new UIWindowLedger();
@@ -120,9 +120,6 @@ namespace Moirai.Atropos.UI.Runtime
         /// <summary>输入服务契约（OnInit 经当前上下文软解析；未注册时调用降级为空操作）。</summary>
         private IInputService _input;
 
-        /// <summary>调试器服务契约（调试窗口注册/注销经实例）。</summary>
-        private IDebuggerService _debugger;
-
         /// <summary>配置表服务契约（窗口资产地址经其窗口地址能力解析）。</summary>
         private IConfigTableService _configTable;
 
@@ -131,9 +128,6 @@ namespace Moirai.Atropos.UI.Runtime
 
         /// <summary>本地化服务契约（窗口文本经实例）。</summary>
         private ILocalizationService _localization;
-
-        /// <summary>调试窗口是否已注册（关停时成对注销）。</summary>
-        private bool _debugWindowRegistered;
 
         /// <summary>调试窗口登记路径。</summary>
         private const string DebugWindowPath = "Profiler/UI";
@@ -456,7 +450,6 @@ namespace Moirai.Atropos.UI.Runtime
             // 服务间引用范式：兄弟服务经当前上下文按契约解析（软消费——未注册时调用降级为空操作，
             // 与门面 Peek 落空同语义，但只认本世界绑定，不再误路由到默认世界）
             _input = Context?.GetService<IInputService>();
-            _debugger = Context?.GetService<IDebuggerService>();
             _configTable = Context?.GetService<IConfigTableService>();
             _localization = Context?.GetService<ILocalizationService>();
 
@@ -483,13 +476,6 @@ namespace Moirai.Atropos.UI.Runtime
             Support.UISceneEventBridge.AddMainSceneChanged(OnMainSceneChanged);
             Application.lowMemory -= OnLowMemory;
             Application.lowMemory += OnLowMemory;
-
-            // 直连调试器模块：未注册时跳过（软消费，与门面空安全语义一致）。
-            if (_debugger != null && !_debugWindowRegistered)
-            {
-                _debugger.RegisterDebuggerWindow(DebugWindowPath, new UIServiceDebuggerWindow(this));
-                _debugWindowRegistered = true;
-            }
         }
 
         /// <summary>
@@ -534,12 +520,6 @@ namespace Moirai.Atropos.UI.Runtime
                 _input.PreventInteractionUI = false;
             }
 
-            if (_debugger != null && _debugWindowRegistered)
-            {
-                _debugger.UnregisterDebuggerWindow(DebugWindowPath);
-                _debugWindowRegistered = false;
-            }
-
             // 对话框在途结果以 Shutdown 收尾；Toast 永久拒绝新展示；Loading 收起视觉。
             _dialogs?.Shutdown();
             _toast?.Shutdown();
@@ -578,6 +558,22 @@ namespace Moirai.Atropos.UI.Runtime
             _isInteractionBlocked = false;
             _shutdownCancellation.Dispose();
         }
+
+        #region 调试面板 [DEBUGGER PANELS]
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IServiceDebuggerPanels.RegisterDebuggerPanels(IDebuggerService debugger)
+        {
+            debugger?.RegisterDebuggerWindow(DebugWindowPath, new UIServiceDebuggerWindow(this));
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IServiceDebuggerPanels.UnregisterDebuggerPanels(IDebuggerService debugger)
+        {
+            debugger?.UnregisterDebuggerWindow(DebugWindowPath);
+        }
+
+        #endregion
 
         /// <inheritdoc />
         public void Tick(float elapseSeconds, float realElapseSeconds)

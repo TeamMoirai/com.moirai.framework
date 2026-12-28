@@ -1,7 +1,6 @@
 using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using Moirai.Atropos.Debugger;
 using UnityEngine;
 using UObject = UnityEngine.Object;
 using System.Runtime.CompilerServices;
@@ -58,9 +57,9 @@ namespace Moirai.Atropos.Asset
         }
 
         /// <summary>
-        /// 容器编排（后端 OnInit 经 Manager 钩子调用）：配置推送、后端初始化、自检、低内存订阅与调试面板。
+        /// 容器编排（后端 OnInit 经 Manager 钩子调用）：配置推送、后端初始化、自检与低内存订阅。
         /// </summary>
-        internal static void OnHandlerInitialized(IAssetService handler, IDebuggerService debugger)
+        internal static void OnHandlerInitialized(IAssetService handler)
         {
             // 远程地址（更新系统单源）与通用配置（资源设置单源）经设置政策推送
             AssetSettingsPolicy.PushBackendSettings(handler);
@@ -82,18 +81,14 @@ namespace Moirai.Atropos.Asset
                 Application.lowMemory += OnLowMemory;
                 AssetMaintenanceState.LowMemorySubscribed = true;
             }
-
-            debugger.RegisterDebuggerWindow("Profiler/Resource", new AssetServiceDebuggerWindow());
         }
 
         /// <summary>
-        /// 容器收尾（后端 OnShutdown 经 Manager 钩子调用）：低内存退订、调试面板注销与维护驱动状态归零。
+        /// 容器收尾（后端 OnShutdown 经 Manager 钩子调用）：低内存退订与维护驱动状态归零。
         /// </summary>
         /// <param name="handler">退订的后端实例（只摘本实例的低内存登记）。</param>
-        internal static void OnHandlerShuttingDown(IAssetService handler, IDebuggerService debugger)
+        internal static void OnHandlerShuttingDown(IAssetService handler)
         {
-            debugger?.UnregisterDebuggerWindow("Profiler/Resource");
-
             if (AssetMaintenanceState.UnregisterLowMemoryHandler(handler) &&
                 AssetMaintenanceState.LowMemorySubscribed)
             {

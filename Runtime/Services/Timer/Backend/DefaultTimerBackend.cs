@@ -18,10 +18,9 @@ namespace Moirai.Atropos.Timer
     /// </remarks>
     [Serializable]
     [UnityEngine.Scripting.Preserve]
-    [ServiceDependency(typeof(IDebuggerService))]
     [ProviderDisplay(title: "默认计时器", description: "时间轮（按秒）+ 帧计时（按帧）双泳道，槽位容量可配")]
     [MovedFrom(true, "Moirai.Atropos.Timer", "Moirai.Atropos", "DefaultTimerHandler")]
-    internal sealed class DefaultTimerBackend : ServiceBase, IServiceTickable, IServiceFixedTickable, IServiceLateTickable, ITimerService
+    internal sealed class DefaultTimerBackend : ServiceBase, IServiceTickable, IServiceFixedTickable, IServiceLateTickable, ITimerService, IServiceDebuggerPanels
     {
         /// <inheritdoc />
         public override int Priority => ServicePriorityOrder.MID_TIER;
@@ -51,11 +50,6 @@ namespace Moirai.Atropos.Timer
         /// </summary>
         protected override void OnInit()
         {
-            if (Context != null)
-            {
-                TimerService.OnHandlerInitialized(Context.GetRequiredService<IDebuggerService>());
-            }
-
             _lanes = new ITimerEngine[TimerLaneKinds.Count];
             _lanes[TimerLaneKinds.Wheel] = _wheel;
             _lanes[TimerLaneKinds.Frame] = _frame;
@@ -72,17 +66,27 @@ namespace Moirai.Atropos.Timer
             {
                 TimerService.InvalidateHandler(this);
             }
-            // 编排收尾以「装配过」为闸（就绪判据在关停体内恒假）：世界销毁兜底会对未 OnInit 的服务也驱动 OnShutdown，此时依赖可能已先被拆走
-            if (WasInitialized && Context != null)
-            {
-                TimerService.OnHandlerShuttingDown(Context.GetService<IDebuggerService>());
-            }
-
             _wheel.Shutdown();
             _frame.Shutdown();
             // 摘掉路由表：Lane() 见 null 即整体降级，句柄操作不再进入已关停的引擎。
             _lanes = null;
         }
+
+        #region 调试面板 [DEBUGGER PANELS]
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IServiceDebuggerPanels.RegisterDebuggerPanels(IDebuggerService debugger)
+        {
+            debugger?.RegisterDebuggerWindow("Profiler/Timer", new TimerServiceDebuggerWindow());
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IServiceDebuggerPanels.UnregisterDebuggerPanels(IDebuggerService debugger)
+        {
+            debugger?.UnregisterDebuggerWindow("Profiler/Timer");
+        }
+
+        #endregion
 
         #region 阶段驱动 [PHASE TICK]
 

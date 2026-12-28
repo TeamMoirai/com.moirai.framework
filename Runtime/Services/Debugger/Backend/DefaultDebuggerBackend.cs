@@ -37,6 +37,10 @@ namespace Moirai.Atropos.Debugger
         [NonSerialized] private bool _showFullWindow;
         [NonSerialized] private bool _hostPending;
         [NonSerialized] private bool _builtInWindowsRegistered;
+        [NonSerialized] private readonly List<IService> _panelScanBuffer = new List<IService>(16);
+        [NonSerialized] private readonly List<IService> _panelRegisteredServices = new List<IService>(16);
+        [NonSerialized] private IServiceRegistryAccess _registryAccess;
+        [NonSerialized] private IServiceInterceptor _panelInterceptor;
 
         #endregion
 
@@ -144,6 +148,20 @@ namespace Moirai.Atropos.Debugger
                 _logCapture.Start();
                 _hostPending = true;
             }
+
+            _panelRegisteredServices.Clear();
+            _panelScanBuffer.Clear();
+            _registryAccess = Context as IServiceRegistryAccess;
+            if (_registryAccess != null)
+            {
+                if (_panelInterceptor != null)
+                {
+                    _registryAccess.RemoveInterceptor(_panelInterceptor);
+                }
+                _panelInterceptor = new ServicePanelInterceptor(this);
+                _registryAccess.AddInterceptor(_panelInterceptor);
+                DiscoverRegisteredServicePanels();
+            }
         }
 
         /// <inheritdoc />
@@ -155,6 +173,15 @@ namespace Moirai.Atropos.Debugger
             {
                 DebuggerService.InvalidateHandler(this);
             }
+
+            if (_registryAccess != null && _panelInterceptor != null)
+            {
+                _registryAccess.RemoveInterceptor(_panelInterceptor);
+            }
+            _panelInterceptor = null;
+            _registryAccess = null;
+            _panelRegisteredServices.Clear();
+            _panelScanBuffer.Clear();
 
             _activeWindow = false;
             _showFullWindow = false;
@@ -284,6 +311,101 @@ namespace Moirai.Atropos.Debugger
         #region 私有 [PRIVATE]
 
         private const int DEFAULT_CONSOLE_CAPACITY = 256;
+
+        private void DiscoverRegisteredServicePanels()
+        {
+            if (_registryAccess == null) return;
+
+            DiscoverScope(EServiceScopeKind.App);
+            DiscoverScope(EServiceScopeKind.Scene);
+            DiscoverScope(EServiceScopeKind.Gameplay);
+            _panelScanBuffer.Clear();
+        }
+
+        private void DiscoverScope(EServiceScopeKind scope)
+        {
+            _panelScanBuffer.Clear();
+            _registryAccess.SnapshotRegisteredServices(scope, _panelScanBuffer);
+            for (int i = 0; i < _panelScanBuffer.Count; i++)
+            {
+                TryRegisterServicePanels(_panelScanBuffer[i]);
+            }
+        }
+
+        private void TryRegisterServicePanels(IService service)
+        {
+            if (service is not IServiceDebuggerPanels panels || _windowRegistry == null) return;
+
+            for (int i = 0; i < _panelRegisteredServices.Count; i++)
+            {
+                if (ReferenceEquals(_panelRegisteredServices[i], service)) return;
+            }
+
+            try
+            {
+                panels.RegisterDebuggerPanels(this);
+                _panelRegisteredServices.Add(service);
+            }
+            catch (Exception ex)
+            {
+                LogUtility.Error("Debugger panel registration failed for service '{0}':\n{1}",
+                    service.GetType().FullName, ex);
+            }
+        }
+
+        private void TryUnregisterServicePanels(IService service)
+        {
+            int index = -1;
+            for (int i = 0; i < _panelRegisteredServices.Count; i++)
+            {
+                if (ReferenceEquals(_panelRegisteredServices[i], service))
+                {
+                    index = i;
+                    break;
+                }
+            }
+
+            if (index < 0) return;
+            _panelRegisteredServices.RemoveAt(index);
+
+            if (service is IServiceDebuggerPanels panels)
+            {
+                try
+                {
+                    panels.UnregisterDebuggerPanels(this);
+                }
+                catch (Exception ex)
+                {
+                    LogUtility.Error("Debugger panel unregistration failed for service '{0}':\n{1}",
+                        service.GetType().FullName, ex);
+                }
+            }
+        }
+
+        private sealed class ServicePanelInterceptor : IServiceInterceptor
+        {
+            private readonly DefaultDebuggerBackend _owner;
+
+            public ServicePanelInterceptor(DefaultDebuggerBackend owner)
+            {
+                _owner = owner;
+            }
+
+            public void OnServiceRegistered(IService service, Type contractType, EServiceScopeKind scope)
+            {
+                _owner.TryRegisterServicePanels(service);
+            }
+
+            public void OnServiceShutdown(IService service)
+            {
+                _owner.TryUnregisterServicePanels(service);
+            }
+
+            public void OnServiceUnregistered(IService service)
+            {
+                _owner.TryUnregisterServicePanels(service);
+            }
+        }
 
         private void CreateHost()
         {

@@ -327,6 +327,21 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
+        /// 按激活序把本作用域当前已激活（OnInit 已完成）的服务追加到 <paramref name="results"/>（快照副本，不暴露内部列表）。
+        /// </summary>
+        /// <param name="results">接收服务实例的缓冲列表。</param>
+        internal void SnapshotRegisteredServices(List<IService> results)
+        {
+            if (IsDisposed || results == null) return;
+
+            for (int i = 0; i < _activationOrder.Count; i++)
+            {
+                IService service = _activationOrder[i];
+                if (service != null) results.Add(service);
+            }
+        }
+
+        /// <summary>
         /// 将服务加入其能力接口对应的轮询列表（幂等——已有索引即跳过）。
         /// </summary>
         private void ActivateTickables(IService service)

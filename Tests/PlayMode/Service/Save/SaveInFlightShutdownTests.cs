@@ -6,7 +6,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos;
-using Moirai.Atropos.Debugger;
 using Moirai.Atropos.Save;
 using NUnit.Framework;
 using Testing;
@@ -53,29 +52,6 @@ namespace Service.Save
             }
         }
 
-        /// <summary>
-        /// 调试器契约替身（存档处理器的硬依赖；不触达全局调试器外观）。
-        /// </summary>
-        private sealed class NullDebuggerService : ServiceBase, IDebuggerService
-        {
-            public bool ActiveWindow { get; set; }
-            public bool ShowFullWindow { get; set; }
-            public DebuggerWindowRegistry WindowRegistry => null;
-            public DebuggerLogCapture LogCapture => null;
-
-            public void RegisterDebuggerWindow(string path, IDebuggerWindow window, params object[] args)
-            {
-            }
-
-            public bool UnregisterDebuggerWindow(string path) => true;
-            public IDebuggerWindow GetDebuggerWindow(string path) => null;
-            public bool SelectDebuggerWindow(string path) => false;
-
-            protected override void OnShutdown()
-            {
-            }
-        }
-
         private ServiceWorld _world;
         private PlainSaveBackend _handler;
         private GatedStorageBackend _backend;
@@ -95,7 +71,6 @@ namespace Service.Save
             _backend = new GatedStorageBackend();
             _handler.StorageBackend = _backend;
             _world = new ServiceWorld { ShutdownBudget = new ShutdownBudget(TimeSpan.FromSeconds(10), TimeSpan.FromSeconds(10)) };
-            _world.Register(EServiceScopeKind.App, typeof(IDebuggerService), new NullDebuggerService());
             _world.Register(EServiceScopeKind.App, _handler);
             _world.Initialize();
 

@@ -15,7 +15,7 @@ namespace Moirai.Atropos
     /// 可实例化：<c>new ServiceWorld()</c> 构造隔离世界（测试并行/沙盒）；进程默认世界经 <see cref="GameServices"/> 静态投影访问。 <br />
     /// 线程契约：默认世界的调用一律经 <see cref="GameServices"/> 投影并在编辑器/开发构建断言主线程；本类自身不做线程断言（可实例化世界的一个既定用途是并行测试）。
     /// </remarks>
-    public sealed class ServiceWorld : IDisposable, IServiceContext
+    public sealed class ServiceWorld : IDisposable, IServiceContext, IServiceRegistryAccess
     {
         #region 常量 [CONSTANTS]
 
@@ -182,6 +182,20 @@ namespace Moirai.Atropos
             scope = _scopes[(int)kind];
             return scope != null && !scope.IsDisposed;
         }
+
+        /// <summary>按作用域快照已注册服务（按注册序追加到调用方缓冲，不暴露内部列表）。</summary>
+        internal void CollectRegisteredServices(EServiceScopeKind scope, List<IService> results)
+        {
+            if (results == null) return;
+            if (TryGetScope(scope, out ServiceScope serviceScope))
+            {
+                serviceScope.SnapshotRegisteredServices(results);
+            }
+        }
+
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        void IServiceRegistryAccess.SnapshotRegisteredServices(EServiceScopeKind scope, List<IService> results)
+            => CollectRegisteredServices(scope, results);
 
         #endregion
 
@@ -366,8 +380,9 @@ namespace Moirai.Atropos
                         service.GetType().FullName));
                 }
 
-                targetScope.RegisterRuntime(contractType, service, deferMode);
+                // 上下文先于 OnInit 注入：运行时注册与两阶段路径一致，后端 OnInit 可经 Context 解析依赖
                 (service as IServiceContextAware)?.SetContext(this);
+                targetScope.RegisterRuntime(contractType, service, deferMode);
                 return service;
             }
 
