@@ -21,14 +21,14 @@
 com.moirai.framework.plugin/
 ├── package.json              # 分支自身的包元数据，只给包管理器读校验
 ├── README.md / AGENTS.md
-└── <id>/                     # 一个插件一个顶层目录，扁平不嵌套
+└── <id>/ 或 <id>~/          # 一个插件一个顶层目录，扁平不嵌套；~ 写法见下
     ├── <id>.plugin.json      # 该插件的清单，只给包管理器解析
     ├── *.asmdef              # 必需，见下
     └── ...
 ```
 
-顶层目录一律扁平，按 `<id>` 命名；**不**再套功能层级。功能归类写在清单的 `function` 字段里，由窗口在菜单树上分组。
-特例：`pipeline` 是 vendored 进来的官方 Unity Pipeline 全包，保留其自带的 `package.json`、多级子目录结构与 `Unity.Pipeline.*` 装配名。
+顶层目录一律扁平，按 `<id>` 命名，或写成带一个尾 `~` 的 `<id>~/`；**不**再套功能层级。`~` 写法给引擎版本专用的魔改包用——Unity 对 `~` 结尾的目录视而不见，分支被整条检出成嵌入包时它不参与编译；包管理器照常发现与安装，落点仍是 `Packages/<分支包名>.<id>/`。`<id>/` 与 `<id>~/` 不得同时在场（同 id 多目录判冲突）。功能归类写在清单的 `function` 字段里，由窗口在菜单树上分组。
+特例：`pipeline`（目录 `pipeline~/`）是 vendored 进来的官方 Unity Pipeline 全包，保留其自带的 `package.json`、多级子目录结构与 `Unity.Pipeline.*` 装配名。
 
 ## 当前插件清单
 
@@ -95,7 +95,7 @@ com.moirai.framework.plugin/
 
 | 字段 | 含义 | 约束 |
 |---|---|---|
-| `id` | 插件标识，同时是目录名 | `[a-z0-9._-]+`，全分支唯一 |
+| `id` | 插件标识，同时是宿主目录名（可带一个尾 `~`） | `[a-z0-9._-]+`，全分支唯一；`<id>/` 与 `<id>~/` 不得同时在场 |
 | `name` | 显示名 | — |
 | `function` | 窗口菜单树的分组名 | 仅作分类，不参与路径 |
 | `description` | 说明，**安装前置也写这里** | 窗口详情面原样展示（折行） |
@@ -112,7 +112,7 @@ com.moirai.framework.plugin/
 ## 安装与卸载的落盘约定
 
 - 刷新 = 在工程 `Library/<分支包名>/` 建检出并扫描，清单结果只缓存进 `Library/MoiraiPackageManager/MoiraiFrameworkPackage.cache.json` 的 `catalogCache`；`ProjectSettings/MoiraiFrameworkPackage.json` 只留设置与已装账本，未勾选的插件内容不落盘、不下载。
-- 安装 = 只把勾选的 `<id>/` 从检出复制到工程 `Packages/<分支包名>.<id>/`，并生成一份最小 `package.json` 供 Unity 当嵌入包加载。
+- 安装 = 只把勾选的插件目录（`<id>/` 或 `<id>~/`）从检出复制到工程 `Packages/<分支包名>.<id>/`，并生成一份最小 `package.json` 供 Unity 当嵌入包加载。
 - 已装状态与 UPM 依赖归属记在 `ProjectSettings/MoiraiFrameworkPackage.json`。
 - 用户手工加进 `manifest.json` 的同名依赖条目，包管理器不覆盖也不删除；共享依赖按引用计数回收，仅在最后一个使用者卸载且条目属自己写入时才移除。
 - 卸载某个仍被在场插件依赖的包，会在弹窗里先问。
