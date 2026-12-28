@@ -179,6 +179,137 @@ namespace Tools.PackageManager
             }
         }
 
+        /// <summary>
+        /// 宿主目录带 <c>~</c> 时照样装得上，落点仍是 <c>Packages/&lt;检出目录名&gt;.&lt;id&gt;/</c>：Unity 只把不带 <c>~</c> 的目录当嵌入包。
+        /// </summary>
+        [Test]
+        public void Install_ManifestUnderTildeFolder_LandsUnderIdWithoutTilde()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "pm-installer-" + Guid.NewGuid().ToString("N"));
+            string sourceRepo = Path.Combine(root, "src");
+            string workspace = Path.Combine(root, "Library", PLUGIN_FOLDER);
+            string installRoot = Path.Combine(root, "Packages");
+            string installed = Path.Combine(installRoot, PLUGIN_FOLDER + "." + PLUGIN_ID);
+
+            try
+            {
+                BuildSourceRepo(sourceRepo, GOOD_MANIFEST, tildeFolder: true);
+                PreparePackages(installRoot);
+
+                PluginInstaller installer = NewInstaller(sourceRepo, workspace, out PackageManagerStateRegistry registry);
+                PluginInstallReport install = installer.Install(PLUGIN_ID, false);
+
+                Assert.IsTrue(install.Ok, install.FailureReason);
+                Assert.IsTrue(Directory.Exists(installed), "安装目录按 id 落，不带 ~");
+                Assert.IsFalse(Directory.Exists(installed + "~"), "落点带 ~ 就不是嵌入包了，Unity 不会编译它");
+                Assert.IsTrue(File.Exists(Path.Combine(installed, PLUGIN_ID + PluginManifest.MANIFEST_SUFFIX)));
+                Assert.IsTrue(File.Exists(Path.Combine(installed, "package.json")));
+
+                // 装完账本记的就是分支头：两边同一棵树，不该再报可更新
+                Assert.IsTrue(installer.TryCollectUpdatable(registry.Load(), out List<string> updatable,
+                    out string updatableReason), updatableReason);
+                Assert.IsEmpty(updatable);
+
+                PluginInstallReport uninstall = installer.Uninstall(PLUGIN_ID, false);
+                Assert.IsTrue(uninstall.Ok, uninstall.FailureReason);
+                Assert.IsFalse(Directory.Exists(installed), "卸载按 id 回收，不因宿主目录带 ~ 而漏掉");
+            }
+            finally
+            {
+                ForceDelete(root);
+            }
+        }
+
+        /// <summary>
+        /// 改名前装的包：安装时那次提交下目录还是 <c>&lt;id&gt;/</c>，分支头已经是 <c>&lt;id&gt;~/</c>——
+        /// 两边各按自己那次提交里的目录名取哈希，才判得出"可更新"，更新也才取得到新目录的内容。
+        /// </summary>
+        [Test]
+        public void Update_AfterFolderRenamedToTildeOnBranch_ReportsUpdatableAndReinstallFollows()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "pm-installer-" + Guid.NewGuid().ToString("N"));
+            string sourceRepo = Path.Combine(root, "src");
+            string workspace = Path.Combine(root, "Library", PLUGIN_FOLDER);
+            string installRoot = Path.Combine(root, "Packages");
+            string installed = Path.Combine(installRoot, PLUGIN_FOLDER + "." + PLUGIN_ID);
+
+            try
+            {
+                BuildSourceRepo(sourceRepo, GOOD_MANIFEST);
+                PreparePackages(installRoot);
+
+                PluginInstallReport first = NewInstaller(sourceRepo, workspace).Install(PLUGIN_ID, false);
+                Assert.IsTrue(first.Ok, first.FailureReason);
+
+                // 分支上把宿主目录改名成 <id>~，顺带带一个新文件
+                RunGit(sourceRepo, "mv " + PLUGIN_ID + " " + PLUGIN_ID + "~");
+                File.WriteAllText(Path.Combine(sourceRepo, PLUGIN_ID + "~", "Renamed.cs"), "// renamed\n");
+                RunGit(sourceRepo, "add -A");
+                RunGit(sourceRepo, "commit -qm rename");
+
+                PluginInstaller installer = NewInstaller(sourceRepo, workspace, out PackageManagerStateRegistry registry);
+
+                // 可更新判定只比本地对象、不联网：窗口是先扫分支（fetch）再判，用例照这个时序走
+                var browse = new PluginInstallReport();
+                Assert.IsTrue(installer.TryBrowse(browse, out PluginCatalogResult catalog, out _), browse.FailureReason);
+                Assert.AreEqual("blackboard~", catalog.Manifests[0].SourceFolder, "分支头改名后按新写法认出它");
+
+                Assert.IsTrue(installer.TryCollectUpdatable(registry.Load(), catalog, out List<string> updatable,
+                    out string updatableReason), updatableReason);
+                CollectionAssert.Contains(updatable, PLUGIN_ID, "改名那次提交带了新文件，分支头的树变了，必须报可更新");
+
+                // 不给目录的入口也要判得出：改名前装的包，安装时那次提交下还是 <id>/
+                Assert.IsTrue(installer.TryCollectUpdatable(registry.Load(), out List<string> withoutCatalog,
+                    out string plainReason), plainReason);
+                CollectionAssert.Contains(withoutCatalog, PLUGIN_ID);
+
+                PluginInstallReport update = installer.Install(PLUGIN_ID, true, true);
+                Assert.IsTrue(update.Ok, update.FailureReason);
+                Assert.IsTrue(File.Exists(Path.Combine(installed, "Renamed.cs")), "更新要从改名后的目录取内容");
+                Assert.IsFalse(Directory.Exists(installed + "~"), "落点照旧按 id，不带 ~");
+            }
+            finally
+            {
+                ForceDelete(root);
+            }
+        }
+
+        /// <summary>
+        /// 纯改名不改内容：安装时那次提交下的 <c>&lt;id&gt;/</c> 与分支头的 <c>&lt;id&gt;~/</c> 是同一棵树，不该报可更新。
+        /// </summary>
+        [Test]
+        public void TryCollectUpdatable_PureFolderRenameToTilde_DoesNotReportUpdate()
+        {
+            string root = Path.Combine(Path.GetTempPath(), "pm-installer-" + Guid.NewGuid().ToString("N"));
+            string sourceRepo = Path.Combine(root, "src");
+            string workspace = Path.Combine(root, "Library", PLUGIN_FOLDER);
+            string installRoot = Path.Combine(root, "Packages");
+
+            try
+            {
+                BuildSourceRepo(sourceRepo, GOOD_MANIFEST);
+                PreparePackages(installRoot);
+                PluginInstallReport first = NewInstaller(sourceRepo, workspace).Install(PLUGIN_ID, false);
+                Assert.IsTrue(first.Ok, first.FailureReason);
+
+                RunGit(sourceRepo, "mv " + PLUGIN_ID + " " + PLUGIN_ID + "~");
+                RunGit(sourceRepo, "commit -qm pure-rename");
+
+                PluginInstaller installer = NewInstaller(sourceRepo, workspace, out PackageManagerStateRegistry registry);
+                var browse = new PluginInstallReport();
+                Assert.IsTrue(installer.TryBrowse(browse, out PluginCatalogResult catalog, out _), browse.FailureReason);
+                Assert.AreEqual(1, catalog.Manifests.Count, string.Join(" | ", catalog.Errors));
+
+                Assert.IsTrue(installer.TryCollectUpdatable(registry.Load(), catalog, out List<string> updatable,
+                    out string failureReason), failureReason);
+                Assert.IsEmpty(updatable, "目录名变了但内容没变，两边取到的是同一棵树");
+            }
+            finally
+            {
+                ForceDelete(root);
+            }
+        }
+
         [Test]
         public void TryBrowse_BrokenManifest_ReportsPerFileAndKeepsBrowseWorking()
         {
@@ -211,6 +342,14 @@ namespace Tools.PackageManager
 
         private static PluginInstaller NewInstaller(string sourceRepo, string workspace)
         {
+            return NewInstaller(sourceRepo, workspace, out _);
+        }
+
+        /// <summary>
+        /// 建一个绑着临时账本的编排器；账本一并交出，用例要拿它读安装后的已装记录。
+        /// </summary>
+        private static PluginInstaller NewInstaller(string sourceRepo, string workspace, out PackageManagerStateRegistry registry)
+        {
             var settings = new PackageManagerSettingsData
             {
                 repoUrl = "file:///" + sourceRepo.Replace('\\', '/'),
@@ -219,7 +358,7 @@ namespace Tools.PackageManager
             };
 
             string localRoot = Path.GetDirectoryName(workspace);
-            var registry = new PackageManagerStateRegistry(
+            registry = new PackageManagerStateRegistry(
                 Path.Combine(localRoot, "state.json"), Path.Combine(localRoot, "state.cache.json"), () => settings);
 
             string installRoot = Path.Combine(Directory.GetParent(workspace).Parent.FullName, "Packages");
@@ -245,9 +384,12 @@ namespace Tools.PackageManager
             File.WriteAllText(Path.Combine(folder, FOREIGN_FILE), "不是本工具装的");
         }
 
-        private static void BuildSourceRepo(string sourceRepo, string manifestJson)
+        /// <summary>
+        /// 搭一个只含一个插件的源仓库；<paramref name="tildeFolder"/> 为真时插件住在 <c>&lt;id&gt;~/</c> 下。
+        /// </summary>
+        private static void BuildSourceRepo(string sourceRepo, string manifestJson, bool tildeFolder = false)
         {
-            string folder = Path.Combine(sourceRepo, PLUGIN_ID);
+            string folder = Path.Combine(sourceRepo, tildeFolder ? PLUGIN_ID + "~" : PLUGIN_ID);
             Directory.CreateDirectory(folder);
             File.WriteAllText(Path.Combine(sourceRepo, "package.json"),
                 "{\"name\":\"" + PLUGIN_FOLDER + "\",\"version\":\"1.0.0\"}");

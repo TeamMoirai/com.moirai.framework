@@ -34,6 +34,19 @@ namespace Moirai.Atropos.PackageManager
         internal void AddError(string error) => _errors.Add(error);
 
         /// <summary>
+        /// 取某个 id 在分支上的宿主目录名（<c>&lt;id&gt;</c> 或 <c>&lt;id&gt;~</c>）；目录里没有它时返回 false。
+        /// </summary>
+        /// <remarks>分支侧的稀疏勾选、按修订物化与 tree 哈希都按它给目录，不再各自由 id 拼。撞名撤掉的 id 取不到。</remarks>
+        internal bool TryGetSourceFolder(string id, out string folder)
+        {
+            folder = null;
+            if (string.IsNullOrEmpty(id) || !_byId.TryGetValue(id, out PluginManifest manifest) || manifest == null) return false;
+
+            folder = manifest.SourceFolder;
+            return PluginManifest.IsValidSourceFolderName(folder);
+        }
+
+        /// <summary>
         /// 把撞名的 id 从索引与清单里一起撤掉。
         /// </summary>
         internal void RejectConflictingId(string id)

@@ -77,6 +77,65 @@ namespace Tools.PackageManager
             Assert.IsTrue(File.Exists(Path.Combine(target, "package.json")), "安装产物不参与镜像，不该被删");
         }
 
+        /// <summary>
+        /// 目标工作树里插件住在 <c>&lt;id&gt;~/</c>：改动写回它，不得另建一个不带 <c>~</c> 的目录把同一插件拆成两份。
+        /// </summary>
+        [Test]
+        public void Sync_TargetAlreadyHasTildeFolder_WritesBackIntoIt()
+        {
+            string tilde = Path.Combine(_targetRoot, PluginId + "~");
+            Directory.CreateDirectory(tilde);
+            Write(Path.Combine(tilde, "Stale.cs"), "// stale\n");
+
+            PluginSyncReport report = PluginFolderSync.Sync(PluginId, _source, _targetRoot);
+
+            Assert.IsTrue(report.Ok, report.FailureReason);
+            Assert.AreEqual("// v2\n", File.ReadAllText(Path.Combine(tilde, "Code.cs")));
+            Assert.IsFalse(File.Exists(Path.Combine(tilde, "Stale.cs")), "镜像口径不变：目标里多出的文件删掉");
+            Assert.IsFalse(Directory.Exists(Path.Combine(_targetRoot, PluginId)), "不得另建一个不带 ~ 的同名目录");
+        }
+
+        /// <summary>目标里两种写法同时在场：不知道该写回哪一个，判非且不碰任何一个目录。</summary>
+        [Test]
+        public void Sync_TargetHasBothSpellings_RejectsWithoutWriting()
+        {
+            string plain = Path.Combine(_targetRoot, PluginId);
+            string tilde = Path.Combine(_targetRoot, PluginId + "~");
+            Write(Path.Combine(plain, "Code.cs"), "// plain\n");
+            Write(Path.Combine(tilde, "Code.cs"), "// tilde\n");
+
+            PluginSyncReport report = PluginFolderSync.Sync(PluginId, _source, _targetRoot, PluginId + "~");
+
+            Assert.IsFalse(report.Ok);
+            StringAssert.Contains("同时在场", report.FailureReason);
+            Assert.AreEqual("// plain\n", File.ReadAllText(Path.Combine(plain, "Code.cs")));
+            Assert.AreEqual("// tilde\n", File.ReadAllText(Path.Combine(tilde, "Code.cs")));
+        }
+
+        /// <summary>目标里还没有这个插件：按清单的宿主目录新建，带 <c>~</c> 就建成 <c>&lt;id&gt;~/</c>。</summary>
+        [Test]
+        public void Sync_TargetMissingPlugin_CreatesPreferredTildeFolder()
+        {
+            PluginSyncReport report = PluginFolderSync.Sync(PluginId, _source, _targetRoot, PluginId + "~");
+
+            Assert.IsTrue(report.Ok, report.FailureReason);
+            Assert.IsTrue(File.Exists(Path.Combine(_targetRoot, PluginId + "~", "Code.cs")));
+            Assert.IsFalse(Directory.Exists(Path.Combine(_targetRoot, PluginId)), "首选目录合法时不该退回不带 ~ 的写法");
+        }
+
+        /// <summary>首选目录形状不对（不是这个 id 的宿主目录）就不采纳，按 <c>&lt;id&gt;</c> 建。</summary>
+        [Test]
+        [TestCase("blackboard~~")]
+        [TestCase("../escape")]
+        [TestCase("board~")]
+        public void Sync_TargetMissingPlugin_IgnoresMalformedPreferredFolder(string preferredFolder)
+        {
+            PluginSyncReport report = PluginFolderSync.Sync(PluginId, _source, _targetRoot, preferredFolder);
+
+            Assert.IsTrue(report.Ok, report.FailureReason);
+            Assert.IsTrue(File.Exists(Path.Combine(_targetRoot, PluginId, "Code.cs")), preferredFolder);
+        }
+
         [Test]
         public void Sync_InvalidPluginId_RejectsBeforeTouchingDisk()
         {

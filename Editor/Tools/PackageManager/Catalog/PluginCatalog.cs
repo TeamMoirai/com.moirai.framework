@@ -8,8 +8,8 @@ namespace Moirai.Atropos.PackageManager
     /// </summary>
     /// <remarks>
     /// 取文走委托注入：本层因此完全不碰 git，发现规则全部能在无宿主的情况下覆盖。<br />
-    /// 候选判据取形状：文件名须为 <c>&lt;id&gt;.plugin.json</c> 且父目录名精确等于同一个 id，两段都要相等。<br />
-    /// 同一 id 收进多份时两边一起撤——静默挑一个会让"分支上有两个同名包"这件事消失。
+    /// 候选判据取形状：文件名须为 <c>&lt;id&gt;.plugin.json</c> 且父目录名是 <c>&lt;id&gt;</c> 或 <c>&lt;id&gt;~</c>（见 <see cref="PluginManifest.HIDDEN_FOLDER_SUFFIX"/>）。<br />
+    /// 同一 id 收进多份时两边一起撤——静默挑一个会让"分支上有两个同名包"这件事消失，<c>&lt;id&gt;/</c> 与 <c>&lt;id&gt;~/</c> 并存也是其中一种。
     /// </remarks>
     internal static class PluginCatalog
     {
@@ -41,9 +41,10 @@ namespace Moirai.Atropos.PackageManager
                     continue;
                 }
 
-                if (!string.Equals(folder, idFromName, StringComparison.Ordinal))
+                if (!PluginManifest.IsHomeFolder(folder, idFromName))
                 {
-                    result.AddError($"{treePath}：目录名 '{folder}' 与清单文件名要求的 '{idFromName}' 不符");
+                    result.AddError(
+                        $"{treePath}：目录名 '{folder}' 与清单文件名要求的 '{idFromName}'（或 '{idFromName}{PluginManifest.HIDDEN_FOLDER_SUFFIX}'）不符");
                     continue;
                 }
 
@@ -72,7 +73,7 @@ namespace Moirai.Atropos.PackageManager
                 }
 
                 paths.Add(treePath);
-                manifest.SourceTreePath = treePath;
+                manifest.m_SourceTreePath = treePath;
                 result.AddManifest(manifest);
             }
 
@@ -104,7 +105,9 @@ namespace Moirai.Atropos.PackageManager
         /// <summary>
         /// 按清单文件名的形状拆出目录名与 id，非清单形状返回假。
         /// </summary>
-        private static bool TrySplitManifestPath(string treePath, out string folder, out string id)
+        /// <remarks>只认文件名后缀；目录名是否是 id 的宿主目录仍由 <see cref="Build"/> 判，多取一份坏清单不改变结论。<br />
+        /// internal：git 源层拿它判"这条树路径像不像一份清单"。</remarks>
+        internal static bool TrySplitManifestPath(string treePath, out string folder, out string id)
         {
             folder = null;
             id = null;

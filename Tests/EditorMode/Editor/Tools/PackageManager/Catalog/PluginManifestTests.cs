@@ -166,6 +166,18 @@ namespace Tools.PackageManager
             Assert.That(string.Join(" | ", errors), Does.Contain("blackboard/blackboard.plugin.json"));
         }
 
+        /// <summary>
+        /// 宿主目录允许带一个尾 <c>~</c>（Unity 忽略这种目录，分支被直接检出时它不参与编译）；清单文件名照旧不带。
+        /// </summary>
+        [Test]
+        public void Validate_ManifestUnderTildeFolder_Succeeds()
+        {
+            var errors = new List<string>();
+
+            Assert.IsTrue(PluginManifest.Validate(Build(), "blackboard~/blackboard.plugin.json", errors),
+                string.Join(" | ", errors));
+        }
+
         [Test]
         [TestCase("Bad Id")]
         [TestCase("UPPER")]
@@ -183,6 +195,58 @@ namespace Tools.PackageManager
         public void IsValidId_SlugWithDotDashUnderscore_Accepts()
         {
             Assert.IsTrue(PluginManifest.IsValidId("a.b-c_1"));
+        }
+
+        /// <summary>宿主目录名是进 git 的注入面：合法 id 照收，只多放行"恰好一个尾 ~"这一种形状。</summary>
+        [Test]
+        [TestCase("pipeline", true)]
+        [TestCase("pipeline~", true)]
+        [TestCase("a.b-c_1~", true)]
+        [TestCase("pipeline~~", false)]
+        [TestCase("~pipeline", false)]
+        [TestCase("~", false)]
+        [TestCase("pipeline~/sub", false)]
+        [TestCase("pipeline~/", false)]
+        [TestCase("pipeline~ ", false)]
+        [TestCase("UPPER", false)]
+        [TestCase("../escape", false)]
+        [TestCase(".hidden", false)]
+        [TestCase("", false)]
+        [TestCase(null, false)]
+        public void IsValidSourceFolderName_AcceptsIdOrIdWithSingleTrailingTilde(string folder, bool expected)
+        {
+            Assert.AreEqual(expected, PluginManifest.IsValidSourceFolderName(folder), folder ?? "<null>");
+        }
+
+        [Test]
+        public void IsHomeFolder_MatchesIdOrIdWithTilde()
+        {
+            Assert.IsTrue(PluginManifest.IsHomeFolder("pipeline", "pipeline"));
+            Assert.IsTrue(PluginManifest.IsHomeFolder("pipeline~", "pipeline"));
+            Assert.IsFalse(PluginManifest.IsHomeFolder("pipeline~~", "pipeline"), "只认恰好一个 ~");
+            Assert.IsFalse(PluginManifest.IsHomeFolder("board", "blackboard"), "后缀匹配撞上前缀包含不算");
+            Assert.IsFalse(PluginManifest.IsHomeFolder("pipeline~x", "pipeline"));
+            Assert.IsFalse(PluginManifest.IsHomeFolder(null, "pipeline"));
+            Assert.IsFalse(PluginManifest.IsHomeFolder("pipeline", null));
+        }
+
+        /// <summary>宿主目录按来源路径的父目录取；来源路径缺席、或父目录不是这个 id 的宿主时回 <c>&lt;id&gt;</c>。</summary>
+        [Test]
+        public void SourceFolder_FollowsSourceTreePath()
+        {
+            var hidden = new PluginManifest { id = "pipeline", m_SourceTreePath = "pipeline~/pipeline.plugin.json" };
+            Assert.AreEqual("pipeline~", hidden.SourceFolder);
+            Assert.AreEqual("pipeline~/pipeline.plugin.json", hidden.SourcePath);
+
+            var plain = new PluginManifest { id = "blackboard", m_SourceTreePath = "blackboard/blackboard.plugin.json" };
+            Assert.AreEqual("blackboard", plain.SourceFolder);
+
+            var bare = new PluginManifest { id = "ledger" };
+            Assert.AreEqual("ledger", bare.SourceFolder, "没有来源路径就按 id");
+            Assert.AreEqual("ledger/ledger.plugin.json", bare.SourcePath, "来源路径缺席时拼出的是不带 ~ 的那一种");
+
+            var tampered = new PluginManifest { id = "zstring", m_SourceTreePath = "../elsewhere/zstring.plugin.json" };
+            Assert.AreEqual("zstring", tampered.SourceFolder, "父目录不是合法宿主时不采纳，免得把别处的目录名交给 git");
         }
 
         [Test]

@@ -417,7 +417,7 @@ namespace Moirai.Atropos.PackageManager
             _catalog = catalog;
 
             // 可更新判定只比本地对象（账本记的修订 vs 远端分支引用），不联网：缓存面也直接标出 ↑
-            if (_installer.TryCollectUpdatable(_state, out List<string> updatable, out _)) _updatableIds = updatable;
+            if (_installer.TryCollectUpdatable(_state, _catalog, out List<string> updatable, out _)) _updatableIds = updatable;
 
             RebuildEntries(catalog, headCommit);
             _cacheOnScreen = true;
@@ -456,7 +456,7 @@ namespace Moirai.Atropos.PackageManager
             _catalog = catalog;
             _versionHistory.Clear();
 
-            if (!_installer.TryCollectUpdatable(_state, out List<string> updatable, out string updatableReason))
+            if (!_installer.TryCollectUpdatable(_state, catalog, out List<string> updatable, out string updatableReason))
             {
                 _updatableIds = new List<string>();
                 SetMessage("可更新判定没读通：" + updatableReason + brokenNote, MessageType.Warning);
@@ -828,11 +828,13 @@ namespace Moirai.Atropos.PackageManager
         /// <summary>
         /// 取某个包的版本历史（按 id 缓存一次）；列不出来时交出 false，下拉里就只剩分支头那一条。
         /// </summary>
-        internal bool TryGetVersionHistory(string pluginId, out List<PluginVersionRevision> history)
+        /// <remarks>按清单自己的树路径问 git（宿主目录带 <c>~</c> 的也在场），所以传整份清单而不是只传 id。</remarks>
+        internal bool TryGetVersionHistory(PluginManifest manifest, out List<PluginVersionRevision> history)
         {
+            string pluginId = manifest.id;
             if (_versionHistory.TryGetValue(pluginId, out history)) return history != null;
 
-            if (_installer == null || !_installer.Source.TryListManifestHistory(pluginId, out history, out _)) history = null;
+            if (_installer == null || !_installer.Source.TryListManifestHistory(manifest.SourcePath, out history, out _)) history = null;
 
             _versionHistory[pluginId] = history;
             return history != null;
@@ -873,7 +875,7 @@ namespace Moirai.Atropos.PackageManager
         }
 
         /// <summary>
-        /// 把已装插件的改动反向写回本地 git 工作树：每个插件落到目标目录下的 <c>&lt;id&gt;/</c>。
+        /// 把已装插件的改动反向写回本地 git 工作树：每个插件落到目标目录下它在场的宿主目录（<c>&lt;id&gt;/</c> 或 <c>&lt;id&gt;~/</c>）。
         /// </summary>
         /// <remarks>目标必须是 git 工作树；同步按镜像走，目标里多出的文件会删掉，安装生成的根 <c>package.json</c> 不参与。</remarks>
         private void SyncRequested()
@@ -913,8 +915,8 @@ namespace Moirai.Atropos.PackageManager
             }
 
             string body = $"目标：{targetRoot}\n\n" +
-                          $"把 {ids.Count} 个已装{EntryNoun}的目录写回目标下的 <id>/：覆盖同名文件、删除多出的文件；" +
-                          "安装时生成的根 package.json 及其 .meta 不参与。";
+                          $"把 {ids.Count} 个已装{EntryNoun}的目录写回目标下的插件目录（<id>/ 或 <id>~/，以目标里已有的为准）：" +
+                          "覆盖同名文件、删除多出的文件；安装时生成的根 package.json 及其 .meta 不参与。";
             if (!EditorUtility.DisplayDialog($"同步 {ids.Count} 个{EntryNoun}到本地 git", body, "继续", "取消")) return;
 
             var reports = new List<PluginSyncReport>(ids.Count);
@@ -925,7 +927,12 @@ namespace Moirai.Atropos.PackageManager
                 {
                     EditorUtility.DisplayProgressBar($"同步{EntryNoun}",
                         $"{ids[i]}（{i + 1}/{ids.Count}）", (i + 1f) / ids.Count);
-                    reports.Add(PluginFolderSync.Sync(ids[i], _installer.InstallFolderPath(ids[i]), targetRoot));
+
+                    // 目标里两种写法都没有时才按它新建：取目录里记着的宿主目录，分支上改过名也不会建出旧写法
+                    string preferredFolder = null;
+                    bool known = _catalog != null && _catalog.TryGetSourceFolder(ids[i], out preferredFolder);
+                    reports.Add(PluginFolderSync.Sync(ids[i], _installer.InstallFolderPath(ids[i]), targetRoot,
+                        known ? preferredFolder : null));
                 }
             }
             finally
@@ -997,7 +1004,7 @@ namespace Moirai.Atropos.PackageManager
             _devToolsModel = new DevToolsModel(this);
 
             _updatableIds = new List<string>();
-            if (_installer.TryCollectUpdatable(_state, out List<string> updatable, out _)) _updatableIds = updatable;
+            if (_installer.TryCollectUpdatable(_state, _catalog, out List<string> updatable, out _)) _updatableIds = updatable;
 
             if (_catalog != null) RefreshEntryStates(_catalog);
             else ApplyCachedCatalog();
@@ -1179,10 +1186,9 @@ namespace Moirai.Atropos.PackageManager
             [BoxGroup(OVERVIEW_GROUP), ShowInInspector, LabelText("分支头")]
             internal string HeadCommit => ShortSha(_headCommit);
 
+            /// <summary>清单在分支树里的路径；宿主目录带 <c>~</c> 时原样显示，人一眼能看出它不参与 Unity 编译。</summary>
             [BoxGroup(OVERVIEW_GROUP), ShowInInspector, LabelText("来源路径")]
-            internal string SourcePath => string.IsNullOrEmpty(_manifest.SourceTreePath)
-                ? _manifest.id + "/" + _manifest.id + PluginManifest.MANIFEST_SUFFIX
-                : _manifest.SourceTreePath;
+            internal string SourcePath => _manifest.SourcePath;
 
             [BoxGroup(TAGS_GROUP), ShowInInspector, LabelText("标签")]
             internal string TagsText => Join(_manifest.tags);
@@ -1324,7 +1330,7 @@ namespace Moirai.Atropos.PackageManager
                 string headMarker = InstalledMarker(_manifest.version);
                 yield return new ValueDropdownItem<string>(_manifest.version + "（分支头）" + headMarker, _manifest.version);
 
-                if (_window == null || !_window.TryGetVersionHistory(_manifest.id, out List<PluginVersionRevision> history)) yield break;
+                if (_window == null || !_window.TryGetVersionHistory(_manifest, out List<PluginVersionRevision> history)) yield break;
 
                 for (int i = 0; i < history.Count; i++)
                 {
@@ -1341,7 +1347,7 @@ namespace Moirai.Atropos.PackageManager
             private string RevisionOf(string version)
             {
                 if (string.Equals(version, _manifest.version, StringComparison.Ordinal)) return _headCommit;
-                if (_window == null || !_window.TryGetVersionHistory(_manifest.id, out List<PluginVersionRevision> history)) return null;
+                if (_window == null || !_window.TryGetVersionHistory(_manifest, out List<PluginVersionRevision> history)) return null;
 
                 for (int i = 0; i < history.Count; i++)
                 {
@@ -1434,12 +1440,12 @@ namespace Moirai.Atropos.PackageManager
 
             [ShowInInspector, LabelText("说明"), DisplayAsString(false)]
             internal string Description =>
-                "把 Packages 下已装插件的改动反向写回本地 git 工作树：目标目录下的 <id>/ 等于分支里的插件目录。" +
+                "把 Packages 下已装插件的改动反向写回本地 git 工作树：目标目录下的插件目录（<id>/ 或带 ~ 的 <id>~/，以目标里已有的为准）等于分支里的插件目录。" +
                 "同步按镜像走，覆盖同名文件并删除多出的文件；安装时生成的根 package.json 及其 .meta 不参与。";
 
             [ShowInInspector, LabelText("反向同步文件夹")]
             [FolderPath(AbsolutePath = true)]
-            [Tooltip("本地 git 工作树根目录；同步时把已装插件的改动写到它下面的 <id>/。")]
+            [Tooltip("本地 git 工作树根目录；同步时把已装插件的改动写到它下面的插件目录（<id>/ 或 <id>~/）。")]
             internal string ReverseSyncFolder
             {
                 get => _window?._cache?.reverseSyncFolder;

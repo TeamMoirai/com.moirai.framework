@@ -1,10 +1,11 @@
 using System;
 using System.Collections.Generic;
+using UnityEngine;
 
 namespace Moirai.Atropos.PackageManager
 {
     /// <summary>
-    /// 插件自带的清单，文件名固定为 <c>&lt;id&gt;.plugin.json</c>。
+    /// 插件自带的清单，文件名固定 <c>&lt;id&gt;.plugin.json</c>。
     /// </summary>
     /// <remarks>
     /// 只由包管理器解析，Unity 不读它——包内被 Unity 读的那一份是分支根的 <c>package.json</c>，工具对它只读校验、永不写。<br />
@@ -16,6 +17,16 @@ namespace Moirai.Atropos.PackageManager
     {
         /// <summary>清单文件名后缀。</summary>
         internal const string MANIFEST_SUFFIX = ".plugin.json";
+
+        /// <summary>
+        /// 宿主目录可带的隐藏后缀：<c>&lt;id&gt;~</c> 与 <c>&lt;id&gt;</c> 是同一个包的两种合法住法。
+        /// </summary>
+        /// <remarks>
+        /// 给"某个引擎版本专用的魔改包"用——分支被整条检出成嵌入包时（如 Unity 6 工程里直接检出 plugin 分支），
+        /// Unity 对 <c>~</c> 结尾的目录视而不见，魔改包不参与编译、不与官方同名包撞装配名；
+        /// 包管理器照常认得它，安装落点仍是 <c>&lt;id&gt;</c>，不带后缀。两种写法同时在场按同 id 冲突处理。
+        /// </remarks>
+        internal const string HIDDEN_FOLDER_SUFFIX = "~";
 
         /// <summary>菜单标签的长度上限：分组名与显示名都要当树路径的一节用。</summary>
         internal const int MAX_LABEL_LENGTH = 40;
@@ -46,8 +57,31 @@ namespace Moirai.Atropos.PackageManager
         /// <summary>本插件为哪些抽象基类提供实现；选填，缺席时下拉退回只显示已编译候选。</summary>
         public PluginProvider[] providers;
 
-        /// <summary>这份清单在分支树里的来源路径，由发现层填入；不参与 JSON 往返。</summary>
-        internal string SourceTreePath;
+        /// <summary>
+        /// 这份清单在分支树里的来源路径，由发现层按扫描结果填入。
+        /// </summary>
+        /// <remarks>清单文件里不写它；随本机目录缓存往返——开窗先用缓存铺列表的那段时间也要认得带 <c>~</c> 的宿主目录。</remarks>
+        [SerializeField] internal string m_SourceTreePath;
+
+        /// <summary>
+        /// 清单在分支上的宿主目录名：<c>&lt;id&gt;</c> 或 <c>&lt;id&gt;~</c>。
+        /// </summary>
+        /// <remarks>按来源路径的父目录取；来源路径缺席或父目录不是合法宿主时回 <c>&lt;id&gt;</c>。</remarks>
+        internal string SourceFolder
+        {
+            get
+            {
+                string folder = ParentFolderOf(m_SourceTreePath);
+                return IsHomeFolder(folder, id) ? folder : id;
+            }
+        }
+
+        /// <summary>
+        /// 清单在分支树里的路径：来源路径在场取它，否则按 <c>&lt;id&gt;/&lt;id&gt;.plugin.json</c> 拼。
+        /// </summary>
+        internal string SourcePath => string.IsNullOrEmpty(m_SourceTreePath)
+            ? id + "/" + id + MANIFEST_SUFFIX
+            : m_SourceTreePath;
 
         /// <summary>
         /// 解析并校验一份清单文本。
@@ -149,6 +183,37 @@ namespace Moirai.Atropos.PackageManager
             }
 
             return true;
+        }
+
+        /// <summary>
+        /// 目录名是不是该 id 的宿主目录：<c>&lt;id&gt;</c>，或带恰好一个 <see cref="HIDDEN_FOLDER_SUFFIX"/>。
+        /// </summary>
+        internal static bool IsHomeFolder(string folder, string id)
+        {
+            if (string.IsNullOrEmpty(folder) || string.IsNullOrEmpty(id)) return false;
+
+            return string.Equals(folder, id, StringComparison.Ordinal)
+                   || string.Equals(folder, id + HIDDEN_FOLDER_SUFFIX, StringComparison.Ordinal);
+        }
+
+        /// <summary>
+        /// 宿主目录名可否原样拼进 git 或文件系统：合法 id，或再加恰好一个尾 <see cref="HIDDEN_FOLDER_SUFFIX"/>。
+        /// </summary>
+        /// <remarks>进 git 的目录名原先一律按 <see cref="IsValidId"/> 拒；带 <c>~</c> 的宿主目录只多放行这一种形状，其余照拒。</remarks>
+        internal static bool IsValidSourceFolderName(string folder)
+        {
+            if (string.IsNullOrEmpty(folder)) return false;
+
+            bool hidden = folder[folder.Length - 1] == HIDDEN_FOLDER_SUFFIX[0];
+            return IsValidId(hidden ? folder.Substring(0, folder.Length - 1) : folder);
+        }
+
+        private static string ParentFolderOf(string treePath)
+        {
+            if (string.IsNullOrEmpty(treePath)) return null;
+
+            string[] segments = treePath.Replace('\\', '/').Split('/');
+            return segments.Length >= 2 ? segments[segments.Length - 2] : null;
         }
 
         /// <summary>
@@ -432,11 +497,11 @@ namespace Moirai.Atropos.PackageManager
             string fileName = segments[segments.Length - 1];
             if (!string.Equals(fileName, id + MANIFEST_SUFFIX, StringComparison.Ordinal)) return false;
 
-            // 父目录名必须精确等于 id：只判"路径以 <id>.plugin.json 结尾"会让 id=board
+            // 父目录名必须是 id 的宿主目录（<id> 或 <id>~）：只判"路径以 <id>.plugin.json 结尾"会让 id=board
             // 蒙过目录 blackboard（后缀匹配撞上前缀包含）。
             if (segments.Length < 2) return true;
             string folder = segments[segments.Length - 2];
-            return folder.Length == 0 || string.Equals(folder, id, StringComparison.Ordinal);
+            return folder.Length == 0 || IsHomeFolder(folder, id);
         }
 
         private static string Describe(string sourcePath, string reason)

@@ -18,6 +18,10 @@ namespace Tools.PackageManager
         private const string Branch = "plugin";
         private static readonly string[] PluginIds = { "blackboard", "skill-tree", "ledger" };
 
+        // 宿主目录带 ~ 的那一个：Unity 对这种目录视而不见，包管理器却要照常认得
+        private const string HiddenPluginId = "pipeline";
+        private const string HiddenPluginFolder = "pipeline~";
+
         private string _root;
         private string _sourceRepo;
         private string _workspace;
@@ -322,6 +326,36 @@ namespace Tools.PackageManager
             StringAssert.Contains("字符集", failureReason);
         }
 
+        /// <summary>
+        /// 带 <c>~</c> 的宿主目录按原名物化：不得把 <c>~</c> 剥掉另建一个目录——检出是分支工作树的镜像。
+        /// </summary>
+        [Test]
+        public void ApplySparsePaths_TildeFolder_MaterializesOnlyThatDirectory()
+        {
+            PluginPackageSource source = CloneAndAttach();
+
+            Assert.IsTrue(source.ApplySparsePaths(new[] { HiddenPluginFolder }, out string failureReason), failureReason);
+            Assert.IsTrue(File.Exists(Path.Combine(_workspace, HiddenPluginFolder,
+                HiddenPluginId + PluginManifest.MANIFEST_SUFFIX)), "带 ~ 的宿主目录要照常物化");
+            Assert.IsFalse(Directory.Exists(Path.Combine(_workspace, HiddenPluginId)), "不得把 ~ 剥掉后另建一个目录");
+            Assert.IsFalse(Directory.Exists(Path.Combine(_workspace, "blackboard")), "勾选外的目录不该被检出");
+        }
+
+        /// <summary>只认恰好一个尾 <c>~</c>：其余带 <c>~</c> 的形状都不是宿主目录，进 git 前就要拒。</summary>
+        [Test]
+        [TestCase("pipeline~~")]
+        [TestCase("~pipeline")]
+        [TestCase("pipeline~/sub")]
+        [TestCase("pipeline~/")]
+        [TestCase("pipeline~ ")]
+        public void ApplySparsePaths_UnsafeTildeShape_RejectsBeforeReachingGit(string folder)
+        {
+            PluginPackageSource source = CloneAndAttach();
+
+            Assert.IsFalse(source.ApplySparsePaths(new[] { folder }, out string failureReason), folder);
+            StringAssert.Contains("字符集", failureReason);
+        }
+
         [Test]
         public void EnsureBranchAttached_FreshClone_BuildsBranchAndHeadCommit()
         {
@@ -434,7 +468,8 @@ namespace Tools.PackageManager
 
             PluginPackageSource source = CloneAndAttach();
 
-            Assert.IsTrue(source.TryListManifestHistory("blackboard", out var history, out string failureReason), failureReason);
+            Assert.IsTrue(source.TryListManifestHistory("blackboard/blackboard" + PluginManifest.MANIFEST_SUFFIX,
+                out var history, out string failureReason), failureReason);
             Assert.AreEqual(2, history.Count, "同一版本只留一条");
             Assert.AreEqual("0.1.0", history[0].Version);
             Assert.IsTrue(history[0].IsHead);
@@ -485,14 +520,98 @@ namespace Tools.PackageManager
             Assert.IsTrue(File.Exists(Path.Combine(_workspace, "blackboard", "OnlyInOld.cs")), "那次修订里有的文件要回来");
         }
 
+        /// <summary>版本历史只问"像一份清单"的树路径：选项形状、上跳段、宿主目录与文件名对不上的，进 git 前就拒。</summary>
         [Test]
-        public void TryListManifestHistory_InvalidId_ReportsWithoutTouchingGit()
+        [TestCase("../escape/blackboard.plugin.json")]
+        [TestCase("-option/blackboard.plugin.json")]
+        [TestCase("board/blackboard.plugin.json")]
+        [TestCase("blackboard~~/blackboard.plugin.json")]
+        [TestCase("blackboard/blackboard.plugin.json/")]
+        [TestCase("")]
+        public void TryListManifestHistory_UnsafeManifestPath_RejectsBeforeReachingGit(string treePath)
         {
             PluginPackageSource source = CloneAndAttach();
 
-            Assert.IsFalse(source.TryListManifestHistory("../escape", out var history, out string failureReason));
+            Assert.IsFalse(source.TryListManifestHistory(treePath, out var history, out string failureReason), treePath);
             Assert.IsNull(history);
+            StringAssert.Contains("不符合约定", failureReason);
+        }
+
+        /// <summary>
+        /// 目录改名前后是两种写法：改名前那次提交下是 <c>&lt;id&gt;/</c>，分支头是 <c>&lt;id&gt;~/</c>。
+        /// 首选目录在那次提交里不在时要回落到另一种写法，"可更新"判定才不会因为改名读不通。
+        /// </summary>
+        [Test]
+        public void TryPluginTreeHash_FolderRenamedToTilde_ResolvesBothSidesOfTheRename()
+        {
+            const string id = "blackboard";
+            string beforeRename = HeadOfSource();
+            RunInSource("mv " + id + " " + id + "~");
+            File.WriteAllText(Path.Combine(_sourceRepo, id + "~", "Renamed.cs"), "// renamed\n");
+            RunInSource("add -A");
+            RunInSource("commit -qm rename");
+            string head = HeadOfSource();
+
+            PluginPackageSource source = CloneAndAttach();
+
+            string tildeFolder = id + PluginManifest.HIDDEN_FOLDER_SUFFIX;
+            Assert.IsTrue(source.TryPluginTreeHash(id, tildeFolder, head, out string headHash, out string headReason), headReason);
+            Assert.AreEqual(40, headHash.Length);
+
+            // 改名前那次提交里没有 <id>~：要按 <id> 问到，且与分支头不是同一棵树（改名那次带了个新文件）
+            Assert.IsTrue(source.TryPluginTreeHash(id, tildeFolder, beforeRename, out string oldHash, out string oldReason), oldReason);
+            Assert.AreNotEqual(headHash, oldHash);
+            // 直接读数证明回落取的是 <id>/ 那一棵，不是别的
+            GitRunResult direct = GitProcessUtility.Run(null, _workspace, "rev-parse --verify " + beforeRename + ":" + id, 30000);
+            Assert.IsTrue(direct.Ok, direct.FailureReason());
+            Assert.AreEqual(direct.StandardOutput.Trim(), oldHash);
+
+            // 反方向同理：分支头首选目录给成改名前的写法，也要回落到 <id>~
+            Assert.IsTrue(source.TryPluginTreeHash(id, id, head, out string fallbackHash, out string fallbackReason), fallbackReason);
+            Assert.AreEqual(headHash, fallbackHash);
+        }
+
+        [Test]
+        public void TryPluginTreeHash_InvalidId_ReportsWithoutTouchingGit()
+        {
+            PluginPackageSource source = CloneAndAttach();
+
+            Assert.IsFalse(source.TryPluginTreeHash("../escape", null, "HEAD", out string hash, out string failureReason));
+            Assert.IsNull(hash);
             StringAssert.Contains("不符合字符集", failureReason);
+        }
+
+        [Test]
+        public void TryListManifestHistory_TildeManifestPath_ListsVersionsOfThatFolder()
+        {
+            CommitManifest(HiddenPluginId, "1.0.0", HiddenPluginFolder);
+            CommitManifest(HiddenPluginId, "1.1.0", HiddenPluginFolder);
+            PluginPackageSource source = CloneAndAttach();
+
+            string treePath = HiddenPluginFolder + "/" + HiddenPluginId + PluginManifest.MANIFEST_SUFFIX;
+            Assert.IsTrue(source.TryListManifestHistory(treePath, out var history, out string failureReason), failureReason);
+            Assert.AreEqual(2, history.Count, "夹具那次提交的清单没有 version，不算一个版本");
+            Assert.AreEqual("1.1.0", history[0].Version);
+            Assert.IsTrue(history[0].IsHead);
+            Assert.AreEqual("1.0.0", history[1].Version);
+        }
+
+        [Test]
+        public void TryMaterializeAt_TildeFolder_BringsBackThatRevisionsFiles()
+        {
+            CommitManifest(HiddenPluginId, "1.0.0", HiddenPluginFolder);
+            string old = HeadOfSource();
+            CommitManifest(HiddenPluginId, "1.1.0", HiddenPluginFolder);
+
+            PluginPackageSource source = CloneAndAttach();
+            Assert.IsTrue(source.ApplySparsePaths(new[] { HiddenPluginFolder }, out string sparseReason), sparseReason);
+
+            Assert.IsTrue(source.TryMaterializeAt(old, new[] { HiddenPluginFolder }, out string materializeReason),
+                materializeReason);
+
+            string manifestText = File.ReadAllText(Path.Combine(_workspace, HiddenPluginFolder,
+                HiddenPluginId + PluginManifest.MANIFEST_SUFFIX));
+            StringAssert.Contains("\"1.0.0\"", manifestText);
         }
 
         [Test]
@@ -595,6 +714,12 @@ namespace Tools.PackageManager
                 File.WriteAllText(Path.Combine(folder, "Code.cs"), "// " + id + "\n");
             }
 
+            string hiddenFolder = Path.Combine(_sourceRepo, HiddenPluginFolder);
+            Directory.CreateDirectory(hiddenFolder);
+            File.WriteAllText(Path.Combine(hiddenFolder, HiddenPluginId + PluginManifest.MANIFEST_SUFFIX),
+                "{\"id\":\"" + HiddenPluginId + "\"}");
+            File.WriteAllText(Path.Combine(hiddenFolder, "Code.cs"), "// " + HiddenPluginId + "\n");
+
             File.WriteAllText(Path.Combine(_sourceRepo, "package.json"),
                 "{\"name\":\"com.moirai.framework.plugin\",\"version\":\"1.0.0\"}");
             File.WriteAllText(Path.Combine(_sourceRepo, "README.md"), "# 分支说明\n");
@@ -610,15 +735,15 @@ namespace Tools.PackageManager
         /// <summary>
         /// 把某插件的清单写成可解析的样子并提交一次：版本历史用例靠它造多次改动。
         /// </summary>
-        /// <remarks>顺带往 <c>Code.cs</c> 追加一行——同一版本连提两次时，光写清单会"没有改动"提交失败。</remarks>
-        private void CommitManifest(string id, string version)
+        /// <remarks>顺带往 <c>Code.cs</c> 追加一行——同一版本连提两次时，光写清单会"没有改动"提交失败。<paramref name="folder"/> 留空即与 id 同名；带 <c>~</c> 的宿主目录要显式给。</remarks>
+        private void CommitManifest(string id, string version, string folder = null)
         {
-            string folder = Path.Combine(_sourceRepo, id);
-            Directory.CreateDirectory(folder);
-            File.WriteAllText(Path.Combine(folder, id + PluginManifest.MANIFEST_SUFFIX),
+            string pluginFolder = Path.Combine(_sourceRepo, folder ?? id);
+            Directory.CreateDirectory(pluginFolder);
+            File.WriteAllText(Path.Combine(pluginFolder, id + PluginManifest.MANIFEST_SUFFIX),
                 "{\"id\":\"" + id + "\",\"name\":\"" + id + "\",\"version\":\"" + version + "\"," +
                 "\"minUnityVersion\":\"2022.3.0\",\"minFrameworkVersion\":\"1.0.0\"}");
-            File.AppendAllText(Path.Combine(folder, "Code.cs"), "// " + version + "\n");
+            File.AppendAllText(Path.Combine(pluginFolder, "Code.cs"), "// " + version + "\n");
 
             RunInSource("add -A");
             RunInSource("commit -qm \"" + id + " " + version + "\"");

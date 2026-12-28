@@ -11,7 +11,8 @@ namespace Moirai.Atropos.PackageManager
     /// <remarks>
     /// 读侧一律走 <c>HEAD</c>：fetch 之后要再摆正一次分支才看得见新提交，编排层的顺序按此排。<br />
     /// 落点已在但不是工作树时判红停手，绝不就地 <c>git init</c>，也绝不删用户目录。<br />
-    /// 进 git 的目录名先过 <see cref="PluginManifest.IsValidId"/>，树路径先过 <see cref="IsSafeTreePath"/>：两处都是注入面。<br />
+    /// 进 git 的目录名先过 <see cref="PluginManifest.IsValidSourceFolderName"/>（合法 id，可带一个尾 <c>~</c>），树路径先过 <see cref="IsSafeTreePath"/>：两处都是注入面；
+    /// 目录名一律由调用方按清单的来源给出，本层不由 id 拼。<br />
     /// 稀疏检出的"既不下载"只在真远端可判：本地 <c>file://</c> 夹具会报 "filtering not recognized by server" 并回全量 blob，
     /// 因此这里能判的是勾选外的目录不物化，以及部分克隆过滤器已写进配置。<br />
     /// 稀疏集按目录给模式（非 cone）：分支根的散文件——开发用的说明与 <c>.meta</c>——不物化到工作树，
@@ -202,13 +203,13 @@ namespace Moirai.Atropos.PackageManager
                 return true;
             }
 
-            return ApplySparsePaths(SelectedIdsInConePatterns(), out failureReason);
+            return ApplySparsePaths(SelectedFoldersInConePatterns(), out failureReason);
         }
 
         /// <summary>
         /// 从 cone 模式的模式表里取勾选的目录名；cone 的 <c>/*</c> 与 <c>!/*/</c> 落不进来。
         /// </summary>
-        private List<string> SelectedIdsInConePatterns()
+        private List<string> SelectedFoldersInConePatterns()
         {
             var ids = new List<string>();
             string path = Path.Combine(_workingDirectory, ".git", "info", "sparse-checkout");
@@ -220,8 +221,8 @@ namespace Moirai.Atropos.PackageManager
                 string pattern = lines[i].Trim();
                 if (pattern.Length < 3 || pattern[0] != '/' || pattern[pattern.Length - 1] != '/') continue;
 
-                string id = pattern.Substring(1, pattern.Length - 2);
-                if (PluginManifest.IsValidId(id)) ids.Add(id);
+                string folder = pattern.Substring(1, pattern.Length - 2);
+                if (PluginManifest.IsValidSourceFolderName(folder)) ids.Add(folder);
             }
 
             return ids;
@@ -599,25 +600,59 @@ namespace Moirai.Atropos.PackageManager
         }
 
         /// <summary>
-        /// 列某插件清单历史上出现过的版本：每版本取最新那次修订，新的在前。
+        /// 取某修订下插件宿主目录的 tree 哈希：先问 <paramref name="preferredFolder"/>，那一次提交里不在时再问另一种合法写法。
         /// </summary>
-        /// <remarks>只看最近 <c>HISTORY_SCAN_LIMIT</c> 次改动，且同版本合并——一次开出版本下拉要对每个候选跑一条 git。</remarks>
-        internal bool TryListManifestHistory(string pluginId, out List<PluginVersionRevision> history, out string failureReason)
+        /// <remarks>目录改名前后是两种写法：改名前装的包，账本记的那次提交下目录还是 <c>&lt;id&gt;/</c>，分支头已经是 <c>&lt;id&gt;~/</c>——
+        /// 两边各按自己那次提交里在场的目录取，才比得出"内容变没变"。两种写法同时在场的提交取 <paramref name="preferredFolder"/> 那一个。</remarks>
+        internal bool TryPluginTreeHash(string pluginId, string preferredFolder, string revision, out string hash, out string failureReason)
         {
-            history = null;
+            hash = null;
             if (!PluginManifest.IsValidId(pluginId))
             {
                 failureReason = $"插件标识 '{pluginId}' 不符合字符集 [a-z0-9._-]，不交给 git";
                 return false;
             }
 
-            string treePath = pluginId + "/" + pluginId + PluginManifest.MANIFEST_SUFFIX;
+            string first = PluginManifest.IsValidSourceFolderName(preferredFolder) && PluginManifest.IsHomeFolder(preferredFolder, pluginId)
+                ? preferredFolder
+                : pluginId;
+            string second = string.Equals(first, pluginId, StringComparison.Ordinal)
+                ? pluginId + PluginManifest.HIDDEN_FOLDER_SUFFIX
+                : pluginId;
+
+            if (TryTreeHash(first, revision, out hash, out string firstReason)
+                || TryTreeHash(second, revision, out hash, out _))
+            {
+                failureReason = null;
+                return true;
+            }
+
+            // 两边都不在：报首选那一个的原因，它说的是调用方认知里的目录
+            failureReason = firstReason;
+            return false;
+        }
+
+        /// <summary>
+        /// 列某份清单历史上出现过的版本：每版本取最新那次修订，新的在前。
+        /// </summary>
+        /// <remarks>只看最近 <c>HISTORY_SCAN_LIMIT</c> 次改动，且同版本合并——一次开出版本下拉要对每个候选跑一条 git。<br />
+        /// 按清单当前的树路径列（<paramref name="manifestTreePath"/>，取 <see cref="PluginManifest.SourcePath"/>）：目录改名之后的提交才算，改名之前的不追——
+        /// 追改名要 <c>--follow</c>，那会逐个取清单正文做相似度，部分克隆下一离线就断。</remarks>
+        internal bool TryListManifestHistory(string manifestTreePath, out List<PluginVersionRevision> history, out string failureReason)
+        {
+            history = null;
+            if (!IsSafeManifestTreePath(manifestTreePath))
+            {
+                failureReason = $"清单树路径 '{manifestTreePath}' 不符合约定：<id>/<id>.plugin.json，宿主目录可带一个尾 ~";
+                return false;
+            }
+
             GitRunResult result = RunQuery(
-                $"log --format=%H -n {HISTORY_SCAN_LIMIT} -- {GitProcessUtility.Quote(treePath)}",
+                $"log --format=%H -n {HISTORY_SCAN_LIMIT} -- {GitProcessUtility.Quote(manifestTreePath)}",
                 out string text, out _);
             if (!result.Ok)
             {
-                failureReason = $"列 '{treePath}' 的历史失败：{result.FailureReason()}";
+                failureReason = $"列 '{manifestTreePath}' 的历史失败：{result.FailureReason()}";
                 return false;
             }
 
@@ -627,8 +662,8 @@ namespace Moirai.Atropos.PackageManager
 
             for (int i = 0; i < revisions.Count; i++)
             {
-                if (!TryReadBlobAt(treePath, revisions[i], out string json, out _)) continue;
-                if (!PluginManifest.TryParse(treePath, json, out PluginManifest manifest, out _)) continue;
+                if (!TryReadBlobAt(manifestTreePath, revisions[i], out string json, out _)) continue;
+                if (!PluginManifest.TryParse(manifestTreePath, json, out PluginManifest manifest, out _)) continue;
                 if (!seenVersions.Add(manifest.version)) continue;
 
                 found.Add(new PluginVersionRevision(manifest.version, revisions[i], i == 0));
@@ -640,11 +675,22 @@ namespace Moirai.Atropos.PackageManager
         }
 
         /// <summary>
-        /// 把这些插件目录按指定修订物化进工作树：装历史版本用。
+        /// 清单树路径可否交给 git：形状须是 <c>&lt;宿主目录&gt;/&lt;id&gt;.plugin.json</c>（宿主目录是 id 或 id 加尾 <c>~</c>），且无选项形状、绝对形状与上跳段。
+        /// </summary>
+        private static bool IsSafeManifestTreePath(string treePath)
+        {
+            if (!IsSafeTreePath(treePath)) return false;
+            if (!PluginCatalog.TrySplitManifestPath(treePath, out string folder, out string id)) return false;
+
+            return PluginManifest.IsValidId(id) && PluginManifest.IsHomeFolder(folder, id);
+        }
+
+        /// <summary>
+        /// 把这些插件宿主目录按指定修订物化进工作树：装历史版本用。
         /// </summary>
         /// <remarks>走 <c>restore --worktree</c> 而不是 <c>checkout</c>——后者会把内容写进索引，落点工作树的 git status 就脏了。<br />
-        /// 路径一律取自 git 自己列出的清单，再过一遍 <see cref="IsSafeTreePath"/> 才拼进命令行。</remarks>
-        internal bool TryMaterializeAt(string revision, IReadOnlyList<string> ids, out string failureReason)
+        /// 目录名是清单的宿主目录（<c>&lt;id&gt;</c> 或 <c>&lt;id&gt;~</c>），由调用方按目录给出；路径一律取自 git 自己列出的清单，再过一遍 <see cref="IsSafeTreePath"/> 才拼进命令行。</remarks>
+        internal bool TryMaterializeAt(string revision, IReadOnlyList<string> folders, out string failureReason)
         {
             if (!IsSafeRevision(revision))
             {
@@ -653,21 +699,21 @@ namespace Moirai.Atropos.PackageManager
             }
 
             var paths = new List<string>();
-            for (int i = 0; ids != null && i < ids.Count; i++)
+            for (int i = 0; folders != null && i < folders.Count; i++)
             {
-                string id = ids[i];
-                if (!PluginManifest.IsValidId(id))
+                string folder = folders[i];
+                if (!PluginManifest.IsValidSourceFolderName(folder))
                 {
-                    failureReason = $"目录名 '{id}' 不符合字符集 [a-z0-9._-]，不交给 git";
+                    failureReason = $"目录名 '{folder}' 不符合字符集 [a-z0-9._-]（可带一个尾 ~），不交给 git";
                     return false;
                 }
 
                 GitRunResult listed = RunQuery(
-                    $"ls-tree -r --name-only {GitProcessUtility.Quote(revision)} -- {GitProcessUtility.Quote(id + "/")}",
+                    $"ls-tree -r --name-only {GitProcessUtility.Quote(revision)} -- {GitProcessUtility.Quote(folder + "/")}",
                     out string text, out _);
                 if (!listed.Ok)
                 {
-                    failureReason = $"{id} 在 {revision} 里列不出文件：{listed.FailureReason()}";
+                    failureReason = $"{folder} 在 {revision} 里列不出文件：{listed.FailureReason()}";
                     return false;
                 }
 
@@ -699,28 +745,29 @@ namespace Moirai.Atropos.PackageManager
         }
 
         /// <summary>
-        /// 把稀疏勾选集换成这批插件目录：只物化这些目录，分支根的散文件（说明与 <c>.meta</c>）一律不进工作树。
+        /// 把稀疏勾选集换成这批插件宿主目录：只物化这些目录，分支根的散文件（说明与 <c>.meta</c>）一律不进工作树。
         /// </summary>
-        internal bool ApplySparsePaths(IReadOnlyList<string> ids, out string failureReason)
+        /// <remarks>目录名是清单的宿主目录（<c>&lt;id&gt;</c> 或 <c>&lt;id&gt;~</c>），由调用方按目录给出。</remarks>
+        internal bool ApplySparsePaths(IReadOnlyList<string> folders, out string failureReason)
         {
-            if (ids == null)
+            if (folders == null)
             {
                 failureReason = "勾选集为空引用";
                 return false;
             }
 
             var quoted = new List<string>();
-            for (int i = 0; i < ids.Count; i++)
+            for (int i = 0; i < folders.Count; i++)
             {
-                string id = ids[i];
-                if (!PluginManifest.IsValidId(id))
+                string folder = folders[i];
+                if (!PluginManifest.IsValidSourceFolderName(folder))
                 {
-                    failureReason = $"目录名 '{id}' 不符合字符集 [a-z0-9._-]，不交给 git";
+                    failureReason = $"目录名 '{folder}' 不符合字符集 [a-z0-9._-]（可带一个尾 ~），不交给 git";
                     return false;
                 }
 
                 // 前导斜杠把模式钉在仓库根：不带它会在任意深度命中同名目录
-                quoted.Add(GitProcessUtility.Quote("/" + id + "/"));
+                quoted.Add(GitProcessUtility.Quote("/" + folder + "/"));
             }
 
             string arguments = quoted.Count == 0

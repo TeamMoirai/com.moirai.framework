@@ -147,6 +147,29 @@ namespace Tools.PackageManager
             Assert.AreEqual("abc1234", headCommit);
         }
 
+        /// <summary>
+        /// 开窗先用缓存铺列表：宿主目录带 <c>~</c> 的清单，缓存读回来也必须记得自己的来源路径。
+        /// </summary>
+        [Test]
+        public void CachedCatalog_KeepsSourceTreePathAcrossReload()
+        {
+            PackageManagerStateData state = NewState();
+            PackageManagerCacheData cache = _registry.LoadCache();
+            var catalog = new PluginCatalogResult();
+            PluginManifest manifest = Manifest("pipeline");
+            manifest.m_SourceTreePath = "pipeline~/pipeline.plugin.json";
+            catalog.AddManifest(manifest);
+            _registry.CacheCatalog(cache, state.settings, catalog, "abc1234");
+            _registry.SaveCache(cache);
+
+            PackageManagerCacheData reloadedCache = _registry.LoadCache();
+
+            Assert.IsTrue(_registry.TryGetCachedCatalog(reloadedCache, state.settings,
+                out List<PluginManifest> manifests, out _));
+            Assert.AreEqual("pipeline~/pipeline.plugin.json", manifests[0].m_SourceTreePath);
+            Assert.AreEqual("pipeline~", manifests[0].SourceFolder, "缓存面铺出的清单也要认得自己的宿主目录");
+        }
+
         [Test]
         public void TryGetCachedCatalog_ChangedBranch_ReturnsFalse()
         {

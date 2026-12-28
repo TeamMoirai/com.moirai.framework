@@ -14,7 +14,7 @@ namespace Moirai.Atropos.PackageManager
     /// </summary>
     /// <remarks>
     /// 检出落在 <c>Library/MoiraiCache/</c>，只是刷新与取内容的中间层；安装把插件从检出复制到 <c>Packages/&lt;检出目录名&gt;.&lt;id&gt;/</c>，
-    /// 并补一份最小的 <c>package.json</c> 让 Unity 把它当嵌入包加载。<br />
+    /// 并补一份最小的 <c>package.json</c> 让 Unity 把它当嵌入包加载。分支上宿主目录带 <c>~</c> 的插件照常走这条路，落点不带 <c>~</c>。<br />
     /// 时序：建检出 → 摆正分支 → fetch → 再摆正（fetch 后本地分支才看得见新提交）→ 列树 → 建目录 → 规划，
     /// 规划判出冲突或目标目录归属不明即整批中止，此刻还没写过任何东西。<br />
     /// 落盘顺序收在"先复制安装目录，再写工程 manifest 与脚本宏，再把状态账本落盘，最后只刷新一次"：刷新会触发域重载，
@@ -360,7 +360,7 @@ namespace Moirai.Atropos.PackageManager
             RemoveFolders(MergeIds(removeFirstIds, overwriteIds), report);
             if (!report.Ok) return report;
 
-            if (!_source.ApplySparsePaths(selectedIds, out string sparseReason))
+            if (!_source.ApplySparsePaths(SourceFoldersOf(selectedIds, catalog), out string sparseReason))
             {
                 report.Fail(sparseReason + "　若已清过目录，重跑一次同样的安装即可对齐（账本没动）");
                 return report;
@@ -369,7 +369,8 @@ namespace Moirai.Atropos.PackageManager
             report.Note($"勾选集收到 {selectedIds.Count} 项");
 
             // 装历史版本：目录已清过，这里按该修订把它们物化回来（排在 .asmdef 校验之前——校验要读盘上的文件）
-            if (!string.IsNullOrEmpty(revision) && !_source.TryMaterializeAt(revision, pluginIds, out string materializeReason))
+            if (!string.IsNullOrEmpty(revision)
+                && !_source.TryMaterializeAt(revision, SourceFoldersOf(pluginIds, catalog), out string materializeReason))
             {
                 report.Fail(materializeReason);
                 return report;
@@ -497,7 +498,7 @@ namespace Moirai.Atropos.PackageManager
                 }
             }
 
-            if (!_source.ApplySparsePaths(remainingIds, out string sparseReason))
+            if (!_source.ApplySparsePaths(SourceFoldersOf(remainingIds, catalog), out string sparseReason))
             {
                 report.Fail(sparseReason + "　磁盘与账本都没改");
                 return report;
@@ -556,9 +557,22 @@ namespace Moirai.Atropos.PackageManager
         }
 
         /// <summary>
-        /// 判定某个已装插件在新分支头上有没有内容变化。
+        /// 判定某个已装插件在新分支头上有没有内容变化；没给目录时宿主目录的两种写法各问一次。
         /// </summary>
         internal bool TryIsUpdateAvailable(InstalledPluginData entry, out bool available, out string failureReason)
+        {
+            return TryIsUpdateAvailable(entry, null, out available, out failureReason);
+        }
+
+        /// <summary>
+        /// 判定某个已装插件在新分支头上有没有内容变化。
+        /// </summary>
+        /// <param name="entry">账本里的已装记录。</param>
+        /// <param name="catalog">本次扫出的目录；给出时按清单的宿主目录（<c>&lt;id&gt;</c> 或 <c>&lt;id&gt;~</c>）取哈希。</param>
+        /// <param name="available">分支头的树与安装时那次提交不一样即真。</param>
+        /// <param name="failureReason">读不通的原因。</param>
+        internal bool TryIsUpdateAvailable(InstalledPluginData entry, PluginCatalogResult catalog, out bool available,
+            out string failureReason)
         {
             available = false;
             if (entry == null || string.IsNullOrEmpty(entry.id))
@@ -567,20 +581,26 @@ namespace Moirai.Atropos.PackageManager
                 return false;
             }
 
-            if (!TryTreeHashOf(entry.id, entry.commit, out string installedHash, out failureReason)) return false;
-            if (!TryTreeHashOf(entry.id, "refs/remotes/origin/" + _source.Branch, out string branchHash, out failureReason)) return false;
+            string preferredFolder = catalog != null && catalog.TryGetSourceFolder(entry.id, out string known) ? known : null;
+
+            // 安装时那次提交下目录可能是另一种写法（改名前装的）：两边各按自己那次提交里在场的目录取
+            if (!TryTreeHashOf(entry.id, entry.commit, preferredFolder, out string installedHash, out failureReason)) return false;
+            if (!TryTreeHashOf(entry.id, "refs/remotes/origin/" + _source.Branch, preferredFolder, out string branchHash,
+                out failureReason)) return false;
 
             available = !string.Equals(installedHash, branchHash, StringComparison.Ordinal);
             return true;
         }
 
         /// <summary>
-        /// 取某修订下该插件目录的 tree 哈希。
+        /// 取某修订下该插件宿主目录的 tree 哈希。
         /// </summary>
-        /// <remarks>取整个目录而非只取清单：分支上删掉一个源文件时清单往往没变，只比清单会漏判"可更新"。</remarks>
-        internal bool TryTreeHashOf(string pluginId, string revision, out string hash, out string failureReason)
+        /// <remarks>取整个目录而非只取清单：分支上删掉一个源文件时清单往往没变，只比清单会漏判"可更新"。<br />
+        /// <paramref name="preferredFolder"/> 是清单的宿主目录；那次提交下不在时源层再问另一种写法，留空即先按 <c>&lt;id&gt;</c>。</remarks>
+        internal bool TryTreeHashOf(string pluginId, string revision, string preferredFolder, out string hash,
+            out string failureReason)
         {
-            return _source.TryTreeHash(pluginId, revision, out hash, out failureReason);
+            return _source.TryPluginTreeHash(pluginId, preferredFolder, revision, out hash, out failureReason);
         }
 
         /// <summary>
@@ -589,18 +609,43 @@ namespace Moirai.Atropos.PackageManager
         internal bool TryCollectUpdatable(PackageManagerStateData state, out List<string> updatableIds,
             out string failureReason)
         {
+            return TryCollectUpdatable(state, null, out updatableIds, out failureReason);
+        }
+
+        /// <summary>
+        /// 逐条判在场插件有没有内容变化；任一次读不通即交出原因。
+        /// </summary>
+        /// <remarks><paramref name="catalog"/> 给出时每条按清单的宿主目录取哈希，省掉改名场景下逐条多问的那一次 git。</remarks>
+        internal bool TryCollectUpdatable(PackageManagerStateData state, PluginCatalogResult catalog, out List<string> updatableIds,
+            out string failureReason)
+        {
             updatableIds = new List<string>();
             List<string> installedIds = InstalledIds(state);
 
             for (int i = 0; i < installedIds.Count; i++)
             {
                 InstalledPluginData entry = _stateRegistry.FindInstalled(state, installedIds[i]);
-                if (!TryIsUpdateAvailable(entry, out bool available, out failureReason)) return false;
+                if (!TryIsUpdateAvailable(entry, catalog, out bool available, out failureReason)) return false;
                 if (available) updatableIds.Add(entry.id);
             }
 
             failureReason = null;
             return true;
+        }
+
+        /// <summary>
+        /// 把一批 id 换成它们在分支上的宿主目录名（<c>&lt;id&gt;</c> 或 <c>&lt;id&gt;~</c>）；目录里没有的按 <c>&lt;id&gt;</c> 给。
+        /// </summary>
+        /// <remarks>分支侧的稀疏勾选与按修订物化认的是目录名，不是 id。</remarks>
+        private static List<string> SourceFoldersOf(IEnumerable<string> ids, PluginCatalogResult catalog)
+        {
+            var folders = new List<string>();
+            foreach (string id in ids)
+            {
+                folders.Add(catalog != null && catalog.TryGetSourceFolder(id, out string folder) ? folder : id);
+            }
+
+            return folders;
         }
 
         private static bool ContainsOnlyDigits(string text)
@@ -785,13 +830,14 @@ namespace Moirai.Atropos.PackageManager
         /// <summary>
         /// 把这一批插件从检出复制到 <c>Packages/</c>，并补一份 Unity 认的 <c>package.json</c>。
         /// </summary>
-        /// <remarks>复制而不是移动：检出留在 Library 作下一轮的增量源；未勾选的目录不复制。</remarks>
+        /// <remarks>复制而不是移动：检出留在 Library 作下一轮的增量源；未勾选的目录不复制。<br />
+        /// 从清单的宿主目录取（<c>&lt;id&gt;</c> 或 <c>&lt;id&gt;~</c>），落点按 id，不带 <c>~</c>。</remarks>
         private bool CopyInstalledFolders(InstallPlan plan, out string failureReason)
         {
             for (int i = 0; i < plan.ToInstall.Count; i++)
             {
                 PluginManifest manifest = plan.ToInstall[i];
-                string source = Path.Combine(_sourceRootPath, manifest.id);
+                string source = Path.Combine(_sourceRootPath, manifest.SourceFolder);
                 if (!Directory.Exists(source))
                 {
                     failureReason = $"{manifest.id} 没落到检出里，先刷新再试";
@@ -905,7 +951,7 @@ namespace Moirai.Atropos.PackageManager
 
             foreach (PluginManifest manifest in plan.ToInstall)
             {
-                string folder = Path.Combine(_sourceRootPath, manifest.id);
+                string folder = Path.Combine(_sourceRootPath, manifest.SourceFolder);
                 if (!Directory.Exists(folder))
                 {
                     failureReason = $"{manifest.id} 勾选后没落到检出里，先刷新再试";
