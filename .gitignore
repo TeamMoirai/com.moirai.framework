@@ -83,6 +83,9 @@ Thumbs.db
 !**/Source~/**/*.sln
 **/Source~/**/bin/
 
+# Luban 多语言插件工程（转表模板内嵌的 .NET 工程），否则被上面的 *.csproj 吃掉
+!**/Templates~/Config/Extensions/*/*.csproj
+
 # ============ #
 # AI generated #
 # ============ #

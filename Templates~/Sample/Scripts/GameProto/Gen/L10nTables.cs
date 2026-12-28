@@ -10,76 +10,105 @@ using Luban;
 
 namespace Moirai.GameProto.Config
 {
-public partial class L10nTables
-{
-    // 懒加载：构造期不读任何表，每张表在首次访问时才装载并就地解引用。
-    // 不加锁：配置读取约定在主线程，并发首访至多重复装载一次，结果一致。
-    private readonly System.Func<string, ByteBuf> _loader;
-
-    private L10n.TbLocalizedStrings _tbLocalizedStrings;
-    private L10n.TbLocalizedAudio _tbLocalizedAudio;
-    private L10n.TbLocalizedImages _tbLocalizedImages;
-
-    /// <summary>多语言词条配置</summary>
-    public L10n.TbLocalizedStrings TbLocalizedStrings
+    public partial class L10nTables
     {
-        get
+        // 懒加载：构造期不读任何表，每张表在首次访问时才装载并就地解引用。
+        // 不加锁：配置读取约定在主线程，并发首访至多重复装载一次，结果一致。
+        private readonly System.Func<string, ByteBuf> _loader;
+
+        private L10n.TbLocalizedStrings _tbLocalizedStrings;
+        private L10n.TbLocalizedAudio _tbLocalizedAudio;
+        private L10n.TbLocalizedImages _tbLocalizedImages;
+
+        /// <summary>多语言词条配置</summary>
+        public L10n.TbLocalizedStrings TbLocalizedStrings
         {
-            var loaded = _tbLocalizedStrings;
-            if (loaded != null) return loaded;
+            get
+            {
+                var loaded = _tbLocalizedStrings;
+                if (loaded != null) return loaded;
 
-            loaded = new L10n.TbLocalizedStrings(_loader("l10n_tblocalizedstrings"));
-            _tbLocalizedStrings = loaded;
-            // 跨表引用顺着对方的属性取数，等价地触发对方装载
-            loaded.ResolveRef(this);
-            return loaded;
+                loaded = new L10n.TbLocalizedStrings(_loader("l10n_tblocalizedstrings"));
+                _tbLocalizedStrings = loaded;
+                // 先落缓存再解引用：跨表引用顺着对方的属性取数（等价地触发对方装载），已落缓存才能打断引用环
+                try
+                {
+                    loaded.ResolveRef(this);
+                }
+                catch
+                {
+                    // 被引用的表装载失败：撤掉这份未完成解引用的缓存，下次访问重来
+                    _tbLocalizedStrings = null;
+                    throw;
+                }
+
+                return loaded;
+            }
         }
-    }
-    /// <summary>多语言音频配置</summary>
-    public L10n.TbLocalizedAudio TbLocalizedAudio
-    {
-        get
+        /// <summary>多语言音频配置</summary>
+        public L10n.TbLocalizedAudio TbLocalizedAudio
         {
-            var loaded = _tbLocalizedAudio;
-            if (loaded != null) return loaded;
+            get
+            {
+                var loaded = _tbLocalizedAudio;
+                if (loaded != null) return loaded;
 
-            loaded = new L10n.TbLocalizedAudio(_loader("l10n_tblocalizedaudio"));
-            _tbLocalizedAudio = loaded;
-            // 跨表引用顺着对方的属性取数，等价地触发对方装载
-            loaded.ResolveRef(this);
-            return loaded;
+                loaded = new L10n.TbLocalizedAudio(_loader("l10n_tblocalizedaudio"));
+                _tbLocalizedAudio = loaded;
+                // 先落缓存再解引用：跨表引用顺着对方的属性取数（等价地触发对方装载），已落缓存才能打断引用环
+                try
+                {
+                    loaded.ResolveRef(this);
+                }
+                catch
+                {
+                    // 被引用的表装载失败：撤掉这份未完成解引用的缓存，下次访问重来
+                    _tbLocalizedAudio = null;
+                    throw;
+                }
+
+                return loaded;
+            }
         }
-    }
-    /// <summary>多语言图片配置</summary>
-    public L10n.TbLocalizedImages TbLocalizedImages
-    {
-        get
+        /// <summary>多语言图片配置</summary>
+        public L10n.TbLocalizedImages TbLocalizedImages
         {
-            var loaded = _tbLocalizedImages;
-            if (loaded != null) return loaded;
+            get
+            {
+                var loaded = _tbLocalizedImages;
+                if (loaded != null) return loaded;
 
-            loaded = new L10n.TbLocalizedImages(_loader("l10n_tblocalizedimages"));
-            _tbLocalizedImages = loaded;
-            // 跨表引用顺着对方的属性取数，等价地触发对方装载
-            loaded.ResolveRef(this);
-            return loaded;
+                loaded = new L10n.TbLocalizedImages(_loader("l10n_tblocalizedimages"));
+                _tbLocalizedImages = loaded;
+                // 先落缓存再解引用：跨表引用顺着对方的属性取数（等价地触发对方装载），已落缓存才能打断引用环
+                try
+                {
+                    loaded.ResolveRef(this);
+                }
+                catch
+                {
+                    // 被引用的表装载失败：撤掉这份未完成解引用的缓存，下次访问重来
+                    _tbLocalizedImages = null;
+                    throw;
+                }
+
+                return loaded;
+            }
         }
-    }
 
-    /// <summary>
-    /// 按「不含扩展名的数据文件名」向字节来源取原始字节构造表集合，构造期不读任何表。
-    /// </summary>
-    /// <remarks>数据格式（bin / json）与扩展名封在此处：字节来源只管按文件名给字节，调用方不必关心生成路线。</remarks>
-    public static L10nTables FromByteSource(System.Func<string, byte[]> dataOf)
-    {
-        return new L10nTables(file => new ByteBuf(dataOf(file + ".bytes")));
-    }
+        /// <summary>
+        /// 按带扩展名的数据文件名向字节来源取原始字节构造表集合，构造期不读任何表。
+        /// </summary>
+        /// <remarks>数据格式（bin / json）与扩展名封在此处，字节来源只管按文件名给字节，不必关心生成路线。</remarks>
+        /// <param name="dataOf">字节来源：收到相对数据目录、<c>带扩展名</c> 的文件名（如 <c>xxx.bytes</c>），返回该文件的原始字节；读不到应当抛出。</param>
+        public static L10nTables FromByteSource(System.Func<string, byte[]> dataOf)
+        {
+            return new L10nTables(file => new ByteBuf(dataOf(file + ".bytes")));
+        }
 
-    public L10nTables(System.Func<string, ByteBuf> loader)
-    {
-        _loader = loader;
+        public L10nTables(System.Func<string, ByteBuf> loader)
+        {
+            _loader = loader;
+        }
     }
 }
-
-}
-

@@ -1,0 +1,19 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- Luban 多语言导出插件（moirai-l10n 管线与 moirai-stage 输出保存器）。
+       由同目录上级的 build-luban.sh 经 LubanHost.targets 作为 ProjectReference 注入 Luban 主程序构建，
+       产物随 Luban 一并产出并登记进 Luban.deps.json。
+       本工程只引用 Luban.Core，路径由 build-luban.sh 以 -p:LubanCoreProject 传入，与所钉 Luban 同源编译。 -->
+  <PropertyGroup>
+    <!-- 与 Luban 主程序保持一致（v5.3.0 起为 net10.0）；升级 Luban 时同步这里。 -->
+    <TargetFramework>net10.0</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <RootNamespace>Moirai.LubanLocalization</RootNamespace>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="$(LubanCoreProject)" />
+  </ItemGroup>
+
+</Project>

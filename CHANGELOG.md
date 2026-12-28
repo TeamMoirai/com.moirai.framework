@@ -49,8 +49,11 @@
 - 配置表后端不提供窗口地址能力时，UI 开窗回退窗口自身地址并提示一次原因，不再按「窗口不存在」处理。
 - `ConfigTableService` 懒装配改经 `ConfigTableSettingsPolicy` 取设置里配置的后端（原绕过取数口直读设置类型）。
 - 转表模板与产物 `LubanHandler` 删除整批多语言形态（`GetAllLocalizedStrings` / `BuildAllLocalizedStrings` / `SupportsPerLanguageLocalizationLoad`），改为实现 `IConfigTableService` 与三个能力接口。
-- 转表模板 `tables.sbn` 生成框架装载入口 `FromByteSource`（按不含扩展名的数据文件名取字节构造，路线与扩展名封在模板里）：`LubanHandler_Init` 不再按构造器反射建表，读表不再逐张打 Info 日志；多语言表按语言各建一份 `L10nTables`（懒加载，只装用到的表）。
-- ⚠ `--load=eager` / `LAZY_LOAD=false` 改用 `Templates/Client_Eager/<codeTarget>/tables.sbn`（Luban 内置模板 + 同一装载入口），`gen.sh` 缺加载类型模板时直接失败而不再静默退回内置模板：已有配置工程从 `Templates~/Config/Templates/Client_Eager` 补拷两份模板。
+- 转表模板 `tables.sbn` 生成框架装载入口 `FromByteSource`（把带扩展名的数据文件名交给字节来源取原始字节构造，路线与扩展名封在模板里）：`LubanHandler_Init` 不再按构造器反射建表，读表不再逐张打 Info 日志；多语言表按语言各建一份 `L10nTables`（懒加载，只装用到的表）。
+- ⚠ `--load=eager` / `LAZY_LOAD=false` 改用 `Templates/Client_Eager/<codeTarget>/tables.sbn`（与懒加载版同一装载入口 `FromByteSource`），`gen.sh` 缺加载类型模板时直接失败而不再静默退回内置模板：已有配置工程从 `Templates~/Config/Templates/Client_Eager` 补拷两份模板。
+- 转表模板分两层：新增 `Templates/Shared`（`bean` / `table` / `enum`，按 code target 分目录）接管 Luban 内置模板，`Client_<加载类型>` 只保留 `tables.sbn`；`gen.sh` 把两层都经 `--customTemplateDir` 传入，任一模板缺失即失败：已有配置工程从 `Templates~/Config/Templates/Shared` 补拷后整批重新转表。
+- 生成代码在 `namespace` 下缩进 4 格并去掉首尾多余空行，成员注释按框架注释规范收为单行内联（类型与方法仍为三行式），逻辑与标识符不变；语言常量 `L10nLanguages.cs` 与同批生成码同编码同行尾（UTF-8 无 BOM、行尾取 `code.lineEnding`），重新转表后产物的差异只有空白、注释形状与 BOM。
+- ⚠ Luban 钉到 v5.3.0：表定义 `__tables__.xlsx` 的 `input` 指定 sheet 时须写 `Sheet@目录/File.xlsx`，旧的 `目录/Sheet@File.xlsx` 会被判未找到输入文件；改写后重新转表，数据不变。
 
 ### Fixed
 
@@ -78,3 +81,4 @@
 
 - `ConfigTableServiceSettings` 在设置资产未就绪时读取后端不再空引用：返回 `null`，由外观回退默认后端（与本地化设置同口径）。
 - 配置表缺失或资源系统未就绪时，`LubanHandler` 抛带完整路径的 `GameException`（`Config asset is missing or not loadable yet`），不再空引用。
+- 多语言插件工程文件 `Extensions/Moirai.Luban.Localization/Moirai.Luban.Localization.csproj` 随 `Templates~/Config` 交付（此前缺失且被 `.gitignore` 的 `*.csproj` 规则吞掉，`build-luban` 产不出插件 dll）。

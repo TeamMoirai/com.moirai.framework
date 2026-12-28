@@ -119,14 +119,21 @@ if [ "$CHECK_MODE" = 1 ]; then
     rm -rf "$CHECK_STAGE"
 fi
 
-# 加载类型模板按 code target 分目录（Luban 找的是 <dir>/<codeTarget>/tables.sbn）。
-# 两套模板都必须带框架装载入口 FromByteSource：运行期处理器只认它，不再按构造器反射，
-# 所以缺一份不能静默退回内置模板（那一趟的产物编不过），直接失败。
+# 模板分两层，都经 --customTemplateDir 传给 Luban（可重复传，越靠后优先级越高）：
+#   Templates/Shared             与加载类型无关的 bean / table / enum：namespace 下缩进 4 格并清理空白
+#   Templates/Client_<加载类型>   只有 tables.sbn，按 code target 分目录，两套都必须带装载入口 FromByteSource
+# 运行期处理器只认 FromByteSource（不再按构造器反射），内置模板在 namespace 下不缩进，
+# 所以两层都缺一不可：退回内置模板会静默产出编不过或没缩进的代码，这里直接失败。
+TEMPLATE_ROOT="${CFG_CUSTOM_TEMPLATE_ROOT:-Templates/}"
+SHARED_TEMPLATE_DIR="${TEMPLATE_ROOT}Shared"
 if [ "$LOAD" = eager ]; then LOAD_TEMPLATE="Client_Eager"; else LOAD_TEMPLATE="Client_LazyLoad"; fi
-TEMPLATE_DIR="${CFG_CUSTOM_TEMPLATE_ROOT:-Templates/}${LOAD_TEMPLATE}"
+TEMPLATE_DIR="${TEMPLATE_ROOT}${LOAD_TEMPLATE}"
 [ -f "$TEMPLATE_DIR/$CODE_TARGET/tables.sbn" ] || fail "加载类型模板缺失：$TEMPLATE_DIR/$CODE_TARGET/tables.sbn（不能退回内置模板：运行期处理器只认模板里的装载入口）"
-template_args=(--customTemplateDir "$TEMPLATE_DIR")
-echo "[gen.sh] 路线 ${FORMAT}，加载类型 ${LOAD}（模板 $TEMPLATE_DIR/$CODE_TARGET/tables.sbn）"
+for t in "$CODE_TARGET/bean.sbn" "$CODE_TARGET/table.sbn" "common/cs/enum.sbn"; do
+    [ -f "$SHARED_TEMPLATE_DIR/$t" ] || fail "通用模板缺失：$SHARED_TEMPLATE_DIR/$t（不能退回内置模板：内置模板在 namespace 下不缩进）"
+done
+template_args=(--customTemplateDir "$SHARED_TEMPLATE_DIR" --customTemplateDir "$TEMPLATE_DIR")
+echo "[gen.sh] 路线 ${FORMAT}，加载类型 ${LOAD}（模板 $SHARED_TEMPLATE_DIR + $TEMPLATE_DIR）"
 
 # 语言清单：唯一真源，空格分隔
 read -r -a LANGUAGES <<< "${CFG_L10N_LANGUAGES}"
@@ -208,7 +215,7 @@ run_client() {
 
 # Luban 的 file header 自带前导空行（\r\n 打在 ////---- 之前），内置模板产物一样有，
 # 不是模板能改掉的 —— 写完后统一去掉，让生成码与框架其他文件头部一致。
-# （客户端由插件在暂存区内完成同等处理；这里只服务服务端。）
+# （客户端由插件在暂存区内完成同等处理，并连尾部空行一并剥掉；这里只服务服务端。）
 strip_generated_header_blank_line() {
     local dir file
     for dir in "$@"; do

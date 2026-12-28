@@ -8,45 +8,43 @@
 
 using Luban;
 
-
 namespace Moirai.GameProto.Config.L10n
 {
-/// <summary>
-/// 多语言词条配置
-/// </summary>
-public sealed partial class LocalizedStringsConfig : Luban.BeanBase
-{
-    public LocalizedStringsConfig(ByteBuf _buf) 
+    /// <summary>
+    /// 多语言词条配置
+    /// </summary>
+    public sealed partial class LocalizedStringsConfig : Luban.BeanBase
     {
-        Key = _buf.ReadString();
-        FormattedStrings = global::Moirai.GameProto.Config.L10n.LocalizationBean.DeserializeLocalizationBean(_buf);
-    }
+        public LocalizedStringsConfig(ByteBuf _buf)
+        {
+            Key = _buf.ReadString();
+            FormattedStrings = global::Moirai.GameProto.Config.L10n.LocalizationBean.DeserializeLocalizationBean(_buf);
+        }
 
-    public static LocalizedStringsConfig DeserializeLocalizedStringsConfig(ByteBuf _buf)
-    {
-        return new L10n.LocalizedStringsConfig(_buf);
-    }
+        public static LocalizedStringsConfig DeserializeLocalizedStringsConfig(ByteBuf _buf)
+        {
+            return new L10n.LocalizedStringsConfig(_buf);
+        }
 
-    /// <summary>占位符</summary>
-    public readonly string Key;
-    /// <summary>支持的多语言</summary>
-    public readonly L10n.LocalizationBean FormattedStrings;
-   
-    public const int __ID__ = -345390924;
-    public override int GetTypeId() => __ID__;
+        /// <summary>占位符</summary>
+        public readonly string Key;
+        /// <summary>支持的多语言</summary>
+        public readonly L10n.LocalizationBean FormattedStrings;
 
-    public  void ResolveRef(L10nTables tables)
-    {
-        FormattedStrings?.ResolveRef(tables);
-    }
+        public const int __ID__ = -345390924;
+        public override int GetTypeId() => __ID__;
 
-    public override string ToString()
-    {
-        return "{ "
-        + "key:" + Key + ","
-        + "formattedStrings:" + FormattedStrings + ","
-        + "}";
+        public void ResolveRef(L10nTables tables)
+        {
+            FormattedStrings?.ResolveRef(tables);
+        }
+
+        public override string ToString()
+        {
+            return "{ "
+            + "key:" + Key + ","
+            + "formattedStrings:" + FormattedStrings + ","
+            + "}";
+        }
     }
 }
-}
-

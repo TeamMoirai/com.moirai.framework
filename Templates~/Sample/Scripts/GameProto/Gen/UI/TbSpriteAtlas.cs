@@ -8,47 +8,43 @@
 
 using Luban;
 
-
 namespace Moirai.GameProto.Config.UI
 {
-/// <summary>
-/// UI图集配置
-/// </summary>
-public partial class TbSpriteAtlas
-{
-    private readonly System.Collections.Generic.Dictionary<string, UI.SpriteAtlasConfig> _dataMap;
-    private readonly System.Collections.Generic.List<UI.SpriteAtlasConfig> _dataList;
-    
-    public TbSpriteAtlas(ByteBuf _buf)
+    /// <summary>
+    /// UI图集配置
+    /// </summary>
+    public partial class TbSpriteAtlas
     {
-        int n = _buf.ReadSize();
-        _dataMap = new System.Collections.Generic.Dictionary<string, UI.SpriteAtlasConfig>(n);
-        _dataList = new System.Collections.Generic.List<UI.SpriteAtlasConfig>(n);
-        for(int i = n ; i > 0 ; --i)
+        private readonly System.Collections.Generic.Dictionary<string, UI.SpriteAtlasConfig> _dataMap;
+        private readonly System.Collections.Generic.List<UI.SpriteAtlasConfig> _dataList;
+
+        public TbSpriteAtlas(ByteBuf _buf)
         {
-            UI.SpriteAtlasConfig _v;
-            _v = global::Moirai.GameProto.Config.UI.SpriteAtlasConfig.DeserializeSpriteAtlasConfig(_buf);
-            _dataList.Add(_v);
-            _dataMap.Add(_v.Id, _v);
+            int n = _buf.ReadSize();
+            _dataMap = new System.Collections.Generic.Dictionary<string, UI.SpriteAtlasConfig>(n);
+            _dataList = new System.Collections.Generic.List<UI.SpriteAtlasConfig>(n);
+            for (int i = n; i > 0; --i)
+            {
+                UI.SpriteAtlasConfig _v;
+                _v = global::Moirai.GameProto.Config.UI.SpriteAtlasConfig.DeserializeSpriteAtlasConfig(_buf);
+                _dataList.Add(_v);
+                _dataMap.Add(_v.Id, _v);
+            }
+        }
+
+        public System.Collections.Generic.IReadOnlyDictionary<string, UI.SpriteAtlasConfig> DataMap => _dataMap;
+        public System.Collections.Generic.IReadOnlyList<UI.SpriteAtlasConfig> DataList => _dataList;
+
+        public UI.SpriteAtlasConfig GetOrDefault(string key) => _dataMap.TryGetValue(key, out var v) ? v : default;
+        public UI.SpriteAtlasConfig Get(string key) => _dataMap[key];
+        public UI.SpriteAtlasConfig this[string key] => _dataMap[key];
+
+        public void ResolveRef(Tables tables)
+        {
+            foreach (var _v in _dataList)
+            {
+                _v.ResolveRef(tables);
+            }
         }
     }
-
-    public System.Collections.Generic.IReadOnlyDictionary<string, UI.SpriteAtlasConfig> DataMap => _dataMap;
-    public System.Collections.Generic.IReadOnlyList<UI.SpriteAtlasConfig> DataList => _dataList;
-
-    public UI.SpriteAtlasConfig GetOrDefault(string key) => _dataMap.TryGetValue(key, out var v) ? v : default;
-    public UI.SpriteAtlasConfig Get(string key) => _dataMap[key];
-    public UI.SpriteAtlasConfig this[string key] => _dataMap[key];
-
-    public void ResolveRef(Tables tables)
-    {
-        foreach(var _v in _dataList)
-        {
-            _v.ResolveRef(tables);
-        }
-    }
-
 }
-
-}
-

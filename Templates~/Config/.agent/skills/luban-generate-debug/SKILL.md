@@ -39,6 +39,7 @@ dotnet Luban.dll --conf luban.conf -t all -c schema-json -x outputCodeDir=./sche
 - Sheet 无 `##` 头
 - 引用 ID 不存在（`#ref=`）
 - 输出目录被清掉了手写文件（目录选错）
+- `__tables__` 的 input 写成 `目录/Sheet@File.xlsx`：v5.3.0 起 `{sheet}@{path}` 只在 sheet 段不含路径分隔符时才拆分，要写 `Sheet@目录/File.xlsx`，否则报「未找到输入文件」
 
 ## 原则
 

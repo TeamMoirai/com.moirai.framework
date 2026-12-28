@@ -22,7 +22,7 @@ description: Adds a new Luban config table (Excel + __tables__ registration + re
    - `full_name`：如 `TbReward`
    - `value_type`：如 `Reward`
    - `read_schema_from_file`：`true`（从表头推断字段）时常用
-   - `input`：相对 dataDir 的文件名
+   - `input`：相对 dataDir 的文件名；指定 sheet 时写 `Sheet@目录/File.xlsx`（v5.3.0 起 sheet 段不允许含路径分隔符，不能写 `目录/Sheet@File.xlsx`）
    - `index`：主键字段（map 表）
 3. 运行项目 `gen.bat` / `gen.sh`，或：
 

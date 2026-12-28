@@ -91,16 +91,17 @@ public sealed class JsonConfigBackend : ServiceBase, IConfigTableService, IConfi
 ### 初始生成
 
 1. 打开菜单 `Tools/Framework Settings`，选 `LubanSettings`（「[框架]Luban 配置」）
-2. 点击「生成 Config 到指定目录」：将包内 `Templates~/Config`（含 `Excels` 示例表、`Luban` 可执行文件、`Templates` 生成模板、`Defines`）复制到所选目录；目录名不含 "Config" 时自动创建 Config 子目录，位于 Assets 内时自动追加 `~` 后缀避免 Unity 导入
-3. 初次使用需先执行 build-luban 编译最新版 Luban，或将编译好的 Luban 导入配置目录的 `[Luban]` 文件夹
+2. 点击「生成 Config 到指定目录」：将包内 `Templates~/Config`（含 `Excels` 示例表、`Luban` 可执行文件、`Templates` 生成模板、`Extensions` 多语言插件、`Defines`）复制到所选目录；目录名不含 "Config" 时自动创建 Config 子目录，位于 Assets 内时自动追加 `~` 后缀避免 Unity 导入
+3. 初次使用需先执行 build-luban 编译 Luban（版本由 `build-luban.sh` 的 `LUBAN_REF` 钉住，当前 v5.3.0），或将编译好的 Luban 导入配置目录的 `Luban/` 文件夹
 
 ### 日常转表
 
 - 菜单 `Tools/Config/Luban 转表`（菜单项标记快捷键 `Alt+X`）执行配置目录下的 `gen.bat`（OSX/Linux 为 `gen.sh`），生成数据到 `ClientDataOutPutPath`（默认 `Assets/AssetRaw/Default/Config/Table`）、代码到 `ClientCodeOutPutPath`（默认 `Assets/Scripts/GameProto`）
-- 转表是**三趟串行**：常规表（语言无关，`luban.conf`）→ 多语言代码（`luban_l10n.conf`，各语言共用一份类）→ 按语言逐个导数据（同一 conf 加 `--variant default=<语言码>`，输出到 `Table/<语言码>/`）。一次进程只解析一版变体，所以有几种语言就跑几趟；顺序不能颠倒，常规趟的 bin saver 会把输出目录连同语言子目录一起清掉
-- 入口只有 `gen.sh` 一份逻辑（bash 驱动），`gen.bat` 只是 Windows 启动器（找到 bash 后调 `gen.sh`）。参数：`gen.sh [client|server|all] [--format=bin|json] [--load=lazy|eager]`，无参数即客户端。服务端输出目录尚不存在时用 `all` 会把它一并建出来
+- 客户端转表是单进程插件管线（`Extensions/Moirai.Luban.Localization`，`moirai-l10n`）：校验（词条 key 的 ref、资源路径）→ 常规表（`luban.conf`，语言无关）→ 多语言代码（`luban_l10n.conf`，各语言共用一份类）→ 按语言逐个导数据到 `Table/<语言码>/` → 语言常量。所有产物先进 `Temp/moirai_stage` 暂存区，最后字节级提交（只写变更、删过期文件及 .meta）
+- 入口只有 `gen.sh` 一份逻辑（bash 驱动），`gen.bat` 只是 Windows 启动器（找到 bash 后调 `gen.sh`）。参数：`gen.sh [client|server|all] [--format=bin|json] [--load=lazy|eager] [--check]`，无参数即客户端，服务端输出目录尚不存在时用 `all` 会把它一并建出来；`--check` 把暂存产物与已提交产物逐字节比对、零写入，供 CI 防漂移
 - 两条生成路线由 `config.ini` 的 `DATA_FORMAT` 定缺省：`bin` = `-c cs-bin -d bin`（`ByteBuf`），`json` = `-c cs-simple-json -d json`（SimpleJSON 的 `JSONNode`）。运行期不需要改读表代码——路线与扩展名封在生成模板的装载入口 `FromByteSource` 里，`LubanHandler_Init` 只负责取字节。一次转表只出一条路线，两条路线写同一批文件名，换路线就整批重跑
-- 加载类型由 `config.ini` 的 `LAZY_LOAD` 定缺省（`true`）：走 `Templates/Client_LazyLoad/<codeTarget>/tables.sbn`，`Tables` 构造期一张表都不读，首次访问某张表才装载并就地解引用；`false` / `--load=eager` 走 `Templates/Client_Eager/<codeTarget>/tables.sbn`（构造期加载全部表）。Luban **没有**任何"懒加载"开关或 xarg，这两套只能靠覆盖 `tables.sbn`；`--customTemplateDir` 按 code target 分目录找模板，所以 `cs-bin` 与 `cs-simple-json` 各需一份副本。两套模板都带框架装载入口 `FromByteSource`（运行期处理器只认它），缺一份时 `gen.sh` 直接失败，不再静默退回内置模板
+- 生成模板分两层，`gen.sh` 都经 `--customTemplateDir` 传入（越靠后优先级越高）：`Templates/Shared/<codeTarget>/` 的 `bean` / `table` / `enum` 以 Luban 内置模板为底，让 `namespace` 体内缩进 4 格并按框架注释规范收形状（类型与方法三行式，属性 / 字段 / 枚举成员单行内联），逻辑与标识符不变；`Templates/Client_<加载类型>/<codeTarget>/tables.sbn` 只管表集合与装载入口 `FromByteSource`。加载类型由 `config.ini` 的 `LAZY_LOAD` 定缺省（`true`）：`Client_LazyLoad` 下 `Tables` 构造期一张表都不读，首次访问某张表才装载并就地解引用；`false` / `--load=eager` 走 `Client_Eager`（构造期加载全部表）。Luban **没有**任何"懒加载"开关或 xarg，只能靠覆盖 `tables.sbn`；模板按 code target 分目录，所以 `cs-bin` 与 `cs-simple-json` 各需一份。两层任一模板缺失时 `gen.sh` 直接失败，不再静默退回内置模板（那一趟的产物编不过或没缩进）
+- Luban 钉 v5.3.0：表定义 `__tables__.xlsx` 的 `input` 指定 sheet 时写 `Sheet@目录/File.xlsx`，v5.3.0 起 `{sheet}@{path}` 的 sheet 段不允许含路径分隔符，旧的 `目录/Sheet@File.xlsx` 会被判未找到输入文件
 - 支持的语言清单只在 `config.ini` 的 `L10N_LANGUAGES` 里写一次，`gen.sh` 由它派生变体声明 xml 与运行期常量 `L10nLanguages.cs`；新增语言还要在 `Excels/L10n/*.xlsx` 的子列头补 `<字段>@<语言码>`
 - 菜单 `Tools/Config/打开表格目录` 直接打开配置工程
 - 移动配置表目录后，在设置界面使用「重定向 Config 目录」重新指定；修改导出路径后点击「更新配置路径」，自动同步 `config.ini` 各键（含 `CODE_OUTPUT_PATH_L10N`、`L10N_LANG_LIST_CODE`）与 `Templates/LubanHandler_Init.cs` 中的 `CONFIG_PATH` 常量
@@ -110,9 +111,9 @@ public sealed class JsonConfigBackend : ServiceBase, IConfigTableService, IConfi
 | 产物 | 说明 |
 |------|------|
 | `Gen/` 下的表代码 | 各表 Bean 与 `Tables` 集合；**不含多语言表**，语言无关的表按 key 存译文标识，逐语言重导没有意义 |
-| `Gen/L10n/` 下的表代码 | 多语言表 Bean（单字段变体 bean）、各语言共用的类，以及 `L10nLanguages.cs`。多语言那趟与主趟**共用一个代码根**，`L10n/` 这一层是 Luban 按模块名建的——把该趟的输出目录直接设成 `Gen/L10n/` 会得到 `Gen/L10n/L10n/`。所以该趟必须关掉清理（`outputSaver.<codeTarget>.cleanUpOutputDir=0`，`codeTarget` 随路线为 `cs-bin` 或 `cs-simple-json`，否则主趟的 `Tables.cs`/`Test/`/`UI/` 会被当多余文件删掉），旧版残留交给主趟的递归清理，顺序仍是 常规 → 多语言 → 常量 |
+| `Gen/L10n/` 下的表代码 | 多语言表 Bean（单字段变体 bean）、各语言共用的类，以及 `L10nLanguages.cs`。多语言那趟与主趟**共用一个代码根**，`L10n/` 这一层是 Luban 按模块名建的——把该趟的输出目录直接设成 `Gen/L10n/` 会得到 `Gen/L10n/L10n/`。插件把每趟产物先落暂存区、最后统一提交，各趟互不清理 |
 | `Gen/L10nTables.cs` | 多语言表的 manager 类（无模块名，故落在代码根下、与 `Tables.cs` 同级）。`LubanHandler` 按语言各建一份（懒加载） |
-| `Gen/Tables.cs` / `Gen/L10nTables.cs` 的 `FromByteSource` | 生成模板给出的框架装载入口：按「不含扩展名的数据文件名」取字节构造，路线与扩展名封在模板里，运行期处理器不再反射构造 |
+| `Gen/Tables.cs` / `Gen/L10nTables.cs` 的 `FromByteSource` | 生成模板给出的框架装载入口：把「带扩展名的数据文件名」交给字节来源 `dataOf` 取原始字节构造表集合，路线与扩展名封在模板里，运行期处理器不再反射构造 |
 | `Table/<语言码>/l10n_*.bytes` | 每种语言一份多语言数据，含全部键（缺译是空串） |
 | `LubanHandler.cs` | 游戏侧后端：实现 `IConfigTableService` 与三个能力接口（按语言取列、窗口地址、Sprite 加载）并自动安装 |
 | `LubanHandler_Init.cs` | 配置加载器：桥接 Luban 生成代码与资源系统（`Tables` 懒加载入口、按语言子目录装载多语言表） |

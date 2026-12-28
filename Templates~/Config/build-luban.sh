@@ -5,8 +5,10 @@ cd "$(dirname "$0")" || exit 1
 
 LUBAN_REPO="https://github.com/focus-creative-games/luban.git"
 LUBAN_DIR="../../luban"
-# 钉发布版 tag：v5.1.0 之后的 trunk 提交 029f714 拒收 `目录/Sheet@File.xlsx`（官方示例写法）；要跟 trunk 就把本行改成 origin/main。
-LUBAN_REF="v5.1.0"
+# 钉发布版 tag；升级时同步 Extensions/Moirai.Luban.Localization/*.csproj 的 TargetFramework（v5.3.0 起 Luban 目标 net10.0）。
+# v5.3.0 起 `{sheet}@{path}` 只在 sheet 段不含路径分隔符时才拆分：表定义的 input 必须写
+# `Sheet@目录/File.xlsx`，旧的 `目录/Sheet@File.xlsx` 会被判“未找到输入文件”。要跟 trunk 就把本行改成 origin/main。
+LUBAN_REF="v5.3.0"
 
 # Step 1: Check if luban source directory exists
 if [ ! -d "$LUBAN_DIR/.git" ]; then

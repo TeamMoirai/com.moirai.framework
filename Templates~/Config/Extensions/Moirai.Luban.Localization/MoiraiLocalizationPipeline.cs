@@ -10,12 +10,12 @@ namespace Moirai.LubanLocalization;
 /// - 自定义 OutputSaver（moirai-stage）把每趟产物改写进暂存区，真实目录零直写；
 /// - 全部趟次完成后统一做字节级提交（只写变更、删过期文件及 .meta）或 CHECK 比对。
 ///
-/// 趟次与旧 gen.sh 多趟路线一一对应（conf、target、variant 完全一致，产物逐字节相同）：
+/// 趟次（conf、target、variant 固定不变）：
 ///   1. 校验趟：合并 schema（VALIDATE_CONF，含 L10n 表），ref/path 等数据校验，--strict 语义，产物丢弃；
 ///   2. 常规表趟：CONF，代码 + 数据一趟，语言无关；
 ///   3. 多语言代码趟：L10N_CONF，仅代码，variant=首语言；
 ///   4. 各语言数据趟：L10N_CONF，仅数据，variant=语言 i，落各自语言子目录；
-///   5. 语言常量 L10nLanguages.cs（内容与旧路线逐字节一致）+ 生成码头部空行剥离。
+///   5. 语言常量 L10nLanguages.cs（编码、行尾与同批 Luban 生成码同口径）+ 生成码首尾空行剥离。
 ///
 /// 用法：dotnet Luban.dll -t client -p moirai-l10n --conf luban.conf
 ///          -x moirai.config=config.ini [-x moirai.check=true] [-x moirai.format=bin|json]
@@ -68,24 +68,28 @@ public sealed class MoiraiLocalizationPipeline : IPipeline
         RunInner(args, confValidate, VariantDefault(languages[0]), null, new[] { dataTarget },
             stage.DiscardDirectory, stage.DiscardDirectory, discard: true, strict: true);
 
-        // 趟 2：常规表（语言无关，代码 + 数据），对应旧路线 2/4
+        // 趟 2：常规表（语言无关，代码 + 数据）
         RunInner(args, confMain, null, new[] { codeTarget }, new[] { dataTarget },
             stageCode, stageDataCommon, discard: false, strict: false);
 
-        // 趟 3：多语言代码（与语言无关），对应旧路线 3/4
+        // 趟 3：多语言代码（与语言无关）
         RunInner(args, confL10n, VariantDefault(languages[0]), new[] { codeTarget }, null,
             stageCode, stageDataCommon, discard: false, strict: false);
 
-        // 趟 4：各语言数据，对应旧路线 4/4 的每语言一趟
+        // 趟 4：各语言数据，每种语言一趟
         foreach (string language in languages)
             RunInner(args, confL10n, VariantDefault(language), null, new[] { dataTarget },
                 stageCode, Path.Combine(stage.Root, "data", language), discard: false, strict: false);
 
-        // 语言常量 + Luban 生成码头部空行剥离（都在暂存区内进行）
+        // 语言常量 + Luban 生成码首尾空行剥离（都在暂存区内进行）。
+        // 行尾与同批 Luban 生成码同源（code.lineEnding）：同一输出目录里不混出第二种行尾，
+        // 否则 autocrlf 检出后每转一次表，这个文件都会被 git 判成已修改。
+        string codeLineEnding = Luban.Utils.StringUtil.GetLineEnding(
+            EnvManager.Current.GetOptionOrDefault("code", BuiltinOptionNames.LineEnding, true, "").ToLowerInvariant());
         Directory.CreateDirectory(Path.GetDirectoryName(Path.Combine(stageCode, langListRelative.Replace('/', Path.DirectorySeparatorChar)))!);
         File.WriteAllBytes(Path.Combine(stageCode, langListRelative.Replace('/', Path.DirectorySeparatorChar)),
-            LanguageConstant.Build(languages, namespaceName));
-        LanguageConstant.StripGeneratedHeaderBlankLine(stageCode,
+            LanguageConstant.Build(languages, namespaceName, codeLineEnding));
+        LanguageConstant.TrimGeneratedBlankLines(stageCode,
             Path.Combine(stageCode, langListRelative.Replace('/', Path.DirectorySeparatorChar)));
 
         if (check)
@@ -174,7 +178,7 @@ public sealed class MoiraiLocalizationPipeline : IPipeline
         foreach ((string relative, byte[] bytes) in expected.OrderBy(pair => pair.Key, PathComparer))
         {
             string target = Path.Combine(realDir, relative);
-            if (existing.TryGetValue(relative, out string old) && File.ReadAllBytes(old).AsSpan().SequenceEqual(bytes)) continue;
+            if (existing.TryGetValue(relative, out string? old) && File.ReadAllBytes(old).AsSpan().SequenceEqual(bytes)) continue;
             Directory.CreateDirectory(Path.GetDirectoryName(target)!);
             File.WriteAllBytes(target, bytes);
             stats.Written++;
@@ -201,7 +205,7 @@ public sealed class MoiraiLocalizationPipeline : IPipeline
         foreach ((string name, byte[] bytes) in expected.OrderBy(pair => pair.Key, PathComparer))
         {
             string target = Path.Combine(realDir, name);
-            if (existing.TryGetValue(name, out string old) && File.ReadAllBytes(old).AsSpan().SequenceEqual(bytes)) continue;
+            if (existing.TryGetValue(name, out string? old) && File.ReadAllBytes(old).AsSpan().SequenceEqual(bytes)) continue;
             Directory.CreateDirectory(realDir);
             File.WriteAllBytes(target, bytes);
             stats.Written++;
@@ -234,7 +238,7 @@ public sealed class MoiraiLocalizationPipeline : IPipeline
         Dictionary<string, string> existing = CollectExisting(realDir);
         foreach ((string relative, byte[] bytes) in expected.OrderBy(pair => pair.Key, PathComparer))
         {
-            if (!existing.TryGetValue(relative, out string old))
+            if (!existing.TryGetValue(relative, out string? old))
                 diffs.Add($"缺失（暂存区有、仓库没有）：{Path.Combine(realDir, relative)}");
             else if (!File.ReadAllBytes(old).AsSpan().SequenceEqual(bytes))
                 diffs.Add($"内容差异：{old}");
@@ -256,7 +260,7 @@ public sealed class MoiraiLocalizationPipeline : IPipeline
             : new Dictionary<string, string>(PathComparer);
         foreach ((string name, byte[] bytes) in expected.OrderBy(pair => pair.Key, PathComparer))
         {
-            if (!existing.TryGetValue(name, out string old))
+            if (!existing.TryGetValue(name, out string? old))
                 diffs.Add($"缺失（暂存区有、仓库没有）：{Path.Combine(realDir, name)}");
             else if (!File.ReadAllBytes(old).AsSpan().SequenceEqual(bytes))
                 diffs.Add($"内容差异：{old}");

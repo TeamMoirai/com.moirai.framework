@@ -8,39 +8,37 @@
 
 using Luban;
 
-
 namespace Moirai.GameProto.Config.L10n
 {
-/// <summary>
-/// 按语言分份导出的多语言词条
-/// </summary>
-public sealed partial class LocalizationBean : Luban.BeanBase
-{
-    public LocalizationBean(ByteBuf _buf) 
+    /// <summary>
+    /// 按语言分份导出的多语言词条
+    /// </summary>
+    public sealed partial class LocalizationBean : Luban.BeanBase
     {
-        Text = _buf.ReadString();
-    }
+        public LocalizationBean(ByteBuf _buf)
+        {
+            Text = _buf.ReadString();
+        }
 
-    public static LocalizationBean DeserializeLocalizationBean(ByteBuf _buf)
-    {
-        return new L10n.LocalizationBean(_buf);
-    }
+        public static LocalizationBean DeserializeLocalizationBean(ByteBuf _buf)
+        {
+            return new L10n.LocalizationBean(_buf);
+        }
 
-    public readonly string Text;
-   
-    public const int __ID__ = -1340020172;
-    public override int GetTypeId() => __ID__;
+        public readonly string Text;
 
-    public  void ResolveRef(L10nTables tables)
-    {
-    }
+        public const int __ID__ = -1340020172;
+        public override int GetTypeId() => __ID__;
 
-    public override string ToString()
-    {
-        return "{ "
-        + "text:" + Text + ","
-        + "}";
+        public void ResolveRef(L10nTables tables)
+        {
+        }
+
+        public override string ToString()
+        {
+            return "{ "
+            + "text:" + Text + ","
+            + "}";
+        }
     }
 }
-}
-

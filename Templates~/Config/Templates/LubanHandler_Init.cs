@@ -25,13 +25,14 @@ namespace Moirai.GameProto.Config
 		}
 
 		/// <summary>
-		/// 按数据文件名（不含扩展名）读取配置字节。
+		/// 按数据文件名读取配置字节。
 		/// </summary>
 		/// <remarks>
-		/// 路线（bin / json）与扩展名封在生成的装载入口 <c>FromByteSource</c> 里，这里只负责取字节； <br />
-		/// 读不到就带着路径抛出，不留下半初始化状态，下次访问照常重来。
+		/// 路线（bin / json）与扩展名封在生成的装载入口 <c>FromByteSource</c> 里：它补好扩展名才调到这里， <br />
+		/// 所以本方法收到的文件名<c>带扩展名</c>（多语言为 <c>语言码/表名.扩展名</c>），直接拼在 CONFIG_PATH 后面。 <br />
+		/// 读不到就带着完整路径抛出：懒加载的表会撤掉未完成装载的缓存，下次访问照常重来。
 		/// </remarks>
-		/// <param name="file">相对 CONFIG_PATH 的数据文件名，不含扩展名（多语言为 <c>语言码/表名</c>）。</param>
+		/// <param name="file">相对 CONFIG_PATH 的数据文件名，<c>带扩展名</c>（多语言为 <c>语言码/表名.扩展名</c>）。</param>
 		private static byte[] LoadConfigBytes(string file)
 		{
 			string location = CONFIG_PATH + file;

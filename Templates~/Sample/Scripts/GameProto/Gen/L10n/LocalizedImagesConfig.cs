@@ -8,45 +8,43 @@
 
 using Luban;
 
-
 namespace Moirai.GameProto.Config.L10n
 {
-/// <summary>
-/// 多语言图片配置
-/// </summary>
-public sealed partial class LocalizedImagesConfig : Luban.BeanBase
-{
-    public LocalizedImagesConfig(ByteBuf _buf) 
+    /// <summary>
+    /// 多语言图片配置
+    /// </summary>
+    public sealed partial class LocalizedImagesConfig : Luban.BeanBase
     {
-        Key = _buf.ReadString();
-        Res = global::Moirai.GameProto.Config.L10n.LocalizationBean.DeserializeLocalizationBean(_buf);
-    }
+        public LocalizedImagesConfig(ByteBuf _buf)
+        {
+            Key = _buf.ReadString();
+            Res = global::Moirai.GameProto.Config.L10n.LocalizationBean.DeserializeLocalizationBean(_buf);
+        }
 
-    public static LocalizedImagesConfig DeserializeLocalizedImagesConfig(ByteBuf _buf)
-    {
-        return new L10n.LocalizedImagesConfig(_buf);
-    }
+        public static LocalizedImagesConfig DeserializeLocalizedImagesConfig(ByteBuf _buf)
+        {
+            return new L10n.LocalizedImagesConfig(_buf);
+        }
 
-    /// <summary>占位符</summary>
-    public readonly string Key;
-    /// <summary>支持的多语言</summary>
-    public readonly L10n.LocalizationBean Res;
-   
-    public const int __ID__ = 86955402;
-    public override int GetTypeId() => __ID__;
+        /// <summary>占位符</summary>
+        public readonly string Key;
+        /// <summary>支持的多语言</summary>
+        public readonly L10n.LocalizationBean Res;
 
-    public  void ResolveRef(L10nTables tables)
-    {
-        Res?.ResolveRef(tables);
-    }
+        public const int __ID__ = 86955402;
+        public override int GetTypeId() => __ID__;
 
-    public override string ToString()
-    {
-        return "{ "
-        + "key:" + Key + ","
-        + "res:" + Res + ","
-        + "}";
+        public void ResolveRef(L10nTables tables)
+        {
+            Res?.ResolveRef(tables);
+        }
+
+        public override string ToString()
+        {
+            return "{ "
+            + "key:" + Key + ","
+            + "res:" + Res + ","
+            + "}";
+        }
     }
 }
-}
-

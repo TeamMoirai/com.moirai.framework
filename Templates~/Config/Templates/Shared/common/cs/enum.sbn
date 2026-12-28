@@ -1,0 +1,27 @@
+{{~
+    comment = __enum.comment
+    items = __enum.items
+~}}
+namespace {{__namespace_with_top_module}}
+{
+    {{~if comment != '' ~}}
+    /// <summary>
+    /// {{escape_comment comment | string.strip}}
+    /// </summary>
+    {{~end~}}
+    {{~if __enum.is_flags~}}
+    [System.Flags]
+    {{~end~}}
+    public enum {{__name}}
+    {
+        {{~ for item in items ~}}
+        {{~ if item.comment != '' ~}}
+        {{~ itemComment = escape_comment item.comment_or_alias | string.strip ~}}
+        {{~ if itemComment != '' ~}}
+        /// <summary>{{itemComment}}</summary>
+        {{~ end ~}}
+        {{~ end ~}}
+        {{format_enum_item_name __code_style item.name}} = {{item.value}},
+        {{~end~}}
+    }
+}

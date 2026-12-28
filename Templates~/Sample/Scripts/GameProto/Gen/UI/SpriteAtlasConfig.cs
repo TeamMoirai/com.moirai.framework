@@ -8,48 +8,46 @@
 
 using Luban;
 
-
 namespace Moirai.GameProto.Config.UI
 {
-/// <summary>
-/// UI图集配置
-/// </summary>
-public sealed partial class SpriteAtlasConfig : Luban.BeanBase
-{
-    public SpriteAtlasConfig(ByteBuf _buf) 
+    /// <summary>
+    /// UI图集配置
+    /// </summary>
+    public sealed partial class SpriteAtlasConfig : Luban.BeanBase
     {
-        Id = _buf.ReadString();
-        Location = _buf.ReadString();
-        PackageName = _buf.ReadString();
-    }
+        public SpriteAtlasConfig(ByteBuf _buf)
+        {
+            Id = _buf.ReadString();
+            Location = _buf.ReadString();
+            PackageName = _buf.ReadString();
+        }
 
-    public static SpriteAtlasConfig DeserializeSpriteAtlasConfig(ByteBuf _buf)
-    {
-        return new UI.SpriteAtlasConfig(_buf);
-    }
+        public static SpriteAtlasConfig DeserializeSpriteAtlasConfig(ByteBuf _buf)
+        {
+            return new UI.SpriteAtlasConfig(_buf);
+        }
 
-    /// <summary>资源ID</summary>
-    public readonly string Id;
-    /// <summary>默认</summary>
-    public readonly string Location;
-    /// <summary>指定资源包的名称。不传使用默认资源包</summary>
-    public readonly string PackageName;
-   
-    public const int __ID__ = 539588270;
-    public override int GetTypeId() => __ID__;
+        /// <summary>资源ID</summary>
+        public readonly string Id;
+        /// <summary>默认</summary>
+        public readonly string Location;
+        /// <summary>指定资源包的名称。不传使用默认资源包</summary>
+        public readonly string PackageName;
 
-    public  void ResolveRef(Tables tables)
-    {
-    }
+        public const int __ID__ = 539588270;
+        public override int GetTypeId() => __ID__;
 
-    public override string ToString()
-    {
-        return "{ "
-        + "id:" + Id + ","
-        + "location:" + Location + ","
-        + "packageName:" + PackageName + ","
-        + "}";
+        public void ResolveRef(Tables tables)
+        {
+        }
+
+        public override string ToString()
+        {
+            return "{ "
+            + "id:" + Id + ","
+            + "location:" + Location + ","
+            + "packageName:" + PackageName + ","
+            + "}";
+        }
     }
 }
-}
-

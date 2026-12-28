@@ -10,92 +10,131 @@ using Luban;
 
 namespace Moirai.GameProto.Config
 {
-public partial class Tables
-{
-    // 懒加载：构造期不读任何表，每张表在首次访问时才装载并就地解引用。
-    // 不加锁：配置读取约定在主线程，并发首访至多重复装载一次，结果一致。
-    private readonly System.Func<string, ByteBuf> _loader;
-
-    private Test.TbItem _tbItem;
-    private UI.TbUIWindow _tbUIWindow;
-    private UI.TbSprite _tbSprite;
-    private UI.TbSpriteAtlas _tbSpriteAtlas;
-
-    /// <summary>道具配置</summary>
-    public Test.TbItem TbItem
+    public partial class Tables
     {
-        get
+        // 懒加载：构造期不读任何表，每张表在首次访问时才装载并就地解引用。
+        // 不加锁：配置读取约定在主线程，并发首访至多重复装载一次，结果一致。
+        private readonly System.Func<string, ByteBuf> _loader;
+
+        private Test.TbItem _tbItem;
+        private UI.TbUIWindow _tbUIWindow;
+        private UI.TbSprite _tbSprite;
+        private UI.TbSpriteAtlas _tbSpriteAtlas;
+
+        /// <summary>道具配置</summary>
+        public Test.TbItem TbItem
         {
-            var loaded = _tbItem;
-            if (loaded != null) return loaded;
+            get
+            {
+                var loaded = _tbItem;
+                if (loaded != null) return loaded;
 
-            loaded = new Test.TbItem(_loader("test_tbitem"));
-            _tbItem = loaded;
-            // 跨表引用顺着对方的属性取数，等价地触发对方装载
-            loaded.ResolveRef(this);
-            return loaded;
+                loaded = new Test.TbItem(_loader("test_tbitem"));
+                _tbItem = loaded;
+                // 先落缓存再解引用：跨表引用顺着对方的属性取数（等价地触发对方装载），已落缓存才能打断引用环
+                try
+                {
+                    loaded.ResolveRef(this);
+                }
+                catch
+                {
+                    // 被引用的表装载失败：撤掉这份未完成解引用的缓存，下次访问重来
+                    _tbItem = null;
+                    throw;
+                }
+
+                return loaded;
+            }
         }
-    }
-    /// <summary>UI弹窗配置</summary>
-    public UI.TbUIWindow TbUIWindow
-    {
-        get
+        /// <summary>UI弹窗配置</summary>
+        public UI.TbUIWindow TbUIWindow
         {
-            var loaded = _tbUIWindow;
-            if (loaded != null) return loaded;
+            get
+            {
+                var loaded = _tbUIWindow;
+                if (loaded != null) return loaded;
 
-            loaded = new UI.TbUIWindow(_loader("ui_tbuiwindow"));
-            _tbUIWindow = loaded;
-            // 跨表引用顺着对方的属性取数，等价地触发对方装载
-            loaded.ResolveRef(this);
-            return loaded;
+                loaded = new UI.TbUIWindow(_loader("ui_tbuiwindow"));
+                _tbUIWindow = loaded;
+                // 先落缓存再解引用：跨表引用顺着对方的属性取数（等价地触发对方装载），已落缓存才能打断引用环
+                try
+                {
+                    loaded.ResolveRef(this);
+                }
+                catch
+                {
+                    // 被引用的表装载失败：撤掉这份未完成解引用的缓存，下次访问重来
+                    _tbUIWindow = null;
+                    throw;
+                }
+
+                return loaded;
+            }
         }
-    }
-    /// <summary>UI图标配置</summary>
-    public UI.TbSprite TbSprite
-    {
-        get
+        /// <summary>UI图标配置</summary>
+        public UI.TbSprite TbSprite
         {
-            var loaded = _tbSprite;
-            if (loaded != null) return loaded;
+            get
+            {
+                var loaded = _tbSprite;
+                if (loaded != null) return loaded;
 
-            loaded = new UI.TbSprite(_loader("ui_tbsprite"));
-            _tbSprite = loaded;
-            // 跨表引用顺着对方的属性取数，等价地触发对方装载
-            loaded.ResolveRef(this);
-            return loaded;
+                loaded = new UI.TbSprite(_loader("ui_tbsprite"));
+                _tbSprite = loaded;
+                // 先落缓存再解引用：跨表引用顺着对方的属性取数（等价地触发对方装载），已落缓存才能打断引用环
+                try
+                {
+                    loaded.ResolveRef(this);
+                }
+                catch
+                {
+                    // 被引用的表装载失败：撤掉这份未完成解引用的缓存，下次访问重来
+                    _tbSprite = null;
+                    throw;
+                }
+
+                return loaded;
+            }
         }
-    }
-    /// <summary>UI图集配置</summary>
-    public UI.TbSpriteAtlas TbSpriteAtlas
-    {
-        get
+        /// <summary>UI图集配置</summary>
+        public UI.TbSpriteAtlas TbSpriteAtlas
         {
-            var loaded = _tbSpriteAtlas;
-            if (loaded != null) return loaded;
+            get
+            {
+                var loaded = _tbSpriteAtlas;
+                if (loaded != null) return loaded;
 
-            loaded = new UI.TbSpriteAtlas(_loader("ui_tbspriteatlas"));
-            _tbSpriteAtlas = loaded;
-            // 跨表引用顺着对方的属性取数，等价地触发对方装载
-            loaded.ResolveRef(this);
-            return loaded;
+                loaded = new UI.TbSpriteAtlas(_loader("ui_tbspriteatlas"));
+                _tbSpriteAtlas = loaded;
+                // 先落缓存再解引用：跨表引用顺着对方的属性取数（等价地触发对方装载），已落缓存才能打断引用环
+                try
+                {
+                    loaded.ResolveRef(this);
+                }
+                catch
+                {
+                    // 被引用的表装载失败：撤掉这份未完成解引用的缓存，下次访问重来
+                    _tbSpriteAtlas = null;
+                    throw;
+                }
+
+                return loaded;
+            }
         }
-    }
 
-    /// <summary>
-    /// 按「不含扩展名的数据文件名」向字节来源取原始字节构造表集合，构造期不读任何表。
-    /// </summary>
-    /// <remarks>数据格式（bin / json）与扩展名封在此处：字节来源只管按文件名给字节，调用方不必关心生成路线。</remarks>
-    public static Tables FromByteSource(System.Func<string, byte[]> dataOf)
-    {
-        return new Tables(file => new ByteBuf(dataOf(file + ".bytes")));
-    }
+        /// <summary>
+        /// 按带扩展名的数据文件名向字节来源取原始字节构造表集合，构造期不读任何表。
+        /// </summary>
+        /// <remarks>数据格式（bin / json）与扩展名封在此处，字节来源只管按文件名给字节，不必关心生成路线。</remarks>
+        /// <param name="dataOf">字节来源：收到相对数据目录、<c>带扩展名</c> 的文件名（如 <c>xxx.bytes</c>），返回该文件的原始字节；读不到应当抛出。</param>
+        public static Tables FromByteSource(System.Func<string, byte[]> dataOf)
+        {
+            return new Tables(file => new ByteBuf(dataOf(file + ".bytes")));
+        }
 
-    public Tables(System.Func<string, ByteBuf> loader)
-    {
-        _loader = loader;
+        public Tables(System.Func<string, ByteBuf> loader)
+        {
+            _loader = loader;
+        }
     }
 }
-
-}
-
