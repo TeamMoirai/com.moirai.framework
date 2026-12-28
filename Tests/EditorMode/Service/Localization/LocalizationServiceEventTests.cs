@@ -1,7 +1,9 @@
+using System;
 using System.Collections.Generic;
 using Moirai.Atropos;
 using Moirai.Atropos.Debugger;
 using Moirai.Atropos.Localization;
+using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
 
 namespace Service.Localization
@@ -123,6 +125,43 @@ namespace Service.Localization
             _handler.ChangeLanguage(Chinese);
 
             Assert.IsEmpty(_received, "处理器收尾后不再向门面派发");
+        }
+
+        #endregion
+
+        #region 订阅者隔离 [SUBSCRIBER ISOLATION]
+
+        [Test]
+        public void FacadeSubscriber_Throws_OthersAreStillNotified_AndTheCallerDoesNotSeeIt()
+        {
+            AttachHandler();
+            var seen = new List<Language>();
+            Action<Language> bomb = _ => throw new InvalidOperationException("facade subscriber exploded");
+            LocalizationService.onLanguageChanged += bomb;
+            LocalizationService.onLanguageChanged += seen.Add;
+            UtfLogExpect.Error(); // 抛异常的订阅者记一条 Error
+
+            Assert.DoesNotThrow(() => _handler.ChangeLanguage(Chinese), "订阅者抛异常不得冒泡到触发切换的调用");
+
+            CollectionAssert.AreEqual(new[] { Chinese }, seen, "抛异常的订阅者不得打断排在后面的订阅者");
+        }
+
+        [Test]
+        public void HandlerSubscriber_Throws_OthersAreStillNotified()
+        {
+            // 直接挂在处理器事件上的订阅者同样隔离：让它排在门面中继之前，抛异常后中继与后面的订阅者都得照常收到
+            var seen = new List<Language>();
+            Action<Language> bomb = _ => throw new InvalidOperationException("handler subscriber exploded");
+            _handler.onLanguageChanged += bomb;
+            AttachHandler();
+            LocalizationService.onLanguageChanged += OnLanguageChanged;
+            _handler.onLanguageChanged += seen.Add;
+            UtfLogExpect.Error(); // 抛异常的订阅者记一条 Error
+
+            Assert.DoesNotThrow(() => _handler.ChangeLanguage(Chinese), "处理器事件的订阅者抛异常不得冒泡到触发切换的调用");
+
+            CollectionAssert.AreEqual(new[] { Chinese }, seen, "抛异常的订阅者不得打断排在后面的订阅者");
+            CollectionAssert.AreEqual(new[] { Chinese }, _received, "门面中继照样收到广播");
         }
 
         #endregion

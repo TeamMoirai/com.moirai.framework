@@ -169,6 +169,17 @@ namespace Service.Localization
         }
 
         [Test]
+        public void PinnedPreference_SurvivesReset_WithItsSource()
+        {
+            // 钉住的偏好跨复位保留，来路标记得一起留：否则复位后诊断读数报的是重新检测出来的来路
+            _handler.Engine.ApplyPreference("tlh", "SavedSetting");
+
+            _handler.Engine.Reset();
+
+            Assert.AreEqual("SavedSetting", _handler.Engine.PreferredSource, "钉住的来路不随复位丢失");
+        }
+
+        [Test]
         public void FirstQuery_ReturnsTranslationInsteadOfKey()
         {
             // 回归：当前语言在数据加载之内才解析，而实参在加载前就求值成了 null，首查询会露 key
@@ -732,6 +743,67 @@ namespace Service.Localization
 
             Assert.IsTrue(store.IsColumnLoaded(0));
             Assert.AreEqual(0, store.GetEntryCount());
+        }
+
+        [Test]
+        public void TextStore_ReapplyingAColumn_ReplacesItsResidentChars()
+        {
+            var store = new LocalizationTextStore();
+            store.Begin(new[] { English });
+            store.ApplyColumn(0, new Dictionary<string, string> { ["k"] = "Title" });
+            store.ApplyColumn(0, new Dictionary<string, string> { ["k"] = "Hi" });
+
+            Assert.AreEqual("Hi".Length, store.ResidentChars, "同一列重复换入只算最新一列");
+        }
+
+        [Test]
+        public void TextStore_LanguageHeader_IsReadOnlyThroughTheView()
+        {
+            var store = new LocalizationTextStore();
+            store.Begin(new[] { English, Chinese });
+
+            Assert.AreEqual(2, store.Languages.Count);
+            Assert.IsFalse(store.Languages is Language[], "语言头经只读视图交出，调用方无法强转回数组改写表头");
+        }
+
+        #endregion
+
+        #region 播放态预览解析 [PLAY-MODE PREVIEW]
+
+        [Test]
+        public void EnginePreview_NotLoaded_ClassifiesAsUnavailable()
+        {
+            // 列取不到：首载失败之后数据仍未就绪。预览解析只读已装载的数据，不得把这种状态报成「没这条」
+            LoadStrings("ui.title", "Title", "标题");
+            _handler.BrokenColumns.Add(English.Code);
+            UtfLogExpect.Error(); // 首载失败只报一次
+            _ = _handler.EntryCount; // 触发一次失败的首载
+
+            string text = null;
+            Language language = null;
+            var status = LocalizationService.ResolveFromEngine(_handler.Engine, "ui.title", ref text, ref language);
+
+            Assert.AreEqual(EPreviewResolveStatus.Unavailable, status, "数据未就绪就是 Unavailable，不是表内无此 ID");
+            Assert.IsNull(text);
+            Assert.IsNull(language, "未就绪时点不出是哪一门语言");
+        }
+
+        [Test]
+        public void EnginePreview_Loaded_ResolvesText_AndSeparatesBlankFromMissing()
+        {
+            LoadStrings("ui.title", "Title", "标题");
+            _handler.Strings["ui.blank"] = new List<string> { "   ", "空" };
+            Assert.AreEqual("Title", _handler.GetTextFromId("ui.title"), "先完成首载");
+
+            string text = null;
+            Language language = null;
+            Assert.AreEqual(EPreviewResolveStatus.Resolved, LocalizationService.ResolveFromEngine(_handler.Engine, "ui.title", ref text, ref language));
+            Assert.AreEqual("Title", text);
+            Assert.AreEqual(English, language);
+
+            Assert.AreEqual(EPreviewResolveStatus.BlankCell, LocalizationService.ResolveFromEngine(_handler.Engine, "ui.blank", ref text, ref language), "有这条但当前语言留空");
+            Assert.AreEqual(EPreviewResolveStatus.MissingId, LocalizationService.ResolveFromEngine(_handler.Engine, "ui.absent", ref text, ref language), "表内没有这条");
+            Assert.AreEqual(EPreviewResolveStatus.Unavailable, LocalizationService.ResolveFromEngine(null, "ui.title", ref text, ref language), "没有引擎就是未就绪");
         }
 
         #endregion

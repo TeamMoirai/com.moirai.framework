@@ -69,15 +69,7 @@ namespace Moirai.Atropos.Localization
             {
                 if (!IsValid) return EPreviewResolveStatus.Unavailable;
 
-                var engine = ActiveEngine;
-                if (engine == null) return EPreviewResolveStatus.Unavailable;
-
-                language = engine.CurrentLanguage;
-                text = engine.PeekText(id, language);
-                if (text != null) return EPreviewResolveStatus.Resolved;
-
-                // PeekText 不计缺译；Has 只断言词条存在，用来拆开「没这条」与「这格没翻」
-                return engine.Has(id) ? EPreviewResolveStatus.BlankCell : EPreviewResolveStatus.MissingId;
+                return ResolveFromEngine(ActiveEngine, id, ref text, ref language);
             }
 
             var store = GetEditorPreviewStore();
@@ -93,20 +85,44 @@ namespace Moirai.Atropos.Localization
             return store.HasKey(id) ? EPreviewResolveStatus.BlankCell : EPreviewResolveStatus.MissingId;
         }
 
+        /// <summary>
+        /// 播放态的预览解析：只读已装载的数据，与直读按同一口径分档。
+        /// </summary>
+        /// <remarks>
+        /// 数据未就绪一律 <see cref="EPreviewResolveStatus.Unavailable"/>，且不触发懒装载：<see cref="LocalizationEngine.PeekText"/> 自己不装载， <br />
+        /// 而 <see cref="LocalizationEngine.Has"/> 会装载——不先判就绪，未装载会被错分成「这格没翻」或「无此 ID」。
+        /// </remarks>
+        /// <param name="engine">已注册处理器的引擎；为 <c>null</c> 时按未就绪处理。</param>
+        /// <param name="id">词条 ID。</param>
+        /// <param name="text">解析出的译文；仅 <see cref="EPreviewResolveStatus.Resolved"/> 时非 <c>null</c>。</param>
+        /// <param name="language">本次解析所用的语言（未就绪时为 <c>null</c>）。</param>
+        /// <returns>解析档位。</returns>
+        internal static EPreviewResolveStatus ResolveFromEngine(LocalizationEngine engine, string id, ref string text, ref Language language)
+        {
+            if (engine == null || !engine.IsDataLoaded) return EPreviewResolveStatus.Unavailable;
+
+            language = engine.CurrentLanguage;
+            text = engine.PeekText(id, language);
+            if (text != null) return EPreviewResolveStatus.Resolved;
+
+            // PeekText 不计缺译；Has 只断言词条存在，用来拆开「没这条」与「这格没翻」
+            return engine.Has(id) ? EPreviewResolveStatus.BlankCell : EPreviewResolveStatus.MissingId;
+        }
+
         /// <summary>编辑器预览用的语言列下标（预览不可用时为 -1）。</summary>
         internal static int EditorPreviewLanguageIndex => GetPreviewLanguageIndex(GetEditorPreviewStore());
 
         /// <summary>
         /// 取预览用的语言列下标：编辑器语言优先，其次默认语言，再退到首列。
         /// </summary>
+        /// <remarks>编辑器语言按语言头认身份：候选里出现得了的自定义语言不在内置语言表里，只能按 Code 或 Name 在语言头里找。</remarks>
         private static int GetPreviewLanguageIndex(LocalizationTextStore store)
         {
             if (store == null) return -1;
 
-            if (TryGetBuiltInLanguage(LocalizationSettingsPolicy.EditorLanguage, out var preferred))
+            if (store.TryFind(LocalizationSettingsPolicy.EditorLanguage, out var preferred))
             {
-                var preferredIndex = store.IndexOf(preferred);
-                if (preferredIndex >= 0) return preferredIndex;
+                return store.IndexOf(preferred);
             }
 
             var fallbackIndex = store.IndexOf(DefaultLanguage);

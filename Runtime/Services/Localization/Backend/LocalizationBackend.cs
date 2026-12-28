@@ -93,9 +93,27 @@ namespace Moirai.Atropos.Localization
         }
 
         /// <summary>
-        /// 把引擎广播中继到本实例的语言变更事件。
+        /// 把引擎广播中继到本实例的语言变更事件，逐订阅者隔离。
         /// </summary>
-        private void RaiseLanguageChanged(Language language) => onLanguageChanged?.Invoke(language);
+        /// <remarks>直接挂在本事件上的订阅者与门面中继排在同一张订阅表上：一个抛出不得让后面的错过这次变更。</remarks>
+        private void RaiseLanguageChanged(Language language)
+        {
+            var handlers = onLanguageChanged;
+            if (handlers == null) return;
+
+            var invocationList = handlers.GetInvocationList();
+            for (var i = 0; i < invocationList.Length; i++)
+            {
+                try
+                {
+                    ((Action<Language>)invocationList[i]).Invoke(language);
+                }
+                catch (Exception ex)
+                {
+                    LogUtility.Error(ex);
+                }
+            }
+        }
 
         #endregion
 

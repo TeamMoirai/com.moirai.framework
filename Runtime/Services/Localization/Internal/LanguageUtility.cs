@@ -59,25 +59,5 @@ namespace Moirai.Atropos.Localization
 
             return languages;
         }
-
-        /// <summary>
-        /// 取语言码在自报序列里的下标：按语言身份比对（Name 与 Code 两种写法命中的是同一门语言）。
-        /// </summary>
-        /// <param name="codes">数据源自报的语言码序列。</param>
-        /// <param name="languageCode">目标语言的 Code。</param>
-        /// <returns>自报序列里的下标；没有该语言时为 -1。</returns>
-        internal static int IndexOfCode(IReadOnlyList<string> codes, string languageCode)
-        {
-            if (codes == null || string.IsNullOrEmpty(languageCode)) return -1;
-
-            for (var i = 0; i < codes.Count; i++)
-            {
-                var code = codes[i];
-                if (code == languageCode) return i;
-                if (TryGetBuiltIn(code, out var builtIn) && builtIn.Code == languageCode) return i;
-            }
-
-            return -1;
-        }
     }
 }

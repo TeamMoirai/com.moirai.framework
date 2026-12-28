@@ -100,7 +100,7 @@ public sealed class JsonConfigBackend : ServiceBase, IConfigTableService, IConfi
 - 客户端转表是单进程插件管线（`Extensions/Moirai.Luban.Localization`，`moirai-l10n`）：校验（词条 key 的 ref、资源路径）→ 常规表（`luban.conf`，语言无关）→ 多语言代码（`luban_l10n.conf`，各语言共用一份类）→ 按语言逐个导数据到 `Table/<语言码>/` → 语言常量。所有产物先进 `Temp/moirai_stage` 暂存区，最后字节级提交（只写变更、删过期文件及 .meta）
 - 入口只有 `gen.sh` 一份逻辑（bash 驱动），`gen.bat` 只是 Windows 启动器（找到 bash 后调 `gen.sh`）。参数：`gen.sh [client|server|all] [--format=bin|json] [--load=lazy|eager] [--check]`，无参数即客户端，服务端输出目录尚不存在时用 `all` 会把它一并建出来；`--check` 把暂存产物与已提交产物逐字节比对、零写入，供 CI 防漂移
 - 两条生成路线由 `config.ini` 的 `DATA_FORMAT` 定缺省：`bin` = `-c cs-bin -d bin`（`ByteBuf`），`json` = `-c cs-simple-json -d json`（SimpleJSON 的 `JSONNode`）。运行期不需要改读表代码——路线与扩展名封在生成模板的装载入口 `FromByteSource` 里，`LubanHandler_Init` 只负责取字节。一次转表只出一条路线，两条路线写同一批文件名，换路线就整批重跑
-- 生成模板分两层，`gen.sh` 都经 `--customTemplateDir` 传入（越靠后优先级越高）：`Templates/Shared/<codeTarget>/` 的 `bean` / `table` / `enum` 以 Luban 内置模板为底，让 `namespace` 体内缩进 4 格并按框架注释规范收形状（类型与方法三行式，属性 / 字段 / 枚举成员单行内联），逻辑与标识符不变；`Templates/Client_<加载类型>/<codeTarget>/tables.sbn` 只管表集合与装载入口 `FromByteSource`。加载类型由 `config.ini` 的 `LAZY_LOAD` 定缺省（`true`）：`Client_LazyLoad` 下 `Tables` 构造期一张表都不读，首次访问某张表才装载并就地解引用；`false` / `--load=eager` 走 `Client_Eager`（构造期加载全部表）。Luban **没有**任何"懒加载"开关或 xarg，只能靠覆盖 `tables.sbn`；模板按 code target 分目录，所以 `cs-bin` 与 `cs-simple-json` 各需一份。两层任一模板缺失时 `gen.sh` 直接失败，不再静默退回内置模板（那一趟的产物编不过或没缩进）
+- 生成模板分两层，`gen.sh` 都经 `--customTemplateDir` 传入（越靠后优先级越高）：`Templates/Shared/<codeTarget>/` 的 `bean` / `table` / `enum` 以 Luban 内置模板为底，让 `namespace` 体内缩进 4 格并按框架注释规范收形状（类型与方法三行式，属性 / 字段 / 枚举成员单行内联），逻辑与标识符不变；`Templates/Client_<加载类型>/<codeTarget>/tables.sbn` 只管表集合与装载入口 `FromByteSource`。加载类型由 `config.ini` 的 `LAZY_LOAD` 定缺省（`true`）：`Client_LazyLoad` 下 `Tables` 构造期一张表都不读，首次访问某张表才装载并就地解引用（先落缓存再解引用以打断跨表引用环；解引用抛错时撤掉未完成解引用的缓存再抛出，下次访问重来）；`false` / `--load=eager` 走 `Client_Eager`（构造期加载全部表）。Luban **没有**任何"懒加载"开关或 xarg，只能靠覆盖 `tables.sbn`；模板按 code target 分目录，所以 `cs-bin` 与 `cs-simple-json` 各需一份。两层任一模板缺失时 `gen.sh` 直接失败，不再静默退回内置模板（那一趟的产物编不过或没缩进）
 - Luban 钉 v5.3.0：表定义 `__tables__.xlsx` 的 `input` 指定 sheet 时写 `Sheet@目录/File.xlsx`，v5.3.0 起 `{sheet}@{path}` 的 sheet 段不允许含路径分隔符，旧的 `目录/Sheet@File.xlsx` 会被判未找到输入文件
 - 支持的语言清单只在 `config.ini` 的 `L10N_LANGUAGES` 里写一次，`gen.sh` 由它派生变体声明 xml 与运行期常量 `L10nLanguages.cs`；新增语言还要在 `Excels/L10n/*.xlsx` 的子列头补 `<字段>@<语言码>`
 - 菜单 `Tools/Config/打开表格目录` 直接打开配置工程
@@ -122,7 +122,7 @@ public sealed class JsonConfigBackend : ServiceBase, IConfigTableService, IConfi
 ## 注意事项
 
 - 生成代码为转表产物，手动修改会在下次转表时被覆盖；定制逻辑应写在业务侧或修改 `Templates` 模板
-- 懒加载把"表读不到"的报错时机从启动期推迟到首次访问：读不到时抛带完整路径的 `GameException`（`Config asset is missing or not loadable yet`），不留半初始化状态，下次访问照常重来；读表不再逐张打 Info 日志。排查时按访问顺序看，不要按转表顺序看
+- 懒加载把"表读不到"的报错时机从启动期推迟到首次访问：读不到时抛带完整路径的 `GameException`（`Config asset is missing or not loadable yet`）；解引用依赖表失败时撤掉未完成解引用的缓存再抛出，不留半初始化状态，下次访问照常重来；读表不再逐张打 Info 日志。排查时按访问顺序看，不要按转表顺序看
 - 配置数据按 PRELOAD 预加载标签打包，运行时经 `AssetService` 加载，需确保资源系统已就绪。收集规则是递归的，`Table/<语言码>/` 同样继承 PRELOAD——按语言分份省下的是解析与词条常驻，资产字节仍在启动期全部解码；要连字节一起按语言走，需要先把这些子目录摘出 PRELOAD 并给按语言取列补异步实现
 - 未安装游戏侧后端时由 `DefaultConfigTableBackend` 占位：它不提供任何能力，图标与窗口地址返回 `null`、[Localization](Localization.md) 按数据未就绪处理，各自只提示一次
 - 修改 `m_ClientDataOutPutPath` / `m_ClientCodeOutPutPath` 后必须手动执行「更新配置路径」，否则 `config.ini` 仍指向旧目录

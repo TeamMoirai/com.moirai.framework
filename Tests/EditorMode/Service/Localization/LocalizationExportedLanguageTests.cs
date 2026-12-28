@@ -1,3 +1,5 @@
+using System.Collections.Generic;
+using Moirai.Atropos;
 using Moirai.Atropos.ConfigTable;
 using Moirai.Atropos.Localization;
 using NUnit.Framework;
@@ -207,6 +209,31 @@ namespace Service.Localization
             Assert.IsFalse(LocalizationService.IsEditorLanguageUnspecified(Language.ChineseSimplified.Code));
             Assert.IsFalse(LocalizationService.IsEditorLanguageUnspecified(null), "空值交给检测链往下解析");
             Assert.IsFalse(LocalizationService.IsEditorLanguageUnspecified(string.Empty));
+        }
+
+        /// <summary>
+        /// 候选里出现得了的自定义语言，预览也得认：否则 Inspector 里看到的是默认语言的译文，与运行期实际显示的不一致。
+        /// </summary>
+        [Test]
+        public void CustomEditorLanguage_PreviewsItsOwnColumn()
+        {
+            // 表里发行的自定义语言不在内置语言表里，编辑器语言只能按 Code 在语言头里认回来
+            var klingon = new Language("tlh", "tlh");
+            var handler = new L10nProbeHandler().PinnedTo(Language.English);
+            handler.Languages = new List<Language> { Language.English, klingon };
+            handler.Strings = new Dictionary<string, List<string>>
+            {
+                ["ui.title"] = new List<string> { "Title", "Qapla'" },
+            };
+            LocalizationService.Internal_UseHandler(handler);
+            LocalizationServiceSettings.EditorLanguage = "tlh";
+            LocalizationService.InvalidateEditorPreview();
+
+            var status = LocalizationService.ResolvePreviewText("ui.title", out var text, out var language);
+
+            Assert.AreEqual(EPreviewResolveStatus.Resolved, status);
+            Assert.AreEqual("Qapla'", text, "编辑器语言是表里的自定义语言时，预览必须取那一列");
+            Assert.AreEqual("tlh", language?.Code, "预览点名的语言就是选中的那门");
         }
     }
 }

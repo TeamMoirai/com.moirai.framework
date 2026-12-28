@@ -119,7 +119,7 @@ public sealed class RemoteLocalizationBackend : LocalizationBackend
 
 ## 装载与就绪
 
-- **懒装载**：服务注册期（`OnInit`）不加载任何资源。触发装载的是会读词条的成员——`GetTextFromId` / `TryGetTextFromId` / `Has` / `Localize`、三个 `ChangeLanguage`、`CurrentLanguageIndex` / `LoadedLanguages` 与各诊断读数；`CurrentLanguage`、`IsDataLoaded`、`IsCurrentLanguageRightToLeft`、`ExportedLanguages` 只读快照，不触发装载
+- **懒装载**：服务注册期（`OnInit`）不加载任何资源。触发装载的是会读词条的成员——`GetTextFromId` / `TryGetTextFromId` / `Has` / `Localize`、三个 `ChangeLanguage`、`CurrentLanguageIndex` / `LoadedLanguages` 与各诊断读数；`CurrentLanguage`、`IsDataLoaded`、`IsCurrentLanguageRightToLeft`、`ExportedLanguages` 只读快照，不触发装载。`IsDataLoaded` 只表示当前语言的列已落实——语言头就位但列取不到、或异步装载在途时都为 `false`（此时「查不到」不等于缺译）
 - **未就绪时的查询**：返回 ID 原文，不计缺译（「查不到」不等于缺译）。自动重试按时间节流，默认 1 秒一次，不再每查询重试；未就绪期间只报一次 Error，成功后闸门自动复位：
   - 自报为空：`Failed to load localization language header, generate config first!`（没转表）
   - 自报读取抛出：`Failed to read the language self-report from {数据源}: {原因}`（读表出错，与「没生成配置」分开报，不把排查方向带偏）
@@ -157,7 +157,7 @@ LocalizationService.onLanguageChanged += language =>
 };
 ```
 
-外观把后端的语言变更中继到静态事件：订阅与摘除在任何时刻都有效（服务就绪之后才订阅的回调同样收得到），回调里经外观取文本已是新语言。服务关闭时订阅表整体清空，订阅者的 `OnDisable` 再来摘除是空操作。
+外观把后端的语言变更中继到静态事件：订阅与摘除在任何时刻都有效（服务就绪之后才订阅的回调同样收得到），回调里经外观取文本已是新语言。服务关闭时订阅表整体清空，订阅者的 `OnDisable` 再来摘除是空操作。事件逐订阅者隔离：某个订阅者抛出异常只记一条 Error，其余订阅者仍收到这次变更，也不向触发切换的调用方冒泡；后端自己的 `onLanguageChanged` 同样逐订阅者隔离。
 
 ## 内联占位符解析
 
@@ -212,14 +212,14 @@ string line  = LocalizationService.GetTextFromId("Log.Buy.Confirmed", item, coun
 
 `TextLocalizer` / `ImageLocalizer` / `AudioLocalizer` 的 Inspector 在 ID 字段下方显示一行「译文预览 [Preview]」，解析路径与运行期同源，只是数据源按状态分两条：
 
-- **播放态**读已注册的服务：语言、译文与注入器已经取到的资产都是真值
+- **播放态**读已注册的服务：语言、译文与注入器已经取到的资产都是真值。数据未就绪（`IsDataLoaded` 为 `false`，含异步装载在途）时统一返回 `Unavailable` 且不触发任何懒装载，不会把「还没装载」错分成「表内无此 ID」或「该语言留空」；就绪后才按 `MissingId` / `BlankCell` 分档
 - **非播放态**向数据源要**全部语言列**建一份预览存储（引擎的 `BuildPreviewStore`，按自报语言逐列取数）：Inspector 里选哪门编辑器语言都能预览。没有已注册的处理器时经 Settings 里配置的那份实例取数，不进 Play。资源模式那条地址再经 `AssetService.TryLoadAsset` 的编辑态分支解析成资产
 - 任一列取不到时预览整体不可用，并分得开两种原因：自报为空报 Warning `Localization preview unavailable: generate config first!`；报了语言却给不出预览列报 Error 并点名数据源
 - 文本类显示译文；取不到时按 `EPreviewResolveStatus` 分档点明「表内无此 ID」或「该语言留空」，不拿 key 冒充译文。解析入口是 `LocalizationService.ResolvePreviewText`（唯一）
 - 图/音的资源模式显示 `ID → 地址 → 资产类型 '名字'`，并点名三种在编辑器里就能看出来的错：地址指向的资产取不到、类型不符（注入器会拒绝）、类型可自动转换（运行期会为此告警一次）
 - 图/音的索引模式显示预览语言、将要取用的数组下标以及该下标上的元素（`缺项` / `空引用` / 资源名）——「新增语言后数组没补齐」这类错位在这里当场能看见，不必等运行时
 - 类型判据始终向注入器要（接缝是 `IInjectorAssetPreview`；非播放态没有 `Awake`，预览会临时补建注入器，只建对象、不碰目标组件），预览侧不留第二份类型对照表
-- 语言取 Inspector 里的「编辑器语言」，候选为 Unspecified 加数据源自报的语言、落盘值为语言 Code；未设置或该语言不在表内时取英语列，再退到首列
+- 语言取 Inspector 里的「编辑器语言」，候选为 Unspecified 加数据源自报的语言、落盘值为语言 Code，按语言头认身份（自定义语言按 Code 或 Name 都能命中）；未设置或该语言不在表内时取英语列，再退到首列
 - 预览**不写回**目标组件（不标脏场景、不留「忘了还原」的错文案）；某格缺译时预览直接露 ID，那正是策划要看见的信息
 - 预览缓存随项目资产变更自动失效（`EditorApplication.projectChanged` 钩子，含转表回写与编辑器语言切换），也可手动调 `LocalizationService.InvalidateEditorPreview()`
 
@@ -229,7 +229,7 @@ string line  = LocalizationService.GetTextFromId("Log.Buy.Confirmed", item, coun
 - 本地化数据为懒式初始化：首次访问多语言 API（查询/切换）时才从配置表加载——届时 `Resource` 服务必然已就绪；启动期想避开首查询的装载可用 `PreloadAsync()`
 - 可用语言由数据源自报：多语言按语言分份导出后，语言取自转表期生成的 `L10nLanguages.Codes`，由游戏侧配置表后端（`LubanHandler`）经 `IConfigTableLocalizationCapability` 交给 `ConfigTableLocalizationBackend`；配置表后端不提供该能力（兜底后端）即数据未就绪。外观侧 `LocalizationService.ExportedLanguages` 给出解析后的语言序列（已去空码与去重码），不触发词条装载、非播放态也读得到，**要列语言选项而词条还没装载时取它**；装载后 `LoadedLanguages` 答的是同一份语言头。`ChangeLanguage` 传入未收录语言时保持原语言不变并告警（每种语言只警告一次），不抛异常
 - 编辑器非运行模式下 `TextLocalizer.ChangeID` / `ImageLocalizer.ChangeID` 直接返回 `false`（编辑态没有后端可取资产，写进组件还会把场景标脏）；要看效果用组件 Inspector 的预览行
-- 数据未就绪（表未加载完）时，各 Localizer **静默推迟注入**——不按缺译刷错误日志；首次加载成功触发的语言切换会把全部已注册本地化器重注入一遍。可用 `LocalizationService.IsDataLoaded`（不触发加载）区分「未就绪」与「真缺失」
+- 数据未就绪（表未加载完）时，各 Localizer **静默推迟注入**——不按缺译刷错误日志；首次加载成功触发的语言切换会把全部已注册本地化器重注入一遍。可用 `LocalizationService.IsDataLoaded`（不触发加载）区分「未就绪」与「真缺失」——它表示当前语言的列已落实，语言头就位但列取不到或异步装载在途时均为 `false`
 - `ImageLocalizer` / `AudioLocalizer` 的数组是按语言索引注入的，配表新增语言后需同步补齐数组元素
 - 常驻内存只有语言头 + 当前语言列；`LocalizationService.ResidentChars` / `EntryCount` / `LoadedLanguageCount` 是调试面板「数据规模」的读数来源
 

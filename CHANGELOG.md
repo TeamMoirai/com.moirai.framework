@@ -76,9 +76,14 @@
 
 - `LocalizationService.onLanguageChanged` 在服务就绪之后才订阅的回调从不触发、摘除也不生效（门面挂上的是初始化那一刻的委托快照）：改为中继派发，订阅与摘除在任何时刻都有效。
 - 表里发行的自定义语言按语言码切换、或按存档恢复时落到默认语言：语言头就位后先按语言头认身份，内置语言与自定义语言一视同仁。
+- 播放态编辑器预览数据未就绪（含异步装载在途）时返回 `Unavailable` 且不触发懒装载，不再把未装载错分成「表内无此 ID」或「该语言留空」。
+- 编辑器预览语言按语言头认身份：数据源自报的自定义语言也能被编辑器语言选中并预览，不再只认内置语言。
+- `LocalizationService.onLanguageChanged` 与后端 `onLanguageChanged` 逐订阅者异常隔离：一个订阅者抛出只记一条 Error，其余订阅者仍收到这次变更，也不冒泡到切换或查询的调用方。
+- 同一语言的列再次换入时扣回旧列的常驻字符，`ResidentChars` 不再重复累计。
 
 #### ConfigTable
 
 - `ConfigTableServiceSettings` 在设置资产未就绪时读取后端不再空引用：返回 `null`，由外观回退默认后端（与本地化设置同口径）。
 - 配置表缺失或资源系统未就绪时，`LubanHandler` 抛带完整路径的 `GameException`（`Config asset is missing or not loadable yet`），不再空引用。
 - 多语言插件工程文件 `Extensions/Moirai.Luban.Localization/Moirai.Luban.Localization.csproj` 随 `Templates~/Config` 交付（此前缺失且被 `.gitignore` 的 `*.csproj` 规则吞掉，`build-luban` 产不出插件 dll）。
+- 懒加载表的 getter 在解引用依赖表失败时撤掉未完成解引用的缓存再抛出，下次访问照常重试，不再把半初始化表留在缓存里。

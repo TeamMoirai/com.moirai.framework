@@ -15,8 +15,10 @@ namespace Moirai.Atropos.Localization
     internal sealed class LocalizationTextStore
     {
         private static readonly Dictionary<string, string> EMPTY_COLUMN = new Dictionary<string, string>(0, StringComparer.Ordinal);
+        private static readonly IReadOnlyList<Language> s_EmptyHeader = Array.AsReadOnly(Array.Empty<Language>());
 
         private Language[] _languages = Array.Empty<Language>();
+        private IReadOnlyList<Language> _languagesView = s_EmptyHeader;
         private Column[] _columns;
         private long _residentChars;
         private int _generation;
@@ -27,10 +29,14 @@ namespace Moirai.Atropos.Localization
             internal readonly Dictionary<string, string> Lookup;
             internal readonly HashSet<string> BlankKeys;
 
-            internal Column(Dictionary<string, string> lookup, HashSet<string> blankKeys)
+            /// <summary>本列常驻译文的字符数；同一列被再次换入时据此扣回旧值。</summary>
+            internal readonly long ResidentChars;
+
+            internal Column(Dictionary<string, string> lookup, HashSet<string> blankKeys, long residentChars)
             {
                 Lookup = lookup;
                 BlankKeys = blankKeys;
+                ResidentChars = residentChars;
             }
 
             /// <summary>词条是否存在（留空的 key 也算存在）。</summary>
@@ -43,8 +49,8 @@ namespace Moirai.Atropos.Localization
         /// <summary>换批世代号：每次重置语言头或换入新列自增。</summary>
         internal int Generation => _generation;
 
-        /// <summary>语言头，顺序即数据源自报序。</summary>
-        internal IReadOnlyList<Language> Languages => _languages;
+        /// <summary>语言头，顺序即数据源自报序；只读视图，调用方无法强转回数组改写表头。</summary>
+        internal IReadOnlyList<Language> Languages => _languagesView;
 
         /// <summary>语言数。</summary>
         internal int LanguageCount => _languages.Length;
@@ -67,6 +73,7 @@ namespace Moirai.Atropos.Localization
 
             _languages = new Language[count];
             for (var i = 0; i < count; i++) _languages[i] = languages[i];
+            _languagesView = Array.AsReadOnly(_languages);
 
             _columns = new Column[count];
             _residentChars = 0;
@@ -91,6 +98,7 @@ namespace Moirai.Atropos.Localization
         internal void Clear()
         {
             _languages = Array.Empty<Language>();
+            _languagesView = s_EmptyHeader;
             _columns = null;
             _residentChars = 0;
             _generation++;
@@ -157,7 +165,7 @@ namespace Moirai.Atropos.Localization
         }
 
         /// <summary>
-        /// 换入一门语言的列；<c>null</c> 列视为「已装载的空列」。
+        /// 换入一门语言的列；<c>null</c> 列视为「已装载的空列」，同一列再次换入时扣回旧列的常驻字符。
         /// </summary>
         /// <param name="index">语言列下标。</param>
         /// <param name="column">key → 译文。</param>
@@ -181,8 +189,9 @@ namespace Moirai.Atropos.Localization
                 residentChars += text.Length;
             }
 
-            _columns[index] = new Column(lookup, blankKeys);
-            _residentChars += residentChars;
+            var previous = _columns[index];
+            _columns[index] = new Column(lookup, blankKeys, residentChars);
+            _residentChars += residentChars - (previous?.ResidentChars ?? 0);
             _generation++;
         }
 

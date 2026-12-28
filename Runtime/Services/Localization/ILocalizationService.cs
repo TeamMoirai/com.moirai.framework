@@ -23,7 +23,8 @@ namespace Moirai.Atropos.Localization
         /// <summary>语言头内收录的语言，列序即语言列下标顺序；未就绪时为空。</summary>
         IReadOnlyList<Language> LoadedLanguages { get; }
 
-        /// <summary>语言头是否已就位（只读快照，不触发懒装载）。</summary>
+        /// <summary>数据是否可用（当前语言的列已落实；只读快照，不触发懒装载）。</summary>
+        /// <remarks>语言头就位但列取不到、或异步装载在途时都为 <c>false</c>：那两种状态下「查不到」不等于缺译。</remarks>
         bool IsDataLoaded { get; }
 
         /// <summary>当前语言是否从右向左书写（未就绪为 <c>false</c>）。</summary>

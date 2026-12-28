@@ -959,11 +959,12 @@ namespace Moirai.Atropos.Localization
             _pendingLoad = default;
             _currentLanguageIndex = -1;
             _nextRetryTime = 0;
-            // 被钉住的偏好（测试缝、显式交接）跨复位保留；走检测链的读数随会话作废
+            // 走检测链的读数随会话作废；被钉住的偏好（测试缝、显式交接）跨复位保留，连同它的来路标记
             if (_preferenceDetector != null)
             {
                 _preferredRaw = null;
                 _preferredSource = null;
+                _hasPreference = false;
             }
 
             _exportedResolved = false;
@@ -972,7 +973,6 @@ namespace Moirai.Atropos.Localization
             _hasLoggedLoadError = false;
             _hasLoggedNoLanguage = false;
             _hasLoggedReloadError = false;
-            _hasPreference = false;
             _isHeaderLoaded = false;
             _isLoading = false;
             _isSwitching = false;

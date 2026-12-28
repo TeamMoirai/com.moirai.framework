@@ -72,9 +72,28 @@ namespace Moirai.Atropos.Localization
         /// <remarks>
         /// 派发时读的是静态事件<em>此刻</em>的订阅表：不能把事件本身挂到处理器上，那样挂上去的只是初始化那一刻的委托快照， <br />
         /// 服务就绪之后才订阅的回调将永远收不到通知，摘除也摘不掉。 <br />
-        /// 静态事件在关服时清空：订阅者的 <c>OnDisable</c> 再来摘除是空操作，不会抛出。
+        /// 静态事件在关服时清空：订阅者的 <c>OnDisable</c> 再来摘除是空操作，不会抛出。 <br />
+        /// 逐订阅者隔离：语言变更不在帧热路径上，<c>GetInvocationList</c> 的分配可以接受。
         /// </remarks>
-        private static void RaiseLanguageChanged(Language language) => onLanguageChanged?.Invoke(language);
+        private static void RaiseLanguageChanged(Language language)
+        {
+            var handlers = onLanguageChanged;
+            if (handlers == null) return;
+
+            var invocationList = handlers.GetInvocationList();
+            for (var i = 0; i < invocationList.Length; i++)
+            {
+                try
+                {
+                    ((Action<Language>)invocationList[i]).Invoke(language);
+                }
+                catch (Exception ex)
+                {
+                    // 一个订阅者抛出不得让排在后面的订阅者错过这次变更，也不冒泡到触发切换或查询的调用
+                    LogUtility.Error(ex);
+                }
+            }
+        }
 
         /// <summary>
         /// 复位一次性日志闸门。
@@ -105,7 +124,8 @@ namespace Moirai.Atropos.Localization
         /// <summary>当前处理器的引擎（能力协商，不强转）；未注册或后端不带引擎时为 <c>null</c>。</summary>
         private static LocalizationEngine ActiveEngine => Internal_PeekHandler() is ILocalizationEngineAccess access ? access.Engine : null;
 
-        /// <summary>读数用的引擎：已注册的处理器优先；编辑器内没有注册那份时直读 Settings 里配置的实例（不装进容器、不触发初始化）。</summary>
+        /// <summary>读数用的引擎：已注册的处理器优先；没有注册那份时直读 Settings 里配置的实例的引擎（不装进容器、不触发初始化）。</summary>
+        /// <remarks>任何平台都走这条回退，主要服务编辑器直读（预览、语言候选）；运行期在处理器注册之前读导出语言，读到的也是设置里配置的那份数据源。</remarks>
         private static LocalizationEngine ReadEngine
         {
             get
@@ -121,7 +141,8 @@ namespace Moirai.Atropos.Localization
 
         #region 属性 [PROPERTIES]
 
-        /// <summary>当前使用的本地化语言（未就绪时为 <see cref="Language.Unspecified"/>）。</summary>
+        /// <summary>当前使用的本地化语言；未注册处理器时为 <see cref="Language.Unspecified"/>，已注册但数据未装载时为按检测链解析出的语言身份。</summary>
+        /// <remarks>「已落实到哪一列」以 <see cref="IsDataLoaded"/> 为准；本属性不触发懒装载。</remarks>
         public static Language CurrentLanguage => Internal_PeekHandler()?.CurrentLanguage ?? Language.Unspecified;
 
         /// <summary>当前语言索引（未就绪时为 -1）。</summary>
