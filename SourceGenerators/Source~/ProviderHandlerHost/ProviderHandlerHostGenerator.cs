@@ -1,10 +1,6 @@
-using System;
-using System.Collections.Generic;
-using System.Globalization;
 using System.Linq;
 using System.Text;
 using Microsoft.CodeAnalysis;
-using Microsoft.CodeAnalysis.CSharp;
 using Microsoft.CodeAnalysis.CSharp.Syntax;
 
 namespace Moirai.Atropos.SourceGenerators
@@ -54,6 +50,7 @@ namespace Moirai.Atropos.SourceGenerators
                         var hasUserCreateDefaultHandler = HasHandlerFactoryMethod(classSymbol, Constants.CreateDefaultHandlerMethodName, handlerType);
                         var hasGetHandlerFromSettings = HasHandlerFactoryMethod(classSymbol, Constants.GetHandlerFromSettingsMethodName, handlerType);
                         var declaredDefaultFqn = GetValidDeclaredDefaultFqn(attributeData, classSymbol, handlerType);
+
                         return new ProviderHandlerHostInfo(
                             classSymbol.Name,
                             classSymbol.ContainingNamespace.ToDisplayString(),
@@ -324,6 +321,10 @@ namespace Moirai.Atropos.SourceGenerators
             return sb.ToString();
         }
 
+        // ═══════════════════════════════════════════════════════
+        // 类契约工具宿主（FrameworkHandler，直驱生命周期，不进容器）
+        // ═══════════════════════════════════════════════════════
+
         private static string GenerateUtilityHostCode(in ProviderHandlerHostInfo info)
         {
             var hasFactory = info.HasUserCreateDefaultHandler || info.DeclaredDefaultFqn != null;
@@ -581,6 +582,5 @@ namespace Moirai.Atropos.SourceGenerators
                 IsStatic = isStatic;
             }
         }
-
     }
 }

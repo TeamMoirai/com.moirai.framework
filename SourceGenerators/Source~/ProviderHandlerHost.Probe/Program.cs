@@ -169,6 +169,7 @@ namespace Moirai.Atropos
             "InvalidateHandler 必须委托 AppServiceCache.InvalidateIf（定点失效）");
         Record(failures, Count(serviceText, "internal static global::Moirai.Atropos.IAudioService Internal_PeekHandler()") == 1,
             "Internal_PeekHandler 只读缓存入口应发射一份");
+
         // —— 类契约：直驱生命周期保持原样，不进容器也不走缓存 ——
         Record(failures, Count(utilityText, InitCall) == 2 && Count(utilityText, ShutdownCall) == 1,
             "类契约宿主应为 2 次直驱装配 + 1 次直驱关停，实际 "
