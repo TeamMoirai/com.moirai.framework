@@ -71,7 +71,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreEqual(EUIWindowState.Parked, normal.Window.Runtime.State);
             Assert.AreEqual(EUIWindowState.Parked, persistent.Window.Runtime.State);
 
-            SceneService.InvokeMainSceneChangedEvent("Main");
+            _service.Internal_NotifyMainSceneChanged("Main");
 
             Assert.AreEqual(EUIWindowState.Destroyed, normal.Window.Runtime.State);
             Assert.AreEqual(EUIWindowState.Parked, persistent.Window.Runtime.State, "常驻窗口必须豁免 TrimCache。");

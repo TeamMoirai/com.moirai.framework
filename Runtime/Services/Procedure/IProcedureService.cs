@@ -12,8 +12,7 @@ namespace Moirai.Atropos.Procedure
     /// 异步就绪的后端实现 <see cref="Moirai.Atropos.IServiceInitializableAsync"/> / <br />
     /// <see cref="Moirai.Atropos.IAsyncShutdownService"/>，由容器在初始化/关闭管线驱动。 <br />
     /// 切换记录契约：每次切换完成（<c>OnEnter</c> 返回后）后端须把记录写进 <see cref="TransitionHistory"/>（写法见 <br />
-    /// <see cref="ProcedureBackendPolicy.RecordTransition"/>）—— <br />
-    /// <see cref="GameApp.Procedure.onProcedureChanged"/> 广播由 <see cref="ProcedureBackendPolicy"/> 承载， <br />
+    /// <see cref="ProcedureBackendPolicy.RecordTransition"/>）—— 广播由后端实例事件 <see cref="onProcedureChanged"/> 承载：逐订阅者隔离异常、广播期禁止重入； <br />
     /// 关停切换（To 为 null）仅记历史。 <br />
     /// 广播期间后端 <c>StartProcedure</c>/<c>ChangeState</c> 须拒绝重入（抛 <see cref="GameException"/>）； <br />
     /// OnEnter/OnLeave 内的嵌套切换发生在记录之前，不受广播标志影响。
@@ -27,12 +26,8 @@ namespace Moirai.Atropos.Procedure
         /// <remarks>未就绪时 <see cref="CurrentProcedure"/> 等查询会 fail-fast；消费方（调试器、Inspector）应先经此属性守卫，避免轮询路径命中异常。</remarks>
         bool IsStateReady { get; }
 
-        /// <summary>流程切换广播：在切换完成（新流程 OnEnter 返回）后同步触发。</summary>
-        event Action<ProcedureTransitionRecord> onProcedureChanged
-        {
-            add => ProcedureService.onProcedureChanged += value;
-            remove => ProcedureService.onProcedureChanged -= value;
-        }
+        /// <summary>流程切换广播：在切换完成（新流程 OnEnter 返回）后同步触发；订阅属于后端实例，随世界关闭失效。</summary>
+        event Action<ProcedureTransitionRecord> onProcedureChanged;
 
         /// <summary>当前流程。</summary>
         ProcedureBase CurrentProcedure { get; }

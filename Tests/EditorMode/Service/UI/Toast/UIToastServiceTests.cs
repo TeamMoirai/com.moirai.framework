@@ -108,8 +108,8 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Toast
             _service.Tick(0f, 1f);
             _service.Toast.Show(new UIToastRequest("B", duration: 100f));
 
-            // 主场景切换：经 UISceneEventBridge 投影事件清空，但服务仍可用。
-            SceneService.InvokeMainSceneChangedEvent("Main");
+            // 主场景切换：UI 后端经实例事件处理清空 Toast，但服务仍可用。
+            _service.Internal_NotifyMainSceneChanged("Main");
             Assert.AreEqual(0, _service.Toast.ActiveCount, "切场景必须清空 Toast。");
             Assert.IsNull(_presenter.FindText("A"));
             Assert.IsNull(_presenter.FindText("B"));

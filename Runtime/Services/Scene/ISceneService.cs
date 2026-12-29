@@ -22,26 +22,14 @@ namespace Moirai.Atropos.Scene
         /// <remarks>启动场景未经本服务加载时为引擎当前激活场景名。</remarks>
         string CurrentMainSceneName { get; }
 
-        /// <summary>主场景切换完成（参数为归一化场景短名）。</summary>
-        event Action<string> onMainSceneChanged
-        {
-            add => SceneService.onMainSceneChanged += value;
-            remove => SceneService.onMainSceneChanged -= value;
-        }
+        /// <summary>主场景切换完成（参数为归一化场景短名）；事件属于后端实例，随世界关闭失效。</summary>
+        event Action<string> onMainSceneChanged;
 
-        /// <summary>子场景加载完成（参数为归一化场景短名）。</summary>
-        event Action<string> onSubSceneLoaded
-        {
-            add => SceneService.onSubSceneLoaded += value;
-            remove => SceneService.onSubSceneLoaded -= value;
-        }
+        /// <summary>子场景加载完成（参数为归一化场景短名）；事件属于后端实例，随世界关闭失效。</summary>
+        event Action<string> onSubSceneLoaded;
 
-        /// <summary>子场景卸载完成（参数为归一化场景短名）。</summary>
-        event Action<string> onSubSceneUnloaded
-        {
-            add => SceneService.onSubSceneUnloaded += value;
-            remove => SceneService.onSubSceneUnloaded -= value;
-        }
+        /// <summary>子场景卸载完成（参数为归一化场景短名）；事件属于后端实例，随世界关闭失效。</summary>
+        event Action<string> onSubSceneUnloaded;
 
         /// <summary>已完成加载的子场景资源地址快照（不含加载中的子场景——在途登记请用 <see cref="IsContainScene"/> 查询）。</summary>
         IReadOnlyCollection<string> LoadedSubSceneLocations { get; }

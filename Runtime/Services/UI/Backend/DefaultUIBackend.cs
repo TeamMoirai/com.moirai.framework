@@ -8,6 +8,7 @@ using Moirai.Atropos.ConfigTable;
 using Moirai.Atropos.Debugger;
 using Moirai.Atropos.Input;
 using Moirai.Atropos.Localization;
+using Moirai.Atropos.Scene;
 using Moirai.Atropos.UI.Binding;
 using Moirai.Atropos.UI.Contracts;
 using Moirai.Atropos.UI.Core;
@@ -127,6 +128,9 @@ namespace Moirai.Atropos.UI.Runtime
 
         /// <summary>本地化服务契约（窗口文本经实例）。</summary>
         private ILocalizationService _localization;
+
+        /// <summary>场景服务契约（主场景切换经本世界实例事件订阅；未注册时为空）。</summary>
+        private ISceneService _scene;
 
         /// <summary>调试窗口登记路径。</summary>
         private const string DebugWindowPath = "Profiler/UI";
@@ -451,6 +455,7 @@ namespace Moirai.Atropos.UI.Runtime
             _input = Context?.GetService<IInputService>();
             _configTable = Context?.GetService<IConfigTableService>();
             _localization = Context?.GetService<ILocalizationService>();
+            _scene = Context?.GetService<ISceneService>();
 
             var error = EnsureBackendsInitialized();
             if (error != EUIErrorCode.None)
@@ -472,7 +477,7 @@ namespace Moirai.Atropos.UI.Runtime
                 _pauseSubscription ??= GameApp.AddOnApplicationPauseListener(OnApplicationPause);
             }
 
-            Support.UISceneEventBridge.AddMainSceneChanged(OnMainSceneChanged);
+            Support.UISceneEventBridge.AddMainSceneChanged(_scene, OnMainSceneChanged);
             Application.lowMemory -= OnLowMemory;
             Application.lowMemory += OnLowMemory;
         }
@@ -525,7 +530,8 @@ namespace Moirai.Atropos.UI.Runtime
             _loading?.Shutdown();
 
             // 平台钩子成对注销。
-            Support.UISceneEventBridge.RemoveMainSceneChanged(OnMainSceneChanged);
+            Support.UISceneEventBridge.RemoveMainSceneChanged(_scene, OnMainSceneChanged);
+            _scene = null;
             Application.lowMemory -= OnLowMemory;
             _pauseSubscription?.Dispose();
             _pauseSubscription = null;
@@ -611,7 +617,7 @@ namespace Moirai.Atropos.UI.Runtime
         }
 
         /// <summary>
-        /// 主场景切换（SceneService 投影事件）：清空停放缓存。
+        /// 主场景切换（场景服务实例事件）：清空停放缓存。
         /// </summary>
         /// <param name="sceneName">场景名（未使用）。</param>
         private void OnMainSceneChanged(string sceneName)
@@ -619,6 +625,10 @@ namespace Moirai.Atropos.UI.Runtime
             TrimCache();
             _toast?.ClearAll();
         }
+
+        /// <summary>测试接缝：无场景服务实例时直接驱动主场景切换处理。</summary>
+        /// <param name="sceneName">场景名（未使用）。</param>
+        internal void Internal_NotifyMainSceneChanged(string sceneName) => OnMainSceneChanged(sceneName);
 
         /// <summary>
         /// 低内存（与 AssetService 同构直连 Application.lowMemory）：清空停放缓存。

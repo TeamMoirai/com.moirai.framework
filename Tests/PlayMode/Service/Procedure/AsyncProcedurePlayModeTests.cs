@@ -31,6 +31,12 @@ namespace Service.Procedure
             public IReadOnlyCollection<ProcedureBase> Procedures => Registered;
             public IReadOnlyList<ProcedureTransitionRecord> TransitionHistory => Array.Empty<ProcedureTransitionRecord>();
 
+            public event Action<ProcedureTransitionRecord> onProcedureChanged
+            {
+                add { }
+                remove { }
+            }
+
             public void Initialize(params ProcedureBase[] procedures)
             {
                 Registered.Clear();

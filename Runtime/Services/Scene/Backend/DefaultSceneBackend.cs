@@ -37,6 +37,15 @@ namespace Moirai.Atropos.Scene
         /// <summary>当前主场景名称（场景短名）。</summary>
         public string CurrentMainSceneName => _registry.CurrentMainSceneName;
 
+        /// <inheritdoc />
+        public event Action<string> onMainSceneChanged;
+
+        /// <inheritdoc />
+        public event Action<string> onSubSceneLoaded;
+
+        /// <inheritdoc />
+        public event Action<string> onSubSceneUnloaded;
+
         /// <summary>已完成加载的子场景资源地址快照（不含加载中的子场景）。</summary>
         public IReadOnlyCollection<string> LoadedSubSceneLocations => _registry.SnapshotLoadedSubScenes();
 
@@ -64,10 +73,10 @@ namespace Moirai.Atropos.Scene
                 SceneService.InvalidateHandler(this);
             }
 
-            if (Context != null)
-            {
-                SceneService.Internal_ClearLifecycleEvents();
-            }
+            // 实例事件随本后端关停摘除订阅；不触碰其他世界的后端事件表
+            onMainSceneChanged = null;
+            onSubSceneLoaded = null;
+            onSubSceneUnloaded = null;
 
             // 排空前先取日志上下文（Shutdown 会重置全部字段）
             var mainLoadingLocation = _registry.MainLoadingLocation;
@@ -354,7 +363,7 @@ namespace Moirai.Atropos.Scene
                     LogUtility.Warning("Sub scene short name collides with the current main scene. Name: {0}, sub location: {1}", sceneName, location);
                 }
 
-                SceneService.InvokeSubSceneLoadedEvent(sceneName);
+                RaiseEvent(onSubSceneLoaded, sceneName);
                 return scene;
             }
 
@@ -372,7 +381,7 @@ namespace Moirai.Atropos.Scene
             MaterialUtility.WaitGetRootGameObjects(scene).Forget();
 #endif
 
-            SceneService.InvokeMainSceneChangedEvent(sceneName);
+            RaiseEvent(onMainSceneChanged, sceneName);
 
             return scene;
         }
@@ -600,7 +609,7 @@ namespace Moirai.Atropos.Scene
                 ReportProgress(progressCallBack, 1f);
 
                 _registry.CompleteUnload(location, sceneName);
-                SceneService.InvokeSubSceneUnloadedEvent(sceneName);
+                RaiseEvent(onSubSceneUnloaded, sceneName);
                 return true;
             }
             finally
@@ -655,6 +664,28 @@ namespace Moirai.Atropos.Scene
         }
 
         #endregion
+
+        /// <summary>
+        /// 触发本后端实例事件：逐订阅者隔离异常，单个坏订阅者不影响其余订阅者与加载流程。
+        /// </summary>
+        private static void RaiseEvent(Action<string> handlers, string sceneName)
+        {
+            if (handlers == null) return;
+
+            Delegate[] invocationList = handlers.GetInvocationList();
+            for (int i = 0; i < invocationList.Length; i++)
+            {
+                try
+                {
+                    ((Action<string>)invocationList[i]).Invoke(sceneName);
+                }
+                catch (Exception ex)
+                {
+                    LogUtility.Error("Scene event handler threw an exception. Handler: {0}, error: {1}",
+                        invocationList[i].Method.DeclaringType?.Name, ex);
+                }
+            }
+        }
 
         /// <summary>
         /// 关闭路径安全释放句柄——逐项隔离异常，不中断关闭链。

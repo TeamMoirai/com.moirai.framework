@@ -1,3 +1,4 @@
+using System;
 using System.Collections.Generic;
 
 namespace Moirai.Atropos.Procedure
@@ -18,7 +19,7 @@ namespace Moirai.Atropos.Procedure
         /// 由后端在 <c>OnEnter</c> 返回后调用，保证广播时 <see cref="GameApp.Procedure.CurrentProcedure"/> 已指向新流程。
         /// </remarks>
         internal static void RecordTransition(List<ProcedureTransitionRecord> history, ref bool isBroadcasting,
-            in ProcedureTransitionRecord record)
+            in ProcedureTransitionRecord record, Action<ProcedureTransitionRecord> broadcast)
         {
             const int capacity = 32;
             if (history.Count >= capacity)
@@ -36,7 +37,7 @@ namespace Moirai.Atropos.Procedure
             isBroadcasting = true;
             try
             {
-                ProcedureService.Internal_RaiseProcedureChanged(record);
+                broadcast?.Invoke(record);
             }
             finally
             {

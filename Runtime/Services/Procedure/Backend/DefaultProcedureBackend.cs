@@ -42,6 +42,10 @@ namespace Moirai.Atropos.Procedure
 
         [NonSerialized] private List<ProcedureTransitionRecord> _transitionHistory;
         [NonSerialized] private bool _isBroadcastingTransition;
+        [NonSerialized] private Action<ProcedureTransitionRecord> _broadcastProcedureChanged;
+
+        /// <inheritdoc />
+        public event Action<ProcedureTransitionRecord> onProcedureChanged;
 
         private List<ProcedureTransitionRecord> TransitionHistoryList =>
             _transitionHistory ??= new List<ProcedureTransitionRecord>(TRANSITION_HISTORY_CAPACITY);
@@ -51,7 +55,33 @@ namespace Moirai.Atropos.Procedure
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void RecordTransition(in ProcedureTransitionRecord record)
-            => ProcedureBackendPolicy.RecordTransition(TransitionHistoryList, ref _isBroadcastingTransition, record);
+            => ProcedureBackendPolicy.RecordTransition(TransitionHistoryList, ref _isBroadcastingTransition, record,
+                _broadcastProcedureChanged ??= RaiseProcedureChanged);
+
+        /// <summary>
+        /// 广播切换记录：逐订阅者隔离异常；订阅表属于本后端实例，不与其他世界或默认世界共享。
+        /// </summary>
+        private void RaiseProcedureChanged(ProcedureTransitionRecord record)
+        {
+            Action<ProcedureTransitionRecord> handlers = onProcedureChanged;
+            if (handlers == null)
+            {
+                return;
+            }
+
+            foreach (Action<ProcedureTransitionRecord> handler in handlers.GetInvocationList())
+            {
+                try
+                {
+                    handler(record);
+                }
+                catch (Exception ex)
+                {
+                    LogUtility.Error(StringUtility.Format("ProcedureChanged subscriber '{0}' threw: {1}",
+                        handler.Method.DeclaringType?.FullName, ex));
+                }
+            }
+        }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private void ClearTransitionHistory() => TransitionHistoryList.Clear();
@@ -182,7 +212,9 @@ namespace Moirai.Atropos.Procedure
             _currentStateTime = 0f;
             // _states 由 OnInit 契约保证非空；容错处理防御异常关停次序
             _states?.Clear();
-            // 切换历史保留（含关停记录）供事后诊断，重新 Initialize 时才清空
+            // 切换历史保留（含关停记录）供事后诊断，重新 Initialize 时才清空；实例事件随关停摘除订阅
+            onProcedureChanged = null;
+            _broadcastProcedureChanged = null;
         }
 
         /// <summary>
