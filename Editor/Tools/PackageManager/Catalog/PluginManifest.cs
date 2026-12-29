@@ -84,6 +84,11 @@ namespace Moirai.Atropos.PackageManager
             : m_SourceTreePath;
 
         /// <summary>
+        /// 版本历史缓存键：同一 id 的宿主目录改名（<c>&lt;id&gt;</c> ↔ <c>&lt;id&gt;~</c>）后必须换键，旧历史不得复用。
+        /// </summary>
+        internal string VersionHistoryCacheKey => id + "\n" + SourcePath;
+
+        /// <summary>
         /// 解析并校验一份清单文本。
         /// </summary>
         public static bool TryParse(string sourcePath, string json, out PluginManifest manifest, out List<string> errors)
@@ -113,6 +118,9 @@ namespace Moirai.Atropos.PackageManager
                 errors.Add(Describe(sourcePath, "清单解析结果为空"));
                 return false;
             }
+
+            // 来源路径只由发现层按扫描结果写入：外部清单 JSON 即使带同名字段也不得采纳（防止篡改 SourcePath / SourceFolder）
+            parsed.m_SourceTreePath = null;
 
             if (!Validate(parsed, sourcePath, errors)) return false;
 

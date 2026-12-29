@@ -175,6 +175,33 @@ namespace Tools.PackageManager
         }
 
         [Test]
+        public void TryParse_InjectedSourceTreePath_IsRejectedAndFallsBackToId()
+        {
+            const string json = @"{
+                ""id"": ""blackboard"", ""name"": ""Blackboard"", ""function"": ""Data"",
+                ""description"": ""d"", ""author"": ""a"", ""version"": ""0.1.0"",
+                ""minUnityVersion"": ""2022.3.0"", ""minFrameworkVersion"": ""1.1.0"",
+                ""m_SourceTreePath"": ""../elsewhere/blackboard.plugin.json""}";
+
+            Assert.IsTrue(PluginManifest.TryParse(GoodPath, json, out PluginManifest manifest, out List<string> errors),
+                string.Join(" | ", errors));
+            Assert.IsNull(manifest.m_SourceTreePath, "清单 JSON 注入的来源路径必须被丢弃");
+            Assert.AreEqual(GoodPath, manifest.SourcePath, "来源路径缺席时按 id 拼出");
+            Assert.AreEqual("blackboard", manifest.SourceFolder);
+        }
+
+        [Test]
+        public void VersionHistoryCacheKey_ChangesWhenHostFolderRenames()
+        {
+            var bare = new PluginManifest { id = "pipeline" };
+            var hidden = new PluginManifest { id = "pipeline", m_SourceTreePath = "pipeline~/pipeline.plugin.json" };
+
+            Assert.AreNotEqual(bare.VersionHistoryCacheKey, hidden.VersionHistoryCacheKey,
+                "宿主目录改名后版本历史缓存键必须变化");
+            Assert.AreEqual(bare.VersionHistoryCacheKey, new PluginManifest { id = "pipeline" }.VersionHistoryCacheKey);
+        }
+
+        [Test]
         public void IsValidIdAndSourceFolderName_CharsetAndSingleTrailingTilde()
         {
             Assert.IsTrue(PluginManifest.Validate(Build(), "blackboard~/blackboard.plugin.json", new List<string>()),

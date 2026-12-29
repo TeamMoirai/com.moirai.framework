@@ -831,12 +831,13 @@ namespace Moirai.Atropos.PackageManager
         /// <remarks>按清单自己的树路径问 git（宿主目录带 <c>~</c> 的也在场），所以传整份清单而不是只传 id。</remarks>
         internal bool TryGetVersionHistory(PluginManifest manifest, out List<PluginVersionRevision> history)
         {
-            string pluginId = manifest.id;
-            if (_versionHistory.TryGetValue(pluginId, out history)) return history != null;
+            // 缓存键带上树路径：同一 id 的宿主目录改名（<id> ↔ <id>~）后历史查询指向新路径，旧缓存不得复用
+            string cacheKey = manifest.VersionHistoryCacheKey;
+            if (_versionHistory.TryGetValue(cacheKey, out history)) return history != null;
 
             if (_installer == null || !_installer.Source.TryListManifestHistory(manifest.SourcePath, out history, out _)) history = null;
 
-            _versionHistory[pluginId] = history;
+            _versionHistory[cacheKey] = history;
             return history != null;
         }
 
