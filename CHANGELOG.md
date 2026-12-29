@@ -116,6 +116,10 @@
 
 - 运行时注册的服务在 `OnInit` 前注入 `IServiceContext`，与两阶段注册路径一致，后端在 `OnInit` 中可经上下文解析依赖。
 
+#### Timer
+
+- 计时器句柄扩展（`Cancel` / `Pause` / `Resume` / `IsDone` / `GetLeftTime` / `GetLeftFrames` / `WaitAsync`）服务未就绪或世界关停时降级为空操作/默认值，不再抛 `InvalidOperationException`（清理路径如 `DelayTask.Reset`、池化对象 Dispose 取消句柄不再中断）。
+
 #### Input
 
 - 应用失焦不再改写 `Enabled`：回焦只撤掉焦点这一项，不覆盖失焦期间业务的显式设置。
