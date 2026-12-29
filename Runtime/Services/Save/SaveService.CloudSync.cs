@@ -21,14 +21,20 @@ namespace Moirai.Atropos.Save
         /// </remarks>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>对账完成的异步任务。</returns>
-        public static UniTask SynchronizeAsync(CancellationToken cancellationToken = default)
+        public static UniTask SynchronizeAsync(CancellationToken cancellationToken = default) =>
+            SynchronizeAsync(Internal_PeekHandler(), cancellationToken);
+
+        /// <summary>
+        /// 实例版云同步对账：能力协商作用于传入的存档实例；后端不支持云同步时空完成。
+        /// </summary>
+        internal static UniTask SynchronizeAsync(ISaveService handler, CancellationToken cancellationToken = default)
         {
-            if (Internal_PeekHandler() is null)
+            if (handler is null)
             {
                 return UniTask.CompletedTask;
             }
 
-            if (!TryGetCapability(Internal_PeekHandler(), out ISaveBackendCloudSyncCapability cloudSync))
+            if (!TryGetCapability(handler, out ISaveBackendCloudSyncCapability cloudSync))
             {
                 WarnCapabilityMissingOnce(nameof(SynchronizeAsync));
                 return UniTask.CompletedTask;

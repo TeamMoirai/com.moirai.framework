@@ -33,9 +33,16 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">存档文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
         /// <returns>错误码（<see cref="SaveError.None"/> = 截图与元数据镜像完成）。</returns>
-        public static async UniTask<SaveError> CaptureScreenshotAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
+        public static UniTask<SaveError> CaptureScreenshotAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
+            CaptureScreenshotAsync(Internal_PeekHandler(), fileName, folderName, cancellationToken);
+
+        /// <summary>
+        /// 实例版截图捕获：能力协商、sidecar 写入与元数据镜像均作用于传入的存档实例。
+        /// </summary>
+        internal static async UniTask<SaveError> CaptureScreenshotAsync(ISaveService handler, string fileName,
+            string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
-            if (Internal_PeekHandler() is null)
+            if (handler is null)
             {
                 return SaveError.HandlerNotReady;
             }
@@ -58,7 +65,7 @@ namespace Moirai.Atropos.Save
 
             try
             {
-                if (!TryGetCapability(Internal_PeekHandler(), out ISaveBackendScreenshotCapability capability))
+                if (!TryGetCapability(handler, out ISaveBackendScreenshotCapability capability))
                 {
                     WarnCapabilityMissingOnce(nameof(CaptureScreenshotAsync));
                     return SaveError.HandlerNotReady;
@@ -77,7 +84,7 @@ namespace Moirai.Atropos.Save
             }
 
             string screenshotFileName = SaveScreenshotUtility.DetermineScreenshotFileName(fileName);
-            await MirrorScreenshotMetadataAsync(fileName, folderName, screenshotFileName, sceneName, cancellationToken);
+            await MirrorScreenshotMetadataAsync(handler, fileName, folderName, screenshotFileName, sceneName, cancellationToken);
             RaiseScreenshotCaptured(fileName, folderName, screenshotFileName, thumbnailWidth, thumbnailHeight);
             return SaveError.None;
         }
@@ -98,9 +105,10 @@ namespace Moirai.Atropos.Save
         /// <param name="sceneName">活动场景名（须在主线程读取）。</param>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>镜像完成的异步任务。</returns>
-        private static async UniTask MirrorScreenshotMetadataAsync(string fileName, string folderName, string screenshotFileName, string sceneName, CancellationToken cancellationToken)
+        private static async UniTask MirrorScreenshotMetadataAsync(ISaveService handler, string fileName, string folderName,
+            string screenshotFileName, string sceneName, CancellationToken cancellationToken)
         {
-            SaveResult<SaveMetadata> loadResult = await Internal_PeekHandler().TryLoadBlockAsync<SaveMetadata>(fileName, SaveServiceDefaults.META_BLOCK_KEY, folderName, cancellationToken);
+            SaveResult<SaveMetadata> loadResult = await handler.TryLoadBlockAsync<SaveMetadata>(fileName, SaveServiceDefaults.META_BLOCK_KEY, folderName, cancellationToken);
             SaveMetadata metadata = MergeScreenshotMetadata(loadResult, screenshotFileName, sceneName, out bool shouldWrite);
             if (!shouldWrite)
             {
@@ -109,7 +117,8 @@ namespace Moirai.Atropos.Save
 
             try
             {
-                await Internal_PeekHandler().SaveBlockAsync(metadata, fileName, SaveServiceDefaults.META_BLOCK_KEY, folderName, SaveBackendIds.JSON, 1, cancellationToken);
+                // 显式 7 参走原始块写入，避免误入带截图钩子的默认重载造成递归
+                await handler.SaveBlockAsync(metadata, fileName, SaveServiceDefaults.META_BLOCK_KEY, folderName, SaveBackendIds.JSON, 1, cancellationToken);
             }
             catch (OperationCanceledException)
             {
@@ -159,7 +168,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">存档文件夹名称。</param>
         /// <param name="key">数据块键（<c>null</c> = 整档级保存）。</param>
         /// <returns>联动完成的异步任务。</returns>
-        internal static async UniTask CaptureScreenshotOnSaveIfEnabledAsync(string fileName, string folderName, string key)
+        internal static async UniTask CaptureScreenshotOnSaveIfEnabledAsync(ISaveService handler, string fileName, string folderName, string key)
         {
             if (key != null && key.StartsWith(SaveServiceDefaults.RESERVED_BLOCK_KEY_PREFIX, StringComparison.Ordinal))
             {
@@ -178,7 +187,7 @@ namespace Moirai.Atropos.Save
                 return;
             }
 
-            await CaptureScreenshotAsync(fileName, folderName, CancellationToken.None);
+            await CaptureScreenshotAsync(handler, fileName, folderName, CancellationToken.None);
         }
 
         #endregion

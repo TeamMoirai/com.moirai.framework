@@ -112,9 +112,16 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
         /// <returns>写入完成的异步任务。</returns>
-        public static async UniTask SaveEntitiesAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
+        public static UniTask SaveEntitiesAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
+            SaveEntitiesAsync(RequireHandler(), fileName, folderName, cancellationToken);
+
+        /// <summary>
+        /// 实例版实体保存：能力协商与写入均作用于传入的存档实例。
+        /// </summary>
+        internal static async UniTask SaveEntitiesAsync(ISaveService handler, string fileName,
+            string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
-            ISaveBackend backend = RequireCapability<ISaveBackend>(nameof(SaveEntitiesAsync));
+            ISaveBackend backend = RequireCapability<ISaveBackend>(handler, nameof(SaveEntitiesAsync));
 
             await SaveEntityPersistence.WarmBaselinesAsync(cancellationToken);
             List<SaveBlockEntry> entries = SaveEntityPersistence.CaptureEntityEntries(fileName, folderName);
@@ -153,9 +160,15 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
         /// <returns>恢复完成的异步任务。</returns>
-        public static UniTask RestoreEntitiesAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
+        public static UniTask RestoreEntitiesAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
+            RestoreEntitiesAsync(Internal_PeekHandler(), fileName, folderName, cancellationToken);
+
+        /// <summary>
+        /// 实例版实体恢复：能力协商与分段兜底均作用于传入的存档实例。
+        /// </summary>
+        internal static UniTask RestoreEntitiesAsync(ISaveService handler, string fileName,
+            string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
-            ISaveService handler = Internal_PeekHandler();
             if (handler is null)
             {
                 return UniTask.CompletedTask;

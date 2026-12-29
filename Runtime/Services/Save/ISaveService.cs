@@ -133,9 +133,30 @@ namespace Moirai.Atropos.Save
         public UniTask<bool> TryDeleteSaveFolderAsync(string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 序列化与 IO 在工作线程执行；同文件写路径串行排队；取消令牌协作式生效。
+        /// 原始块写入：序列化与 IO 在工作线程执行；同文件写路径串行排队；取消令牌协作式生效。
         /// </summary>
-        public UniTask SaveBlockAsync<T>(T data, string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, ushort backend = SaveBackendIds.JSON, int dataVersion = 1, CancellationToken cancellationToken = default);
+        /// <remarks>
+        /// backend / dataVersion 由调用方显式给出（服务描述符解析与截图联动见下面的友好重载）。 <br />
+        /// 去掉这两个默认值只影响编译期调用绑定，不改变 CLR 签名或外部后端实现类的声明。
+        /// </remarks>
+        public UniTask SaveBlockAsync<T>(T data, string fileName, string key, string folderName,
+            ushort backend, int dataVersion, CancellationToken cancellationToken = default);
+
+        /// <summary>
+        /// 将数据块异步写入存档文件：按 <see cref="SaveDataAttribute"/> 解析序列化后端与数据版本，
+        /// 成功后执行“保存时自动截图”联动（开关开启时）。
+        /// </summary>
+        /// <remarks>
+        /// 实例默认重载：直接调用 <c>save.SaveBlockAsync(data, file, key, folder)</c> 即走本方法，
+        /// 等价于旧静态门面的 <c>SaveBlockAsync</c>；底层写入完成后由本方法负责截图联动，元数据回写走原始 7 参重载避免递归。
+        /// </remarks>
+        async UniTask SaveBlockAsync<T>(T data, string fileName, string key,
+            string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
+        {
+            await SaveBlockAsync(data, fileName, key, folderName,
+                SaveService.ResolveBackend<T>(), SaveService.ResolveDataVersion<T>(), cancellationToken);
+            await SaveService.CaptureScreenshotOnSaveIfEnabledAsync(this, fileName, folderName, key);
+        }
 
         /// <summary>
         /// IO 与反序列化在工作线程执行；取消令牌协作式生效。

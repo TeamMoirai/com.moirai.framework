@@ -181,11 +181,18 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
         /// <returns>写入完成的异步任务。</returns>
-        public static async UniTask SaveBlockAsync<T>(T data, string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
+        public static UniTask SaveBlockAsync<T>(T data, string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
+            SaveBlockAsync(RequireHandler(), data, fileName, key, folderName, cancellationToken);
+
+        /// <summary>
+        /// 实例版块写入（门面/接口默认重载共用）：解析 <see cref="SaveDataAttribute"/> 后端与版本并执行截图联动。
+        /// </summary>
+        internal static async UniTask SaveBlockAsync<T>(ISaveService handler, T data, string fileName, string key,
+            string folderName, CancellationToken cancellationToken = default)
         {
             ushort backend = ResolveBackend<T>();
-            await RequireHandler().SaveBlockAsync(data, fileName, key, folderName, backend, ResolveDataVersion<T>(), cancellationToken);
-            await CaptureScreenshotOnSaveIfEnabledAsync(fileName, folderName, key);
+            await handler.SaveBlockAsync(data, fileName, key, folderName, backend, ResolveDataVersion<T>(), cancellationToken);
+            await CaptureScreenshotOnSaveIfEnabledAsync(handler, fileName, folderName, key);
         }
 
         /// <summary>
@@ -424,9 +431,16 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
         /// <returns>写入完成的异步任务。</returns>
-        public static async UniTask SaveComponentsAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
+        public static UniTask SaveComponentsAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
+            SaveComponentsAsync(RequireHandler(), fileName, folderName, cancellationToken);
+
+        /// <summary>
+        /// 实例版组件保存：能力协商、写回与截图联动均作用于传入的存档实例。
+        /// </summary>
+        internal static async UniTask SaveComponentsAsync(ISaveService handler, string fileName,
+            string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
-            ISaveBackend backend = RequireCapability<ISaveBackend>(nameof(SaveComponentsAsync));
+            ISaveBackend backend = RequireCapability<ISaveBackend>(handler, nameof(SaveComponentsAsync));
 
             List<SaveBlockEntry> entries = CaptureComponentsToEntries(fileName, folderName);
             if (entries.Count == 0)
@@ -436,7 +450,7 @@ namespace Moirai.Atropos.Save
 
             SavePaths paths = SavePathResolver.ResolveSavePaths(fileName, folderName);
             await backend.UpsertRawBlocksAsync(paths, entries, cancellationToken);
-            await CaptureScreenshotOnSaveIfEnabledAsync(fileName, folderName, null);
+            await CaptureScreenshotOnSaveIfEnabledAsync(handler, fileName, folderName, null);
         }
 
         /// <summary>
@@ -450,9 +464,16 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
         /// <returns>恢复完成的异步任务。</returns>
-        public static async UniTask LoadComponentsAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
+        public static UniTask LoadComponentsAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
+            LoadComponentsAsync(Internal_PeekHandler(), fileName, folderName, cancellationToken);
+
+        /// <summary>
+        /// 实例版组件加载：存储后端取自传入的存档实例，默认世界未启动不影响隔离实例。
+        /// </summary>
+        internal static async UniTask LoadComponentsAsync(ISaveService handler, string fileName,
+            string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
-            if (Internal_PeekHandler() is null)
+            if (handler is null)
             {
                 return;
             }
@@ -463,7 +484,7 @@ namespace Moirai.Atropos.Save
                 return;
             }
 
-            ISaveBackend backend = PeekBackend(Internal_PeekHandler());
+            ISaveBackend backend = PeekBackend(handler);
             if (backend is null)
             {
                 WarnCapabilityMissingOnce(nameof(LoadComponentsAsync));

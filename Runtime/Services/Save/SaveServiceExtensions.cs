@@ -8,8 +8,10 @@ namespace Moirai.Atropos.Save
     /// <see cref="ISaveService"/> 的便捷读写与槽位元数据扩展。
     /// </summary>
     /// <remarks>
-    /// 简单读写与元数据路径直接操作传入的契约实例（同步写经 <see cref="ISaveBackendSyncBlockWriteCapability"/> 能力协商）；
-    /// 组件/实体/截图等复合管线暂委托 <see cref="SaveService"/> 的领域实现。
+    /// 所有入口都直接操作传入的契约实例（同步写经 <see cref="ISaveBackendSyncBlockWriteCapability"/> 能力协商）；
+    /// 复合管线（组件/实体/截图）把实例贯穿到内部实现，不回落默认世界静态处理器，隔离世界与测试桩同样安全。 <br />
+    /// 单对象异步保存与块写入经 <see cref="ISaveService.SaveBlockAsync{T}(T, string, string, string, CancellationToken)"/>
+    /// 自动解析 <see cref="SaveDataAttribute"/> 并执行“保存时自动截图”联动。
     /// </remarks>
     public static class SaveServiceExtensions
     {
@@ -17,10 +19,9 @@ namespace Moirai.Atropos.Save
         public static void Save<T>(this ISaveService save, T saveObject, string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME)
             => save.SaveBlock(saveObject, fileName, SaveServiceDefaults.MAIN_BLOCK_KEY, folderName);
 
-        /// <summary>异步保存单个存档对象。</summary>
+        /// <summary>异步保存单个存档对象（解析 <see cref="SaveDataAttribute"/>；成功后执行自动截图联动）。</summary>
         public static UniTask SaveAsync<T>(this ISaveService save, T saveObject, string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
-            => save.SaveBlockAsync(saveObject, fileName, SaveServiceDefaults.MAIN_BLOCK_KEY, folderName,
-                SaveService.ResolveBackend<T>(), SaveService.ResolveDataVersion<T>(), cancellationToken);
+            => save.SaveBlockAsync(saveObject, fileName, SaveServiceDefaults.MAIN_BLOCK_KEY, folderName, cancellationToken);
 
         /// <summary>同步加载单个存档对象。</summary>
         public static T Load<T>(this ISaveService save, string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME)
@@ -52,13 +53,13 @@ namespace Moirai.Atropos.Save
             writer.SaveBlock(data, fileName, key, folderName, SaveService.ResolveBackend<T>(), SaveService.ResolveDataVersion<T>());
         }
 
-        /// <summary>异步保存组件集合。</summary>
+        /// <summary>异步保存组件集合（操作传入实例的存储后端）。</summary>
         public static UniTask SaveComponentsAsync(this ISaveService save, string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
-            => SaveService.SaveComponentsAsync(fileName, folderName, cancellationToken);
+            => SaveService.SaveComponentsAsync(save, fileName, folderName, cancellationToken);
 
-        /// <summary>异步加载组件集合。</summary>
+        /// <summary>异步加载组件集合（操作传入实例的存储后端）。</summary>
         public static UniTask LoadComponentsAsync(this ISaveService save, string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
-            => SaveService.LoadComponentsAsync(fileName, folderName, cancellationToken);
+            => SaveService.LoadComponentsAsync(save, fileName, folderName, cancellationToken);
 
         /// <summary>同步写入槽位元数据。</summary>
         public static void SaveMetadata(this ISaveService save, SaveMetadata metadata, string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME)
@@ -94,16 +95,20 @@ namespace Moirai.Atropos.Save
         /// <summary>销毁持久化实体。</summary>
         public static void DestroyPersistent(this ISaveService save, GameObject target) => SaveService.DestroyPersistent(target);
 
-        /// <summary>异步保存场景持久化实体。</summary>
+        /// <summary>异步保存场景持久化实体（操作传入实例的存储后端）。</summary>
         public static UniTask SaveEntitiesAsync(this ISaveService save, string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
-            => SaveService.SaveEntitiesAsync(fileName, folderName, cancellationToken);
+            => SaveService.SaveEntitiesAsync(save, fileName, folderName, cancellationToken);
 
-        /// <summary>异步恢复场景持久化实体。</summary>
+        /// <summary>异步恢复场景持久化实体（操作传入实例的存储后端）。</summary>
         public static UniTask RestoreEntitiesAsync(this ISaveService save, string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
-            => SaveService.RestoreEntitiesAsync(fileName, folderName, cancellationToken);
+            => SaveService.RestoreEntitiesAsync(save, fileName, folderName, cancellationToken);
 
-        /// <summary>异步截取存档截图。</summary>
+        /// <summary>异步截取存档截图（操作传入实例的存储后端）。</summary>
         public static UniTask<SaveError> CaptureScreenshotAsync(this ISaveService save, string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
-            => SaveService.CaptureScreenshotAsync(fileName, folderName, cancellationToken);
+            => SaveService.CaptureScreenshotAsync(save, fileName, folderName, cancellationToken);
+
+        /// <summary>云同步对账（操作传入实例的存储后端；本地文件后端空完成）。</summary>
+        public static UniTask SynchronizeAsync(this ISaveService save, CancellationToken cancellationToken = default)
+            => SaveService.SynchronizeAsync(save, cancellationToken);
     }
 }
