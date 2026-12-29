@@ -49,7 +49,7 @@ namespace Moirai.Atropos.Asset
         /// <inheritdoc />
         protected override void BuildWindow(VisualElement root)
         {
-            if (!GameApp.Asset.IsInitialized)
+            if (!GameApp.TryGet<IAssetService>(out IAssetService assetService) || !assetService.IsInitialized)
             {
                 root.Add(DebuggerUI.CreateSectionTitle("Resource Service"));
                 root.Add(DebuggerUI.CreateHintLabel("Resource service not ready (enter Play Mode and finish initialization)."));
@@ -57,8 +57,8 @@ namespace Moirai.Atropos.Asset
             }
 
             VisualElement summaryCard = AddSection(root, "RUNTIME STATE");
-            AddRow(summaryCard, "Play Mode", GameApp.Asset.PlayMode.ToString());
-            AddRow(summaryCard, "Updatable While Playing", GameApp.Asset.UpdatableWhilePlaying.ToString());
+            AddRow(summaryCard, "Play Mode", assetService.PlayMode.ToString());
+            AddRow(summaryCard, "Updatable While Playing", assetService.UpdatableWhilePlaying.ToString());
 
 #if UNITY_EDITOR
             // 放在资产样本之前：卸载账最有话可说的时刻恰恰是栈上已经没东西可列的时候
@@ -122,7 +122,7 @@ namespace Moirai.Atropos.Asset
 #endif
 
             VisualElement assetCard = AddSection(root, "LOADED ASSET SAMPLE");
-            int count = GameApp.Asset.GetAssetInfos(_infoBuffer, 0, SAMPLE_COUNT);
+            int count = assetService.GetAssetInfos(_infoBuffer, 0, SAMPLE_COUNT);
             if (count <= 0)
             {
                 assetCard.Add(DebuggerUI.CreateHintLabel("No assets currently loaded."));

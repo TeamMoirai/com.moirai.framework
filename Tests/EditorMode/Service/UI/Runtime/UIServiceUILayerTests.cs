@@ -2,6 +2,7 @@ using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
+using Moirai.Atropos;
 using Moirai.Atropos.Debugger;
 using Moirai.Atropos.UI.Contracts;
 using Moirai.Atropos.UI.Core;
@@ -15,15 +16,14 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
     public sealed class UIServiceUILayerTests
     {
         [SetUp]
-        public void SetUp()
-        {
-            GameApp.Debugger.UnregisterDebuggerWindow("Profiler/UI");
-        }
+        public void SetUp() => CleanupUiDebugWindow();
 
         [TearDown]
-        public void TearDown()
+        public void TearDown() => CleanupUiDebugWindow();
+
+        private static void CleanupUiDebugWindow()
         {
-            GameApp.Debugger.UnregisterDebuggerWindow("Profiler/UI");
+            if (GameApp.TryGet<IDebuggerService>(out IDebuggerService debugger)) debugger.UnregisterDebuggerWindow("Profiler/UI");
         }
 
         /// <summary>

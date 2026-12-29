@@ -139,14 +139,14 @@ namespace Service.Save
         /// </summary>
         private static void SetHandler(SaveBackend value) => SaveService.Internal_UseHandler(value);
         [Test]
-        public void Facade_HandlerNotReady_Save_ThrowsGameException()
+        public void Facade_HandlerNotReady_Save_ThrowsInvalidOperation()
         {
-            // 写路径 fail-fast：处理器未就绪抛 GameException，禁止静默丢档
+            // 写路径 fail-fast：处理器未就绪时访问器直接抛 InvalidOperationException，禁止静默丢档
             SetHandler(null);
 
-            Assert.Throws<GameException>(() => GameApp.Save.SaveBlock(new SaveData { Gold = 1 }, "slot", "stats", TestFolder));
-            Assert.Throws<GameException>(() => GameApp.Save.Save(new SaveData { Gold = 1 }, "slot", TestFolder));
-            Assert.Throws<GameException>(() => GameApp.Save.SaveMetadata(new SaveMetadata(), "slot", TestFolder));
+            Assert.Throws<InvalidOperationException>(() => GameApp.Save.SaveBlock(new SaveData { Gold = 1 }, "slot", "stats", TestFolder));
+            Assert.Throws<InvalidOperationException>(() => GameApp.Save.Save(new SaveData { Gold = 1 }, "slot", TestFolder));
+            Assert.Throws<InvalidOperationException>(() => GameApp.Save.SaveMetadata(new SaveMetadata(), "slot", TestFolder));
         }
         #endregion
 

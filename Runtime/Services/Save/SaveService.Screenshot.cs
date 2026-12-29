@@ -159,7 +159,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">存档文件夹名称。</param>
         /// <param name="key">数据块键（<c>null</c> = 整档级保存）。</param>
         /// <returns>联动完成的异步任务。</returns>
-        private static async UniTask CaptureScreenshotOnSaveIfEnabledAsync(string fileName, string folderName, string key)
+        internal static async UniTask CaptureScreenshotOnSaveIfEnabledAsync(string fileName, string folderName, string key)
         {
             if (key != null && key.StartsWith(SaveServiceDefaults.RESERVED_BLOCK_KEY_PREFIX, StringComparison.Ordinal))
             {

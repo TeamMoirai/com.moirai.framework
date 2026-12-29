@@ -151,10 +151,11 @@ namespace Service.Save
 
         #region 事件与降级 [EVENT / FALLBACK]
         [Test]
-        public void CaptureScreenshotAsync_WhenHandlerMissing_ReturnsHandlerNotReady()
+        public void CaptureScreenshotAsync_WhenHandlerMissing_AccessorThrowsInvalidOperation()
         {
-            SaveError error = GameApp.Save.CaptureScreenshotAsync("slot11", TestFolder).GetAwaiter().GetResult();
-            Assert.AreEqual(SaveError.HandlerNotReady, error);
+            // 处理器未就绪即服务未绑定：访问器 fail-fast 抛 InvalidOperationException，不得静默降级
+            Assert.Throws<System.InvalidOperationException>(
+                () => GameApp.Save.CaptureScreenshotAsync("slot11", TestFolder));
             Assert.AreEqual(0, _screenshotEvents.Count);
         }
         #endregion

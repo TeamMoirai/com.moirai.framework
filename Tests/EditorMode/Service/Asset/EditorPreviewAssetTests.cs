@@ -7,7 +7,7 @@ using Moirai.Atropos;
 namespace Service.Asset
 {
     /// <summary>
-    /// 编辑器预览取资产的门禁：<see cref="GameApp.Asset.TryLoadAsset{T}"/> 在服务未初始化时的编辑态分支。
+    /// 编辑器预览取资产的门禁：<see cref="AssetService.TryLoadAsset{T}"/> 在服务未初始化时的编辑态分支。
     /// </summary>
     /// <remarks>
     /// 判据是「同一份地址、同一个对象」——必须与 <c>AssetDatabase.LoadAssetAtPath</c> 给出同一实例，
@@ -28,7 +28,7 @@ namespace Service.Asset
         public void UnknownLocation_ReturnsNullInsteadOfThrowing()
         {
             // 预览在 Inspector 的重绘路径上，取不到只能是 false——抛出去会让组件面板打不开
-            Assert.IsFalse(GameApp.Asset.TryLoadAsset<Object>(
+            Assert.IsFalse(AssetService.TryLoadAsset<Object>(
                 "Assets/__MoiraiPreviewProbe__/Absent.png", out var missingAsset));
             Assert.IsNull(missingAsset);
         }
@@ -46,7 +46,7 @@ namespace Service.Asset
             var expected = AssetDatabase.LoadAssetAtPath<Object>(path);
             Assert.IsNotNull(expected, $"资产库本身取不到 {path}，是夹具挑错了路径");
 
-            Assert.IsTrue(GameApp.Asset.TryLoadAsset<Object>(path, out var actual));
+            Assert.IsTrue(AssetService.TryLoadAsset<Object>(path, out var actual));
             Assert.AreSame(expected, actual, "取用族的编辑态分支与 AssetDatabase 直读不是同一个对象：地址到资产的换算分叉了");
         }
 
@@ -64,21 +64,21 @@ namespace Service.Asset
             var expected = AssetDatabase.LoadAssetAtPath<Object>(path);
             Assert.IsNotNull(expected, $"资产库本身取不到 {path}，是夹具挑错了路径");
 
-            Assert.IsTrue(GameApp.Asset.TryLoadAssetByGuid(guid, out Object actual));
+            Assert.IsTrue(AssetService.TryLoadAssetByGuid(guid, out Object actual));
             Assert.AreSame(expected, actual);
-            Assert.IsTrue(GameApp.Asset.TryLoadAssetByGuid(guid, typeof(Object), out Object typed));
+            Assert.IsTrue(AssetService.TryLoadAssetByGuid(guid, typeof(Object), out Object typed));
             Assert.AreSame(expected, typed);
-            Assert.IsTrue(GameApp.Asset.TryGetAssetPathFromGuid(guid, out string resolvedPath));
+            Assert.IsTrue(AssetService.TryGetAssetPathFromGuid(guid, out string resolvedPath));
             Assert.AreEqual(path, resolvedPath);
         }
 
         [Test]
         public void TryLoadAssetByGuid_AbsentGuid_ReturnsFalse()
         {
-            Assert.IsFalse(GameApp.Asset.TryLoadAssetByGuid<Object>(
+            Assert.IsFalse(AssetService.TryLoadAssetByGuid<Object>(
                 "ffffffffffffffffffffffffffffffff", out Object missing));
             Assert.IsNull(missing);
-            Assert.IsFalse(GameApp.Asset.TryGetAssetPathFromGuid(
+            Assert.IsFalse(AssetService.TryGetAssetPathFromGuid(
                 "ffffffffffffffffffffffffffffffff", out string path));
             Assert.IsNull(path);
         }
@@ -95,13 +95,13 @@ namespace Service.Asset
 
             string guid = AssetDatabase.AssetPathToGUID(path);
 
-            Assert.IsTrue(GameApp.Asset.TryLoadAssetByName(path, expected.name, out Sprite byLocation));
+            Assert.IsTrue(AssetService.TryLoadAssetByName(path, expected.name, out Sprite byLocation));
             Assert.AreSame(expected, byLocation);
-            Assert.IsTrue(GameApp.Asset.TryLoadAssetByGuid<Sprite>(guid, expected.name, out Sprite byGuid));
+            Assert.IsTrue(AssetService.TryLoadAssetByGuid<Sprite>(guid, expected.name, out Sprite byGuid));
             Assert.AreSame(expected, byGuid);
             Assert.AreSame(expected, SpriteReference.LoadEditorSubSprite(guid, expected.name));
 
-            Sprite byAsync = GameApp.Asset.TryLoadAssetByNameAsync<Sprite>(path, expected.name).GetAwaiter().GetResult();
+            Sprite byAsync = AssetService.TryLoadAssetByNameAsync<Sprite>(path, expected.name).GetAwaiter().GetResult();
             Assert.AreSame(expected, byAsync);
         }
 
@@ -118,7 +118,7 @@ namespace Service.Asset
             var expected = AssetDatabase.LoadAssetAtPath<Object>(path);
             Assert.IsNotNull(expected);
 
-            Object actual = GameApp.Asset.TryLoadAssetAsync<Object>(path).GetAwaiter().GetResult();
+            Object actual = AssetService.TryLoadAssetAsync<Object>(path).GetAwaiter().GetResult();
             Assert.AreSame(expected, actual);
         }
 

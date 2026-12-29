@@ -111,8 +111,7 @@ namespace Service.Input
             var component = CreateComponent(lockPlayer: true, preventUi: true);
 
             Invoke(component, "OnEnable");
-            Assert.IsFalse(GameApp.Input.LockPlayerController, "前置：处理器未就绪时玩家锁不得生效");
-            Assert.IsFalse(GameApp.Input.PreventInteractionUI, "前置：处理器未就绪时 UI 锁不得生效");
+            Assert.IsFalse(GameApp.IsAvailable<IInputService>(), "前置：处理器未就绪时服务不可用，组件不得取锁");
 
             _handler = new UIMobileInputBackend();
             ((Moirai.Atropos.IServiceLifecycle)_handler).Initialize();

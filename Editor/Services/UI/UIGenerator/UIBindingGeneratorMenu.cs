@@ -316,7 +316,7 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
                        ?? stage.prefabContentsRoot;
             }
 
-            GameApp.Asset.TryLoadAsset(assetPath, out GameObject asset);
+            AssetService.TryLoadAsset(assetPath, out GameObject asset);
             return asset != null
                 ? ResolveTargetByHierarchyPath(asset.transform)?.gameObject ?? asset
                 : null;

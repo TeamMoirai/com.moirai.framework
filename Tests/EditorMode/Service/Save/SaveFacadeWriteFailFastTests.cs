@@ -1,3 +1,4 @@
+using System;
 using Moirai.Atropos;
 using Moirai.Atropos.Save;
 using NUnit.Framework;
@@ -5,30 +6,40 @@ using NUnit.Framework;
 namespace Service.Save
 {
     /// <summary>
-    /// 门面写路径 fail-fast：无 Handler 时删除/备份创建与恢复必须抛带接入指引的 GameException，只有 TryDelete* 允许 false。
+    /// 服务未就绪时的访问契约：<see cref="GameApp.Save"/> 未绑定即抛 <see cref="InvalidOperationException"/>（写路径不得静默丢档）；
+    /// 容错探测走 <see cref="GameApp.TryGet{T}"/>。
     /// </summary>
     public class SaveFacadeWriteFailFastTests
     {
         [SetUp]
-        public void SetUp() => GameServices.Shutdown();
+        public void SetUp()
+        {
+            GameServices.Shutdown();
+            SaveService.Internal_UseHandler(null);
+        }
 
         [TearDown]
-        public void TearDown() => GameServices.Shutdown();
+        public void TearDown()
+        {
+            SaveService.Internal_UseHandler(null);
+            GameServices.Shutdown();
+        }
 
         [Test]
         public void DeleteSave_WithoutHandler_Throws()
         {
-            Assert.Throws<GameException>(() => GameApp.Save.DeleteSave("slot"), "无 Handler 的删除不得静默成功");
+            Assert.Throws<InvalidOperationException>(() => GameApp.Save.DeleteSave("slot"), "无 Handler 的删除不得静默成功");
         }
         [Test]
         public void CreateBackup_WithoutHandler_Throws()
         {
-            Assert.Throws<GameException>(() => GameApp.Save.CreateBackup("slot"));
+            Assert.Throws<InvalidOperationException>(() => GameApp.Save.CreateBackup("slot"));
         }
         [Test]
         public void TryDeleteSave_WithoutHandler_ReturnsFalse()
         {
-            Assert.IsFalse(GameApp.Save.TryDeleteSave("slot"), "TryDelete* 允许 false 表示未发生删除");
+            Assert.IsFalse(GameApp.IsAvailable<ISaveService>());
+            Assert.IsFalse(GameApp.TryGet<ISaveService>(out _), "未绑定时容错探测返回 false，由调用方决定是否继续");
         }
     }
 }

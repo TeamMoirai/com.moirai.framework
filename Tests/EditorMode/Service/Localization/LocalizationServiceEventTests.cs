@@ -94,12 +94,20 @@ namespace Service.Localization
         public void HandlerShutdown_DetachesTheRelay()
         {
             AttachHandler();
-            GameApp.Localization.onLanguageChanged += OnLanguageChanged;
-            LocalizationService.Internal_NotifyHandlerShuttingDown(_handler);
+            Action<Language> staticSubscriber = OnLanguageChanged;
+            LocalizationService.onLanguageChanged += staticSubscriber;
+            try
+            {
+                LocalizationService.Internal_NotifyHandlerShuttingDown(_handler);
 
-            _handler.ChangeLanguage(Chinese);
+                _handler.ChangeLanguage(Chinese);
 
-            Assert.IsEmpty(_received, "处理器收尾后不再向门面派发");
+                Assert.IsEmpty(_received, "处理器收尾后不再向门面静态事件派发");
+            }
+            finally
+            {
+                LocalizationService.onLanguageChanged -= staticSubscriber;
+            }
         }
 
         #endregion

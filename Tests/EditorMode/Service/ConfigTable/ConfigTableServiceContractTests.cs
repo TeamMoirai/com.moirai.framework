@@ -47,9 +47,10 @@ namespace Service.ConfigTable
         #region 无后端时的降级值 [DEGRADED VALUES]
 
         [Test]
-        public void NoHandler_GetUIWindowLocation_ReturnsNull()
+        public void NoHandler_AccessorThrowsInvalidOperation()
         {
-            Assert.IsNull(GameApp.ConfigTable.GetUIWindowLocation("any"));
+            Assert.IsFalse(GameApp.IsAvailable<IConfigTableService>());
+            Assert.Throws<InvalidOperationException>(() => GameApp.ConfigTable.GetUIWindowLocation("any"));
         }
 
         #endregion
@@ -114,8 +115,8 @@ namespace Service.ConfigTable
             ((Moirai.Atropos.IServiceLifecycle)handler).Destroy();
 
             Assert.IsNull(ConfigTableService.Internal_PeekHandler(), "关闭后必须摘掉后端引用。");
-            Assert.IsNull(GameApp.ConfigTable.GetUIWindowLocation("any"),
-                "关闭后外观应回到降级值（null），而不是继续用已关闭的后端。");
+            Assert.IsFalse(GameApp.IsAvailable<IConfigTableService>(), "关闭后外观应失效，不得继续投影已关闭的后端。");
+            Assert.Throws<InvalidOperationException>(() => GameApp.ConfigTable.GetUIWindowLocation("any"));
         }
 
         #endregion

@@ -84,8 +84,16 @@ namespace Service.Audio
         [Test]
         public void InvalidHandle_IsTreatedAsStopped()
         {
-            Assert.IsFalse(GameApp.Audio.IsPlaying(0));
-            Assert.IsTrue(GameApp.Audio.IsStopped(0));
+            Moirai.Atropos.Audio.AudioService.Internal_UseHandler(new UnityAudioBackend());
+            try
+            {
+                Assert.IsFalse(GameApp.Audio.IsPlaying(0));
+                Assert.IsTrue(GameApp.Audio.IsStopped(0));
+            }
+            finally
+            {
+                Moirai.Atropos.Audio.AudioService.Internal_UseHandler(null);
+            }
         }
 
         #endregion 句柄语义 [HANDLE SEMANTICS]

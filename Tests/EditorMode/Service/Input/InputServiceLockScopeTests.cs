@@ -52,14 +52,11 @@ namespace Service.Input
         }
 
         [Test]
-        public void HandlerNotReady_ReturnsNoOpScope()
+        public void HandlerNotReady_AccessorThrowsInvalidOperation()
         {
             InputService.Internal_UseHandler(null);
-            IDisposable scope = null;
-
-            Assert.DoesNotThrow(() => scope = GameApp.Input.AcquireUILock());
-            Assert.IsNotNull(scope, "未就绪也必须返回可释放的句柄，调用方无需判空");
-            Assert.DoesNotThrow(() => scope.Dispose());
+            Assert.IsFalse(GameApp.IsAvailable<IInputService>());
+            Assert.Throws<InvalidOperationException>(() => GameApp.Input.AcquireUILock());
         }
     }
 }

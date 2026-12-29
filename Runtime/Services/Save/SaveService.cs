@@ -86,9 +86,18 @@ namespace Moirai.Atropos.Save
         private static TCapability RequireCapability<TCapability>(string apiName)
             where TCapability : class
         {
-            ISaveService handler = RequireHandler();
+            return RequireCapability<TCapability>(RequireHandler(), apiName);
+        }
+
+        /// <summary>
+        /// 写路径能力协商（require 语义，实例重载）：供 <see cref="SaveServiceExtensions"/> 以已解析的服务实例直接协商。
+        /// </summary>
+        internal static TCapability RequireCapability<TCapability>(ISaveService handler, string apiName)
+            where TCapability : class
+        {
+            if (handler == null) throw new GameException(StringUtility.Format("GameApp.Save.{0}: 存档服务未就绪。", apiName));
             return handler as TCapability ?? throw new GameException(StringUtility.Format(
-                "SaveService.{0}: 后端 '{1}' 未实现 {2} 能力契约（门面内部能力）。内建路径：派生 SaveBackend；框架友元程序集可直接实现该 internal 契约。",
+                "GameApp.Save.{0}: 后端 '{1}' 未实现 {2} 能力契约（门面内部能力）。内建路径：派生 SaveBackend；框架友元程序集可直接实现该 internal 契约。",
                 apiName, handler.GetType().FullName, typeof(TCapability).Name));
         }
 
@@ -125,12 +134,20 @@ namespace Moirai.Atropos.Save
         /// </remarks>
         private static void WarnSyncMirrorReadOnce()
         {
-            if (s_WarnedSyncMirrorRead || Internal_PeekHandler() == null)
+            WarnSyncMirrorReadOnce(Internal_PeekHandler());
+        }
+
+        /// <summary>
+        /// 实例重载：对已解析的服务实例判断存储后端同步读是否非权威并一次性告警。
+        /// </summary>
+        internal static void WarnSyncMirrorReadOnce(ISaveService handler)
+        {
+            if (s_WarnedSyncMirrorRead || handler == null)
             {
                 return;
             }
 
-            SaveStorageBackend storage = PeekBackend(Internal_PeekHandler())?.StorageBackend;
+            SaveStorageBackend storage = PeekBackend(handler)?.StorageBackend;
             if (storage == null || storage.Capabilities.SyncReadsAuthoritative)
             {
                 return;
@@ -752,7 +769,7 @@ namespace Moirai.Atropos.Save
         /// </summary>
         /// <typeparam name="T">存档数据类型。</typeparam>
         /// <returns>序列化后端标识。</returns>
-        private static ushort ResolveBackend<T>()
+        internal static ushort ResolveBackend<T>()
         {
             if (SaveBlockDescriptor<T>.HasAttribute)
             {
@@ -768,7 +785,7 @@ namespace Moirai.Atropos.Save
         /// <typeparam name="T">存档数据类型。</typeparam>
         /// <returns>数据块模式版本。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static int ResolveDataVersion<T>()
+        internal static int ResolveDataVersion<T>()
         {
             return SaveBlockDescriptor<T>.Version;
         }

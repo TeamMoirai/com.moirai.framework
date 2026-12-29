@@ -42,14 +42,19 @@ namespace Service.Asset
 #endif
             Assert.IsTrue(Application.isPlaying);
 
-            Assert.IsFalse(GameApp.Asset.TryLoadAsset<UObject>(FRAMEWORK_SCRIPT_PATH, out UObject loaded));
+            // Play 中服务未绑定：GameApp 访问器 fail-fast，容错探测走 TryGet
+            Assert.IsFalse(GameApp.IsAvailable<IAssetService>());
+            Assert.Throws<System.InvalidOperationException>(() => { _ = GameApp.Asset; });
+
+            // 未就绪时内部预览入口与真机一致返回失败，不得从 AssetDatabase 偷读
+            Assert.IsFalse(AssetService.TryLoadAsset<UObject>(FRAMEWORK_SCRIPT_PATH, out UObject loaded));
             Assert.IsNull(loaded);
-            Assert.IsNull(GameApp.Asset.TryLoadAssetAsync<UObject>(FRAMEWORK_SCRIPT_PATH).GetAwaiter().GetResult());
+            Assert.IsNull(AssetService.TryLoadAssetAsync<UObject>(FRAMEWORK_SCRIPT_PATH).GetAwaiter().GetResult());
 
             // GUID 直读/地址索引同样是编辑态专属，Play 中未初始化不得偷读资产库
-            Assert.IsFalse(GameApp.Asset.TryLoadAssetByGuid<UObject>("ffffffffffffffffffffffffffffffff", out _));
-            Assert.IsFalse(GameApp.Asset.TryGetLocationFromGuid("ffffffffffffffffffffffffffffffff", out _));
-            Assert.IsFalse(GameApp.Asset.TryGetAssetPathFromGuid("ffffffffffffffffffffffffffffffff", out _));
+            Assert.IsFalse(AssetService.TryLoadAssetByGuid<UObject>("ffffffffffffffffffffffffffffffff", out _));
+            Assert.IsFalse(AssetService.TryGetLocationFromGuid("ffffffffffffffffffffffffffffffff", out _));
+            Assert.IsFalse(AssetService.TryGetAssetPathFromGuid("ffffffffffffffffffffffffffffffff", out _));
         }
     }
 }

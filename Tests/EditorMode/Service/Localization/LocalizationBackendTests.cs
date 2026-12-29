@@ -402,8 +402,9 @@ namespace Service.Localization
 
             try
             {
-                GameApp.Localization.AddLocalizer(localizer);
-                GameApp.Localization.AddLocalizer(localizer); // 重复注册不得重复入队
+                // 服务未就绪时访问器不可用：挂起队列经注册描述符的内部入口进入（本地化器自身注册路径）
+                LocalizationService.AddLocalizer(localizer);
+                LocalizationService.AddLocalizer(localizer); // 重复注册不得重复入队
 
                 LocalizationService.Internal_UseHandler(_handler);
                 LocalizationService.Internal_ReplayPendingLocalizers();

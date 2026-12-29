@@ -29,12 +29,6 @@ namespace Moirai.GameProto.Config
         /// <inheritdoc />
         protected override void OnShutdown()
         {
-            // 槽位失效只在真实容器拆除时发生（State 门）
-            if (State >= EServiceState.ShuttingDown)
-            {
-                ConfigTableService.InvalidateHandler(this);
-            }
-
             s_Tables = null;
         }
         #region 初始化 [INITIALIZE]

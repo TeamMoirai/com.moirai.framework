@@ -46,6 +46,7 @@ namespace Service.Save
 
         private readonly List<GameObject> _objects = new List<GameObject>();
         private GameObject _prefabSource;
+        private PlainSaveBackend _handler;
         private List<(ELogLevel Level, string Message)> _capturedLogs;
         private List<SaveEntityRestoredEvent> _restoredEvents;
 
@@ -84,6 +85,9 @@ namespace Service.Save
 
             SaveEntityPersistence.s_TemplateLoaderSync = FakeLoadTemplate;
             SaveEntityPersistence.s_TemplateLoaderAsync = (key, _) => UniTask.FromResult(FakeLoadTemplate(key));
+
+            _handler = new PlainSaveBackend();
+            SaveService.Internal_UseHandler(_handler);
         }
 
         [TearDown]
@@ -106,6 +110,8 @@ namespace Service.Save
                 _prefabSource = null;
             }
 
+            SaveService.Internal_UseHandler(null);
+            _handler = null;
             SaveEntityPersistence.ResetForTests();
             SaveEntityRegistry.ResetTables();
         }

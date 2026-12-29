@@ -184,8 +184,6 @@ namespace Service.Procedure
                 fired++;
                 lastRecord = record;
             };
-            GameApp.Procedure.onProcedureChanged += throwingSubscriber;
-            GameApp.Procedure.onProcedureChanged += countingSubscriber;
 
             try
             {
@@ -194,6 +192,10 @@ namespace Service.Procedure
                 // 直驱初始化 + 无注册语义的槽位换入，与旧 setter 语义（Internal_Init + CAS 交换）一致
                 ((Moirai.Atropos.IServiceLifecycle)handler).Initialize();
                 ProcedureService.Internal_UseHandler(handler);
+
+                // 事件挂在契约实例上：处理器绑入 App 作用域后才能经 GameApp.Procedure 取到
+                GameApp.Procedure.onProcedureChanged += throwingSubscriber;
+                GameApp.Procedure.onProcedureChanged += countingSubscriber;
 
                 var a = new ProbeA();
                 var b = new ProbeB();
@@ -227,21 +229,20 @@ namespace Service.Procedure
         }
 
         [Test]
-        public void Facade_Mutators_DegradeWithWarningWhenNotReady()
+        public void Facade_WhenHandlerNotReady_AccessorThrowsInvalidOperation()
         {
             var savedHandler = ProcedureService.Internal_PeekHandler();
 
             try
             {
-                // 强制未就绪态——变更类 API 须告警忽略而非抛异常（查询类静默降级契约由 ServiceContractTests 锁定）
+                // 强制未就绪态：GameApp 访问器不做懒装配与逐方法降级，未绑定即抛 InvalidOperationException；
+                // 容错读取走 TryGet / IsAvailable
                 ProcedureService.Internal_UseHandler(null);
                 Assert.IsFalse(GameApp.IsAvailable<IProcedureService>());
-
-                Assert.DoesNotThrow(() => GameApp.Procedure.Initialize(_a, _b));
-                Assert.DoesNotThrow(() => GameApp.Procedure.StartProcedure(typeof(ProbeA)));
-                Assert.DoesNotThrow(() => GameApp.Procedure.ChangeState<ProbeB>());
-                Assert.IsFalse(GameApp.Procedure.RestartProcedure(_a));
-                Assert.IsNull(GameApp.Procedure.CurrentProcedure);
+                Assert.IsFalse(GameApp.TryGet<IProcedureService>(out _));
+                Assert.Throws<InvalidOperationException>(() => GameApp.Procedure.Initialize(_a, _b));
+                Assert.Throws<InvalidOperationException>(() => GameApp.Procedure.StartProcedure(typeof(ProbeA)));
+                Assert.Throws<InvalidOperationException>(() => GameApp.Procedure.ChangeState<ProbeB>());
             }
             finally
             {

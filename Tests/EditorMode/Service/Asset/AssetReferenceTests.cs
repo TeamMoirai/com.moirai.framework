@@ -97,7 +97,7 @@ namespace Service.Asset
             // 编辑态 location 解析改由收集器地址索引负责；未纳入收集器的测试脚本 GUID 不再回退资产路径
             string guid = TestScriptGuid();
 
-            bool resolved = GameApp.Asset.TryGetLocationFromGuid(guid, out string location);
+            bool resolved = AssetService.TryGetLocationFromGuid(guid, out string location);
 
             Assert.IsFalse(resolved);
             Assert.IsNull(location);

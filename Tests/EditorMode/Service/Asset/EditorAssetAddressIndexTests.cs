@@ -9,7 +9,7 @@ using Moirai.Atropos;
 namespace Service.Asset
 {
     /// <summary>
-    /// 编辑器地址索引（YooAsset 收集器 → location/GUID 分表）与 <see cref="GameApp.Asset.TryGetLocationFromGuid"/> 的编辑态语义。
+    /// 编辑器地址索引（YooAsset 收集器 → location/GUID 分表）与 <see cref="AssetService.TryGetLocationFromGuid"/> 的编辑态语义。
     /// </summary>
     public sealed class EditorAssetAddressIndexTests
     {
@@ -38,12 +38,12 @@ namespace Service.Asset
             EditorAssetAddressIndex.Internal_OverrideForTests("PkgB",
                 new Dictionary<string, string> { { "icon/shared", "guid-b" } });
 
-            Assert.IsTrue(GameApp.Asset.TryGetLocationFromGuid("guid-a", out string locationA, "PkgA"));
+            Assert.IsTrue(AssetService.TryGetLocationFromGuid("guid-a", out string locationA, "PkgA"));
             Assert.AreEqual("icon/shared", locationA);
-            Assert.IsTrue(GameApp.Asset.TryGetLocationFromGuid("guid-b", out string locationB, "PkgB"));
+            Assert.IsTrue(AssetService.TryGetLocationFromGuid("guid-b", out string locationB, "PkgB"));
             Assert.AreEqual("icon/shared", locationB);
-            Assert.IsFalse(GameApp.Asset.TryGetLocationFromGuid("guid-a", out _, "PkgB"));
-            Assert.IsFalse(GameApp.Asset.TryGetLocationFromGuid("guid-b", out _, "PkgA"));
+            Assert.IsFalse(AssetService.TryGetLocationFromGuid("guid-a", out _, "PkgB"));
+            Assert.IsFalse(AssetService.TryGetLocationFromGuid("guid-b", out _, "PkgA"));
         }
 
         [Test]
@@ -52,12 +52,12 @@ namespace Service.Asset
             EditorAssetAddressIndex.Internal_OverrideForTests("PkgA",
                 new Dictionary<string, string> { { "icon/a", "guid-a" } });
             Assert.AreEqual(1, EditorAssetAddressIndex.Internal_CachedPackageCount);
-            Assert.IsTrue(GameApp.Asset.TryGetLocationFromGuid("guid-a", out _, "PkgA"));
+            Assert.IsTrue(AssetService.TryGetLocationFromGuid("guid-a", out _, "PkgA"));
 
             EditorAssetAddressIndex.Invalidate();
 
             Assert.AreEqual(0, EditorAssetAddressIndex.Internal_CachedPackageCount);
-            Assert.IsFalse(GameApp.Asset.TryGetLocationFromGuid("guid-a", out _, "PkgA"));
+            Assert.IsFalse(AssetService.TryGetLocationFromGuid("guid-a", out _, "PkgA"));
         }
 
         [Test]
@@ -71,13 +71,13 @@ namespace Service.Asset
             }
 
             string guid = AssetDatabase.AssetPathToGUID(assetPath);
-            Assert.IsTrue(GameApp.Asset.TryGetLocationFromGuid(guid, out string location),
+            Assert.IsTrue(AssetService.TryGetLocationFromGuid(guid, out string location),
                 "编辑态 TryGetLocationFromGuid 应经收集器地址索引解析已收录资产");
             Assert.IsFalse(string.IsNullOrEmpty(location));
 
             UObject expected = AssetDatabase.LoadAssetAtPath<UObject>(assetPath);
             Assert.IsNotNull(expected);
-            Assert.IsTrue(GameApp.Asset.TryLoadAsset(location, out UObject loaded),
+            Assert.IsTrue(AssetService.TryLoadAsset(location, out UObject loaded),
                 "按索引给出的 location 应能直读到同一资源");
             Assert.AreSame(expected, loaded);
             Assert.GreaterOrEqual(EditorAssetAddressIndex.Internal_CachedPackageCount, 1);
@@ -90,7 +90,7 @@ namespace Service.Asset
             Assert.IsNotEmpty(guids);
 
             // 测试脚本位于 Packages/ 下，不在工程收集器路径中：编辑态不再回退资产路径
-            Assert.IsFalse(GameApp.Asset.TryGetLocationFromGuid(guids[0], out string location));
+            Assert.IsFalse(AssetService.TryGetLocationFromGuid(guids[0], out string location));
             Assert.IsNull(location);
         }
 

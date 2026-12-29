@@ -129,7 +129,7 @@ namespace Service.Localization
             var codes = ConfigTableService.GetLocalizationLanguageCodesForEditor();
             for (var i = 0; i < codes.Count; i++)
             {
-                var column = GameApp.ConfigTable.GetLocalizedStringsByLanguageForEditor(codes[i]);
+                var column = ConfigTableService.GetLocalizedStringsByLanguageForEditor(codes[i]);
                 if (column == null || column.Count == 0) continue;
 
                 foreach (var key in column.Keys)

@@ -19,6 +19,7 @@
 
 #### Asset
 
+- 取用族（`TryLoadAsset*` / `TryGetLocationFromGuid` / `TryGetAssetPathFromGuid`）改为 `IAssetService` 实例扩展方法实现；编辑器预览与编辑器工具经内部 `AssetService.TryLoadAsset*` 直读（不要求服务世界启动），运行时经 `GameApp.Asset`。
 - 新增编辑态资源直读安全入口：`TryLoadAssetByGuid<T>`（及按类型、按名子资产重载）、`TryLoadAssetByName<T>` / `TryLoadAssetByNameAsync<T>`、`TryGetAssetPathFromGuid`，调用方无需判断播放或初始化状态，编辑态统一经 GUID/路径直读 `AssetDatabase`。
 - 新增编辑器资源地址索引（`Editor/Services/Asset/EditorAssetAddressIndex`）：按包从 YooAsset 收集器配置构建 location ↔ GUID 缓存，收集器设置变更、撤销重做与 `projectChanged` 时失效。
 
