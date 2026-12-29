@@ -28,15 +28,15 @@ namespace Moirai.GameMain
         {
             try
             {
-                var initializationOperation = await AssetService.InitializePackageAsync(AssetService.DefaultPackageName,
-                    AssetService.PlayMode == EAssetPlayMode.OfflinePlay);
+                var initializationOperation = await GameApp.Asset.InitializePackageAsync(GameApp.Asset.DefaultPackageName,
+                    GameApp.Asset.PlayMode == EAssetPlayMode.OfflinePlay);
 
                 if (initializationOperation != null && initializationOperation.Succeed)
                 {
                     // 热更新阶段文本初始化
                     LoadText.Instance.InitConfigData();
 
-                    EAssetPlayMode playMode = AssetService.PlayMode;
+                    EAssetPlayMode playMode = GameApp.Asset.PlayMode;
 
                     // 编辑器模式。
                     if (playMode == EAssetPlayMode.EditorSimulate)

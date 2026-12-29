@@ -23,15 +23,15 @@ namespace Moirai.GameLogic
         {
             // 多语言测试
             LogUtility.Debug("Test Localization => {0}",
-                LocalizationService.Localize("[l10n]test:{l10n:test} | [i18n]test_only_zh:{i18n:test_only_zh} | [g11n]test_only_en:{g11n:test_only_en}"));
+                GameApp.Localization.Localize("[l10n]test:{l10n:test} | [i18n]test_only_zh:{i18n:test_only_zh} | [g11n]test_only_en:{g11n:test_only_en}"));
 
             await UniTask.Delay(10 * 1000);
 
             // 场景加载（默认 Single）：main 场景被卸载，UIRoot/CameraRig 是持久单例故跨场景存活。
-            await SceneService.LoadSceneAsync("Assets/AssetRaw/Default/Scene/start.unity");
+            await GameApp.Scene.LoadSceneAsync("Assets/AssetRaw/Default/Scene/start.unity");
 
             // 示例入口：场景加载完成后才开窗，StartScreen 作为 HUD 常驻；Esc 关闭上层示例。
-            UIOpenResult openResult = await UIService.OpenAsync<StartScreen, string>("start",
+            UIOpenResult openResult = await GameApp.UI.OpenAsync<StartScreen, string>("start",
                 "Select a sample UI (Esc closes the opened one)", default, CancellationToken.None);
             if (!openResult.IsSuccess)
             {
@@ -39,9 +39,9 @@ namespace Moirai.GameLogic
             }
 
             // 播放音频
-            var coinsHandle = AudioService.Play("Assets/AssetRaw/Default/Audio/Coins.wav", AudioPlayOptions.CreateLooping(EAudioTrack.Sfx));
+            var coinsHandle = GameApp.Audio.Play("Assets/AssetRaw/Default/Audio/Coins.wav", AudioPlayOptions.CreateLooping(EAudioTrack.Sfx));
             await UniTask.Delay(5 * 1000);
-            AudioService.Stop(coinsHandle);
+            GameApp.Audio.Stop(coinsHandle);
         }
     }
 }

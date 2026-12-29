@@ -87,13 +87,13 @@ namespace Moirai.GameMain
         {
             if (!_preloadSwitch) return;
 
-            AssetInfoEntry[] assetInfos = AssetService.GetAssetInfos("PRELOAD");
+            AssetInfoEntry[] assetInfos = GameApp.Asset.GetAssetInfos("PRELOAD");
             foreach (var assetInfo in assetInfos)
             {
                 PreLoad(assetInfo.Location).Forget();
             }
 #if UNITY_WEBGL
-            AssetInfoEntry[] webAssetInfos = AssetService.GetAssetInfos("WEBGL_PRELOAD");
+            AssetInfoEntry[] webAssetInfos = GameApp.Asset.GetAssetInfos("WEBGL_PRELOAD");
             foreach (var assetInfo in webAssetInfos)
             {
                 PreLoadAsync(assetInfo.Location).Forget();
@@ -109,7 +109,7 @@ namespace Moirai.GameMain
         {
             _loadedFlag.Add(location, false);
 
-            var lease = await AssetService.LoadLeaseAsync<UObject>(location);
+            var lease = await GameApp.Asset.LoadLeaseAsync<UObject>(location);
             try
             {
                 LogUtility.Debug("Success preload asset from '{0}' duration '{1}'.", location, 0);

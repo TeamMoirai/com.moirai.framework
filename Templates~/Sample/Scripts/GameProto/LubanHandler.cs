@@ -29,12 +29,6 @@ namespace Moirai.GameProto.Config
         /// <inheritdoc />
         protected override void OnShutdown()
         {
-            // 槽位失效只在真实容器拆除时发生（State 门）
-            if (State >= EServiceState.ShuttingDown)
-            {
-                ConfigTableService.InvalidateHandler(this);
-            }
-
             s_Tables = null;
         }
         #region 初始化 [INITIALIZE]
@@ -140,9 +134,9 @@ namespace Moirai.GameProto.Config
 
             using var lease =
 #if UNITY_WEBGL
-                await AssetService.LoadLeaseAsync<SpriteAtlas>(atlasConfig.Location, packageName: atlasConfig.PackageName);
+                await GameApp.Asset.LoadLeaseAsync<SpriteAtlas>(atlasConfig.Location, packageName: atlasConfig.PackageName);
 #else
-                AssetService.LoadLease<SpriteAtlas>(atlasConfig.Location, packageName:atlasConfig.PackageName);
+                GameApp.Asset.LoadLease<SpriteAtlas>(atlasConfig.Location, packageName:atlasConfig.PackageName);
 #endif
             return lease.Asset?.GetSprite(spriteConfig.SpriteName);
         }

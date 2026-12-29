@@ -132,7 +132,7 @@ namespace Moirai.GameProto.Config
 
             // LogUtility.Info("LoadSpriteByID {0} from {1}", id, atlasConfig.Location);
 
-            return await AssetService.TryLoadAssetByNameAsync<Sprite>(
+            return await AssetAccess.TryLoadByNameAsync<Sprite>(
                 atlasConfig.Location, spriteConfig.SpriteName, cancellationToken, atlasConfig.PackageName);
         }
 

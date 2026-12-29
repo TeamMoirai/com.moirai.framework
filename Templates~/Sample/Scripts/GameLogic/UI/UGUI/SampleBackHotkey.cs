@@ -20,10 +20,10 @@ namespace Moirai.GameLogic.UI
                 return;
             }
 
-            var top = UIService.GetTopWindow();
+            var top = GameApp.UI.GetTopWindow();
             if (top != null && top.WindowId != "start")
             {
-                UIService.HandleSystemBack();
+                GameApp.UI.HandleSystemBack();
             }
         }
     }

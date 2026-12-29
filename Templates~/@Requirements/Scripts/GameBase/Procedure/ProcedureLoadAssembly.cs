@@ -82,7 +82,7 @@ namespace Moirai.GameMain
                 _loadMetadataAssemblyComplete = true;
             }
 
-            if (!UpdateSettings.Enable || AssetService.PlayMode == EAssetPlayMode.EditorSimulate)
+            if (!UpdateSettings.Enable || GameApp.Asset.PlayMode == EAssetPlayMode.EditorSimulate)
             {
                 _mainLogicAssembly = GetMainLogicAssembly();
             }
@@ -104,7 +104,7 @@ namespace Moirai.GameMain
 
                         LogUtility.Debug("LoadAsset: [ {0} ]", assetLocation);
                         _loadAssetCount++;
-                        var lease = await AssetService.LoadLeaseAsync<TextAsset>(assetLocation);
+                        var lease = await GameApp.Asset.LoadLeaseAsync<TextAsset>(assetLocation);
                         try
                         {
                             LoadAssetSuccess(lease.Asset);
@@ -271,7 +271,7 @@ namespace Moirai.GameMain
 
                 LogUtility.Debug("LoadMetadataAsset: [ {0} ]", assetLocation);
                 _loadMetadataAssetCount++;
-                var metaLease = AssetService.LoadLease<TextAsset>(assetLocation);
+                var metaLease = GameApp.Asset.LoadLease<TextAsset>(assetLocation);
                 try
                 {
                     LoadMetadataAssetSuccess(metaLease.Asset);

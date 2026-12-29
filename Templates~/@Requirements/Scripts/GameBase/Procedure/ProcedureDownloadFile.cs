@@ -58,7 +58,7 @@ namespace Moirai.GameMain
 
         private async UniTaskVoid BeginDownload()
         {
-            _downloader = AssetService.CreateAssetDownloader();
+            _downloader = GameApp.Asset.CreateAssetDownloader();
 
             _downloader.BeginDownload();
             while (!_downloader.IsDone)

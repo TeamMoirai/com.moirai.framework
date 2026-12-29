@@ -43,7 +43,7 @@ namespace Moirai.GameLogic
             GameApp.AddDestroyListener(Release);
 
             // 保证 UIService 正常初始化
-            UIService.CloseAll();
+            GameApp.UI.CloseAll();
 
             // 事件通知
             HotfixEntryEvent.Trigger();

@@ -23,7 +23,7 @@ namespace Moirai.GameMain
             LauncherMgr.ShowUI<LoadUpdateUI>(LoadText.Instance.Label_Download_Complete);
             
             // 下载完成之后再保存本地版本。
-            GameSettings.SetString(GameConstant.GAME_VERSION, AssetService.PackageVersion);
+            GameSettings.SetString(GameConstant.GAME_VERSION, GameApp.Asset.PackageVersion);
         }
 
         protected override void OnUpdate(float elapseSeconds, float realElapseSeconds)

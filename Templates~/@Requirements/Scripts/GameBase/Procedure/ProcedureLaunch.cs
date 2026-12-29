@@ -23,7 +23,7 @@ namespace Moirai.GameMain
             base.OnUpdate(elapseSeconds, realElapseSeconds);
 
             // 运行一帧即切换流程
-            if (ProcedureService.HasProcedure(typeof(ProcedureSplash)))
+            if (GameApp.Procedure.HasProcedure(typeof(ProcedureSplash)))
             {
                 ChangeState<ProcedureSplash>();
             }

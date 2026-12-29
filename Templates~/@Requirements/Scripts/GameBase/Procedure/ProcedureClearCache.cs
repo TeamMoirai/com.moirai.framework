@@ -37,7 +37,7 @@ namespace Moirai.GameMain
         private static async UniTask ClearUnusedBundleFilesAsync(CancellationToken cancellationToken)
         {
             var options = EAssetClearMode.ClearUnusedBundleFiles;
-            AssetClearCacheResult operation = AssetService.StartClearCache(options);
+            AssetClearCacheResult operation = GameApp.Asset.StartClearCache(options);
 
             while (operation?.Operation != null && !operation.Operation.IsDone)
             {

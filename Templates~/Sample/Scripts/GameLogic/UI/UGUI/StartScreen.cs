@@ -1,4 +1,4 @@
-﻿using System.Threading;
+using System.Threading;
 using Cysharp.Threading.Tasks;
 using Moirai.Atropos;
 using Moirai.Atropos.UI;
@@ -101,7 +101,7 @@ namespace Moirai.GameLogic.UI
         private async UniTaskVoid OpenSampleAsync<TWindow>(string windowId, UIOpenOptions options)
             where TWindow : UIWindow, new()
         {
-            var result = await UIService.OpenAsync<TWindow, UIEmptyArgs>(windowId, default, options,
+            var result = await GameApp.UI.OpenAsync<TWindow, UIEmptyArgs>(windowId, default, options,
                 CancellationToken.None);
             if (!result.IsSuccess)
             {

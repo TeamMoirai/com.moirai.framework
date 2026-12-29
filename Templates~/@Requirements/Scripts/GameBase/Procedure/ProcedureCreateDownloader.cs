@@ -29,7 +29,7 @@ namespace Moirai.GameMain
             // 让启动界面先落地一帧以上；用真实时间，切后台/低帧率时不被拉伸
             await UniTask.Delay(TimeSpan.FromSeconds(0.5f), DelayType.Realtime, cancellationToken: cancellationToken);
 
-            IAssetDownloader downloader = AssetService.CreateAssetDownloader();
+            IAssetDownloader downloader = GameApp.Asset.CreateAssetDownloader();
 
             if (downloader.TotalDownloadCount == 0)
             {

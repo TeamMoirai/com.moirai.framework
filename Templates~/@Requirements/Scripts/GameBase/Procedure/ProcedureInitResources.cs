@@ -35,8 +35,8 @@ namespace Moirai.GameMain
                 return;
             }
 
-            AssetService.PackageVersion = packageVersion;
-            GameSettings.SetString(GameConstant.GAME_VERSION, AssetService.PackageVersion);
+            GameApp.Asset.PackageVersion = packageVersion;
+            GameSettings.SetString(GameConstant.GAME_VERSION, GameApp.Asset.PackageVersion);
             LogUtility.Info("Init resource package version : {0}", packageVersion);
 
             // 2. 用版本信息更新资源清单
@@ -46,12 +46,12 @@ namespace Moirai.GameMain
             }
 
             // 3. 决定下一站：WebGL 或边玩边下载直接进预加载，其余先建补丁下载器
-            if (AssetService.PlayMode == EAssetPlayMode.HostPlay || AssetService.PlayMode == EAssetPlayMode.WebGLPlay)
+            if (GameApp.Asset.PlayMode == EAssetPlayMode.HostPlay || GameApp.Asset.PlayMode == EAssetPlayMode.WebGLPlay)
             {
                 LogUtility.Debug("Updated package Version : from {0} to {1}",
-                    AssetService.GetPackageVersion(), AssetService.PackageVersion);
+                    GameApp.Asset.GetPackageVersion(), GameApp.Asset.PackageVersion);
 
-                if (AssetService.PlayMode == EAssetPlayMode.WebGLPlay || AssetService.UpdatableWhilePlaying)
+                if (GameApp.Asset.PlayMode == EAssetPlayMode.WebGLPlay || GameApp.Asset.UpdatableWhilePlaying)
                 {
                     TryChangeState<ProcedurePreload>(cancellationToken);
                     return;
@@ -76,7 +76,7 @@ namespace Moirai.GameMain
 
                 try
                 {
-                    var operation = AssetService.RequestPackageVersion();
+                    var operation = GameApp.Asset.RequestPackageVersion();
                     while (operation?.Operation != null && !operation.Operation.IsDone)
                     {
                         await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
@@ -116,7 +116,7 @@ namespace Moirai.GameMain
 
                 try
                 {
-                    var operation = AssetService.LoadPackageManifestAsync(packageVersion);
+                    var operation = GameApp.Asset.LoadPackageManifestAsync(packageVersion);
                     while (operation != null && !operation.IsDone)
                     {
                         await UniTask.Yield(PlayerLoopTiming.Update, cancellationToken);
@@ -151,9 +151,9 @@ namespace Moirai.GameMain
         private async UniTask<bool> HandleVersionFailureAsync(string message, CancellationToken cancellationToken)
         {
             // 不能联网且当前更新非强制：有本地记录就按记录版本继续，不把玩家挡在启动界面
-            if (AssetService.PlayMode == EAssetPlayMode.HostPlay
+            if (GameApp.Asset.PlayMode == EAssetPlayMode.HostPlay
                 && UpdateSettings.UpdateStyle == EUpdateStyle.Optional
-                && !AssetService.UpdatableWhilePlaying)
+                && !GameApp.Asset.UpdatableWhilePlaying)
             {
                 string packageVersion = GameSettings.GetString(GameConstant.GAME_VERSION, string.Empty);
                 if (string.IsNullOrEmpty(packageVersion))
@@ -165,7 +165,7 @@ namespace Moirai.GameMain
                         cancellationToken);
                 }
 
-                AssetService.PackageVersion = packageVersion;
+                GameApp.Asset.PackageVersion = packageVersion;
 
                 if (UpdateSettings.UpdateNotice == EUpdateNotice.Notice)
                 {

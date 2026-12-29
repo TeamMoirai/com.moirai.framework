@@ -147,12 +147,12 @@ namespace Moirai.GameMain.UI
             string suffix = ""; // 语言 code 后缀
             string settingSource = null;
             
-            Language settingLanguage = LocalizationService.GetCurrentLanguage(false, ref settingSource);
+            Language settingLanguage = GameApp.Localization.GetCurrentLanguage(false, ref settingSource);
             suffix = settingLanguage.Code;
             TextAsset textAsset = Resources.Load<TextAsset>(buildInTextName + suffix);
             if (textAsset == null)
             {
-                suffix = LocalizationService.DefaultLanguage.Code;
+                suffix = GameApp.Localization.DefaultLanguage.Code;
                 textAsset = Resources.Load<TextAsset>(buildInTextName + suffix);
             }
 
