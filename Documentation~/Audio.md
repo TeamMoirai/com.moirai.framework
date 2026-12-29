@@ -33,7 +33,7 @@ Runtime/Services/Audio/
 
 ## 架构（ProviderHandlerHost + 策略）
 
-- **`AudioService`**：静态门面（容器实例缓存 + 高层封装）；音频设置经门面静态 Manager 钩子装配（`OnInit` 排一帧后加载音频设置）
+- **`AudioService`**：internal 注册描述符（settings 解析、预热、测试接缝）；用户面入口为 `GameApp.Audio`（返回 `IAudioService`），便捷重载由 `AudioServiceExtensions` 提供；音频设置经静态 Manager 钩子装配（`OnInit` 排一帧后加载音频设置）
 - **`IAudioService`**：后端契约（`: ServiceBase` 注册实体，含 `StopByID`、16B 热请求 `Play`、`OnAgentPlaybackEnded` 虚回调；`Tick` 由后端的 `IServiceTickable` 承接）。Master/音轨总线过渡语义由 `AudioBackendPolicy` 静态共享实现收纳（各后端一行转发传入自身持有的 `AudioFadeScheduler`，落到 `IAudioFadeTarget.ApplyFade`），后端只需实现"音量写到哪儿"
 - **`AudioHandleRegistry<TVoice>` / `AudioFadeScheduler`**：Unity 与中间件后端共享的句柄注册与过渡调度（总线 Fade 用高位段伪句柄）
 - **`UnityAudioBackend`**：框架内置默认 Unity `AudioSource`/`AudioMixer` 后端
@@ -90,7 +90,7 @@ Runtime/Services/Audio/
 
 | 类型 | 说明 |
 |------|------|
-| `AudioService` | 静态门面；含 `RequestMixSnapshot` / `StopByID` / 16B `Play` |
+| `AudioService` | internal 注册描述符；用户面 `GameApp.Audio`（`IAudioService` 含 `RequestMixSnapshot` / `StopByID` / 16B `Play`） |
 | `IAudioService` | 后端契约（实现类 `: ServiceBase`） |
 | `UnityAudioBackend` | 默认 Unity 后端 |
 | `MiddlewareAudioBackend` | 中间件共用基类（`public abstract`）；FMOD / Wwise 两支后端各由同名插件提供、继承它，命名空间不变但类型不在本程序集 |

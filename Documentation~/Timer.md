@@ -2,7 +2,7 @@
 
 > 基于四级时间轮的高性能计时器服务，无全量扫描，适合技能 CD、心跳包、延时任务等大规模定时场景。
 
-`Timer` 服务提供延时、按帧等待、暂停、恢复、重启、取消计时器的能力。默认实现 `DefaultTimerBackend` 是**两套独立引擎的复合外观（Composite）**：时间轮引擎 `WheelTimerEngine`（`Delay`，四级时间轮，每级 256 槽、1 毫秒精度、每帧最多推进 64 个 tick）与帧计时引擎 `FrameTimerEngine`（`WaitFrame`，按帧递减），各占一条泳道、自持独立的分页槽位池与句柄命名空间，互不知晓、互不糅合；`DefaultTimerBackend` 只做「创建落到对应引擎、句柄按内嵌泳道号路由、阶段推进与统计跨引擎扇出/聚合」。时间轮引擎同时维护缩放（受 `Time.timeScale` 影响）与非缩放两条轮。对外经 `GameApp.Timer.Xxx()` 静态门面访问（ProviderHandlerHost 模式：`TimerService` 静态门面 + `ITimerService` 契约 + `DefaultTimerBackend` 复合后端（`: ServiceBase, IServiceTickable...`）+ `TimerServiceSettings` 配置）。
+`Timer` 服务提供延时、按帧等待、暂停、恢复、重启、取消计时器的能力。默认实现 `DefaultTimerBackend` 是**两套独立引擎的复合外观（Composite）**：时间轮引擎 `WheelTimerEngine`（`Delay`，四级时间轮，每级 256 槽、1 毫秒精度、每帧最多推进 64 个 tick）与帧计时引擎 `FrameTimerEngine`（`WaitFrame`，按帧递减），各占一条泳道、自持独立的分页槽位池与句柄命名空间，互不知晓、互不糅合；`DefaultTimerBackend` 只做「创建落到对应引擎、句柄按内嵌泳道号路由、阶段推进与统计跨引擎扇出/聚合」。时间轮引擎同时维护缩放（受 `Time.timeScale` 影响）与非缩放两条轮。对外经 `GameApp.Timer`（`ITimerService`）访问（ProviderHandlerHost 模式：`TimerService` 注册描述符 + `ITimerService` 契约 + `DefaultTimerBackend` 复合后端（`: ServiceBase, IServiceTickable...`）+ `TimerServiceSettings` 配置）。
 
 公开 API 以 `ulong` 句柄驱动：`Delay` / `WaitFrame` / `Cancel` / `Pause` / `Resume` / `IsDone`。句柄可直接调用 `TimerHandleExtensions` 上的扩展方法（`handle.Cancel()` / `handle.Pause()` / `handle.Resume()` / `handle.IsDone()`），无需额外句柄类型。
 
@@ -162,8 +162,8 @@ int staleCount = GameApp.Timer.GetStaleOneShotTimers(staleResults);
 ## 注意事项
 
 - 服务访问语义：`GameApp.Timer` 返回 `ITimerService` 契约接口，由 `AppServiceCache<T>` 按容器绑定版本缓存；服务由组合根启动期装配，未绑定/未初始化/关闭中抛 `InvalidOperationException`，不触发懒装配、不做逐方法降级；需要容错读取用 `GameApp.TryGet<ITimerService>` / `GameApp.IsAvailable<ITimerService>()`。
-- `Handler` 属性缓存落空时走懒装配（`GetHandlerFromSettings() ?? CreateDefaultHandler()`，构建后注册进容器；两厂皆返回 null 时抛 `InvalidOperationException`——装配期 fail-fast；世界未就绪或关闭中抛 `GameException`）。写路径无需调用方先判 `IsValid`；`OnShutdown` 后需重新注册并初始化服务才会再次装配。
-- `Delay` / `WaitFrame` 等返回 `0UL` 表示未登记成功：关停期空操作、入参非法（回调为 null、`frames <= 0`、`delaySeconds` 为 `NaN` / `±∞`、Unsafe 绑定无效）或槽位耗尽（后两类由两引擎统一记录 `LogUtility.Warning`，仅编辑器输出——`[Conditional("UNITY_EDITOR")]` 使调用与实参求值在发布构建一并摘除）；世界存活但服务未就绪时抛 `GameException` 而非返回 `0UL`。有效句柄不会为 0。
+- 服务由组合根预热装配（`GetHandlerFromSettings() ?? CreateDefaultHandler()`，构建后注册进容器；两厂皆返回 null 时装配期抛 `InvalidOperationException`）。用户面 `GameApp.Timer` 只读已绑定实例，未就绪/关闭中抛 `InvalidOperationException`；句柄扩展（`Cancel`/`Pause`/`Resume`/`IsDone`/`GetLeftTime`/`GetLeftFrames`/`WaitAsync`）经 `GameApp.TryGet<ITimerService>` 容错，清理路径不抛。
+- `Delay` / `WaitFrame` 等返回 `0UL` 表示未登记成功：入参非法（回调为 null、`frames <= 0`、`delaySeconds` 为 `NaN` / `±∞`、Unsafe 绑定无效）或槽位耗尽（后两类由两引擎统一记录 `LogUtility.Warning`，仅编辑器输出——`[Conditional("UNITY_EDITOR")]` 使调用与实参求值在发布构建一并摘除）。有效句柄不会为 0。
 - **被污染的时间输入不会破坏轮结构**：tick 换算一律饱和到 `[0, MAX_TICK]`。有限但足以溢出 `double → long` 的延时代谢（如 `1e30f`）按"极远将来"处理——句柄有效、事实上不会触发，也不连累其它计时器；`GameTime.ScaledNow` / `UnscaledNow` 的读数为 `NaN` / `±∞` / 负值，或大到换算触顶时，该帧整体不推进（游标原地保持），下一帧恢复正常即刻续跑；`Resume` / `Restart` / 循环重排在同一判据下直接拒绝并保持计时器原状态（编辑器记 `LogUtility.Warning`）。时钟合法地把基准换小（换时钟后端、回放）时游标仍跟着落回：已入列计时器的绝对 `DueTicks` 本就无从修复，而把游标钉在原处会让队列永不排空、整轮连同新排的计时器一起报废。
 - 槽位复用带版本号：对已失效句柄调用 `Cancel` / `Pause` / `IsRunning` 等均为安全的空操作或返回默认值。
 - `Cancel` 与一次性的自然到期等价，均会回收槽位；循环计时器必须手动取消，否则持续触发。

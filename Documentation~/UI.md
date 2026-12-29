@@ -4,11 +4,11 @@
 
 UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos`（无独立 asmdef，层界由目录约定与源码级守卫承接）。分层约束保留为代码评审口径：`Models/` 与 `Internal/` 不引入 Unity 渲染类型，开/关窗主干、窗口栈、导航不依赖呈现层，可在 IL2CPP 玩家域裸跑。
 
-服务形态为**静态门面 + 实例后端**：`UIService`（静态门面，按设置预热/懒装配）→ `IUIService`（契约）→ `DefaultUIBackend`（`ServiceBase` 后端）。组合根只做装配，开/关窗主干在 `UIOpenCoordinator`/`UICloseCoordinator`，栈与模态在 `UIWindowLedger`，导航在 `UINavigationService`。
+服务形态为**注册描述符 + 用户面入口 + 实例后端**：`UIService`（internal 注册描述符，按设置预热）→ `GameApp.UI`（`IUIService` 契约）→ `DefaultUIBackend`（`ServiceBase` 后端）。组合根只做装配，开/关窗主干在 `UIOpenCoordinator`/`UICloseCoordinator`，栈与模态在 `UIWindowLedger`，导航在 `UINavigationService`。
 
 | 命名空间 | 职责 |
 |---|---|
-| `Moirai.Atropos.UI` | 静态门面 `UIService`、装配面 `UIBackendAssembly`、UI 设置政策 |
+| `Moirai.Atropos.UI` | 注册描述符 `UIService`、装配面 `UIBackendAssembly`、UI 设置政策 |
 | `Moirai.Atropos.UI.Contracts` | 公开接口、值类型、错误码、能力标记、`[Window]`/`[Route]` 特性 |
 | `Moirai.Atropos.UI.Core` | `IUIService` 契约、窗口状态机、共享栈、模态租约、导航、开/关窗协调器、后端目录与解析器 |
 | `Moirai.Atropos.UI.Runtime` | 服务后端（`DefaultUIBackend`）、构建器、假后端测试替身 |
@@ -21,7 +21,7 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 
 ## 目录与域边界
 
-模块根只放门面件与契约：`UIService.cs`（门面）、`IUIService.cs`（主契约）、`UIServiceSettings.cs`、`UIServiceDebuggerWindow.cs`、`UISettingsPolicy.cs`。其余按角色档归位：
+模块根只放描述符与契约：`UIService.cs`（注册描述符）、`IUIService.cs`（主契约）、`UIServiceSettings.cs`、`UIServiceDebuggerWindow.cs`、`UISettingsPolicy.cs`。其余按角色档归位：
 
 | 档 | 内容 |
 |---|---|
@@ -97,7 +97,7 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 | 类型 | 说明 |
 |---------|------|
 | `DefaultUIBackend` | 服务后端（`ServiceBase` + `IUIService` + `IServiceTickable`）：开/关窗、查询、系统返回、导航、诊断、后端生命周期 |
-| `UIService` | 静态门面（`static partial class`，`Moirai.Atropos.UI`）：业务代码的唯一 UI 入口，读面未就绪静默降级 |
+| `UIService` | internal 注册描述符（`static partial class`，`Moirai.Atropos.UI`）；用户面为 `GameApp.UI`（`IUIService`），未就绪/关停中抛 `InvalidOperationException` |
 | `UIServiceBuilder` | 组装构建器：`WithUGUI()`/`WithUITK()`/`WithBackend(factory)`/`WithFakeBackend(capabilities)`/`WithSettings(settings)`/`WithEnabledHandlers(handlers)`/`WithDefaultBackendId(id)`/`WithBindingScopeFactory(factory)`/`WithCollectionDispatcher(dispatcher)` → `Build()` |
 | `UIBackendRegistration` | 可序列化的「启用哪支后端」配置项（内置 `UGUIBackendRegistration`（含 `HostMode`）/`UITKBackendRegistration`，插件各自提供具体子类）：封装 `BackendId` / `Descriptor` / `CreateFactory()` / `CreateCollectionDispatcher()`；由 `UIServiceSettings.EnabledHandlers` 消费，**首项即默认后端** |
 | `UIServiceSettings` | 框架配置资产（`FrameworkSettings<UIServiceSettings>`，统一由 `Assets/Settings/Framework/Resources/UIServiceSettings.asset` 加载）：启用清单（同一后端标识至多一项，重复项装配时抬错；编辑器新增菜单不提供已在清单中的类型）、内置资源窗父目录、统一 UI 层（`UILayer`，默认 UI(5)）；不另设默认后端字段 |
@@ -161,12 +161,12 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 
 ### 1. 组装 UI 服务
 
-框架按 `UIServiceSettings` 预热装配（与其他内置服务一致）：门面宿主自动纳入 `BuiltinServiceRegistration`，组合根的 `RegisterAll` 构建并注册 `App` 作用域的 `IUIService`；预热未覆盖的场合（隔离世界、直接 new 的部件）首次经 `UIService` 访问会走同一条懒装配链，调用点不需要自己 `new`。
+框架按 `UIServiceSettings` 预热装配（与其他内置服务一致）：描述符宿主自动纳入 `BuiltinServiceRegistration`，组合根的 `RegisterAll` 构建并注册 `App` 作用域的 `IUIService`；预热未覆盖的场合（隔离世界、直接 new 的部件）经 `GameApp.UI` 访问会抛 `InvalidOperationException`（不懒装配），隔离世界经世界实例解析。
 
 ```csharp
 using Moirai.Atropos.UI;
 
-// 正常用法：静态门面（读面服务未就绪返回默认值；开窗未就绪 fail-fast；关窗未就绪空操作）
+// 正常用法：用户面入口 GameApp.UI（未就绪/关停中抛 InvalidOperationException，容错读走 TryGet）
 await GameApp.UI.OpenAsync<SettingsWindow, object>("settings", null);
 GameApp.UI.Close("settings");
 
@@ -280,7 +280,7 @@ await service.OpenAsync(new UIOpenRequest<InventoryArgs>("inventory", null, args
 
 ### 8. 跨模块查询（`IUIService` 实例）
 
-非 UI 组件统一经静态门面（或注入的 `IUIService`）取入口，服务未就绪时返回安全默认值、不抛异常：
+非 UI 组件统一经 `GameApp.UI`（或注入的 `IUIService`）取入口；生命周期回调等早于组合根/晚于关停的边界先经 `GameApp.TryGet<IUIService>` 判空：
 
 ```csharp
 bool blocked = GameApp.UI.IsInteractionBlockedByModal;   // 全局压制位或模态遮挡

@@ -228,7 +228,8 @@ namespace Moirai.Atropos.Debugger
                 return;
             }
 
-            IDebuggerWindow selectedWindow = _windowRegistry.SelectedWindow;
+            // 未初始化/已关停路径注册表可能为空（与 UnregisterDebuggerWindow 的判空一致）
+            IDebuggerWindow selectedWindow = _windowRegistry?.SelectedWindow;
             selectedWindow?.OnUpdate(elapseSeconds, realElapseSeconds);
         }
 
@@ -247,6 +248,11 @@ namespace Moirai.Atropos.Debugger
             if (window == null)
             {
                 throw new GameException("Debugger window is invalid.");
+            }
+
+            if (_windowRegistry == null)
+            {
+                throw new GameException("Debugger window registry is not initialized.");
             }
 
             _windowRegistry.Register(path, window);
@@ -296,14 +302,15 @@ namespace Moirai.Atropos.Debugger
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public IDebuggerWindow GetDebuggerWindow(string path)
         {
-            return _windowRegistry.GetWindow(path);
+            // 未初始化/已关停路径注册表可能为空：语义等价「窗口未注册」
+            return _windowRegistry?.GetWindow(path);
         }
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool SelectDebuggerWindow(string path)
         {
-            return _windowRegistry.SelectWindow(path);
+            return _windowRegistry != null && _windowRegistry.SelectWindow(path);
         }
 
         #endregion

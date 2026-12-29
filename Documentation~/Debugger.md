@@ -206,7 +206,7 @@ GameApp.Debugger.RegisterDebugView("My/IMGUI View", new MyIMGUIDebugView());
 - 悬浮入口拖拽松手后自动吸附最近屏幕边缘；布局经 `SettingUtility` 持久化，标题栏 Reset 按钮还原默认
 - 控制台筛选状态（分级 + 锁定滚动）同样持久化，键见 `Constant.Debug`
 - `GetRecentLogs` 返回的 `LogNode` 为池化对象，由捕获器持有——仅读取，勿长期保存（环形淘汰后结点被复用）
-- 后端 opt-in 装配：`WarmHandler` 预热或首次访问的懒链把它注册进容器；未装配时外观调用静默降级（日志检索返回空、注册不生效）
+- 后端 opt-in 装配：`WarmHandler` 预热把它注册进容器；未装配时 `GameApp.Debugger` 抛 `InvalidOperationException`（容错读走 `GameApp.TryGet<IDebuggerService>`）
 
 ---
 [« 返回文档索引](Index.md) · [主 README](../README.md) · [Kernel](Kernel.md)

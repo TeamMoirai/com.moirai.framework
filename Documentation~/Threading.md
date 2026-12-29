@@ -4,11 +4,11 @@
 
 ## 规则
 
-1. **主线程限调用**：所有服务门面（`XxxService` 静态面）与 Handler 的公共 API 仅限 Unity 主线程调用。
+1. **主线程限调用**：用户面服务入口 `GameApp.Xxx`、服务注册描述符（`XxxService`）与 Handler 的公共 API 仅限 Unity 主线程调用。
    内核在注册/解析入口有 `GameServices.EnsureMainThread` 守卫（编辑器与开发构建断言，发布构建内联为无操作）；
    轮询回调（`Tick` / `FixedTick` / `LateTick`）由 `ServiceWorld` 在主线程 PlayerLoop 驱动，不存在后台 Tick。
 2. **后台线程切回**：后台线程只能经 `MainThreadDispatcher`（`Runtime/Foundation/Utilities/Threading/`）切回主线程后，再触达框架 API；
-   不得在后台线程直接调用门面、Handler、`GameServices`，或发布需要即时处理的框架事件。
+   不得在后台线程直接调用 `GameApp.Xxx`、Handler、`GameServices`，或发布需要即时处理的框架事件。
 3. **后端回调亲和性**：后端（`ISaveSerializer`、存档存储 / 压缩 / 云后端等）若在后台线程完成 IO，回调进入框架前必须切回主线程。
 
 ## 现状说明

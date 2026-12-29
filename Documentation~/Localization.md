@@ -60,7 +60,7 @@ LocalizationEngine（状态机：装载 / 切换 / 重注入 / 广播）──�
 - **外观只面向契约**：用户面经 `GameApp.Localization` 取 `ILocalizationService`，未绑定抛 `InvalidOperationException`；`LocalizationService` 收敛为 internal 注册描述符与内部诊断入口。`PreloadAsync` / `Localize` / `ToLanguage` 等便捷形态由 `LocalizationServiceExtensions` 提供；预览与诊断读数需要引擎，经 `is ILocalizationEngineAccess` 协商取得，不强转具体后端
 - **后端只管数据来源**：真正会变的只有「数据从哪来」。`LocalizationBackend` 不含状态机，派生类不覆写任何引擎行为
 - **引擎不寄生在序列化对象里**：后端被 Settings 以 `[SerializeReference]` 还原，构造器不保证执行；引擎是普通 C# 对象，由后端惰性创建（`[NonSerialized]`），随会话 `Reset` 复位
-- **内部钩子**：后端 `OnInit` / `OnShutdown` 经门面的 `Internal_NotifyHandlerInitialized` / `Internal_NotifyHandlerShuttingDown` 完成语言事件中继与挂起本地化器回灌；调试面板由后端实现 `IServiceDebuggerPanels` 经调试器自动发现，不依赖 `IDebuggerService`
+- **内部钩子**：后端 `OnInit` / `OnShutdown` 经注册描述符的 `Internal_NotifyHandlerInitialized` / `Internal_NotifyHandlerShuttingDown` 完成语言事件中继与挂起本地化器回灌；调试面板由后端实现 `IServiceDebuggerPanels` 经调试器自动发现，不依赖 `IDebuggerService`
 
 ## 快速上手
 

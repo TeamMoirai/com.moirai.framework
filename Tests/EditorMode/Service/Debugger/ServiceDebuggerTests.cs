@@ -312,6 +312,38 @@ namespace Service.Debugger
             }
         }
 
+        [Test]
+        public void DebuggerBackend_BeforeInitAndAfterShutdown_WindowApisDegradeWithoutNullReference()
+        {
+            // 未初始化路径（世界 Dispose 未激活桶）注册表尚未建：窗口 API 不得空引用
+            var backend = new Dbg.DefaultDebuggerBackend();
+            Assert.IsNull(backend.GetDebuggerWindow("profiler/timer"), "未初始化时 GetDebuggerWindow 应返回 null");
+            Assert.IsFalse(backend.SelectDebuggerWindow("profiler/timer"), "未初始化时 SelectDebuggerWindow 应返回 false");
+            Assert.IsFalse(backend.UnregisterDebuggerWindow("profiler/timer"), "未初始化时 Unregister 应返回 false");
+            Assert.DoesNotThrow(() => backend.Tick(0f, 0f), "未初始化时 Tick 不得空引用");
+            Assert.Throws<GameException>(() => backend.RegisterDebuggerWindow("x", new TestWindow()),
+                "未初始化时注册窗口应带明确诊断而非空引用");
+
+            // 关停后路径：OnShutdown 把注册表置空，窗口 API 同样不得空引用
+            var world = new ServiceWorld();
+            try
+            {
+                world.Register(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), new Dbg.DefaultDebuggerBackend());
+                world.Initialize();
+                Assert.IsTrue(world.TryGetService<Dbg.IDebuggerService>(out Dbg.IDebuggerService debugger));
+
+                world.Dispose();
+
+                Assert.IsNull(debugger.GetDebuggerWindow("profiler/timer"), "关停后 GetDebuggerWindow 应返回 null");
+                Assert.IsFalse(debugger.SelectDebuggerWindow("profiler/timer"), "关停后 SelectDebuggerWindow 应返回 false");
+                Assert.DoesNotThrow(() => ((Moirai.Atropos.IServiceTickable)debugger).Tick(0f, 0f), "关停后 Tick 不得空引用");
+            }
+            finally
+            {
+                world.Dispose();
+            }
+        }
+
         #endregion
 
         #endregion

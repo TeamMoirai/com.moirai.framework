@@ -36,39 +36,13 @@
 - ⚠ `TryGetLocationFromGuid` 编辑器非播放态改为经收集器地址索引解析（可寻址包返回寻址地址、非可寻址包返回资产路径）；未收录的 GUID 返回 `false`，不再回退资产路径。
 - `AssetReference` / `SpriteReference` / `LocalizerBase` 的编辑器预览加载统一委托 `AssetService`（`SpriteReference.LoadEditorSubSprite` 保留签名改为委托）。
 
-#### ProviderHandlerHost
-
-- 其余服务门面的纯转发成员改为由源生成器产出（逐成员比对契约同名、默认参数与降级值；宿主自定义校验与差异降级保留手写），12 个门面公共静态面保持不变。
-
-#### Timer
-
-- 计时器门面的纯读转发 `IsRunning` / `GetLeftTime` / `GetLeftFrames` / `GetElapsed` / `GetDuration` 改由源生成器产出，未就绪仍返回默认值。
-- ⚠ 写路径 API（`Delay` / `WaitFrame` / `Pause` / `Resume` / `Restart` / `Cancel` 及 `*All`）改为 fail-fast：世界存活但服务未就绪时抛 `GameException`，`GameApp` 已关闭或世界关闭中为空操作（返回默认值）。
-
-#### ObjectPool
-
-- `Spawn` / `SpawnAsync` / `SpawnPooled` 链路、`LoadPrefab*` / `WarmupAsync`、`Despawn` / `Flush*` 改为写路径 fail-fast（关停期空操作/返回默认值）；`TrySpawn` 维持未就绪返回 `false`，非法来源仍按原校验返回默认。
-
-#### Scene
-
-- `LoadScene` / `LoadSceneAsync` / `Unload` / `UnloadAsync` / `ActivateScene` / `UnSuspend` 改为写路径 fail-fast，关停期返回默认结果/空操作。
-
-#### Audio
-
-- 播放、音轨/声部控制、过渡、`SetPitch`、`ReleaseHandle`、`Restart`、`InstanceRoot` 写入、中间件 Bank/RTPC、缓存预载、音量配置与混音快照请求改为写路径 fail-fast（关停期空操作/默认值）；读接口保持降级。
-
-#### Procedure
-
-- `Initialize` / `StartProcedure` / `ChangeState` / `RestartProcedure` 改为写路径 fail-fast，不再吞掉后端 `GameException`；查询类 API 保持降级。
-
 #### Debugger
 
-- 服务调试面板改经 `IServiceDebuggerPanels` 能力接口发现：调试器初始化时扫描各作用域已激活服务，并经生命周期拦截器跟进运行期注册、注销与关停；计时器、对象池、流程、资源、音频、本地化、存档与 UI 后端移除 `IDebuggerService` 依赖，服务门面移除调试器钩子。
+- 服务调试面板改经 `IServiceDebuggerPanels` 能力接口发现：调试器初始化时扫描各作用域已激活服务，并经生命周期拦截器跟进运行期注册、注销与关停；计时器、对象池、流程、资源、音频、本地化、存档与 UI 后端移除 `IDebuggerService` 依赖，注册描述符移除调试器钩子。
 
 #### Input
 
-- `Enabled` / `LockPlayerController` / `PreventInteractionUI` 写入改为写路径 fail-fast（关停期空操作）；读取仍降级，`AcquirePlayerLock` / `AcquireUILock` 与重绑接口保持原有语义。
-- 输入门控收拢为三个后端共享的 `InputBackend` 基座（改为 `public` 契约基座，外部后端可继承复用门控、焦点、会话复位与计数锁）与 `InputGate` 核心：应用焦点、会话重置与关停失效登记只在基座接线一次，输入门面不再持有静态状态。
+- 输入门控收拢为三个后端共享的 `InputBackend` 基座（改为 `public` 契约基座，外部后端可继承复用门控、焦点、会话复位与计数锁）与 `InputGate` 核心：应用焦点、会话重置与关停失效登记只在基座接线一次，注册描述符不再持有静态状态。
 - 新增带所有权的计数锁 `InputService.AcquirePlayerLock()` / `AcquireUILock()`（返回 `IDisposable` 作用域），`PreventInputOnEnable` 改为持锁而非回写标志位（首场景早于组合根装配启用时于 `Start` 补取）；`LockPlayerController` / `PreventInteractionUI` 保留读有效值、写裸标志的口径；会话复位后旧计数锁句柄释放为空操作，不扣减新世代持有者的计数。
 - ⚠ 重绑覆写的持久化改为 Input System 原生 JSON 整体存档（单键 `Setting.Input.BindingOverrides`，按绑定 id 还原），不再读取按动作拆分的旧键 `Setting.Input.Rebind.{Group/Name}`。
 - ⚠ `InputRebindOptions.ExcludeMouse` 改为 `IncludeMouseAndTouch`（缺省 `false` 屏蔽，与结构体 `default` 一致）：删除原 `ExcludeMouse = true` 写法；需要鼠标触屏参与重绑匹配时显式置 `IncludeMouseAndTouch = true`。
@@ -78,7 +52,6 @@
 
 #### Localization
 
-- `ChangeLanguage` / `ReloadTexts` / `PreloadAsync` 改为写路径 fail-fast（关停期空操作/默认任务），读与编辑器预览保持降级。
 - `LocalizationBackend` 收敛为薄适配基座：只声明 `LoadLanguageCodes` / `LoadLanguageColumn` / `LoadLanguageColumnAsync` 三个数据源扩展点，装载、切换、重注入与广播由内置引擎承接；引擎是随会话复位的普通对象，不再寄生在 `[SerializeReference]` 实例里。
 - 词条统一按列装载：常驻语言头与当前语言的一列，切换只装目标列，目标列取不到时拒绝切换并保持当前语言。
 - ⚠ 自定义数据源的扩展点全部更换：`SelfReportedLanguageCodes` / `LoadLocalizedData` / `LoadLocalizedTextBatch` / `LoadLocalizedTextBatchAsync` / `SupportsPerLanguageLoad` / `LoadLanguageHeader` / `LoadLanguageColumn(Language)` 移除，派生类按「语言自报 + 按语言码取一列（`null` 表示未就绪）」重写。
@@ -88,8 +61,8 @@
 - ⚠ 句柄式订阅 `SubscribeLanguageChanged` 移除：改用静态事件 `LocalizationService.onLanguageChanged`，服务关闭时订阅表整体清空。
 - 带参取文只保留 `GetTextFromId(id, params object[])` 一条路径，格式化文化统一跟随游戏语言；需要不装箱格式化时改用 `StringUtility.Format(LocalizationService.GetTextFromId(id), ...)`。
 - 数据未就绪时的自动重试按时间节流（默认 1 秒一次），不再每次查询重试；未就绪与取数失败的日志各只报一次，读表出错与「没生成配置」分开提示。
-- 语言偏好检测链收进引擎并在每次语言操作前重走，不再有门面向处理器的偏好交接；`LocalizationBackend` 不再依赖 `IConfigTableService`，该依赖移到默认后端 `ConfigTableLocalizationBackend`。
-- 门面 `LocalizationService` 不再强转具体后端：预览与诊断读数经 `ILocalizationEngineAccess` 协商取引擎；内部门面钩子改名 `Internal_NotifyHandlerInitialized` / `Internal_NotifyHandlerShuttingDown`。
+- 语言偏好检测链收进引擎并在每次语言操作前重走，不再有描述符向处理器的偏好交接；`LocalizationBackend` 不再依赖 `IConfigTableService`，该依赖移到默认后端 `ConfigTableLocalizationBackend`。
+- 描述符 `LocalizationService` 不再强转具体后端：预览与诊断读数经 `ILocalizationEngineAccess` 协商取引擎；内部描述符钩子改名 `Internal_NotifyHandlerInitialized` / `Internal_NotifyHandlerShuttingDown`。
 - 缺译告警只在编辑器与开发构建生效，发布构建不再追踪缺译。
 - 编辑器预览的资源加载统一委托 `AssetService`（按 GUID 直读，不要求后端已初始化或资产已收录）。
 
@@ -97,10 +70,9 @@
 
 - `IConfigTableService` 收敛为纯注册契约：查表能力拆成 `IConfigTableLocalizationCapability`（语言自报与按语言取列）、`IConfigTableUIWindowCapability`（窗口地址）与 `IConfigTableSpriteCapability`（图标）三个能力接口，外观、UI 开窗、本地化与资产服务按需协商。
 - ⚠ `IConfigTableService` 原成员 `GetAllLocalizedStrings` / `GetLocalizationLanguageCodes` / `SupportsPerLanguageLocalizationLoad` / `GetLocalizedStringsByLanguage` / `LoadSpriteByID` / `GetUIWindowLocation` 移出契约：游戏侧后端改为实现对应的能力接口，窗口地址改写为 `TryGetUIWindowLocation(id, out location)`。
-- ⚠ 外观 `ConfigTableService` 移除 `GetAllLocalizedStrings` / `GetLocalizationLanguageCodes` / `SupportsPerLanguageLocalizationLoad` / `GetLocalizedStringsByLanguage` 与编辑器入口 `GetAllLocalizedStringsForEditor`：编辑器直读改用 `GetLocalizationLanguageCodesForEditor` / `GetLocalizedStringsByLanguageForEditor`，运行期取数经容器按能力接口协商。
-- `DefaultConfigTableBackend` 不再实现任何查表方法、不再声明 `IAssetService` 依赖：它不提供任何能力，外观查询返回 `null` 并只提示一次（原每次调用一条 `Generate Config first!` Error），带能力的后端接管后提示闸门复位。
+- ⚠ `ConfigTableService` 移除 `GetAllLocalizedStrings` / `GetLocalizationLanguageCodes` / `SupportsPerLanguageLocalizationLoad` / `GetLocalizedStringsByLanguage` 与编辑器入口 `GetAllLocalizedStringsForEditor`：编辑器直读改用 `GetLocalizationLanguageCodesForEditor` / `GetLocalizedStringsByLanguageForEditor`，运行期取数经容器按能力接口协商。
+- `DefaultConfigTableBackend` 不再实现任何查表方法、不再声明 `IAssetService` 依赖：它不提供任何能力，查询返回 `null` 并只提示一次（原每次调用一条 `Generate Config first!` Error），带能力的后端接管后提示闸门复位。
 - 配置表后端不提供窗口地址能力时，UI 开窗回退窗口自身地址并提示一次原因，不再按「窗口不存在」处理。
-- `ConfigTableService` 懒装配经 `GetHandlerFromSettings` 直读设置里配置的后端。
 - 转表模板与产物 `LubanHandler` 删除整批多语言形态（`GetAllLocalizedStrings` / `BuildAllLocalizedStrings` / `SupportsPerLanguageLocalizationLoad`），改为实现 `IConfigTableService` 与三个能力接口。
 - 转表模板 `tables.sbn` 生成框架装载入口 `FromByteSource`（把带扩展名的数据文件名交给字节来源取原始字节构造，路线与扩展名封在模板里）：`LubanHandler_Init` 不再按构造器反射建表，读表不再逐张打 Info 日志；多语言表按语言各建一份 `L10nTables`（懒加载，只装用到的表）。
 - ⚠ `--load=eager` / `LAZY_LOAD=false` 改用 `Templates/Client_Eager/<codeTarget>/tables.sbn`（与懒加载版同一装载入口 `FromByteSource`），`gen.sh` 缺加载类型模板时直接失败而不再静默退回内置模板：已有配置工程从 `Templates~/Config/Templates/Client_Eager` 补拷两份模板。

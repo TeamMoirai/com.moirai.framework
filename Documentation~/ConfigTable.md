@@ -2,7 +2,7 @@
 
 > Luban 配置表桥接层：框架侧定义注册契约与能力接口，具体配置代码由 Luban 从 Excel 生成到项目程序集。
 
-`ConfigTable` 服务在 Runtime 侧只有 `ConfigTableService` 静态门面（`[ProviderHandlerHost]`）与一组契约接口：`IConfigTableService` 是配置表后端的容器注册键，本身不声明查表能力；查表能力按**能力接口**另行声明——多语言（`IConfigTableLocalizationCapability`）、窗口地址（`IConfigTableUIWindowCapability`）与图标（`IConfigTableSpriteCapability`），消费方按需协商。配置表由什么方案生成、能查什么各工程不同，框架因此不替后端规定「必须有哪几张表」。真正的表数据与 `Tables` 表集合由 Luban 转表工具从模板生成到项目的 `GameProto` 程序集，游戏侧的 `LubanHandler`（`: ServiceBase, IConfigTableService` 并实现三个能力接口）在编辑器脚本重载时经 `[DidReloadScripts]` 调用 `ConfigTableServiceSettings.InjectConfigTableHandler<LubanHandler>()` 写入设置，运行期由门面按设置懒加载安装。
+`ConfigTable` 服务在 Runtime 侧由 `ConfigTableService` 注册描述符（`[ProviderHandlerHost]`）、用户面入口 `GameApp.ConfigTable` 与一组契约接口组成：`IConfigTableService` 是配置表后端的容器注册键，本身不声明查表能力；查表能力按**能力接口**另行声明——多语言（`IConfigTableLocalizationCapability`）、窗口地址（`IConfigTableUIWindowCapability`）与图标（`IConfigTableSpriteCapability`），消费方按需协商。配置表由什么方案生成、能查什么各工程不同，框架因此不替后端规定「必须有哪几张表」。真正的表数据与 `Tables` 表集合由 Luban 转表工具从模板生成到项目的 `GameProto` 程序集，游戏侧的 `LubanHandler`（`: ServiceBase, IConfigTableService` 并实现三个能力接口）在编辑器脚本重载时经 `[DidReloadScripts]` 调用 `ConfigTableServiceSettings.InjectConfigTableHandler<LubanHandler>()` 写入设置，运行期由组合根按设置预热安装。
 
 ## 核心特性
 
@@ -20,7 +20,7 @@
 
 | 类/接口 | 说明 |
 |---------|------|
-| `ConfigTableService` | 静态外观（`[ProviderHandlerHost]`）：`LoadSpriteByID` / `GetUIWindowLocation` 按能力协商转发；编辑器直读入口 `GetLocalizationLanguageCodesForEditor` / `GetLocalizedStringsByLanguageForEditor`。后端懒加载优先从设置取，未配置则回退默认后端；`LoadSpriteByID` 在编辑器非播放态未注册服务时走设置配置后端预览 |
+| `ConfigTableService` | internal 注册描述符（`[ProviderHandlerHost]`）+ 编辑器直读入口 `GetLocalizationLanguageCodesForEditor` / `GetLocalizedStringsByLanguageForEditor`；用户面经 `GameApp.ConfigTable`（`IConfigTableService` 按能力协商）；`ConfigTableService.LoadSpriteByID` 在编辑器非播放态走设置配置后端预览 |
 | `IConfigTableService` | 配置表后端的注册契约（实现类 `: ServiceBase`，绑定即注册进容器）。未安装游戏侧后端时使用 `DefaultConfigTableBackend`——它不提供任何能力 |
 | `IConfigTableLocalizationCapability` | 多语言能力：`GetLocalizationLanguageCodes()` 自报语言，`GetLocalizedStringsByLanguage(code)` 按语言取一列词条（`null` = 数据未就绪） |
 | `IConfigTableUIWindowCapability` | 窗口地址能力：`TryGetUIWindowLocation(id, out location)` |

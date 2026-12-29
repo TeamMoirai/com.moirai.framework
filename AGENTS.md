@@ -168,13 +168,13 @@ com.moirai.framework/
 
 ## 世界隔离（硬规则）
 
-1. 服务门面（`XxxService`）不持有静态槽：读面只认默认世界的 App 绑定（生成的 `Internal_PeekHandler()` → `AppServiceCache<T>`，按 `ServiceWorld.AppBindingVersion` 判失效）。`AppServiceCache<T>` 只由 `GameServices` 与生成代码使用，手写代码不得直接引用，也不得另造门面级静态缓存。
+1. 服务注册描述符（`XxxService`）不持有静态槽：读面只认默认世界的 App 绑定（生成的 `Internal_PeekHandler()` → `AppServiceCache<T>`，按 `ServiceWorld.AppBindingVersion` 判失效）。`AppServiceCache<T>` 只由 `GameServices` 与生成代码使用，手写代码不得直接引用，也不得另造描述符级静态缓存。
 2. 注册描述符只面向契约接口：描述符文件引用具体 `XxxBackend` / `XxxSettings` 类型报 MA1005（`[ProviderHandlerHost]` 特性参数、`CreateDefaultHandler` / `GetHandlerFromSettings` 工厂体与 XML 文档注释豁免）；读设置经 `GetHandlerFromSettings`（复杂取数可收进各域 `XxxSettingsPolicy` 静态政策容器）。
-3. 框架内部服务互调走 `Context.GetRequiredService<T>()`：后端不得调用兄弟服务的静态门面，门面不得经 `GameServices.GetService` 解析。守卫：`BackendDependencyGuardTests`。
-4. 换门面后端只走生成的 `Internal_UseHandler(next)`（替换默认世界 App 绑定、返回旧绑定，桩须派生 `ServiceBase`）；服务门面的 `Handler` 只读，`GameServices.SetAppServiceForTests` 不得手写调用。守卫：`FacadeTestSeamTests`。
+3. 框架内部服务互调走 `Context.GetRequiredService<T>()`：后端不得调用兄弟服务的 `GameApp.Xxx` 入口，也不得经 `GameServices.GetService` 解析。守卫：`BackendDependencyGuardTests`。
+4. 换服务后端只走生成的 `Internal_UseHandler(next)`（替换默认世界 App 绑定、返回旧绑定，桩须派生 `ServiceBase`）；`GameServices.SetAppServiceForTests` 不得手写调用。守卫：`FacadeTestSeamTests`。
 5. 作用域订阅用 `EventBus.SubscribeScoped`：台账随世界实例化，世界销毁只清理本世界登记；隔离世界必须用带 `ServiceWorld` 的重载。守卫：`ScopedEventIsolationTests`。
-6. 门面文件不得声明业务静态字段（`s_Warned*` 一次性诊断闩与 `static readonly` 除外）：运行态归门面外的域内容器（如 `AssetMaintenanceState`、`LocalizationPreviewState`）。守卫：`BackendDependencyGuardTests`。
-7. 世界关闭中（`ServiceWorld.IsShuttingDown`）不得再懒装配后端——`GameServices.EnsureFacadeAssemblyAllowed` 判红，避免退出途中把后端注册回正在销毁的世界。守卫：`FacadeAppScopeTests`。
+6. 注册描述符文件不得声明业务静态字段（`s_Warned*` 一次性诊断闩与 `static readonly` 除外）：运行态归描述符外的域内容器（如 `AssetMaintenanceState`、`LocalizationPreviewState`）。守卫：`BackendDependencyGuardTests`。
+7. 世界关闭中（`ServiceWorld.IsShuttingDown`）`GameApp.Xxx` 读面降级为未绑定（抛 `InvalidOperationException`），清理路径经 `GameApp.TryGet<T>` 容错；容器拒绝关闭中注册。守卫：`FacadeAppScopeTests`、`AppServiceCacheTests`。
 
 细则见 `Documentation~/Kernel.md`〈ProviderHandlerHost 服务架构〉〈世界隔离与作用域订阅〉。
 
@@ -184,7 +184,7 @@ com.moirai.framework/
 2. 后端在工作线程完成 IO 后，回调进入框架前必须切回主线程（事件派发走 `MainThreadDispatcher`）；工作线程段只操作纯 .NET 数据，不触达 Unity 主线程 API。
 3. 写入默认不自动重试：写失败如实抛出，由上层决定是否重试；后端经 `ISaveIdempotentCapability.IsWriteIdempotent` 声明幂等，未声明按不幂等处理。守卫：`SaveWriteNoRetryTests`、`SaveIdempotenceTests`。
 4. 不新增统一重试器与后端调用级熔断器：超时与有限次重试由各后端自行实现并声明，熔断复用服务轮询与 PlayerLoop 订户两级既有面（裁定见 `Documentation~/IoResilience.md`）。
-5. 门面写路径能力缺失必须 fail-fast（`GameException` 带接入指引），不得静默跳过写入；读路径与非关键 sidecar（截图）才按未就绪同款降级。守卫：`SaveFacadeCapabilityTests`。
+5. 写路径能力缺失必须 fail-fast（`GameException` 带接入指引），不得静默跳过写入；读路径与非关键 sidecar（截图）才按未就绪同款降级。用户面 `GameApp.Xxx` 未就绪/关闭中抛 `InvalidOperationException`；清理路径与组件生命周期回调经 `GameApp.TryGet<T>` 容错。守卫：`SaveFacadeCapabilityTests`、`TimerHandleExtensionsTests`。
 6. 遥测只产生结构化事件：服务初始化失败、异步关闭超预算、存档迁移结果三类必须上报事件经 `GameServices.ReportTelemetry` 发出，通道由宿主经 `GameServices.SetTelemetrySink` 注入（`ITelemetrySink`，须线程安全且不抛出）；未注册通道时空操作，框架不绑定任何分析 SDK。守卫：`GameServicesTelemetryTests`。
 
 细则见 `Documentation~/Threading.md` 与 `Documentation~/IoResilience.md`。

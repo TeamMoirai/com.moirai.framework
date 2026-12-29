@@ -2,7 +2,7 @@
 
 > 抽象输入层：以统一的轮询 API 屏蔽 Unity 新旧输入系统与移动端 UI 触控的差异，并内置按键提示（Prompts）系统。
 
-输入服务（`Moirai.Atropos.Input`）通过 `IInputService` 契约抽象三种输入后端，业务代码只需面向 `GameApp.Input.Xxx()` 静态门面的动作名（Action）API 编程，切换后端无需改动调用方。三个后端共用一份门控核心（`InputBackend` 基座 + `InputGate`），统一处理启用位、应用焦点、玩家 / UI 压制与 UI 模态；Input System 后端另提供上下文 Map 压制、运行期按键重绑定，以及基于 Input System 的跨设备按键图标提示组件。
+输入服务（`Moirai.Atropos.Input`）通过 `IInputService` 契约抽象三种输入后端，业务代码只需面向 `GameApp.Input`（`IInputService`）的动作名（Action）API 编程，切换后端无需改动调用方。三个后端共用一份门控核心（`InputBackend` 基座 + `InputGate`），统一处理启用位、应用焦点、玩家 / UI 压制与 UI 模态；Input System 后端另提供上下文 Map 压制、运行期按键重绑定，以及基于 Input System 的跨设备按键图标提示组件。
 
 ## 核心特性
 
@@ -238,8 +238,8 @@ if (GameApp.Input.SupportsRebinding)
 
 ## 注意事项
 
-- 处理器类型在框架设置"输入设置"中通过 `[SerializeReference]` 配置，运行时通过 `InputServiceSettings.InputServiceHandler` 懒加载；切换处理器需重启生效
-- 后端在 `Initialize` 时订阅应用焦点、在关停时退订并向门面登记失效；门面与后端之间没有其他静态状态。经测试接缝（`Internal_UseHandler`）直接换入后端的场景同样走后端自身的订阅，无需门面侧补订阅
+- 处理器类型在框架设置"输入设置"中通过 `[SerializeReference]` 配置，由 `InputServiceSettings.InputServiceHandler` 在组合根预热期解析；切换处理器需重启生效
+- 后端在 `Initialize` 时订阅应用焦点、在关停时退订并向 `AppServiceCache` 登记失效；描述符与后端之间没有其他静态状态。经测试接缝（`Internal_UseHandler`）直接换入后端的场景同样走后端自身的订阅
 - `UnityInputSystemBackend` / `UnityInputManagerBackend` 分别受 `ENABLE_INPUT_SYSTEM` / `ENABLE_LEGACY_INPUT_MANAGER` 宏控制编译
 - 存在 UI 模态窗口时 `LockPlayerController` 恒为 true（由 UI 服务经 `IInputService.SetUIModal` 同步的模态位驱动），属预期行为；Input System 后端此时玩家 Map 整体禁用而 UI Map 保持可用，模态自身热键不受影响
 - 上下文压制仅 Input System 后端支持（经 Action Map 启停）；旧版与移动端后端只认硬门控。未列入玩家 / UI Map 配置的动作不受上下文压制（仅受硬门控）
