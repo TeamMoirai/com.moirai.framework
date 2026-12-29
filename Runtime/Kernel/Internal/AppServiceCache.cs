@@ -63,6 +63,7 @@ namespace Moirai.Atropos
             }
         }
 
+        [MethodImpl(MethodImplOptions.NoInlining)]
         private static T Rebind(ServiceWorld world)
         {
             GameServices.EnsureMainThread();

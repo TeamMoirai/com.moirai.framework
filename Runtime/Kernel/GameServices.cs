@@ -373,6 +373,7 @@ namespace Moirai.Atropos
         /// <summary>
         /// 获取内部默认世界实例（未创建时返回 null——不触发懒创建）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal static ServiceWorld GetDefaultWorldOrNull() => s_World;
 
         /// <summary>

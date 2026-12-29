@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using Moirai.Atropos.Asset;
 using Moirai.Atropos.Audio;
 using Moirai.Atropos.ConfigTable;
@@ -28,55 +29,61 @@ namespace Moirai.Atropos
         #region 服务访问 [SERVICE ACCESS]
 
         /// <summary>定时器服务。</summary>
-        public static ITimerService Timer => Get<ITimerService>();
+        public static ITimerService Timer =>
+            AppServiceCache<ITimerService>.GetOrNull() ?? ThrowUnavailable<ITimerService>();
 
         /// <summary>音频服务。</summary>
-        public static IAudioService Audio => Get<IAudioService>();
+        public static IAudioService Audio =>
+            AppServiceCache<IAudioService>.GetOrNull() ?? ThrowUnavailable<IAudioService>();
 
         /// <summary>资源服务。</summary>
-        public static IAssetService Asset => Get<IAssetService>();
+        public static IAssetService Asset =>
+            AppServiceCache<IAssetService>.GetOrNull() ?? ThrowUnavailable<IAssetService>();
 
         /// <summary>UI 服务。</summary>
-        public static IUIService UI => Get<IUIService>();
+        public static IUIService UI =>
+            AppServiceCache<IUIService>.GetOrNull() ?? ThrowUnavailable<IUIService>();
 
         /// <summary>场景服务。</summary>
-        public static ISceneService Scene => Get<ISceneService>();
+        public static ISceneService Scene =>
+            AppServiceCache<ISceneService>.GetOrNull() ?? ThrowUnavailable<ISceneService>();
 
         /// <summary>GameObject 对象池服务。</summary>
-        public static IObjectPoolService ObjectPool => Get<IObjectPoolService>();
+        public static IObjectPoolService ObjectPool =>
+            AppServiceCache<IObjectPoolService>.GetOrNull() ?? ThrowUnavailable<IObjectPoolService>();
 
         /// <summary>流程服务。</summary>
-        public static IProcedureService Procedure => Get<IProcedureService>();
+        public static IProcedureService Procedure =>
+            AppServiceCache<IProcedureService>.GetOrNull() ?? ThrowUnavailable<IProcedureService>();
 
         /// <summary>本地化服务。</summary>
-        public static ILocalizationService Localization => Get<ILocalizationService>();
+        public static ILocalizationService Localization =>
+            AppServiceCache<ILocalizationService>.GetOrNull() ?? ThrowUnavailable<ILocalizationService>();
 
         /// <summary>输入服务。</summary>
-        public static IInputService Input => Get<IInputService>();
+        public static IInputService Input =>
+            AppServiceCache<IInputService>.GetOrNull() ?? ThrowUnavailable<IInputService>();
 
         /// <summary>存档服务。</summary>
-        public static ISaveService Save => Get<ISaveService>();
+        public static ISaveService Save =>
+            AppServiceCache<ISaveService>.GetOrNull() ?? ThrowUnavailable<ISaveService>();
 
         /// <summary>配置表服务。</summary>
-        public static IConfigTableService ConfigTable => Get<IConfigTableService>();
+        public static IConfigTableService ConfigTable =>
+            AppServiceCache<IConfigTableService>.GetOrNull() ?? ThrowUnavailable<IConfigTableService>();
 
         /// <summary>调试器服务。</summary>
-        public static IDebuggerService Debugger => Get<IDebuggerService>();
+        public static IDebuggerService Debugger =>
+            AppServiceCache<IDebuggerService>.GetOrNull() ?? ThrowUnavailable<IDebuggerService>();
 
         /// <summary>
         /// 取当前绑定的服务；未注册、世界未初始化或关闭中抛 <see cref="InvalidOperationException"/>。
         /// </summary>
         /// <typeparam name="T">服务契约类型。</typeparam>
         /// <returns>当前绑定的服务实例。</returns>
-        public static T Get<T>() where T : class
-        {
-            T service = AppServiceCache<T>.GetOrNull();
-            if (service != null) return service;
-
-            throw new InvalidOperationException(
-                $"GameApp: service '{typeof(T).FullName}' is not available. " +
-                "The service world is not booted, is shutting down, or the service was not registered by the composition root.");
-        }
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public static T Get<T>() where T : class =>
+            AppServiceCache<T>.GetOrNull() ?? ThrowUnavailable<T>();
 
         /// <summary>
         /// 尝试取当前绑定的服务；未就绪时返回 <c>false</c> 且不抛异常。
@@ -84,6 +91,7 @@ namespace Moirai.Atropos
         /// <typeparam name="T">服务契约类型。</typeparam>
         /// <param name="service">取到的服务；未就绪时为 <c>null</c>。</param>
         /// <returns>服务可用返回 <c>true</c>。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryGet<T>(out T service) where T : class
         {
             service = AppServiceCache<T>.GetOrNull();
@@ -95,7 +103,17 @@ namespace Moirai.Atropos
         /// </summary>
         /// <typeparam name="T">服务契约类型。</typeparam>
         /// <returns>可用返回 <c>true</c>。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool IsAvailable<T>() where T : class => AppServiceCache<T>.GetOrNull() != null;
+
+        /// <summary>
+        /// 未就绪抛错（冷路径）：独立方法避免异常构造与字符串插值撑大热路径内联体。
+        /// </summary>
+        [MethodImpl(MethodImplOptions.NoInlining)]
+        private static T ThrowUnavailable<T>() where T : class =>
+            throw new InvalidOperationException(
+                $"GameApp: service '{typeof(T).FullName}' is not available. " +
+                "The service world is not booted, is shutting down, or the service was not registered by the composition root.");
 
         #endregion
     }
