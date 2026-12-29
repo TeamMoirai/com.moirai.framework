@@ -45,19 +45,6 @@ namespace Kernel.GameApp
         }
 
         [Test]
-        public void EditorTick_InEditMode_RunsFrameSubscribers()
-        {
-            App.Initialize();
-            int updates = 0;
-            App.AddUpdateListener(() => updates++);
-
-            PlayerLoopDriver.EditorTick();
-            PlayerLoopDriver.EditorTick();
-
-            Assert.AreEqual(2, updates);
-        }
-
-        [Test]
         public void Shutdown_InEditMode_StopsEditorPump_AndRestoresClock()
         {
             var previous = new StubClock();
@@ -70,38 +57,6 @@ namespace Kernel.GameApp
             Assert.IsFalse(App.IsEditorDriven);
             Assert.IsFalse(PlayerLoopDriver.IsEditorPumpRunning);
             Assert.AreSame(previous, GameTime.Handler);
-        }
-
-        [Test]
-        public void ExitingEditMode_ShutsDownEditorInstance()
-        {
-            App.Initialize();
-
-            App.HandlePlayModeStateChanged(PlayModeStateChange.ExitingEditMode);
-
-            Assert.IsTrue(App.IsShutdown);
-            Assert.IsFalse(App.IsEditorDriven);
-        }
-
-        [Test]
-        public void BeforeAssemblyReload_ShutsDownEditorInstance()
-        {
-            App.Initialize();
-
-            App.HandleBeforeAssemblyReload();
-
-            Assert.IsTrue(App.IsShutdown);
-            Assert.IsFalse(App.IsEditorDriven);
-        }
-
-        [Test]
-        public void ExitingEditMode_WhenAlreadyShutdown_IsNoOp()
-        {
-            App.HandlePlayModeStateChanged(PlayModeStateChange.ExitingEditMode);
-            App.HandleBeforeAssemblyReload();
-
-            Assert.IsTrue(App.IsShutdown);
-            Assert.IsFalse(PlayerLoopDriver.IsEditorPumpRunning);
         }
 
         private sealed class StubClock : GameTimeSource

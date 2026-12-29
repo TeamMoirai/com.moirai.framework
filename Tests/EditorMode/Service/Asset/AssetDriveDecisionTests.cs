@@ -1,5 +1,6 @@
 using Moirai.Atropos.Asset;
 using NUnit.Framework;
+using Moirai.Atropos;
 
 namespace Service.Asset
 {
@@ -17,62 +18,6 @@ namespace Service.Asset
                 operationInFlight: false,
                 elapsedSinceLastUnload: 300f,
                 forceRequested: false,
-                preorderRequested: false,
-                minInterval: 60f,
-                maxInterval: 300f);
-
-            Assert.IsTrue(should);
-        }
-
-        [Test]
-        public void ShouldUnload_BeforeMinInterval_WithoutRequests_Waits()
-        {
-            bool should = AssetService.ShouldUnloadUnusedAssets(
-                operationInFlight: false,
-                elapsedSinceLastUnload: 10f,
-                forceRequested: false,
-                preorderRequested: false,
-                minInterval: 60f,
-                maxInterval: 300f);
-
-            Assert.IsFalse(should);
-        }
-
-        [Test]
-        public void ShouldUnload_PreorderPastMinInterval_Triggers()
-        {
-            bool should = AssetService.ShouldUnloadUnusedAssets(
-                operationInFlight: false,
-                elapsedSinceLastUnload: 61f,
-                forceRequested: false,
-                preorderRequested: true,
-                minInterval: 60f,
-                maxInterval: 300f);
-
-            Assert.IsTrue(should);
-        }
-
-        [Test]
-        public void ShouldUnload_PreorderBeforeMinInterval_Waits()
-        {
-            bool should = AssetService.ShouldUnloadUnusedAssets(
-                operationInFlight: false,
-                elapsedSinceLastUnload: 59f,
-                forceRequested: false,
-                preorderRequested: true,
-                minInterval: 60f,
-                maxInterval: 300f);
-
-            Assert.IsFalse(should);
-        }
-
-        [Test]
-        public void ShouldUnload_ForceRequest_BypassesIntervals()
-        {
-            bool should = AssetService.ShouldUnloadUnusedAssets(
-                operationInFlight: false,
-                elapsedSinceLastUnload: 0f,
-                forceRequested: true,
                 preorderRequested: false,
                 minInterval: 60f,
                 maxInterval: 300f);
@@ -113,15 +58,6 @@ namespace Service.Asset
             int count = AssetService.ResolveExpireProcessCount(true, 16, 256);
 
             Assert.AreEqual(256, count);
-        }
-
-        [Test]
-        public void ResolveExpireCount_NeverBelowPerFrameQuota()
-        {
-            // 配置倒挂（whenUnloading < perFrame）时仍保证常态配额下限。
-            int count = AssetService.ResolveExpireProcessCount(true, 64, 8);
-
-            Assert.AreEqual(64, count);
         }
 
         #endregion

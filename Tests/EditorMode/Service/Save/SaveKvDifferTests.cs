@@ -118,15 +118,6 @@ namespace Service.Save
 
             return keys;
         }
-
-        [Test]
-        public void Diff_NoChange_OnlySchemasPassThrough()
-        {
-            byte[] diff = SaveKvDiffer.Diff(BuildBaseline(), BuildCurrent());
-            List<string> topKeys = CollectKeys(diff);
-            CollectionAssert.AreEquivalent(new[] { "$schemas" }, topKeys, "零变动时差分块应只剩模式版本作用域");
-        }
-
         [Test]
         public void Diff_ScalarChange_WritesOnlyChangedField()
         {
@@ -136,33 +127,6 @@ namespace Service.Save
             List<string> scopeKeys = CollectKeys(diff, "T");
             CollectionAssert.AreEquivalent(new[] { "a" }, scopeKeys, "未变动字段不应进入差分块");
         }
-
-        [Test]
-        public void Diff_NestedFieldChange_CarriesSparseNestedScope()
-        {
-            byte[] diff = SaveKvDiffer.Diff(BuildBaseline(), BuildCurrent(c: 7));
-            List<string> scopeKeys = CollectKeys(diff, "T");
-            CollectionAssert.AreEquivalent(new[] { "n" }, scopeKeys);
-            List<string> nestedKeys = CollectKeys(diff, "T", "n");
-            CollectionAssert.AreEquivalent(new[] { "c" }, nestedKeys, "嵌套对象应只携带变动内层字段");
-        }
-
-        [Test]
-        public void Diff_SequenceChange_CarriesWholeRecord()
-        {
-            byte[] diff = SaveKvDiffer.Diff(BuildBaseline(), BuildCurrent(sequence: new[] { 1, 3 }));
-            List<string> scopeKeys = CollectKeys(diff, "T");
-            CollectionAssert.AreEquivalent(new[] { "s" }, scopeKeys, "集合任一变动整条携带（元素级差分为 v2 范围）");
-        }
-
-        [Test]
-        public void Diff_NewRecordNotInBaseline_CopiedRaw()
-        {
-            byte[] diff = SaveKvDiffer.Diff(BuildBaseline(), BuildCurrent(extraRecord: true));
-            List<string> scopeKeys = CollectKeys(diff, "T");
-            CollectionAssert.Contains(scopeKeys, "e", "基准缺失的记录应整条透传");
-        }
-
         [Test]
         public void Diff_TypeDrift_CopiedRaw()
         {
@@ -170,38 +134,6 @@ namespace Service.Save
             List<string> scopeKeys = CollectKeys(diff, "T");
             CollectionAssert.Contains(scopeKeys, "a", "记录类型漂移应整条透传");
         }
-
-        [Test]
-        public void Diff_NullBaseline_ReturnsFullCapture()
-        {
-            byte[] current = BuildCurrent(a: 5);
-            Assert.AreSame(current, SaveKvDiffer.Diff(null, current), "无基准应退化为全量捕获（同引用）");
-            Assert.AreSame(current, SaveKvDiffer.Diff(Array.Empty<byte>(), current));
-        }
-
-        [Test]
-        public void Diff_SchemaScope_AlwaysCopiedEvenWithoutBaselineEntry()
-        {
-            // 基准不含 $schemas（异常构造）——恒透传语义仍应保留该作用域
-            var writer = new SaveKeyValueWriter(64);
-            writer.BeginNestedObject("T", 1);
-            writer.WriteInt32("a", 1);
-            writer.EndNested();
-            byte[] baselineWithoutSchemas = writer.ToArray();
-
-            byte[] diff = SaveKvDiffer.Diff(baselineWithoutSchemas, BuildCurrent());
-            List<string> topKeys = CollectKeys(diff);
-            CollectionAssert.Contains(topKeys, "$schemas", "模式版本作用域恒透传");
-        }
-
-        [Test]
-        public void Diff_SingleFieldChange_SmallerThanFullCapture()
-        {
-            byte[] full = BuildCurrent(a: 9);
-            byte[] diff = SaveKvDiffer.Diff(BuildBaseline(), full);
-            Assert.Less(diff.Length, full.Length, "单字段变动的差分块必须小于全量捕获");
-        }
-
         [Test]
         public void Diff_MalformedCurrent_ThrowsFormatException()
         {

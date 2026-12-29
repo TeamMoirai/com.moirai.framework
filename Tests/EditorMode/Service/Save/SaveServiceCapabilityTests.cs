@@ -44,8 +44,11 @@ namespace Service.Save
             }
         }
 
+        /// <summary>
+        /// TryGetCapability_核心契约桩_协商成功
+        /// </summary>
         [Test]
-        public void TryGetCapability_核心契约桩_协商成功()
+        public void TryGetCapability_CoreContractStub_NegotiatesSuccessfully()
         {
             bool available = SaveService.TryGetCapability(new CoreOnlyBackendStub(), out ISaveBackend capability);
 
@@ -53,8 +56,11 @@ namespace Service.Save
             Assert.IsNotNull(capability);
         }
 
+        /// <summary>
+        /// TryGetCapability_可选能力未实现_协商失败不抛
+        /// </summary>
         [Test]
-        public void TryGetCapability_可选能力未实现_协商失败不抛()
+        public void TryGetCapability_OptionalCapabilityUnimplemented_NegotiationFailsWithoutThrow()
         {
             var stub = new CoreOnlyBackendStub();
 
@@ -67,8 +73,11 @@ namespace Service.Save
             Assert.IsNull(syncWriteCapability);
         }
 
+        /// <summary>
+        /// TryGetCapability_全能力桩_两类可选能力协商成功
+        /// </summary>
         [Test]
-        public void TryGetCapability_全能力桩_两类可选能力协商成功()
+        public void TryGetCapability_FullCapabilityStub_BothOptionalCapabilitiesNegotiate()
         {
             var stub = new FullBackendStub();
 
@@ -79,8 +88,11 @@ namespace Service.Save
             Assert.IsTrue(syncWrite);
         }
 
+        /// <summary>
+        /// 内建Handler_派生即全能力_三类契约全部实现
+        /// </summary>
         [Test]
-        public void 内建Handler_派生即全能力_三类契约全部实现()
+        public void BuiltInHandler_BaseDerivation_ImplementsAllThreeContracts()
         {
             Type[] interfaces = typeof(SaveBackend).GetInterfaces();
 

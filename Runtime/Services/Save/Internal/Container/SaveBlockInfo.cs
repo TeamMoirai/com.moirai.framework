@@ -1,7 +1,7 @@
 namespace Moirai.Atropos.Save
 {
     /// <summary>
-    /// 存档数据块元信息（<see cref="SaveService.GetBlockInfos"/> 返回值）：键、模式版本、后端、载荷大小与逐块错误分型。
+    /// 存档数据块元信息（<see cref="GameApp.Save.GetBlockInfos"/> 返回值）：键、模式版本、后端、载荷大小与逐块错误分型。
     /// </summary>
     /// <remarks>
     /// 只读值对象，不含块数据本体；坏块也列入清单——<see cref="Error"/> 非 <see cref="SaveError.None"/> 即坏块（载荷不可信）。 <br />

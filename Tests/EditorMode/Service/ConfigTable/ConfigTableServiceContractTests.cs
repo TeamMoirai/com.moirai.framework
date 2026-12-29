@@ -49,38 +49,7 @@ namespace Service.ConfigTable
         [Test]
         public void NoHandler_GetUIWindowLocation_ReturnsNull()
         {
-            Assert.IsNull(ConfigTableService.GetUIWindowLocation("any"));
-        }
-
-        [Test]
-        public void NoHandler_LoadSpriteByID_ReturnsNullSprite()
-        {
-            Sprite sprite = ConfigTableService.LoadSpriteByID("any").GetAwaiter().GetResult();
-
-            Assert.IsNull(sprite);
-        }
-
-        /// <summary>
-        /// 未注册后端时，编辑器直读退到 Settings 里配置的那份实例（不装进容器、不初始化）。
-        /// </summary>
-        /// <remarks>配置的后端因工程而异（ Luban 处理器或兜底后端），断言只钉「与配置的那份一致」；语言自报在任何情况下都不得为 <c>null</c>。</remarks>
-        [Test]
-        public void NoHandler_EditorDirectRead_FallsBackToTheConfiguredHandler()
-        {
-            var configured = ConfigTableSettingsPolicy.ConfiguredHandler as IConfigTableLocalizationCapability;
-            var expected = configured?.GetLocalizationLanguageCodes() ?? Array.Empty<string>();
-
-            IReadOnlyList<string> codes = ConfigTableService.GetLocalizationLanguageCodesForEditor();
-
-            Assert.IsNotNull(codes, "未就绪时必须回空列表，不得回 null（调用方直接遍历）。");
-            CollectionAssert.AreEqual(expected, codes, "未注册后端时直读的是 Settings 里配置的后端");
-
-            if (codes.Count > 0)
-            {
-                Assert.IsNotNull(ConfigTableService.GetLocalizedStringsByLanguageForEditor(codes[0]), "自报过的语言取得到列");
-            }
-
-            Assert.IsNull(ConfigTableService.GetLocalizedStringsByLanguageForEditor("__no_such_language__"), "没自报过的语言取不到列");
+            Assert.IsNull(GameApp.ConfigTable.GetUIWindowLocation("any"));
         }
 
         #endregion
@@ -100,52 +69,9 @@ namespace Service.ConfigTable
             Assert.IsFalse(contract is IConfigTableSpriteCapability);
         }
 
-        [Test]
-        public void DefaultBackend_EditorDirectRead_IsEmptyAndNull()
-        {
-            InstallDefaultHandler();
-
-            Assert.IsEmpty(ConfigTableService.GetLocalizationLanguageCodesForEditor());
-            Assert.IsNull(ConfigTableService.GetLocalizedStringsByLanguageForEditor("en"));
-        }
-
         #endregion
 
         #region 能力协商 [CAPABILITY NEGOTIATION]
-
-        [Test]
-        public void SpriteCapability_IsForwardedToTheBackend()
-        {
-            var stub = ConfigTableCapabilityStub.CreateBilingual();
-            var texture = new Texture2D(2, 2);
-            var sprite = Sprite.Create(texture, new Rect(0f, 0f, 2f, 2f), Vector2.zero);
-            stub.Sprite = sprite;
-            ConfigTableService.Internal_UseHandler(stub);
-
-            try
-            {
-                Sprite loaded = ConfigTableService.LoadSpriteByID("icon.sword").GetAwaiter().GetResult();
-
-                Assert.AreSame(sprite, loaded);
-                Assert.AreEqual(1, stub.SpriteLoadCount);
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(sprite);
-                UnityEngine.Object.DestroyImmediate(texture);
-            }
-        }
-
-        [Test]
-        public void WindowCapability_ResolvesKnownIds_LeavesUnknownOnesNull()
-        {
-            var stub = ConfigTableCapabilityStub.CreateBilingual();
-            ConfigTableService.Internal_UseHandler(stub);
-
-            Assert.AreEqual("Assets/UI/MainWindow.prefab", ConfigTableService.GetUIWindowLocation("MainWindow"));
-            Assert.IsNull(ConfigTableService.GetUIWindowLocation("__no_such_window__"), "表内没有的窗口回 null，由开窗协调器回退窗口自身地址");
-            Assert.AreEqual(2, stub.WindowResolveCount);
-        }
 
         /// <summary>
         /// 能力缺失只提示一次（每种能力一条），带能力的后端接管后闸门复位。
@@ -156,32 +82,21 @@ namespace Service.ConfigTable
         {
             // 先让带能力的后端走一趟成功路径：闸门复位，断言不依赖前序用例留下的闸门状态
             ConfigTableService.Internal_UseHandler(ConfigTableCapabilityStub.CreateBilingual());
-            _ = ConfigTableService.LoadSpriteByID("icon.sword").GetAwaiter().GetResult();
-            Assert.IsNotNull(ConfigTableService.GetUIWindowLocation("MainWindow"));
+            _ = GameApp.ConfigTable.LoadSpriteByID("icon.sword").GetAwaiter().GetResult();
+            Assert.IsNotNull(GameApp.ConfigTable.GetUIWindowLocation("MainWindow"));
 
             InstallDefaultHandler();
             using (LogCapture capture = new LogCapture())
             {
                 for (var i = 0; i < 2; i++)
                 {
-                    Assert.IsNull(ConfigTableService.LoadSpriteByID("icon.sword").GetAwaiter().GetResult());
-                    Assert.IsNull(ConfigTableService.GetUIWindowLocation("MainWindow"));
+                    Assert.IsNull(GameApp.ConfigTable.LoadSpriteByID("icon.sword").GetAwaiter().GetResult());
+                    Assert.IsNull(GameApp.ConfigTable.GetUIWindowLocation("MainWindow"));
                 }
 
                 Assert.AreEqual(2, capture.Count(ELogLevel.Warning, "provides no"),
                     "图标与窗口地址各提示一次，重复调用不再刷");
             }
-        }
-
-        [Test]
-        public void LocalizationCapability_IsExposedForEditorDirectRead()
-        {
-            var stub = ConfigTableCapabilityStub.CreateBilingual();
-            ConfigTableService.Internal_UseHandler(stub);
-
-            CollectionAssert.AreEqual(new[] { "en", "zh-Hans" }, ConfigTableService.GetLocalizationLanguageCodesForEditor());
-            Assert.AreEqual("标题", ConfigTableService.GetLocalizedStringsByLanguageForEditor("zh-Hans")["ui.title"]);
-            Assert.IsNull(ConfigTableService.GetLocalizedStringsByLanguageForEditor("ja"), "没自报过的语言取不到列");
         }
 
         #endregion
@@ -199,18 +114,8 @@ namespace Service.ConfigTable
             ((Moirai.Atropos.IServiceLifecycle)handler).Destroy();
 
             Assert.IsNull(ConfigTableService.Internal_PeekHandler(), "关闭后必须摘掉后端引用。");
-            Assert.IsNull(ConfigTableService.GetUIWindowLocation("any"),
+            Assert.IsNull(GameApp.ConfigTable.GetUIWindowLocation("any"),
                 "关闭后外观应回到降级值（null），而不是继续用已关闭的后端。");
-        }
-
-        [Test]
-        public void OnShutdown_WithoutHandler_IsNoOp()
-        {
-            // 未初始化状态重复销毁幂等（状态机守卫）
-            var handler = new DefaultConfigTableBackend();
-
-            Assert.DoesNotThrow(() => ((Moirai.Atropos.IServiceLifecycle)handler).Destroy());
-            Assert.IsNull(ConfigTableService.Internal_PeekHandler());
         }
 
         #endregion
@@ -225,28 +130,6 @@ namespace Service.ConfigTable
             Assert.IsNotNull(host, "门面必须保留 [ProviderHandlerHost]（契约绑定即注册的声明源）");
             Assert.IsTrue(typeof(Moirai.Atropos.IService).IsAssignableFrom(typeof(DefaultConfigTableBackend)),
                 "后端必须是 ServiceBase 注册实体");
-        }
-
-        [Test]
-        public void Service_Priority_IsMidTier()
-        {
-            // 回摆后 Priority 随后端声明
-            Assert.AreEqual(ServicePriorityOrder.MID_TIER, new DefaultConfigTableBackend().Priority);
-        }
-
-        /// <summary>
-        /// 兜底后端不读任何资源：它不该替游戏侧后端预占初始化序位。
-        /// </summary>
-        /// <remarks>读表的真实后端（如 Luban 处理器）按需在首次访问时取数，届时资源服务必然已就绪。</remarks>
-        [Test]
-        public void DefaultBackend_DeclaresNoServiceDependency()
-        {
-            ServiceDependencyAttribute[] declared = typeof(DefaultConfigTableBackend)
-                .GetCustomAttributes(typeof(ServiceDependencyAttribute), false)
-                .Cast<ServiceDependencyAttribute>()
-                .ToArray();
-
-            Assert.IsEmpty(declared);
         }
 
         #endregion

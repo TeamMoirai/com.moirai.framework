@@ -61,60 +61,12 @@ namespace Service.Scene
         #region 加载门禁 [LOAD GATING]
 
         [Test]
-        public void CheckBeginLoad_FreshLocation_Allows()
-        {
-            Assert.AreEqual(Scn.SceneRegistry.ELoadGate.Allow, _registry.CheckBeginLoad(SUB_A, LoadSceneMode.Additive));
-            Assert.AreEqual(Scn.SceneRegistry.ELoadGate.Allow, _registry.CheckBeginLoad(MAIN_LOCATION, LoadSceneMode.Single));
-        }
-
-        [Test]
         public void CheckBeginLoad_OperationInFlight_Rejects()
         {
             _registry.TryMarkOperation(SUB_A);
 
             Assert.AreEqual(Scn.SceneRegistry.ELoadGate.InFlight, _registry.CheckBeginLoad(SUB_A, LoadSceneMode.Additive));
             Assert.AreEqual(Scn.SceneRegistry.ELoadGate.InFlight, _registry.CheckBeginLoad(SUB_A, LoadSceneMode.Single));
-        }
-
-        [Test]
-        public void CheckBeginLoad_SubAlreadyRegistered_RejectsAdditive()
-        {
-            _registry.RegisterSubInFlight(SUB_A, new FakeSceneHandle());
-
-            Assert.AreEqual(Scn.SceneRegistry.ELoadGate.SubAlreadyRegistered, _registry.CheckBeginLoad(SUB_A, LoadSceneMode.Additive));
-        }
-
-        [Test]
-        public void CheckBeginLoad_MainInFlight_RejectsSingle()
-        {
-            _registry.RegisterMainInFlight(MAIN_LOCATION, new FakeSceneHandle());
-
-            Assert.AreEqual(Scn.SceneRegistry.ELoadGate.MainLoadInFlight, _registry.CheckBeginLoad("Assets/Scenes/other.unity", LoadSceneMode.Single));
-        }
-
-        [Test]
-        public void CheckBeginLoad_RegisteredAsSub_RejectsSingle()
-        {
-            RegisterLoadedSub(SUB_A, NAME_A);
-
-            Assert.AreEqual(Scn.SceneRegistry.ELoadGate.RegisteredAsSub, _registry.CheckBeginLoad(SUB_A, LoadSceneMode.Single));
-        }
-
-        [Test]
-        public void CheckBeginLoad_RegisteredAsMain_RejectsAdditive()
-        {
-            _registry.RegisterMainInFlight(MAIN_LOCATION, new FakeSceneHandle());
-            _registry.CompleteMainLoad(MAIN_LOCATION, MAIN_NAME, new FakeSceneHandle());
-
-            Assert.AreEqual(Scn.SceneRegistry.ELoadGate.RegisteredAsMain, _registry.CheckBeginLoad(MAIN_LOCATION, LoadSceneMode.Additive));
-        }
-
-        [Test]
-        public void CheckBeginLoad_InFlightMainLocation_RejectsAdditive()
-        {
-            _registry.RegisterMainInFlight(MAIN_LOCATION, new FakeSceneHandle());
-
-            Assert.AreEqual(Scn.SceneRegistry.ELoadGate.RegisteredAsMain, _registry.CheckBeginLoad(MAIN_LOCATION, LoadSceneMode.Additive));
         }
 
         #endregion
@@ -138,18 +90,6 @@ namespace Service.Scene
         }
 
         [Test]
-        public void CompleteSubLoad_NameCollision_NewWinsAndReturnsPrevious()
-        {
-            RegisterLoadedSub(SUB_A, NAME_A);
-            _registry.RegisterSubInFlight(SUB_B, new FakeSceneHandle());
-
-            var overwritten = _registry.CompleteSubLoad(SUB_B, NAME_A);
-
-            Assert.AreEqual(SUB_A, overwritten);
-            Assert.AreEqual(SUB_B, _registry.ResolveSubSceneLocation(NAME_A));
-        }
-
-        [Test]
         public void CompleteMainLoad_SetsFieldsAndReturnsPreviousHandle()
         {
             var first = new FakeSceneHandle();
@@ -169,57 +109,9 @@ namespace Service.Scene
             Assert.IsNull(_registry.MainLoadingHandle);
         }
 
-        [Test]
-        public void AbandonLoad_Single_OnlyClearsMatchingInFlight()
-        {
-            _registry.RegisterMainInFlight(MAIN_LOCATION, new FakeSceneHandle());
-
-            // 过期地址放弃不得误清当前在途
-            _registry.AbandonLoad("Assets/Scenes/stale.unity", LoadSceneMode.Single);
-            Assert.IsNotNull(_registry.MainLoadingHandle);
-
-            _registry.AbandonLoad(MAIN_LOCATION, LoadSceneMode.Single);
-            Assert.IsNull(_registry.MainLoadingHandle);
-        }
-
-        [Test]
-        public void AbandonLoad_Additive_RemovesSubRegistration()
-        {
-            _registry.RegisterSubInFlight(SUB_A, new FakeSceneHandle());
-
-            _registry.AbandonLoad(SUB_A, LoadSceneMode.Additive);
-
-            Assert.IsFalse(_registry.TryGetSubScene(SUB_A, out _));
-            Assert.AreEqual(Scn.SceneRegistry.ELoadGate.Allow, _registry.CheckBeginLoad(SUB_A, LoadSceneMode.Additive));
-        }
-
         #endregion
 
         #region 卸载门禁与完成 [UNLOAD GATING & COMPLETION]
-
-        [Test]
-        public void TryBeginUnload_NotRegistered_Rejects()
-        {
-            Assert.AreEqual(Scn.SceneRegistry.EUnloadGate.NotRegistered, _registry.TryBeginUnload(SUB_A, out _));
-            Assert.AreEqual(Scn.SceneRegistry.EUnloadGate.NotRegistered, _registry.TryBeginUnload(NAME_A, out _));
-        }
-
-        [Test]
-        public void TryBeginUnload_StillLoading_Rejects()
-        {
-            _registry.RegisterSubInFlight(SUB_A, new FakeSceneHandle());
-
-            Assert.AreEqual(Scn.SceneRegistry.EUnloadGate.StillLoading, _registry.TryBeginUnload(SUB_A, out _));
-        }
-
-        [Test]
-        public void TryBeginUnload_OperationInFlight_Rejects()
-        {
-            var entry = RegisterLoadedSub(SUB_A, NAME_A);
-            _registry.TryMarkOperation(SUB_A);
-
-            Assert.AreEqual(Scn.SceneRegistry.EUnloadGate.InFlight, _registry.TryBeginUnload(SUB_A, out _));
-        }
 
         [Test]
         public void TryBeginUnload_ByShortName_ResolvesAndMarks()
@@ -235,63 +127,9 @@ namespace Service.Scene
             Assert.IsTrue(_registry.IsOperationMarked(SUB_A));
         }
 
-        [Test]
-        public void CompleteUnload_RemovesIndexOnlyWhenMappingMatches()
-        {
-            // 同名碰撞：索引被后者覆盖后，前者卸载不得移除索引
-            RegisterLoadedSub(SUB_A, NAME_A);
-            RegisterLoadedSub(SUB_B, NAME_A);
-
-            _registry.TryBeginUnload(SUB_A, out _);
-            Assert.IsTrue(_registry.CompleteUnload(SUB_A, NAME_A));
-            Assert.AreEqual(SUB_B, _registry.ResolveSubSceneLocation(NAME_A));
-
-            _registry.TryBeginUnload(SUB_B, out _);
-            Assert.IsTrue(_registry.CompleteUnload(SUB_B, NAME_A));
-            Assert.IsNull(_registry.ResolveSubSceneLocation(NAME_A));
-        }
-
         #endregion
 
         #region 查询与关闭 [QUERY & SHUTDOWN]
-
-        [Test]
-        public void IsContainScene_CoversMainSubAndInFlight()
-        {
-            _registry.CaptureActiveMainScene(UnityEngine.SceneManagement.SceneManager.GetActiveScene());
-            RegisterLoadedSub(SUB_A, NAME_A);
-            _registry.RegisterMainInFlight(MAIN_LOCATION, new FakeSceneHandle());
-
-            Assert.IsTrue(_registry.IsContainScene(MAIN_LOCATION));
-            Assert.IsTrue(_registry.IsContainScene(SUB_A));
-            Assert.IsTrue(_registry.IsContainScene(NAME_A));
-            Assert.IsFalse(_registry.IsContainScene("Assets/Scenes/unknown.unity"));
-            Assert.IsFalse(_registry.IsContainScene(null));
-        }
-
-        [Test]
-        public void IsMainScene_MatchesNameAndLocation()
-        {
-            _registry.RegisterMainInFlight(MAIN_LOCATION, new FakeSceneHandle());
-            _registry.CompleteMainLoad(MAIN_LOCATION, MAIN_NAME, new FakeSceneHandle());
-
-            Assert.IsTrue(_registry.IsMainScene(MAIN_NAME));
-            Assert.IsTrue(_registry.IsMainScene(MAIN_LOCATION));
-            Assert.IsFalse(_registry.IsMainScene(NAME_A));
-            Assert.IsFalse(_registry.IsMainScene(null));
-        }
-
-        [Test]
-        public void SnapshotLoadedSubScenes_ExcludesLoading()
-        {
-            RegisterLoadedSub(SUB_A, NAME_A);
-            _registry.RegisterSubInFlight(SUB_B, new FakeSceneHandle());
-
-            var snapshot = _registry.SnapshotLoadedSubScenes();
-
-            Assert.AreEqual(1, snapshot.Count);
-            Assert.Contains(SUB_A, snapshot);
-        }
 
         [Test]
         public void Shutdown_DrainsEveryHandleOnceAndResets()

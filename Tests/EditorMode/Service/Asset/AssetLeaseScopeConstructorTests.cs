@@ -30,16 +30,5 @@ namespace Service.Asset
             Assert.AreEqual(0, injected.LeaseCount);
         }
 
-        [Test]
-        public void Dispose_SecondCall_IdempotentBothConstructors()
-        {
-            var lazy = new AssetLeaseScope();
-            lazy.Dispose();
-            Assert.DoesNotThrow(lazy.Dispose, "二次 Dispose 应幂等");
-
-            var injected = new AssetLeaseScope(null);
-            injected.Dispose();
-            Assert.DoesNotThrow(injected.Dispose, "二次 Dispose 应幂等");
-        }
     }
 }

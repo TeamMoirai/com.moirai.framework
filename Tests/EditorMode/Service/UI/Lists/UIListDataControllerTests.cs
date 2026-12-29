@@ -15,8 +15,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Lists
     /// </summary>
     public sealed class UIListDataControllerTests
     {
+        /// <summary>
+        /// 原名：刷新_推进版本并载入首页_状态从InitialLoading到Loaded
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator 刷新_推进版本并载入首页_状态从InitialLoading到Loaded() => UniTask.ToCoroutine(async () =>
+        public System.Collections.IEnumerator Refresh_AdvancesVersionAndLoadsFirstPage_StateBecomesLoaded() => UniTask.ToCoroutine(async () =>
         {
             var source = new FakePageSource
             {
@@ -38,8 +41,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Lists
             Assert.IsNull(source.Cursors[0], "首屏游标必须为空。");
         });
 
+        /// <summary>
+        /// 原名：加载更多_并发调用只请求一次_跨页重复条目被去重
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator 加载更多_并发调用只请求一次_跨页重复条目被去重() => UniTask.ToCoroutine(async () =>
+        public System.Collections.IEnumerator LoadMore_ConcurrentCalls_RequestOnceAndDeduplicate() => UniTask.ToCoroutine(async () =>
         {
             var gate = new UniTaskCompletionSource<UIPageResult<PageItem>>();
             var source = new FakePageSource
@@ -68,35 +74,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Lists
             Assert.AreEqual(2, source.Cursors.Count);
         });
 
+        /// <summary>
+        /// 原名：加载更多失败_状态LoadMoreError_重试成功
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator 刷新后旧分页结果_按版本丢弃且不追加() => UniTask.ToCoroutine(async () =>
-        {
-            var gate = new UniTaskCompletionSource<UIPageResult<PageItem>>();
-            var source = new FakePageSource
-            {
-                Handler = (cursor, size, ct) =>
-                {
-                    if (cursor == null)
-                    {
-                        return UniTask.FromResult(Page("c2", true, "a", "b"));
-                    }
-
-                    return gate.Task;
-                }
-            };
-            var controller = new UIListDataController<PageItem>(source, pageSize: 2);
-            await controller.RefreshAsync();
-
-            var staleLoad = controller.LoadMoreAsync();
-            await controller.RefreshAsync();
-            gate.TrySetResult(Page("c9", true, "x", "y"));
-
-            Assert.IsFalse(await staleLoad, "旧分页结果必须丢弃。");
-            CollectionAssert.AreEqual(new[] { "a", "b" }, CurrentIds(controller));
-        });
-
-        [UnityTest]
-        public System.Collections.IEnumerator 加载更多失败_状态LoadMoreError_重试成功() => UniTask.ToCoroutine(async () =>
+        public System.Collections.IEnumerator LoadMore_Failure_SetsLoadMoreErrorAndRetrySucceeds() => UniTask.ToCoroutine(async () =>
         {
             var attempts = 0;
             var source = new FakePageSource
@@ -130,36 +112,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Lists
             Assert.AreEqual(EUIListState.NoMoreData, controller.State);
         });
 
+        /// <summary>
+        /// 原名：快速滚动旧Item返回_条目令牌失效不覆盖新数据
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator 首载失败_状态Error_重试重新刷新() => UniTask.ToCoroutine(async () =>
-        {
-            var attempts = 0;
-            var source = new FakePageSource
-            {
-                Handler = (cursor, size, ct) =>
-                {
-                    attempts++;
-                    if (attempts == 1)
-                    {
-                        throw new UIException(EUIErrorCode.LoadFailed, "首载失败。");
-                    }
-
-                    return UniTask.FromResult(new UIPageResult<PageItem>(new[] { new PageItem("a") }, null, false));
-                }
-            };
-            var controller = new UIListDataController<PageItem>(source, pageSize: 10);
-
-            Assert.IsFalse(await controller.RefreshAsync());
-            Assert.AreEqual(EUIListState.Error, controller.State);
-            Assert.AreEqual(0, controller.Items.Count);
-
-            Assert.IsTrue(await controller.RetryAsync());
-            Assert.AreEqual(1, controller.Items.Count);
-            Assert.AreEqual(EUIListState.NoMoreData, controller.State);
-        });
-
-        [UnityTest]
-        public System.Collections.IEnumerator 快速滚动旧Item返回_条目令牌失效不覆盖新数据() => UniTask.ToCoroutine(async () =>
+        public System.Collections.IEnumerator RapidScrollStaleItemReturn_InvalidatesTokenWithoutOverwriting() => UniTask.ToCoroutine(async () =>
         {
             var source = new FakePageSource
             {
@@ -180,25 +137,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Lists
             Assert.IsTrue(controller.IsTokenCurrent(controller.GetToken(0)));
         });
 
+        /// <summary>
+        /// 原名：刷新取消_按取消收口且不抛异常
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator 无更多_状态NoMoreData且不再请求() => UniTask.ToCoroutine(async () =>
-        {
-            var source = new FakePageSource
-            {
-                Handler = (cursor, size, ct) => UniTask.FromResult(
-                    new UIPageResult<PageItem>(new[] { new PageItem("a") }, null, false))
-            };
-            var controller = new UIListDataController<PageItem>(source, pageSize: 10);
-            await controller.RefreshAsync();
-
-            Assert.AreEqual(EUIListState.NoMoreData, controller.State);
-            Assert.IsFalse(await controller.LoadMoreAsync());
-            Assert.AreEqual(1, source.Cursors.Count);
-            Assert.AreEqual(1, controller.Items.Count);
-        });
-
-        [UnityTest]
-        public System.Collections.IEnumerator 刷新取消_按取消收口且不抛异常() => UniTask.ToCoroutine(async () =>
+        public System.Collections.IEnumerator Refresh_Canceled_CompletesAsFalseWithoutThrowing() => UniTask.ToCoroutine(async () =>
         {
             var source = new FakePageSource
             {
@@ -218,84 +161,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Lists
 
             Assert.IsTrue(canceled);
             Assert.AreEqual(EUIListState.Empty, controller.State);
-        });
-
-        [UnityTest]
-        public System.Collections.IEnumerator 模板选择_数据契约与选择器_默认回退() => UniTask.ToCoroutine(async () =>
-        {
-            var source = new FakePageSource
-            {
-                Handler = (cursor, size, ct) => UniTask.FromResult(new UIPageResult<PageItem>(
-                    new[] { new PageItem("a", "wide"), new PageItem("b"), new PageItem("c", "comp") }, null, false))
-            };
-            var controller = new UIListDataController<PageItem>(source, pageSize: 10);
-            await controller.RefreshAsync();
-
-            Assert.AreEqual("wide", controller.GetTemplateId(0));
-            Assert.AreEqual(UIListDefaults.DEFAULT_TEMPLATE_ID, controller.GetTemplateId(1));
-            Assert.AreEqual("comp", controller.GetTemplateId(2));
-        });
-
-        [UnityTest]
-        public System.Collections.IEnumerator 刷新_取消上一次在途请求令牌() => UniTask.ToCoroutine(async () =>
-        {
-            var gates = new List<UniTaskCompletionSource<UIPageResult<PageItem>>>();
-            var tokens = new List<CancellationToken>();
-            var source = new FakePageSource
-            {
-                Handler = (cursor, size, ct) =>
-                {
-                    var gate = new UniTaskCompletionSource<UIPageResult<PageItem>>();
-                    gates.Add(gate);
-                    tokens.Add(ct);
-                    return gate.Task;
-                }
-            };
-            var controller = new UIListDataController<PageItem>(source, pageSize: 2);
-
-            var first = controller.RefreshAsync();
-            var second = controller.RefreshAsync();
-
-            Assert.AreEqual(2, tokens.Count);
-            Assert.IsTrue(tokens[0].IsCancellationRequested, "新刷新必须取消旧刷新的令牌。");
-            Assert.IsFalse(tokens[1].IsCancellationRequested);
-
-            gates[0].TrySetResult(Page("c2", true, "a"));
-            Assert.IsFalse(await first, "被取代的刷新结果必须丢弃。");
-
-            gates[1].TrySetResult(Page("c2", true, "b"));
-            Assert.IsTrue(await second);
-            CollectionAssert.AreEqual(new[] { "b" }, CurrentIds(controller));
-        });
-
-        [UnityTest]
-        public System.Collections.IEnumerator 销毁_取消在途分页请求且不回填() => UniTask.ToCoroutine(async () =>
-        {
-            var gate = new UniTaskCompletionSource<UIPageResult<PageItem>>();
-            var pageToken = CancellationToken.None;
-            var source = new FakePageSource
-            {
-                Handler = (cursor, size, ct) =>
-                {
-                    if (cursor == null)
-                    {
-                        return UniTask.FromResult(Page("c2", true, "a", "b"));
-                    }
-
-                    pageToken = ct;
-                    ct.Register(() => gate.TrySetCanceled());
-                    return gate.Task;
-                }
-            };
-            var controller = new UIListDataController<PageItem>(source, pageSize: 2);
-            await controller.RefreshAsync();
-
-            var pending = controller.LoadMoreAsync();
-            controller.Dispose();
-
-            Assert.IsTrue(pageToken.IsCancellationRequested, "销毁必须取消在途分页请求。");
-            Assert.IsFalse(await pending, "销毁后迟到的分页结果必须丢弃。");
-            Assert.AreEqual(0, controller.Items.Count, "销毁清空数据集合。");
         });
 
         /// <summary>

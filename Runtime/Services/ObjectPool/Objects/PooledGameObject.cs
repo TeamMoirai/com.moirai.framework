@@ -91,7 +91,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <returns>池化租约。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static PooledGameObject Spawn(ObjectPoolSource source, Transform parent = null) =>
-            Wrap(ObjectPoolService.Spawn(source, parent));
+            Wrap(GameApp.ObjectPool.Spawn(source, parent));
 
         /// <summary>
         /// 按池化来源异步获取租约。
@@ -102,7 +102,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <returns>池化租约。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static async UniTask<PooledGameObject> SpawnAsync(ObjectPoolSource source, Transform parent = null, CancellationToken cancellationToken = default) =>
-            Wrap(await ObjectPoolService.SpawnAsync(source, parent, cancellationToken));
+            Wrap(await GameApp.ObjectPool.SpawnAsync(source, parent, cancellationToken));
 
         #endregion
 
@@ -159,7 +159,7 @@ namespace Moirai.Atropos.ObjectPool
             if (t > 0f)
             {
                 // 函数指针绑定零分配——TimerUnsafeBinding，不走 Action 装箱。
-                AddTimerHandle(TimerService.DelayUnsafe(t, new TimerUnsafeBinding(this, &Dispose_Imp)));
+                AddTimerHandle(GameApp.Timer.DelayUnsafe(t, new TimerUnsafeBinding(this, &Dispose_Imp)));
             }
             else
             {

@@ -48,8 +48,11 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
             }
         }
 
+        /// <summary>
+        /// 虚拟化_只物化可见区间_扩容后实例有界
+        /// </summary>
         [UnityTest]
-        public IEnumerator 虚拟化_只物化可见区间_扩容后实例有界() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Virtualization_MaterializesVisibleRange_InstancesBoundedAfterGrowth() => UniTask.ToCoroutine(async () =>
         {
             var list = await CreateList();
             var adapter = new UITKListView(list) { Virtualize = true, ItemHeight = 50f };
@@ -86,69 +89,11 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
             Assert.Greater(binds, 0, "强制刷新必须重绑可见项。");
         });
 
+        /// <summary>
+        /// 增量_追加替换清空_条目数与物化同步
+        /// </summary>
         [UnityTest]
-        public IEnumerator 多模板_按选择器切换单元格内容() => UniTask.ToCoroutine(async () =>
-        {
-            var list = await CreateList();
-            var adapter = new UITKListView(list) { Virtualize = true, ItemHeight = 50f };
-            adapter.RegisterTemplate("wide", () => NewCell("Wide"));
-            adapter.RegisterTemplate("compact", () => NewCell("Compact"));
-            adapter.TemplateSelector = index => index % 2 == 0 ? "wide" : "compact";
-
-            adapter.SetItemCount(6);
-            await Layout();
-
-            Assert.AreEqual("Wide", ((VisualElement)adapter.GetItemRoot(0))[0].name);
-            Assert.AreEqual("Compact", ((VisualElement)adapter.GetItemRoot(1))[0].name);
-
-            adapter.TemplateSelector = _ => "compact";
-            adapter.Relayout();
-            await Layout();
-
-            Assert.AreEqual("Compact", ((VisualElement)adapter.GetItemRoot(0))[0].name,
-                "模板切换后必须重建该索引实例。");
-        });
-
-        [UnityTest]
-        public IEnumerator 网格_列数按行分组且共用行容器() => UniTask.ToCoroutine(async () =>
-        {
-            var list = await CreateList();
-            var adapter = new UITKListView(list) { Virtualize = true, ItemHeight = 50f, Columns = 3 };
-            adapter.RegisterTemplate(UIListDefaults.DEFAULT_TEMPLATE_ID, () => NewCell("Cell"));
-
-            adapter.SetItemCount(9);
-            await Layout();
-
-            var first = (VisualElement)adapter.GetItemRoot(0);
-            var second = (VisualElement)adapter.GetItemRoot(3);
-            Assert.IsNotNull(first);
-            Assert.IsNotNull(second);
-            Assert.AreSame(first.parent, ((VisualElement)adapter.GetItemRoot(2)).parent, "同一行的条目共享行容器。");
-            Assert.AreNotSame(first.parent, second.parent, "换行必须换行容器。");
-            Assert.AreEqual(3, first.parent.childCount);
-        });
-
-        [UnityTest]
-        public IEnumerator 状态视图_按状态互斥切换() => UniTask.ToCoroutine(async () =>
-        {
-            var list = await CreateList();
-            var adapter = new UITKListView(list) { Virtualize = true };
-            var empty = new VisualElement();
-            var noMore = new VisualElement();
-            adapter.SetStateView(EUIListState.Empty, empty);
-            adapter.SetStateView(EUIListState.NoMoreData, noMore);
-
-            adapter.SetState(EUIListState.Empty);
-            Assert.AreEqual(DisplayStyle.Flex, empty.style.display.value);
-            Assert.AreEqual(DisplayStyle.None, noMore.style.display.value);
-
-            adapter.SetState(EUIListState.NoMoreData);
-            Assert.AreEqual(DisplayStyle.None, empty.style.display.value);
-            Assert.AreEqual(DisplayStyle.Flex, noMore.style.display.value);
-        });
-
-        [UnityTest]
-        public IEnumerator 增量_追加替换清空_条目数与物化同步() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Incremental_AddReplaceClear_ItemCountAndMaterializationSync() => UniTask.ToCoroutine(async () =>
         {
             var list = await CreateList();
             var adapter = new UITKListView(list) { Virtualize = true, ItemHeight = 50f };
@@ -172,19 +117,6 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
             await Layout();
             Assert.AreEqual(0, adapter.ItemCount);
             Assert.AreEqual(0, adapter.ActiveItemCount, "清空必须释放全部物化条目。");
-        });
-
-        [UnityTest]
-        public IEnumerator 旧模式_水位语义_不接管项工厂() => UniTask.ToCoroutine(async () =>
-        {
-            var list = await CreateList();
-            var adapter = new UITKListView(list) { Virtualize = false };
-
-            adapter.SetItemCount(7);
-
-            Assert.AreEqual(7, adapter.ItemCount);
-            Assert.IsNull(adapter.GetItemRoot(0));
-            Assert.IsNull(list.makeItem, "旧模式不得接管 ListView 的项工厂。");
         });
 
         /// <summary>

@@ -86,7 +86,7 @@ namespace Service.Localization
             LocalizationService.Internal_UseHandler(probe);
             try
             {
-                LocalizationService.ReloadTexts();
+                GameApp.Localization.ReloadTexts();
 
                 // 表首项是日语：没走检测链就解析会兜到日语，这一格因此分得出「走过了」与「没走过」
                 Assert.AreEqual(Language.English, probe.CurrentLanguage,
@@ -100,60 +100,6 @@ namespace Service.Localization
         }
 
         [Test]
-        public void DirectHandlerEntry_RunsTheDetectionChainToo()
-        {
-            LocalizationServiceSettings.EditorLanguage = Language.English.Code;
-
-            var probe = CreateJaEnProbe();
-            ((IServiceLifecycle)probe).Initialize();
-            try
-            {
-                // 越过外观直接问处理器：检测链照样在用之前走一遍，不依赖调用方
-                Assert.AreEqual(Language.English, probe.CurrentLanguage, "读当前语言即解析检测链读数");
-                Assert.AreEqual("EditorSetting", probe.Engine.PreferredSource);
-            }
-            finally
-            {
-                ((IServiceLifecycle)probe).Destroy();
-            }
-        }
-
-        [Test]
-        public void DetectionChain_ReportsTheEditorSettingAndItsSource()
-        {
-            LocalizationServiceSettings.EditorLanguage = Language.Japanese.Code;
-
-            var (raw, source) = LanguagePreference.Detect();
-
-            Assert.AreEqual(Language.Japanese.Code, raw, "编辑器设置优先于存档与系统语言");
-            Assert.AreEqual("EditorSetting", source);
-            Assert.AreEqual("EditorSetting", LocalizationService.LastLanguageSource,
-                "来源标签在读检测链那一刻就成立，诊断不问谁在用");
-        }
-
-        [Test]
-        public void DetectionChain_TreatsTheSentinelAsUnchosen()
-        {
-            LocalizationServiceSettings.EditorLanguage = Language.Unspecified.Code;
-
-            // 只断「不是编辑器设置这一路」：往下走的是系统语言还是别的由机器决定，钉死就成了假红
-            var (raw, source) = LanguagePreference.Detect();
-
-            Assert.AreNotEqual("EditorSetting", source, "Unspecified 是未选哨兵，不能当作用户选了一门语言");
-            Assert.IsFalse(string.IsNullOrEmpty(raw));
-        }
-
-        [Test]
-        public void DetectionChain_IgnoresAnEmptyEditorSettingWithoutShortCircuiting()
-        {
-            LocalizationServiceSettings.EditorLanguage = string.Empty;
-
-            // 空值必须继续往下走存档/系统语言，而不是当"用户选了空串"提前返回
-            Assert.AreNotEqual("EditorSetting", LanguagePreference.Detect().Source,
-                "空字符串不是语言选择：它曾把整条检测链跳掉，最终静默落成默认语言");
-        }
-
-        [Test]
         public void DetectionChain_SavedSettingWinsOverSystemLanguage()
         {
             LocalizationServiceSettings.EditorLanguage = Language.Unspecified.Code;
@@ -163,18 +109,6 @@ namespace Service.Localization
 
             Assert.AreEqual("SavedSetting", source, "用户显式切换过的语言优先于系统语言");
             Assert.AreEqual(Language.Japanese.Code, raw);
-        }
-
-        [Test]
-        public void PublicTwinStillReportsTheSettingSource()
-        {
-            LocalizationServiceSettings.EditorLanguage = Language.Japanese.Code;
-
-            string source = null;
-            var language = LocalizationService.GetCurrentLanguage(false, ref source);
-
-            Assert.AreEqual("EditorSetting", source, "公共孪生的读数与回传不变");
-            Assert.AreEqual(Language.Japanese, language, "身份解析档不碰语言头，结果与批态无关");
         }
 
         [Test]
@@ -196,25 +130,5 @@ namespace Service.Localization
             }
         }
 
-        [Test]
-        public void EditorLanguageChange_RefreshesTheEngineReadings()
-        {
-            var handler = CreateJaEnProbe();
-            LocalizationService.Internal_UseHandler(handler);
-            try
-            {
-                LocalizationServiceSettings.EditorLanguage = Language.Japanese.Code;
-                LocalizationService.ApplyEditorLanguagePreference();
-
-                Assert.AreEqual("EditorSetting", LocalizationService.LastLanguageSource, "来源标签由检测链给出");
-                Assert.AreEqual("EditorSetting", handler.Engine.PreferredSource,
-                    "编辑器改语言后，引擎的下一次语言操作用上新读数");
-                Assert.AreEqual(Language.Japanese, handler.CurrentLanguage);
-            }
-            finally
-            {
-                LocalizationService.Internal_UseHandler(_savedFacadeHandler);
-            }
-        }
     }
 }

@@ -11,8 +11,11 @@ namespace Service.Save
     /// </remarks>
     public class SaveIdempotenceTests
     {
+        /// <summary>
+        /// FileSaveStorageBackend_内建本地后端_声明写幂等
+        /// </summary>
         [Test]
-        public void FileSaveStorageBackend_内建本地后端_声明写幂等()
+        public void FileSaveStorageBackend_BuiltInLocalBackend_DeclaresWriteIdempotent()
         {
             var backend = new FileSaveStorageBackend();
 
@@ -21,8 +24,11 @@ namespace Service.Save
                 "本地写经原子替换/日志位中转，重复写入终态一致——声明幂等（IoResilience.md 口径）");
         }
 
+        /// <summary>
+        /// IsWriteIdempotent_虚属性_派生可覆写为不幂等
+        /// </summary>
         [Test]
-        public void IsWriteIdempotent_虚属性_派生可覆写为不幂等()
+        public void IsWriteIdempotent_VirtualProperty_DerivedCanOverrideToNonIdempotent()
         {
             var backend = new NonIdempotentProbeBackend();
 

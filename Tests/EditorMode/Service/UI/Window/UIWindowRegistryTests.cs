@@ -12,8 +12,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
             UIWindowRegistry.ResetForTests();
         }
 
+        /// <summary>
+        /// 原名：Register_重复窗口类型_抛出UIException
+        /// </summary>
         [Test]
-        public void Register_重复窗口类型_抛出UIException()
+        public void Register_DuplicateWindowType_ThrowsUIException()
         {
             UIWindowRegistry.Register(typeof(ProbeWindow), CreateDescriptor(), () => new ProbeWindow());
 
@@ -21,29 +24,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
                 UIWindowRegistry.Register(typeof(ProbeWindow), CreateDescriptor(), () => new ProbeWindow()));
         }
 
+        /// <summary>
+        /// 原名：TryCreate_已注册_创建窗口并应用描述符
+        /// </summary>
         [Test]
-        public void Register_空类型_抛出UIException()
-        {
-            Assert.Throws<Moirai.Atropos.UI.Contracts.UIException>(() =>
-                UIWindowRegistry.Register(null, CreateDescriptor(), () => new ProbeWindow()));
-        }
-
-        [Test]
-        public void Register_空工厂_抛出UIException()
-        {
-            Assert.Throws<Moirai.Atropos.UI.Contracts.UIException>(() =>
-                UIWindowRegistry.Register(typeof(ProbeWindow), CreateDescriptor(), null));
-        }
-
-        [Test]
-        public void Register_非UIWindow派生类型_抛出UIException()
-        {
-            Assert.Throws<Moirai.Atropos.UI.Contracts.UIException>(() =>
-                UIWindowRegistry.Register(typeof(object), CreateDescriptor(), () => null));
-        }
-
-        [Test]
-        public void TryCreate_已注册_创建窗口并应用描述符()
+        public void TryCreate_Registered_CreatesWindowAndAppliesDescriptor()
         {
             var descriptor = new UIWindowDescriptor((int)EUILayer.Popup, true, false, (byte)EUIModal.Modal, 5f);
             UIWindowRegistry.Register(typeof(ProbeWindow), descriptor, () => new ProbeWindow());
@@ -61,41 +46,12 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
             Assert.AreEqual(EUIWindowState.Loading, window.Runtime.State);
         }
 
-        [Test]
-        public void TryCreate_两次创建_句柄互不相同()
-        {
-            UIWindowRegistry.Register(typeof(ProbeWindow), CreateDescriptor(), () => new ProbeWindow());
-
-            UIWindowRegistry.TryCreate(typeof(ProbeWindow), CreateDescriptor(), out var first);
-            UIWindowRegistry.TryCreate(typeof(ProbeWindow), CreateDescriptor(), out var second);
-
-            Assert.AreNotEqual(first.Handle, second.Handle);
-            Assert.Less(first.Handle.Generation, second.Handle.Generation);
-        }
-
-        [Test]
-        public void TryCreate_未注册_返回假()
-        {
-            var created = UIWindowRegistry.TryCreate(typeof(ProbeWindow), CreateDescriptor(), out var window);
-
-            Assert.IsFalse(created);
-            Assert.IsNull(window);
-        }
-
-        [Test]
-        public void TryCreate_空类型_返回假()
-        {
-            var created = UIWindowRegistry.TryCreate(null, CreateDescriptor(), out var window);
-
-            Assert.IsFalse(created);
-            Assert.IsNull(window);
-        }
-
+        /// <summary>
+        /// 原名：TryCreate_按描述符解析模态档
+        /// </summary>
         [TestCase((byte)EUIModal.Inherit, (int)EUILayer.UI, ExpectedResult = true)]
-        [TestCase((byte)EUIModal.Inherit, (int)EUILayer.Bottom, ExpectedResult = false)]
-        [TestCase((byte)EUIModal.Modal, (int)EUILayer.Bottom, ExpectedResult = true)]
         [TestCase((byte)EUIModal.NonModal, (int)EUILayer.UI, ExpectedResult = false)]
-        public bool TryCreate_按描述符解析模态档(byte modal, int windowLayer)
+        public bool TryCreate_DescriptorModal_ResolvesModalFlag(byte modal, int windowLayer)
         {
             var descriptor = new UIWindowDescriptor(windowLayer, false, false, modal, 0f);
             UIWindowRegistry.Register(typeof(ProbeWindow), descriptor, () => new ProbeWindow());

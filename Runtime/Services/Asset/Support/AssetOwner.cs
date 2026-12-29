@@ -79,7 +79,7 @@ namespace Moirai.Atropos.Asset
             uint currentGeneration = Generation;
             EAssetBindStatus status = EAssetBindStatus.ServiceShutdown;
 
-            IAssetBindingRegistry bindingService = AssetService.Bindings;
+            IAssetBindingRegistry bindingService = GameApp.TryGet<IAssetService>(out IAssetService asset) ? asset.Bindings : null;
             if (bindingService != null)
             {
                 status = bindingService.ReleaseOwner(currentOwnerId, currentGeneration);

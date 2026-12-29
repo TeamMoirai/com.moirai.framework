@@ -3,7 +3,6 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
-using Moirai.Atropos;
 using UnityEngine;
 using Moirai.Atropos.ConfigTable;
 using Moirai.Atropos.Debugger;
@@ -270,7 +269,7 @@ namespace Moirai.Atropos.UI.Runtime
         internal UISafeAreaController SafeAreaController => _safeAreaController;
 
         /// <summary>获取首个 UGUI 后端宿主的 UI 相机；无 UGUI 后端或宿主未初始化为 <c>null</c>。</summary>
-        /// <remarks>供业务胶水层做射线/悬停判定使用（门面 <c>UIService.UICamera</c> 同值转发）。</remarks>
+        /// <remarks>供业务胶水层做射线/悬停判定使用（门面 <c>GameApp.UI.UICamera</c> 同值转发）。</remarks>
         public Camera UICamera
         {
             get
@@ -295,7 +294,7 @@ namespace Moirai.Atropos.UI.Runtime
         public async UniTask<UIOpenResult> OpenAsync<TWindow, TArgs>(string windowId, TArgs args,
             UIOpenOptions options = default, CancellationToken ct = default) where TWindow : UIWindow, new()
         {
-            UIOperationScheduler.AssertMainThread("UIService.OpenAsync");
+            UIOperationScheduler.AssertMainThread("GameApp.UI.OpenAsync");
             if (_isShutdown)
             {
                 return new UIOpenResult(EUIErrorCode.BackendUnavailable, null);
@@ -329,7 +328,7 @@ namespace Moirai.Atropos.UI.Runtime
         public async UniTask<UIOpenResult> OpenAsync<TArgs>(UIOpenRequest<TArgs> request,
             CancellationToken ct = default) where TArgs : IUIParameterSet
         {
-            UIOperationScheduler.AssertMainThread("UIService.OpenAsync");
+            UIOperationScheduler.AssertMainThread("GameApp.UI.OpenAsync");
             if (_isShutdown)
             {
                 return new UIOpenResult(EUIErrorCode.BackendUnavailable, null);
@@ -362,7 +361,7 @@ namespace Moirai.Atropos.UI.Runtime
         public async UniTask CloseAsync(UIWindowHandle handle, UICloseOptions options = default,
             CancellationToken ct = default)
         {
-            UIOperationScheduler.AssertMainThread("UIService.CloseAsync");
+            UIOperationScheduler.AssertMainThread("GameApp.UI.CloseAsync");
             if (_isShutdown)
             {
                 return;
@@ -384,28 +383,28 @@ namespace Moirai.Atropos.UI.Runtime
         /// <inheritdoc />
         public UIWindow GetWindow(string windowId)
         {
-            UIOperationScheduler.AssertMainThread("UIService.GetWindow");
+            UIOperationScheduler.AssertMainThread("GameApp.UI.GetWindow");
             return _ledger.TryGet(windowId, out var window) ? window : null;
         }
 
         /// <inheritdoc />
         public bool HasWindow(string windowId)
         {
-            UIOperationScheduler.AssertMainThread("UIService.HasWindow");
+            UIOperationScheduler.AssertMainThread("GameApp.UI.HasWindow");
             return _ledger.TryGet(windowId, out _);
         }
 
         /// <inheritdoc />
         public UIWindow GetTopWindow()
         {
-            UIOperationScheduler.AssertMainThread("UIService.GetTopWindow");
+            UIOperationScheduler.AssertMainThread("GameApp.UI.GetTopWindow");
             return _ledger.GetTopWindow();
         }
 
         /// <inheritdoc />
         public bool HandleSystemBack()
         {
-            UIOperationScheduler.AssertMainThread("UIService.HandleSystemBack");
+            UIOperationScheduler.AssertMainThread("GameApp.UI.HandleSystemBack");
             if (_dialogs != null && _dialogs.ConsumeBack())
             {
                 return true;
@@ -578,7 +577,7 @@ namespace Moirai.Atropos.UI.Runtime
         /// <inheritdoc />
         public void Tick(float elapseSeconds, float realElapseSeconds)
         {
-            UIOperationScheduler.AssertMainThread("UIService.Tick");
+            UIOperationScheduler.AssertMainThread("GameApp.UI.Tick");
             GameProfiler.BeginSample("UI.Tick");
             try
             {

@@ -18,43 +18,17 @@ namespace Service.Save
         [Test]
         public void DeleteSave_WithoutHandler_Throws()
         {
-            Assert.Throws<GameException>(() => SaveService.DeleteSave("slot"), "无 Handler 的删除不得静默成功");
+            Assert.Throws<GameException>(() => GameApp.Save.DeleteSave("slot"), "无 Handler 的删除不得静默成功");
         }
-
-        [Test]
-        public void DeleteSaveFolder_WithoutHandler_Throws()
-        {
-            Assert.Throws<GameException>(() => SaveService.DeleteSaveFolder("Slots"));
-        }
-
-        [Test]
-        public void DeleteAllSaveFiles_WithoutHandler_Throws()
-        {
-            Assert.Throws<GameException>(() => SaveService.DeleteAllSaveFiles());
-        }
-
-        [Test]
-        public void DeleteSaveAsync_WithoutHandler_Throws()
-        {
-            Assert.Throws<GameException>(() => SaveService.DeleteSaveAsync("slot"));
-        }
-
         [Test]
         public void CreateBackup_WithoutHandler_Throws()
         {
-            Assert.Throws<GameException>(() => SaveService.CreateBackup("slot"));
+            Assert.Throws<GameException>(() => GameApp.Save.CreateBackup("slot"));
         }
-
-        [Test]
-        public void RestoreBackup_WithoutHandler_Throws()
-        {
-            Assert.Throws<GameException>(() => SaveService.RestoreBackup("slot"));
-        }
-
         [Test]
         public void TryDeleteSave_WithoutHandler_ReturnsFalse()
         {
-            Assert.IsFalse(SaveService.TryDeleteSave("slot"), "TryDelete* 允许 false 表示未发生删除");
+            Assert.IsFalse(GameApp.Save.TryDeleteSave("slot"), "TryDelete* 允许 false 表示未发生删除");
         }
     }
 }

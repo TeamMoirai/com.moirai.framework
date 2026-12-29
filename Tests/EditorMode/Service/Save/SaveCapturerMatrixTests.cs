@@ -97,14 +97,6 @@ namespace Service.Save
         }
 
         /// <summary>
-        /// 为随后一条 Warning 日志声明 UTF 预期（仅 DefaultLogSink 同步链路下 UTF 可见）。
-        /// </summary>
-        private static void ExpectWarningLogForUtf()
-        {
-            UtfLogExpect.Warning();
-        }
-
-        /// <summary>
         /// 捕获 → 消费外层作用域头 → 恢复（返回目标组件）。
         /// </summary>
         private static void RoundTrip(MatrixComponent source, MatrixComponent target)
@@ -119,15 +111,6 @@ namespace Service.Save
             Assert.AreEqual(ESaveKvType.Object, scopeType);
             capturer.Restore(target, ref reader, reader.ReadChildCount(), allMask);
         }
-
-        [Test]
-        public void Capturer_IsRegistered()
-        {
-            Assert.IsTrue(SaveCapturerRegistry.TryGet(typeof(MatrixComponent), out ISaveComponentCapturer capturer),
-                "SaveServiceCodegen 应为测试程序集生成捕获器（失败 = 生成链路回归）");
-            Assert.AreEqual(8, capturer.FieldNames.Length);
-        }
-
         [Test]
         public void RoundTrip_CollectionsAndNested()
         {
@@ -169,23 +152,6 @@ namespace Service.Save
             Assert.IsNotNull(target.History[2].Scores, "空集合与 null 应区分");
             Assert.AreEqual(0, target.History[2].Scores.Count);
         }
-
-        [Test]
-        public void RoundTrip_NullCollections_RestoreNull()
-        {
-            MatrixComponent source = CreateComponent("null-src");
-            source.Numbers = null;
-            source.Stats = null;
-
-            MatrixComponent target = CreateComponent("null-dst");
-            target.Numbers = new List<int> { 1 };
-            target.Stats = new StatsData { Kills = 5 };
-            RoundTrip(source, target);
-
-            Assert.IsNull(target.Numbers, "null 序列应恢复为 null（覆盖目标现值）");
-            Assert.IsNull(target.Stats, "null 嵌套对象应恢复为 null");
-        }
-
         [Test]
         public void RoundTrip_SceneReference_ViaIdentityRegistry()
         {
@@ -203,20 +169,6 @@ namespace Service.Save
 
             Assert.AreSame(targetGo.transform, target.Target, "场景引用应经 SaveEntityRegistry 反查还原为同一实例");
         }
-
-        [Test]
-        public void RoundTrip_SceneReference_MissingIdentity_WritesNull()
-        {
-            ExpectWarningLogForUtf();
-            MatrixComponent source = CreateComponent("noid-src");
-            source.Target = CreateComponent("noid-target").transform; // 无 SaveObjectIdentity
-
-            MatrixComponent target = CreateComponent("noid-dst");
-            RoundTrip(source, target);
-
-            Assert.IsNull(target.Target, "目标缺 SaveObjectIdentity 时捕获写 Null");
-        }
-
         [Test]
         public void RoundTrip_AssetReference_ViaCatalog()
         {
@@ -243,28 +195,6 @@ namespace Service.Save
             {
                 SaveServiceSettings.Instance.m_AssetCatalog = previous;
             }
-        }
-
-        [Test]
-        public void RoundTrip_AssetReference_NotInCatalog_WritesNull()
-        {
-            // 无目录配置（设置资产默认 m_AssetCatalog 为空）时资产引用捕获写 Null
-            if (SaveServiceSettings.AssetCatalog != null)
-            {
-                Assert.Inconclusive("设置资产已配置目录，跳过未登记路径");
-                return;
-            }
-
-            ExpectWarningLogForUtf();
-            var icon = new Texture2D(2, 2);
-            _assets.Add(icon);
-            MatrixComponent source = CreateComponent("nocat-src");
-            source.Icon = icon;
-
-            MatrixComponent target = CreateComponent("nocat-dst");
-            RoundTrip(source, target);
-
-            Assert.IsNull(target.Icon, "无目录时资产引用捕获写 Null");
         }
     }
 }

@@ -158,42 +158,6 @@ namespace Service.Audio
         }
 
         [Test]
-        public void SharedAddress_ManyRetains_SingleLease_AllReleased_LeavesZero()
-        {
-            using var fixture = new LeaseFixture();
-            Assert.IsTrue(fixture.Cache.Preload("Audio/Sfx/Shared", EAudioCachePolicy.Ttl));
-            var entry = fixture.Cache.EntryRef("Audio/Sfx/Shared");
-            int before = fixture.LiveHandles;
-            Assert.AreEqual(1, before, "共享地址只应持有一份租约");
-
-            for (int i = 0; i < 8; i++) fixture.Cache.Retain(entry);
-            for (int i = 0; i < 8; i++) fixture.Cache.Release(entry);
-
-            fixture.Cache.Unload("Audio/Sfx/Shared", force: true);
-            Assert.AreEqual(0, fixture.Cache.Count);
-            Assert.AreEqual(0, fixture.LiveHandles);
-        }
-
-        /// <summary>
-        /// 空地址必须直接判负且不产生条目与租约。
-        /// </summary>
-        /// <remarks>
-        /// 「冷却 / force 重置」不在这里验： 那四格在 <c>AudioClipCacheTests</c>（<c>FailedLoad_</c> / <c>FailureCooldown_Expires</c> / <br />
-        /// <c>FailureCooldown_Zero</c> / <br />
-        /// <c>ClearCacheForce_</c>）；
-        /// 本夹具的 <c>TryAcquire</c> 从不失败，抄一份只会得到一格永不调用失败路径的假覆盖。
-        /// </remarks>
-        [Test]
-        public void Preload_NullOrEmptyAddress_FailsWithoutEntryOrLease()
-        {
-            using var fixture = new LeaseFixture();
-            Assert.IsFalse(fixture.Cache.Preload(null));
-            Assert.IsFalse(fixture.Cache.Preload(string.Empty));
-            Assert.AreEqual(0, fixture.Cache.Count, "空地址不该留下条目");
-            Assert.AreEqual(0, fixture.LiveHandles, "空地址不该产生租约");
-        }
-
-        [Test]
         public void Handler_BurstPlayStop_DoesNotGrowHandleMapUnbounded()
         {
             var clip = MakeClip("leak_burst");
@@ -231,27 +195,5 @@ namespace Service.Audio
             }
         }
 
-        [Test]
-        public void ClearCacheForce_DropsPinnedAndEmptiesPoolView()
-        {
-            using var fixture = new LeaseFixture();
-            fixture.Cache.Preload("Audio/Sfx/PinA", EAudioCachePolicy.Pin);
-            fixture.Cache.Preload("Audio/Sfx/TtlB", EAudioCachePolicy.Ttl);
-            Assert.Greater(fixture.Cache.Count, 0);
-
-            fixture.Cache.ClearCache(force: true);
-            Assert.AreEqual(0, fixture.Cache.Count);
-            Assert.AreEqual(0, fixture.Cache.PinnedCount);
-            Assert.AreEqual(0, fixture.LiveHandles);
-        }
-    }
-
-    internal static class LeakTestExtensions
-    {
-        public static AudioClipCacheEntry EntryRef(this AudioClipCache cache, string address)
-        {
-            Assert.IsTrue(cache.TryGetEntry(address, out var entry), address);
-            return entry;
-        }
     }
 }

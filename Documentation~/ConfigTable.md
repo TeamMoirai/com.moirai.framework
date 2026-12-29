@@ -9,7 +9,7 @@
 - 框架与配表解耦：框架只依赖契约与能力接口，Luban 生成代码落在业务程序集，移除配表不影响框架其他服务编译
 - 能力协商：外观、UI、本地化与资产服务都按「后端是不是某个能力接口」取数；后端没声明的能力一律降级，并只提示一次，不再逐调用刷 Error
 - 懒加载 `Tables`：业务代码首次访问 `LubanHandler.Tables` 时才加载；路线（二进制 `ByteBuf` / JSON `JSONNode`）与扩展名封在生成模板的装载入口 `FromByteSource` 里，换路线不用改读表代码
-- 编辑器友好：非运行模式下配置 `TextAsset` 经 `AssetService.TryLoadAsset` 的编辑态分支直接读取，无需启动资源系统
+- 编辑器友好：非运行模式下配置 `TextAsset` 经 `GameApp.Asset.TryLoadAsset` 的编辑态分支直接读取，无需启动资源系统
 - 多语言桥接：多语言表按语言分份导出到 `Table/<语言码>/`，bean 仅含一个变体字段；可用语言由转表期生成的 `L10nLanguages.Codes` 自报，词条按语言逐列取。[Localization](Localization.md) 服务据此只装载、也只解析当前语言列（缺译直接露 key，不读其它语言列）
 - 图标与窗口地址：`TbSprite` / `TbSpriteAtlas` / `TbUIWindow` 表驱动图标加载与窗口资源定位
 - 编辑器工作流：一键复制内置 Config 模板（含 Luban 可执行文件、示例表、生成模板）、转表脚本调用、导出路径同步
@@ -20,12 +20,12 @@
 
 | 类/接口 | 说明 |
 |---------|------|
-| `ConfigTableService` | 静态外观（`[ProviderHandlerHost]`）：`LoadSpriteByID` / `GetUIWindowLocation` 按能力协商转发；编辑器直读入口 `GetLocalizationLanguageCodesForEditor` / `GetLocalizedStringsByLanguageForEditor`。后端懒加载优先从设置取（经 `ConfigTableSettingsPolicy`），未配置则回退默认后端 |
+| `ConfigTableService` | 静态外观（`[ProviderHandlerHost]`）：`LoadSpriteByID` / `GetUIWindowLocation` 按能力协商转发；编辑器直读入口 `GetLocalizationLanguageCodesForEditor` / `GetLocalizedStringsByLanguageForEditor`。后端懒加载优先从设置取，未配置则回退默认后端；`LoadSpriteByID` 在编辑器非播放态未注册服务时走设置配置后端预览 |
 | `IConfigTableService` | 配置表后端的注册契约（实现类 `: ServiceBase`，绑定即注册进容器）。未安装游戏侧后端时使用 `DefaultConfigTableBackend`——它不提供任何能力 |
 | `IConfigTableLocalizationCapability` | 多语言能力：`GetLocalizationLanguageCodes()` 自报语言，`GetLocalizedStringsByLanguage(code)` 按语言取一列词条（`null` = 数据未就绪） |
 | `IConfigTableUIWindowCapability` | 窗口地址能力：`TryGetUIWindowLocation(id, out location)` |
 | `IConfigTableSpriteCapability` | 图标能力：`LoadSpriteByID(id, cancellationToken)` |
-| `ConfigTableServiceSettings` / `ConfigTableSettingsPolicy` | 设置资产（`[ProviderDropdown]` 选择后端）/ 门面读取设置的唯一取数口 |
+| `ConfigTableServiceSettings` | 设置资产（`[ProviderDropdown]` 选择后端）；门面经 `GetHandlerFromSettings` 直读配置实例 |
 | `Moirai.GameProto.Config.LubanHandler` | 游戏侧后端（`: ServiceBase, IConfigTableService` 并实现三个能力接口），编辑器脚本重载时自动安装，桥接 Luban 生成代码与框架 |
 | `Moirai.GameProto.Config.Tables` | Luban 生成的表集合（`TbUIWindow`、`TbSprite`、`TbSpriteAtlas` 及业务表），经 `LubanHandler.Tables` 懒加载访问。**不含多语言表**——那些按语言分份，见下一行 |
 | `Moirai.GameProto.Config.L10nTables` | 多语言表集合（`TbLocalizedStrings`、`TbLocalizedAudio`、`TbLocalizedImages`）。`LubanHandler` 按语言各建一份，懒加载保证只装用到的那张表 |
@@ -46,7 +46,7 @@ ConfigTableService（静态外观：能力协商，缺能力降级并只提示�
 
 - **门面与消费方只面向契约，不面向具体后端**：需要哪种能力就 `is` 哪个能力接口，后端换了生成方案只要仍实现该能力，消费方不用改
 - **缺能力的三条降级口径**：外观 `LoadSpriteByID` / `GetUIWindowLocation` 返回 `null` 并提示一次；UI 开窗回退窗口自身配置的地址并提示一次；本地化按「数据未就绪」处理（引擎只报一次、按节流重试）。拿到带能力的后端后闸门复位
-- **编辑器直读**：非播放态没有已注册的后端，`...ForEditor` 入口直读设置里配置的那份实例（不装进容器、不初始化）。它们在播放态读已注册的后端，行为与运行期一致
+- **编辑器直读**：非播放态没有已注册的后端，`...ForEditor` 入口与 `LoadSpriteByID` 直读设置里配置的那份预览实例（不装进容器、不初始化）；播放态读已注册的后端，行为与运行期一致。`LoadSpriteByID` 在编辑态不再因服务未初始化直接返回 `null`
 
 ## 快速上手
 
@@ -60,10 +60,10 @@ if (LubanHandler.Tables.TbUIWindow.DataMap.TryGetValue("MainWindow", out var uiC
 // 框架层 API（经 ConfigTableService 外观转发，无需引用 GameProto 程序集）
 
 // 1. 按 ID 异步加载图集 Sprite（TbSprite + TbSpriteAtlas 联查；后端缺能力时为 null）
-Sprite icon = await ConfigTableService.LoadSpriteByID("icon_hero", cancellationToken: destroyToken);
+Sprite icon = await GameApp.ConfigTable.LoadSpriteByID("icon_hero", cancellationToken: destroyToken);
 
 // 2. 获取 UI 窗口资源路径（表内没有该窗口、或后端缺能力时为 null）
-string location = ConfigTableService.GetUIWindowLocation("MainWindow");
+string location = GameApp.ConfigTable.GetUIWindowLocation("MainWindow");
 ```
 
 ## 自定义配置表后端

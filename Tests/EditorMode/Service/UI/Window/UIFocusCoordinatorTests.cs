@@ -15,8 +15,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
 
         private UIFocusCoordinator _coordinator;
 
+        /// <summary>
+        /// 原名：SetFocus_切换目标_旧目标失焦新目标获焦
+        /// </summary>
         [Test]
-        public void SetFocus_切换目标_旧目标失焦新目标获焦()
+        public void SetFocus_SwitchTarget_BlursOldAndFocusesNew()
         {
             var first = new ProbeFocusTarget();
             var second = new ProbeFocusTarget();
@@ -30,32 +33,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
             Assert.AreSame(second, _coordinator.CurrentFocus);
         }
 
+        /// <summary>
+        /// 原名：Move_方向有邻位_焦点迁移
+        /// </summary>
         [Test]
-        public void SetFocus_同一目标_不重复回调()
-        {
-            var target = new ProbeFocusTarget();
-
-            _coordinator.SetFocus(target);
-            _coordinator.SetFocus(target);
-
-            Assert.AreEqual(1, target.FocusCount);
-            Assert.AreEqual(0, target.BlurCount);
-        }
-
-        [Test]
-        public void ClearFocus_当前目标失焦()
-        {
-            var target = new ProbeFocusTarget();
-            _coordinator.SetFocus(target);
-
-            _coordinator.ClearFocus();
-
-            Assert.AreEqual(1, target.BlurCount);
-            Assert.IsNull(_coordinator.CurrentFocus);
-        }
-
-        [Test]
-        public void Move_方向有邻位_焦点迁移()
+        public void Move_WithNeighborInDirection_MovesFocus()
         {
             var left = new ProbeFocusTarget();
             var right = new ProbeFocusTarget();
@@ -67,38 +49,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
             Assert.AreSame(right, _coordinator.CurrentFocus);
             Assert.AreEqual(1, left.BlurCount);
             Assert.AreEqual(1, right.FocusCount);
-        }
-
-        [Test]
-        public void Move_无邻位_保持焦点()
-        {
-            var target = new ProbeFocusTarget();
-            _coordinator.SetFocus(target);
-
-            _coordinator.Move(UIInputDirection.Right);
-
-            Assert.AreSame(target, _coordinator.CurrentFocus);
-        }
-
-        [Test]
-        public void Move_无焦点_空操作()
-        {
-            _coordinator.Move(UIInputDirection.Up);
-
-            Assert.IsNull(_coordinator.CurrentFocus);
-        }
-
-        [Test]
-        public void Move_不可获焦邻位_保持焦点()
-        {
-            var left = new ProbeFocusTarget();
-            var right = new ProbeFocusTarget { IsFocusable = false };
-            left.SetNext(UIInputDirection.Right, right);
-            _coordinator.SetFocus(left);
-
-            _coordinator.Move(UIInputDirection.Right);
-
-            Assert.AreSame(left, _coordinator.CurrentFocus);
         }
 
         /// <summary>

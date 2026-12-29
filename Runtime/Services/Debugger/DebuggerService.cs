@@ -16,7 +16,7 @@ namespace Moirai.Atropos.Debugger
     /// 外观方法经 <c>Internal_PeekHandler</c> 缓存读转发，未注册时静默降级为默认值；<c>Handler</c> 属性由 <c>ProviderHandlerHostGenerator</c> 源生成器生成（懒加载 + 绑定即注册）。
     /// </remarks>
     [ProviderHandlerHost(typeof(IDebuggerService), typeof(DefaultDebuggerBackend))]
-    public static partial class DebuggerService
+    internal static partial class DebuggerService
     {
         #region 生命周期钩子 [LIFECYCLE HOOKS]
 
@@ -69,16 +69,6 @@ namespace Moirai.Atropos.Debugger
         #region 窗口管理 [WINDOW MANAGEMENT]
 
         /// <summary>
-        /// 注册调试器窗口。
-        /// </summary>
-        /// <param name="path">调试器窗口路径（如 "Game/Player"）。</param>
-        /// <param name="window">要注册的调试器窗口。</param>
-        /// <param name="args">初始化调试器窗口参数。</param>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void RegisterDebuggerWindow(string path, IDebuggerWindow window, params object[] args) =>
-            Internal_PeekHandler()?.RegisterDebuggerWindow(path, window, args);
-
-        /// <summary>
         /// 解除注册调试器窗口。
         /// </summary>
         /// <param name="path">调试器窗口路径。</param>
@@ -86,24 +76,6 @@ namespace Moirai.Atropos.Debugger
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool UnregisterDebuggerWindow(string path) =>
             Internal_PeekHandler()?.UnregisterDebuggerWindow(path) ?? true;
-
-        /// <summary>
-        /// 获取调试器窗口。
-        /// </summary>
-        /// <param name="path">调试器窗口路径。</param>
-        /// <returns>要获取的调试器窗口。</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static IDebuggerWindow GetDebuggerWindow(string path) =>
-            Internal_PeekHandler()?.GetDebuggerWindow(path);
-
-        /// <summary>
-        /// 选中调试器窗口。
-        /// </summary>
-        /// <param name="path">调试器窗口路径。</param>
-        /// <returns>是否成功选中调试器窗口。</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool SelectDebuggerWindow(string path) =>
-            Internal_PeekHandler()?.SelectDebuggerWindow(path) ?? false;
 
         /// <summary>
         /// 以流式构建器注册自定义调试面板。

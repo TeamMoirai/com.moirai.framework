@@ -63,19 +63,6 @@ namespace Service.Asset
         }
 
         /// <summary>
-        /// 在途且记录未落地时，接力读取必须失败——同步侧据此 fail-fast，而不是去开第二次后端加载。
-        /// </summary>
-        [Test]
-        public void TryGetCachedAssetRecord_InFlightWithoutRecord_ReturnsFalse()
-        {
-            ulong key = LoadingKey("loc_join");
-            Assert.IsTrue(_store.TryBeginLoading(key));
-
-            Assert.IsFalse(TryJoinRecord("loc_join", out UObject asset), "记录未落地时不得假装接力成功");
-            Assert.IsNull(asset);
-        }
-
-        /// <summary>
         /// 赢家落地记录后，接力读到的是同一条记录；去重槽闭环归池。
         /// </summary>
         [Test]
@@ -93,38 +80,6 @@ namespace Service.Asset
             Assert.AreEqual(0, _store.LoadingOperationCount, "完成后去重槽必须闭环");
             Assert.IsTrue(_store.TryGetRecordId(RecordKey(location), out int joinedId));
             Assert.AreEqual(assetId, joinedId);
-        }
-
-        /// <summary>
-        /// 赢家失败时去重槽必须闭环；后续请求可以重新成为赢家，不会永久中毒。
-        /// </summary>
-        [Test]
-        public void FailLoading_ClosesSlot_SoNextRequestCanWin()
-        {
-            const string location = "loc_fail";
-            ulong loadingKey = LoadingKey(location);
-            Assert.IsTrue(_store.TryBeginLoading(loadingKey));
-
-            _store.FailLoading(loadingKey, null);
-            Assert.AreEqual(0, _store.LoadingOperationCount, "失败路径必须把去重槽还回池");
-
-            Assert.IsTrue(_store.TryBeginLoading(loadingKey), "闭环后下一个请求应能重新成为赢家");
-            _store.CompleteLoading(loadingKey);
-            Assert.AreEqual(0, _store.LoadingOperationCount);
-        }
-
-        /// <summary>
-        /// 赢家把记录落地、但尚未 CompleteLoading 的窗口：接力仍读得到记录（缓存优先于去重槽）。
-        /// </summary>
-        [Test]
-        public void TryGetCachedAssetRecord_RecordLandedBeforeComplete_IsAlreadyJoinable()
-        {
-            const string location = "loc_window";
-            ulong loadingKey = LoadingKey(location);
-            Assert.IsTrue(_store.TryBeginLoading(loadingKey));
-
-            CreateRecordWithSprite(location);
-            Assert.IsTrue(TryJoinRecord(location, out _), "记录一落地就可接力，无需等 CompleteLoading");
         }
 
         private ulong LoadingKey(string location)

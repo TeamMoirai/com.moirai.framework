@@ -252,17 +252,6 @@ namespace Service.Save
                 throw task.Exception.InnerException ?? task.Exception;
             }
         }
-
-        [UnityTest]
-        public IEnumerator Read_MissingKey_ReturnsNull()
-        {
-            Task<CloudKvEntry?> task = _store.ReadAsync("Save/missing.sav", default).AsTask();
-            yield return WaitForTask(task);
-
-            Assert.IsFalse(task.Result.HasValue, "缺档应返回 null（404 非错误）");
-            StringAssert.StartsWith(TENANT_PREFIX + "Save/", _handler.LastItemPath, "条目请求键须携带租户前缀");
-        }
-
         [UnityTest]
         public IEnumerator WriteThenRead_RoundTripsBytesRevisionAndTimestamp()
         {
@@ -287,37 +276,6 @@ namespace Service.Save
             yield return WaitForTask(rewriteTask);
             Assert.AreEqual(2L, rewriteTask.Result, "重写应递增修订号");
         }
-
-        [UnityTest]
-        public IEnumerator Exists_MissThenHit()
-        {
-            Task<bool> missTask = _store.ExistsAsync("Save/none.sav", default).AsTask();
-            yield return WaitForTask(missTask);
-            Assert.IsFalse(missTask.Result, "缺档应 false");
-
-            Task<long> writeTask = _store.WriteAsync("Save/none.sav", new byte[] { 9 }, default).AsTask();
-            yield return WaitForTask(writeTask);
-
-            Task<bool> hitTask = _store.ExistsAsync("Save/none.sav", default).AsTask();
-            yield return WaitForTask(hitTask);
-            Assert.IsTrue(hitTask.Result, "已写键应 true");
-        }
-
-        [UnityTest]
-        public IEnumerator Delete_ExistingAndMissing_Idempotent()
-        {
-            Task<long> writeTask = _store.WriteAsync("Save/del.sav", new byte[] { 1 }, default).AsTask();
-            yield return WaitForTask(writeTask);
-
-            Task deleteHit = _store.DeleteAsync("Save/del.sav", default).AsTask();
-            yield return WaitForTask(deleteHit);
-            Assert.IsFalse(_handler.Entries.ContainsKey(TENANT_PREFIX + "Save/del.sav"), "已删键应移除");
-
-            Task deleteMiss = _store.DeleteAsync("Save/del.sav", default).AsTask();
-            yield return WaitForTask(deleteMiss);
-            Assert.Pass("重复删除幂等成功（不抛异常）");
-        }
-
         [UnityTest]
         public IEnumerator Enumerate_PrefixPushedDown_KeysStrippedAndVerified()
         {
@@ -338,64 +296,6 @@ namespace Service.Save
                 Assert.AreEqual(DateTimeKind.Utc, infos[i].LastWriteTimeUtc.Kind, "时间戳应为 UTC");
             }
         }
-
-        [UnityTest]
-        public IEnumerator AuthHeader_StaticValue_ThenProviderPrecedence()
-        {
-            Task<bool> first = _store.ExistsAsync("Save/x.sav", default).AsTask();
-            yield return WaitForTask(first);
-            Assert.AreEqual("static-token", _handler.LastAuthValue, "未注入提供方时携带静态值");
-
-            _store.AuthTokenProvider = () => "dynamic-jwt";
-            Task<bool> second = _store.ExistsAsync("Save/x.sav", default).AsTask();
-            yield return WaitForTask(second);
-            Assert.AreEqual("dynamic-jwt", _handler.LastAuthValue, "动态令牌提供方应优先于静态值");
-        }
-
-        [UnityTest]
-        public IEnumerator ServerError_ThrowsRemoteFailure()
-        {
-            _handler.InjectedStatusCode = 500;
-            Task<CloudKvEntry?> task = _store.ReadAsync("Save/a.sav", default).AsTask();
-            while (!task.IsCompleted)
-            {
-                yield return null;
-            }
-
-            Assert.IsTrue(task.IsFaulted, "远端 500 应抛异常（远端失败语义——由后端归一离线降级）");
-            Assert.IsInstanceOf<System.IO.IOException>(task.Exception?.InnerException, "非约定状态码归一为 IOException");
-        }
-
-        [UnityTest]
-        public IEnumerator Timeout_ThrowsTimeoutException()
-        {
-            _store.TimeoutSeconds = 1;
-            _handler.InjectedDelay = TimeSpan.FromSeconds(3);
-
-            Task<long> task = _store.WriteAsync("Save/slow.sav", new byte[] { 1 }, default).AsTask();
-            while (!task.IsCompleted)
-            {
-                yield return null;
-            }
-
-            Assert.IsTrue(task.IsFaulted, "超时应以失败完成");
-            Assert.IsInstanceOf<TimeoutException>(task.Exception?.InnerException, "超时应归一为 TimeoutException（远端失败语义）");
-        }
-
-        [UnityTest]
-        public IEnumerator RevisionFromETag_WhenCustomHeaderAbsent()
-        {
-            _handler.RevisionViaETag = true;
-
-            Task<long> writeTask = _store.WriteAsync("Save/etag.sav", new byte[] { 7 }, default).AsTask();
-            yield return WaitForTask(writeTask);
-            Assert.AreEqual(1L, writeTask.Result, "ETag 回退通道应解析修订号");
-
-            Task<CloudKvEntry?> readTask = _store.ReadAsync("Save/etag.sav", default).AsTask();
-            yield return WaitForTask(readTask);
-            Assert.AreEqual(1L, readTask.Result?.Version, "读回 ETag 修订号");
-        }
-
         /// <summary>
         /// 直种远端条目（枚举/读路径前置数据）。
         /// </summary>

@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 namespace Moirai.Atropos.Procedure
 {
     /// <summary>
-    /// 流程服务调试视图（原生 UI Toolkit，经 <see cref="ProcedureService.OnInit"/> 注册进游戏内调试器 "Profiler/Procedure"）。
+    /// 流程服务调试视图（原生 UI Toolkit，由流程后端实现 <see cref="IServiceDebuggerPanels"/> 自动登记进游戏内调试器 "Profiler/Procedure"）。
     /// </summary>
     /// <remarks>
     /// 按 0.5s 节流刷新；当前流程卡常驻（轮询仅写 text），流程列表行仅在注册集变化时重建（切换按钮不落在轮询重建边界被吞掉），切换历史为纯展示行随轮询重建。
@@ -46,9 +46,9 @@ namespace Moirai.Atropos.Procedure
         protected override void BuildWindow(VisualElement root)
         {
             _viewBuilt = true;
-            _builtValidState = ProcedureService.IsValid;
+            _builtValidState = GameApp.IsAvailable<IProcedureService>();
 
-            if (!ProcedureService.IsValid)
+            if (!GameApp.IsAvailable<IProcedureService>())
             {
                 root.Add(DebuggerUI.CreateSectionTitle("Procedure Service"));
                 root.Add(DebuggerUI.CreateHintLabel("Procedure service not ready (enter Play Mode and finish initialization)."));
@@ -115,7 +115,7 @@ namespace Moirai.Atropos.Procedure
         /// </summary>
         private void Refresh()
         {
-            if (ProcedureService.IsValid != _builtValidState)
+            if (GameApp.IsAvailable<IProcedureService>() != _builtValidState)
             {
                 // 世界初始化/关停导致就绪态翻转——常驻卡结构不同，整体重建
                 Rebuild();
@@ -129,7 +129,7 @@ namespace Moirai.Atropos.Procedure
 
             RefreshCurrent();
 
-            IReadOnlyCollection<ProcedureBase> registered = ProcedureService.Procedures;
+            IReadOnlyCollection<ProcedureBase> registered = GameApp.Procedure.Procedures;
             if (RegisteredSetChanged(registered))
             {
                 SnapshotRegisteredTypes();
@@ -148,11 +148,11 @@ namespace Moirai.Atropos.Procedure
         /// </summary>
         private void RefreshCurrent()
         {
-            if (ProcedureService.IsStateReady)
+            if (GameApp.Procedure.IsStateReady)
             {
-                ProcedureBase current = ProcedureService.CurrentProcedure;
+                ProcedureBase current = GameApp.Procedure.CurrentProcedure;
                 _currentProcedureValue.text = current != null ? current.GetType().Name : "(Not started)";
-                _currentElapsedValue.text = StringUtility.Format("{0:F2}s", ProcedureService.CurrentProcedureTime);
+                _currentElapsedValue.text = StringUtility.Format("{0:F2}s", GameApp.Procedure.CurrentProcedureTime);
             }
             else
             {
@@ -169,7 +169,7 @@ namespace Moirai.Atropos.Procedure
             _listRoot.Clear();
             _listRowValues.Clear();
 
-            IReadOnlyCollection<ProcedureBase> registered = ProcedureService.Procedures;
+            IReadOnlyCollection<ProcedureBase> registered = GameApp.Procedure.Procedures;
             if (registered.Count == 0)
             {
                 _listRoot.Add(DebuggerUI.CreateHintLabel("Procedure set is empty (state machine not initialized)."));
@@ -180,7 +180,7 @@ namespace Moirai.Atropos.Procedure
             {
                 AddRow(_listRoot, procedure.GetType().Name, "-", out Button rowValue);
                 Type procedureType = procedure.GetType();
-                rowValue.clicked += () => ProcedureService.ChangeState(procedureType);
+                rowValue.clicked += () => GameApp.Procedure.ChangeState(procedureType);
                 _listRowValues.Add(rowValue);
             }
 
@@ -192,9 +192,9 @@ namespace Moirai.Atropos.Procedure
         /// </summary>
         private void RefreshListMarkers()
         {
-            ProcedureBase current = ProcedureService.IsStateReady ? ProcedureService.CurrentProcedure : null;
+            ProcedureBase current = GameApp.Procedure.IsStateReady ? GameApp.Procedure.CurrentProcedure : null;
             int index = 0;
-            foreach (ProcedureBase procedure in ProcedureService.Procedures)
+            foreach (ProcedureBase procedure in GameApp.Procedure.Procedures)
             {
                 if (index < _listRowValues.Count)
                 {
@@ -212,7 +212,7 @@ namespace Moirai.Atropos.Procedure
         {
             _historyRoot.Clear();
 
-            IReadOnlyList<ProcedureTransitionRecord> history = ProcedureService.TransitionHistory;
+            IReadOnlyList<ProcedureTransitionRecord> history = GameApp.Procedure.TransitionHistory;
             if (history.Count == 0)
             {
                 _historyRoot.Add(DebuggerUI.CreateHintLabel("No transitions recorded yet."));
@@ -265,7 +265,7 @@ namespace Moirai.Atropos.Procedure
         private void SnapshotRegisteredTypes()
         {
             _registeredTypes.Clear();
-            foreach (ProcedureBase procedure in ProcedureService.Procedures)
+            foreach (ProcedureBase procedure in GameApp.Procedure.Procedures)
             {
                 _registeredTypes.Add(procedure.GetType());
             }

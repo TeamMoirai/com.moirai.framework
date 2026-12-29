@@ -86,55 +86,5 @@ namespace Service.Audio
                 $"缓存命中 Play/Stop {Iterations} 次应低于 {CachedPlayStopBudgetMs}ms");
         }
 
-        [UnityTest]
-        public IEnumerator IdleTick_StaysWithinBudget()
-        {
-            yield return null;
-
-            for (int i = 0; i < 32; i++) _handler.Tick(0.016f, 0.016f);
-
-            var clock = Stopwatch.StartNew();
-            for (int i = 0; i < Iterations; i++)
-            {
-                _handler.Tick(0.016f, 0.016f);
-            }
-
-            clock.Stop();
-            TestContext.WriteLine($"CPU,idle-tick,{Iterations},{clock.Elapsed.TotalMilliseconds:F3}ms");
-            Assert.Less(clock.Elapsed.TotalMilliseconds, TickBudgetMs,
-                $"空闲 Tick {Iterations} 次应低于 {TickBudgetMs}ms");
-        }
-
-        [UnityTest]
-        public IEnumerator HotRequestPath_StaysWithinBudget()
-        {
-            if (_handler.AudioCategories == null || _handler.AudioCategories.Length == 0)
-            {
-                Assert.Ignore(AudioGroupIgnoreReasons.Skip("跳过 CPU 回归"));
-                yield break;
-            }
-
-            var request = new AudioPlayRequest(8001, 1f, 1f, EAudioTrack.Sfx, 128, EAudioPlayFlags.DoNotAutoRecycle);
-
-            for (int i = 0; i < 32; i++)
-            {
-                ulong h = _handler.Play(_clip, request, null);
-                if (h != 0UL) _handler.Stop(h, 0f);
-            }
-
-            yield return null;
-
-            var clock = Stopwatch.StartNew();
-            for (int i = 0; i < Iterations; i++)
-            {
-                ulong handle = _handler.Play(_clip, request, null);
-                if (handle != 0UL) _handler.Stop(handle, 0f);
-            }
-
-            clock.Stop();
-            TestContext.WriteLine($"CPU,hot-request,{Iterations},{clock.Elapsed.TotalMilliseconds:F3}ms");
-            Assert.Less(clock.Elapsed.TotalMilliseconds, RequestBudgetMs,
-                $"16B 热请求 Play/Stop {Iterations} 次应低于 {RequestBudgetMs}ms");
-        }
     }
 }

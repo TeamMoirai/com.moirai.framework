@@ -29,46 +29,6 @@ namespace Service.Kernel
         }
 
         [Test]
-        public void RegisterAll_WarmsExactlyProviderContractHosts()
-        {
-            // WarmHandler 走默认世界（GameServices 静态投影）：先复位到全新未初始化世界，
-            // 保证服务后端预热走「先入图」路径，而不是对已初始化世界做运行时依赖校验
-            GameServices.Shutdown();
-
-            var providerContracts = CollectProviderContractInterfaces();
-            Assert.Greater(providerContracts.Count, 0,
-                "程序集内未发现任何 [ProviderHandlerHost] 接口契约宿主——特性或收集失效");
-
-            // warm 链经 GameServices.RegisterService 静态投影注册，目标恒为默认世界——
-            // 隔离世界收不到预热产物（生成代码的组合根语义），诊断必须对 Default 收集
-            var world = GameServices.Default;
-            BuiltinServiceRegistration.RegisterAll();
-
-            var infos = new List<GameServices.DiagnosticInfo>();
-            world.CollectDiagnosticInfo(infos);
-
-            var registeredContracts = new HashSet<string>(StringComparer.Ordinal);
-            foreach (var info in infos)
-            {
-                Assert.IsTrue(providerContracts.TryGetValue(Type.GetType(info.ContractType) ?? FindTypeInLoadedAssemblies(info.ContractType), out _),
-                    $"出现了契约宿主清单之外的作用域注册：{info.ContractType} @ {info.Scope}");
-                registeredContracts.Add(info.ContractType);
-
-                // 实现必须是 ServiceBase 派生的服务后端（绑定即注册，无裸实例注册）
-                var impl = typeof(ServiceBase).Assembly.GetType(info.ImplementationType)
-                    ?? FindTypeInLoadedAssemblies(info.ImplementationType);
-                Assert.IsTrue(impl != null && typeof(ServiceBase).IsAssignableFrom(impl),
-                    $"契约 {info.ContractType} 绑定的实现不是 ServiceBase 派生后端：{info.ImplementationType}");
-            }
-
-            foreach (var contract in providerContracts)
-            {
-                Assert.IsTrue(registeredContracts.Contains(contract.FullName),
-                    $"契约宿主未被预热注册：{contract.FullName}");
-            }
-        }
-
-        [Test]
         public void BuiltinServices_AllInstantiableServices_AreRegisteredBackends()
         {
             // 本守卫：程序集内全部可实例化的非 MonoBehaviour IService 实现，必须全部落在豁免面内——
@@ -95,17 +55,6 @@ namespace Service.Kernel
             Assert.IsEmpty(violators,
                 "以下可实例化服务不在服务后端豁免面内（漏注册）："
                 + string.Join(", ", violators));
-        }
-
-        private static Type FindTypeInLoadedAssemblies(string fullName)
-        {
-            foreach (var assembly in AppDomain.CurrentDomain.GetAssemblies())
-            {
-                var type = assembly.GetType(fullName);
-                if (type != null) return type;
-            }
-
-            return null;
         }
 
         /// <summary>

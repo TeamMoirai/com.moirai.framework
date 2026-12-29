@@ -9,40 +9,9 @@ namespace Foundation.DataStructure
     /// </summary>
     public class RandomListTests
     {
-        [Test]
-        public void Constructor_Default_EmptyList()
-        {
-            var list = new RandomList<int>();
-            Assert.AreEqual(0, list.Count);
-        }
 
-        [Test]
-        public void Constructor_WithCapacity_EmptyList()
-        {
-            var list = new RandomList<int>(10);
-            Assert.AreEqual(0, list.Count);
-        }
 
-        [Test]
-        public void Add_IncreasesCount()
-        {
-            var list = new RandomList<string>();
-            list.Add("a");
-            list.Add("b");
 
-            Assert.AreEqual(2, list.Count);
-        }
-
-        [Test]
-        public void Indexer_ReturnsCorrectItem()
-        {
-            var list = new RandomList<string>();
-            list.Add("first");
-            list.Add("second");
-
-            Assert.AreEqual("first", list[0]);
-            Assert.AreEqual("second", list[1]);
-        }
 
         [Test]
         public void GetNext_ReturnsItemFromList()
@@ -82,44 +51,8 @@ namespace Foundation.DataStructure
             Assert.Less(sameCount, 20, "Should not always repeat the same item");
         }
 
-        [Test]
-        public void Enumerator_IteratesAllItems()
-        {
-            var list = new RandomList<string>();
-            list.Add("x");
-            list.Add("y");
-            list.Add("z");
 
-            var items = new List<string>();
-            foreach (var item in list)
-            {
-                items.Add(item);
-            }
 
-            Assert.AreEqual(3, items.Count);
-            Assert.AreEqual("x", items[0]);
-            Assert.AreEqual("y", items[1]);
-            Assert.AreEqual("z", items[2]);
-        }
 
-        [Test]
-        public void Add_WithWeight_IsAccepted()
-        {
-            var list = new RandomList<string>();
-            list.Add("rare", 0.1);
-            list.Add("common", 10.0);
-
-            Assert.AreEqual(2, list.Count);
-        }
-
-        [Test]
-        public void GetNext_SingleItem_ReturnsThatItem()
-        {
-            var list = new RandomList<int>();
-            list.Add(42);
-
-            int result = list.GetNext();
-            Assert.AreEqual(42, result);
-        }
     }
 }

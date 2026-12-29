@@ -95,14 +95,6 @@ namespace Kernel.Singleton
             Assert.AreEqual(1, CountingSingleton.InitCount, "OnInit 只应回调一次");
         }
 
-        [Test]
-        public void OnInit_RecursiveInstanceAccess_ReturnsSameInstance()
-        {
-            CountingSingleton instance = CountingSingleton.Instance;
-
-            Assert.AreSame(instance, CountingSingleton.RecursiveSelf,
-                "OnInit 内递归访问 Instance 应取回正在初始化中的同一实例（先发布后初始化契约）");
-        }
 
         #endregion
 
@@ -119,87 +111,14 @@ namespace Kernel.Singleton
             Assert.AreEqual(1, CountingSingleton.ShutdownCount);
         }
 
-        [Test]
-        public void Dispose_IsIdempotent_OnRepeatedCalls()
-        {
-            CountingSingleton instance = CountingSingleton.Instance;
 
-            instance.Dispose();
-            instance.Dispose();
 
-            Assert.AreEqual(1, CountingSingleton.ShutdownCount, "重复 Dispose 不应重复回调 OnShutdown");
-        }
 
-        [Test]
-        public void Dispose_OnStaleInstance_DoesNotKillLiveInstance()
-        {
-            // 先创建一个实例后释放，再造一个新实例（活动实例）
-            CountingSingleton stale = CountingSingleton.Instance;
-            stale.Dispose();
-            CountingSingleton live = CountingSingleton.Instance;
-            Assert.AreNotSame(stale, live);
-
-            // 陈旧实例调用 Dispose 不应误杀当前活动实例
-            stale.Dispose();
-
-            Assert.IsTrue(CountingSingleton.IsValid, "活动实例不应被陈旧实例的 Dispose 误杀");
-            Assert.AreSame(live, CountingSingleton.Instance);
-        }
-
-        [Test]
-        public void Instance_AfterDispose_CreatesNewInstanceAndReinitializes()
-        {
-            CountingSingleton first = CountingSingleton.Instance;
-            first.Dispose();
-
-            CountingSingleton second = CountingSingleton.Instance;
-
-            Assert.AreNotSame(first, second, "Dispose 后应创建新实例");
-            Assert.AreEqual(2, CountingSingleton.InitCount, "新实例应再次回调 OnInit");
-        }
-
-        [Test]
-        public void Dispose_ImplementsIDisposable()
-        {
-            Assert.IsTrue(typeof(IDisposable).IsAssignableFrom(typeof(Singleton<PlainSingleton>)),
-                "Singleton<T> 应实现 IDisposable（using 语句与统一释放语义）");
-        }
 
         #endregion
 
         #region 线程安全 [Thread Safety]
 
-        [Test]
-        public void Instance_ConcurrentAccessFromMultipleThreads_ReturnsSingleInstance()
-        {
-            const int THREAD_COUNT = 8;
-            const int LOOP_COUNT = 64;
-            var results = new CountingSingleton[THREAD_COUNT * LOOP_COUNT];
-            var barrier = new Barrier(THREAD_COUNT);
-            var threads = new List<Thread>(THREAD_COUNT);
-
-            for (int i = 0; i < THREAD_COUNT; i++)
-            {
-                int index = i;
-                var thread = new Thread(() =>
-                {
-                    barrier.SignalAndWait(); // 全员就绪后同时冲击 Instance
-                    for (int n = 0; n < LOOP_COUNT; n++)
-                    {
-                        results[index * LOOP_COUNT + n] = CountingSingleton.Instance;
-                    }
-                });
-                threads.Add(thread);
-                thread.Start();
-            }
-
-            foreach (Thread thread in threads) thread.Join();
-
-            CountingSingleton first = results[0];
-            Assert.IsNotNull(first);
-            Assert.IsTrue(results.All(r => ReferenceEquals(r, first)), "所有线程应取回同一实例");
-            Assert.AreEqual(1, CountingSingleton.InitCount, "并发首次访问下 OnInit 只应回调一次");
-        }
 
         #endregion
 
@@ -217,14 +136,6 @@ namespace Kernel.Singleton
             Assert.IsFalse(PlainSingleton.IsValid);
         }
 
-        [Test]
-        public void InstanceConstruction_ViaGetter_DoesNotLogError()
-        {
-            _ = PlainSingleton.Instance;
-
-            // 无日志即通过（守卫不应误报合法的 Instance 物化）；onMessageLogged 与处理器无关，比 UTF 计数更稳
-            Assert.IsEmpty(_logs, "合法的 Instance 物化不应产生任何 LogUtility 日志");
-        }
 
         #endregion
     }

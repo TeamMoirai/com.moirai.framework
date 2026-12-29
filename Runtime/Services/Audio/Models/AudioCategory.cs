@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using Moirai.Atropos.Timer;
 using UnityEngine;
 using UnityEngine.Audio;
 
@@ -14,6 +15,7 @@ namespace Moirai.Atropos.Audio
     {
         private readonly IAudioService _handler;
         private readonly AudioGroupConfig _audioGroupConfig;
+        private readonly ITimerService _timer;
         private int _maxChannel;
         // 无可用通道告警的最小间隔（秒），防止满载时刷屏
         private const float NO_CHANNEL_LOG_INTERVAL = 3f;
@@ -29,8 +31,9 @@ namespace Moirai.Atropos.Audio
         /// </summary>
         /// <param name="handler">音频处理器。</param>
         /// <param name="audioGroupConfig">音频轨道组配置。</param>
+        /// <param name="timer">计时器契约实例（由音频后端注入；为空时代理首次使用经容器解析）。</param>
         /// <exception cref="ArgumentNullException">handler 或 audioGroupConfig 为 null。</exception>
-        internal AudioCategory(IAudioService handler, AudioGroupConfig audioGroupConfig)
+        internal AudioCategory(IAudioService handler, AudioGroupConfig audioGroupConfig, ITimerService timer = null)
         {
             // Fail-Fast：配置缺失时构造期即抛，避免后续 NRE 链
             if (handler == null) throw new ArgumentNullException(nameof(handler));
@@ -38,6 +41,7 @@ namespace Moirai.Atropos.Audio
 
             _handler = handler;
             _audioGroupConfig = audioGroupConfig;
+            _timer = timer;
             _maxChannel = audioGroupConfig.MaxChannel;
 
             // MixerGroup 可空（AudioAgent.Init 有降级路径），命名回退到音轨名
@@ -51,7 +55,7 @@ namespace Moirai.Atropos.Audio
             for (int index = 0; index < _maxChannel; index++)
             {
                 AudioAgent audioAgent = new AudioAgent();
-                audioAgent.Init(this, index);
+                audioAgent.Init(this, index, _timer);
                 AudioAgents.Add(audioAgent);
             }
         }
@@ -188,7 +192,7 @@ namespace Moirai.Atropos.Audio
             if (result == null)
             {
                 result = new AudioAgent();
-                result.Init(this, selected);
+                result.Init(this, selected, _timer);
                 agents[selected] = result;
             }
             else if (selected != freeChannel)

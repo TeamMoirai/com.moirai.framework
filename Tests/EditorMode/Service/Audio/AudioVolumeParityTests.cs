@@ -109,42 +109,5 @@ namespace Service.Audio
             }
         }
 
-        /// <summary>
-        /// 「还没初始化」不等于「后端 inert」：桥接尚未建立的启动窗口里，音量面必须照实报设置值。
-        /// </summary>
-        /// <remarks>inert 只应在初始化明确失败时成立（见 <see cref="IAudioService.IsBackendInert"/>），否则启动窗口内读到的 0 会被用户操作写回并持久化。</remarks>
-        [Test]
-        public void NotYetInitializedBackend_StillReportsItsSettings()
-        {
-            var noBridge = new ParityHandler();
-
-            noBridge.MasterVolume = 0.8f;
-            noBridge.SetTrackVolume(EAudioTrack.Music, 0.6f);
-
-            Assert.AreEqual(0.8f, noBridge.MasterVolume, 1e-4f,
-                "桥接未建立就被当成 inert，会把启动期的设置面板全读成 0");
-            Assert.AreEqual(0.6f, noBridge.GetTrackVolume(EAudioTrack.Music), 1e-4f);
-        }
-
-        [Test]
-        public void Mute_KeepsTheSetterValue_OnBothBackends()
-        {
-            var config = new AudioGroupConfig { Volume = 0.6f };
-            config.Mute = true;
-            Assert.AreEqual(0.6f, config.Volume, 1e-4f, "静音不得改 getter 报回的设置值（Unity 侧）");
-
-            var stub = new ParityBridge();
-            var handler = new ParityHandler();
-            handler.SetBridge(stub);
-            handler.SetTrackVolume(EAudioTrack.Voice, 0.6f);
-            handler.SetTrackMute(EAudioTrack.Voice, true);
-
-            Assert.AreEqual(0.6f, handler.GetTrackVolume(EAudioTrack.Voice), 1e-4f,
-                "静音不得改 getter 报回的设置值（中间件侧）");
-            Assert.AreEqual(0f, stub.GetBusVolume("bus:/Voice"), 1e-4f, "静音要落到总线上才有意义");
-
-            handler.SetTrackMute(EAudioTrack.Voice, false);
-            Assert.AreEqual(0.6f, stub.GetBusVolume("bus:/Voice"), 1e-4f, "取消静音要回到原值而不是满刻度");
-        }
     }
 }

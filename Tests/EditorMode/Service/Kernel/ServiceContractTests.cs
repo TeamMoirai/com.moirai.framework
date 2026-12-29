@@ -13,14 +13,18 @@ using Res = Moirai.Atropos.Asset;
 using Sav = Moirai.Atropos.Save;
 using Scn = Moirai.Atropos.Scene;
 using Tim = Moirai.Atropos.Timer;
+using ISceneService = Moirai.Atropos.Scene.ISceneService;
+using ITimerService = Moirai.Atropos.Timer.ITimerService;
+using IDebuggerService = Moirai.Atropos.Debugger.IDebuggerService;
+using Moirai.Atropos.UI.Core;
 
 namespace Service.Kernel
 {
     /// <summary>
-    /// 服务层架构契约测试（三件套）：外观 null 降级契约、<c>[ServiceDependency]</c> 声明完整性静态分析、Handler 生命周期对称。
+    /// 服务层架构契约测试（三件套）：<see cref="GameApp"/> 服务入口未就绪抛错契约、<c>[ServiceDependency]</c> 声明完整性静态分析、Handler 生命周期对称。
     /// </summary>
     /// <remarks>
-    /// ① 外观在 Handler 未就绪时全部 API 静默降级为安全默认值，不抛异常； <br />
+    /// ① <see cref="GameApp"/> 服务入口在服务未绑定/容器关闭时抛 <see cref="InvalidOperationException"/>，<c>TryGet</c>/<c>IsAvailable</c> 返回 false； <br />
     /// ② <c>[ServiceDependency]</c> 声明的类型必须实现 IService、依赖图无环、服务不得声明 DebuggerService 依赖（调试面板由能力接口发现）； <br />
     /// ③ 外观 OnShutdown 后 IsValid 为 false 且重复 OnShutdown 幂等。全部为 EditMode 纯静态契约验证，不启动服务世界。
     /// </remarks>
@@ -54,108 +58,26 @@ namespace Service.Kernel
         }
 
         [Test]
-        public void Scene_FacadeDegradesGracefully()
+        public void Scene_WhenServiceUnavailable_ThrowsInvalidOperationException()
         {
-            Assert.IsFalse(Scn.SceneService.IsValid);
-            Assert.IsFalse(Scn.SceneService.IsContainScene("any"));
-            Assert.IsFalse(Scn.SceneService.ActivateScene("any"));
-            Assert.IsFalse(Scn.SceneService.IsMainScene("any"));
-            Assert.IsNull(Scn.SceneService.CurrentMainSceneName);
+            Assert.IsFalse(Moirai.Atropos.GameApp.IsAvailable<ISceneService>());
+            Assert.Throws<InvalidOperationException>(() => { _ = Moirai.Atropos.GameApp.Scene; });
+            Assert.IsFalse(Moirai.Atropos.GameApp.TryGet<ISceneService>(out _));
         }
 
         [Test]
-        public void Timer_FacadeDegradesGracefully()
+        public void Timer_WhenServiceUnavailable_ThrowsInvalidOperationException()
         {
-            Assert.IsFalse(Tim.TimerService.IsValid);
-            Assert.IsFalse(Tim.TimerService.IsRunning(123UL));
-            Assert.AreEqual(0f, Tim.TimerService.GetLeftTime(123UL));
-            Assert.DoesNotThrow(() => Tim.TimerService.Pause(123UL));
-            Assert.DoesNotThrow(() => Tim.TimerService.Cancel(123UL));
+            Assert.IsFalse(Moirai.Atropos.GameApp.IsAvailable<ITimerService>());
+            Assert.Throws<InvalidOperationException>(() => { _ = Moirai.Atropos.GameApp.Timer; });
+            Assert.Throws<InvalidOperationException>(() => Moirai.Atropos.GameApp.Get<ITimerService>());
         }
 
         [Test]
-        public void Save_FacadeDegradesGracefully()
+        public void Debugger_WhenServiceUnavailable_ThrowsInvalidOperationException()
         {
-            Assert.IsFalse(Sav.SaveService.IsValid);
-            Assert.IsFalse(Sav.SaveService.FileExists("any"));
-            Assert.IsNull(Sav.SaveService.DetermineSavePath());
-            Assert.Throws<GameException>(() => Sav.SaveService.DeleteAllSaveFiles(), "删除写路径 fail-fast：处理器未就绪不得静默成功");
-            Assert.AreEqual(0, Sav.SaveService.GetSaveFiles("any").Length, "降级时应返回空数组");
-            Assert.AreEqual(Sav.SaveError.HandlerNotReady, Sav.SaveService.TryLoad<object>("any").Error,
-                "同步判别加载降级时应返回 HandlerNotReady 失败结果");
-            Assert.Throws<GameException>(() => Sav.SaveService.Save("any", "any"), "写路径 fail-fast：处理器未就绪应抛 GameException");
-            Assert.IsNull(Sav.SaveService.Load<object>("any"), "同步加载降级时应返回 default");
-        }
-
-        [Test]
-        public void Input_FacadeDegradesGracefully()
-        {
-            Assert.IsFalse(Inp.InputService.IsValid);
-            Assert.IsFalse(Inp.InputService.Enabled);
-            Assert.IsFalse(Inp.InputService.GetBool("any"));
-            Assert.AreEqual(0f, Inp.InputService.GetFloat("any"));
-            Assert.AreEqual(UnityEngine.Vector2.zero, Inp.InputService.GetVector2("any"));
-            Assert.AreEqual(UnityEngine.Vector2.zero, Inp.InputService.GetMousePosition());
-        }
-
-        [Test]
-        public void Localization_FacadeDegradesGracefully()
-        {
-            Assert.IsFalse(Loc.LocalizationService.IsValid);
-            Assert.IsFalse(Loc.LocalizationService.Has("any"));
-            // 降级返回 id 原文——UI 显示键名而非空白
-            Assert.AreEqual("some_key", Loc.LocalizationService.GetTextFromId("some_key"));
-            Assert.AreEqual(Loc.Language.Unspecified.Name, Loc.LocalizationService.CurrentLanguage.Name);
-        }
-
-        [Test]
-        public void ObjectPool_FacadeDegradesGracefully()
-        {
-            Assert.IsFalse(OPo.ObjectPoolService.IsValid);
-            Assert.IsNull(OPo.ObjectPoolService.Spawn("any"));
-            Assert.IsFalse(OPo.ObjectPoolService.TrySpawn("any", null, out UnityEngine.GameObject go));
-            Assert.IsNull(go);
-            Assert.DoesNotThrow(() => OPo.ObjectPoolService.FlushAll());
-        }
-
-        [Test]
-        public void Procedure_FacadeDegradesGracefully()
-        {
-            Assert.IsFalse(Proc.ProcedureService.IsValid);
-            Assert.IsNull(Proc.ProcedureService.CurrentProcedure);
-            Assert.AreEqual(0f, Proc.ProcedureService.CurrentProcedureTime);
-        }
-
-        [Test]
-        public void Resource_FacadeDegradesGracefully()
-        {
-            Assert.IsFalse(Res.AssetService.IsValid);
-            Assert.DoesNotThrow(() => Res.AssetService.OnLowMemory());
-        }
-
-        [Test]
-        public void Audio_FacadeDegradesGracefully()
-        {
-            Assert.IsFalse(Aud.AudioService.IsValid);
-            Assert.AreEqual(0UL, Aud.AudioService.Play((UnityEngine.AudioClip)null, new Aud.AudioPlayOptions()));
-            Assert.DoesNotThrow(() => Aud.AudioService.StopAll());
-        }
-
-        [Test]
-        public void ConfigTable_FacadeDegradesGracefully()
-        {
-            // 注：s_Handler 为跨用例静态状态——同域内更早的会话可能已懒加载本处理器
-            //（配置表数据非 null 属合法历史状态）。降级契约断言"不抛异常"而非"必须为 null"。
-            Assert.DoesNotThrow(() => Cfg.ConfigTableService.LoadSpriteByID("any").GetAwaiter().GetResult());
-            Assert.DoesNotThrow(() => Cfg.ConfigTableService.GetUIWindowLocation("any"));
-        }
-
-        [Test]
-        public void Debugger_FacadeDegradesGracefully()
-        {
-            Assert.IsFalse(Dbg.DebuggerService.IsValid);
-            Assert.IsNull(Dbg.DebuggerService.WindowRegistry);
-            Assert.IsNull(Dbg.DebuggerService.GetDebuggerWindow("any/path"));
+            Assert.IsFalse(Moirai.Atropos.GameApp.IsAvailable<IDebuggerService>());
+            Assert.Throws<InvalidOperationException>(() => { _ = Moirai.Atropos.GameApp.Debugger; });
         }
 
         #endregion
@@ -283,11 +205,11 @@ namespace Service.Kernel
             // 预热门面缓存：容器初始化期间首次 Handler 访问经懒链回填注册结果（同实例幂等）
             Dbg.DebuggerService.WarmHandler();
 
-            Assert.IsTrue(Dbg.DebuggerService.IsValid, "初始化后外观应可用");
+            Assert.IsTrue(Moirai.Atropos.GameApp.IsAvailable<IDebuggerService>(), "初始化后外观应可用");
 
             GameServices.ShutdownContainer(EServiceScopeKind.App);
 
-            Assert.IsFalse(Dbg.DebuggerService.IsValid, "关闭后外观应失效（OnShutdown 失效钩子清槽）");
+            Assert.IsFalse(Moirai.Atropos.GameApp.IsAvailable<IDebuggerService>(), "关闭后外观应失效（OnShutdown 失效钩子清槽）");
 
             // 重复关闭幂等——对已关闭作用域再关闭不得抛异常
             Assert.DoesNotThrow(() => GameServices.ShutdownContainer(EServiceScopeKind.App));
@@ -305,15 +227,6 @@ namespace Service.Kernel
         /// 容器把服务实例绑定在自报契约接口下（Phase 2 注入互调）；服务不实现契约时，解析在 <c>as T</c> 处坍缩为 null， <br />
         /// <c>GetRequiredService</c> 报 "not found in any active scope" 中断 boot——PlayMode 全 UI 失败的根因。
         /// </remarks>
-        [Test]
-        public void ProviderHandlerHost_SelfReportedContract_IsImplementedByService()
-        {
-            Assert.IsTrue(typeof(Dbg.IDebuggerService).IsAssignableFrom(typeof(Dbg.DefaultDebuggerBackend)),
-                "DefaultDebuggerBackend 必须实现自报契约 IDebuggerService，否则容器契约绑定解析失败");
-            Assert.IsTrue(typeof(Tim.ITimerService).IsAssignableFrom(typeof(Tim.DefaultTimerBackend)),
-                "DefaultTimerBackend 必须实现自报契约 ITimerService，否则容器契约绑定解析失败");
-        }
-
         [Test]
         public void ContractBinding_ResolutionReturnsServiceInstance()
         {

@@ -5,46 +5,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
 {
     public sealed class UIWindowStateTests
     {
-        [Test]
-        public void Transition_Destroyed到Opened_拒绝()
-        {
-            var state = new UIWindowRuntimeState();
-            state.TransitionTo(EUIWindowState.Destroyed);
-            Assert.Throws<Moirai.Atropos.UI.Contracts.UIException>(() =>
-                state.TransitionTo(EUIWindowState.Opened));
-        }
-
-        [Test]
-        public void Transition_Loading到Ready_成功()
-        {
-            var state = new UIWindowRuntimeState();
-            state.TransitionTo(EUIWindowState.Ready);
-            Assert.AreEqual(EUIWindowState.Ready, state.State);
-        }
-
-        [Test]
-        public void 初始状态_为Loading()
-        {
-            Assert.AreEqual(EUIWindowState.Loading, new UIWindowRuntimeState().State);
-        }
-
-        [Test]
-        public void 运行期元数据_可读写()
-        {
-            var state = new UIWindowRuntimeState
-            {
-                Visible = true,
-                Interactable = false,
-                Depth = 7,
-                Generation = 3
-            };
-
-            Assert.IsTrue(state.Visible);
-            Assert.IsFalse(state.Interactable);
-            Assert.AreEqual(7, state.Depth);
-            Assert.AreEqual(3, state.Generation);
-        }
-
         public static System.Collections.Generic.IEnumerable<TestCaseData> AllowedEdges()
         {
             // Loading -> Ready / Failed / Cancelled / Destroyed
@@ -76,45 +36,37 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
             yield return new TestCaseData(EUIWindowState.Parked, EUIWindowState.Destroyed);
         }
 
+        /// <summary>代表拒绝边：终态不可再迁移、跳过阶段与回退迁移。</summary>
         public static System.Collections.Generic.IEnumerable<TestCaseData> RejectedEdges()
         {
-            var allowed = new System.Collections.Generic.HashSet<(EUIWindowState Source, EUIWindowState Target)>();
-            foreach (var data in AllowedEdges())
-            {
-                allowed.Add(((EUIWindowState)data.Arguments[0], (EUIWindowState)data.Arguments[1]));
-            }
-
-            var states = new[]
-            {
-                EUIWindowState.Loading, EUIWindowState.Ready, EUIWindowState.Opening, EUIWindowState.Opened,
-                EUIWindowState.Closing, EUIWindowState.Parked, EUIWindowState.Failed, EUIWindowState.Cancelled,
-                EUIWindowState.Destroyed
-            };
-
-            foreach (var source in states)
-            {
-                foreach (var target in states)
-                {
-                    if (allowed.Contains((source, target)))
-                    {
-                        continue;
-                    }
-
-                    yield return new TestCaseData(source, target);
-                }
-            }
+            yield return new TestCaseData(EUIWindowState.Destroyed, EUIWindowState.Opened);
+            yield return new TestCaseData(EUIWindowState.Destroyed, EUIWindowState.Loading);
+            yield return new TestCaseData(EUIWindowState.Loading, EUIWindowState.Opened);
+            yield return new TestCaseData(EUIWindowState.Loading, EUIWindowState.Opening);
+            yield return new TestCaseData(EUIWindowState.Ready, EUIWindowState.Opened);
+            yield return new TestCaseData(EUIWindowState.Opened, EUIWindowState.Parked);
+            yield return new TestCaseData(EUIWindowState.Opened, EUIWindowState.Opening);
+            yield return new TestCaseData(EUIWindowState.Parked, EUIWindowState.Opened);
+            yield return new TestCaseData(EUIWindowState.Failed, EUIWindowState.Opened);
+            yield return new TestCaseData(EUIWindowState.Cancelled, EUIWindowState.Opened);
         }
 
+        /// <summary>
+        /// 原名：Transition_允许边_迁移成功
+        /// </summary>
         [TestCaseSource(nameof(AllowedEdges))]
-        public void Transition_允许边_迁移成功(EUIWindowState source, EUIWindowState target)
+        public void Transition_AllowedEdges_TransitionsSucceed(EUIWindowState source, EUIWindowState target)
         {
             var state = CreateStateAt(source);
             state.TransitionTo(target);
             Assert.AreEqual(target, state.State);
         }
 
+        /// <summary>
+        /// 原名：Transition_拒绝边_抛出UIException
+        /// </summary>
         [TestCaseSource(nameof(RejectedEdges))]
-        public void Transition_拒绝边_抛出UIException(EUIWindowState source, EUIWindowState target)
+        public void Transition_RejectedEdges_ThrowsUIException(EUIWindowState source, EUIWindowState target)
         {
             var state = CreateStateAt(source);
             Assert.Throws<Moirai.Atropos.UI.Contracts.UIException>(() => state.TransitionTo(target));

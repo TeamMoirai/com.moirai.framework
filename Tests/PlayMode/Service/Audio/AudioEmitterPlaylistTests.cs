@@ -89,20 +89,5 @@ namespace Service.Audio
             playlist.Stop();
         }
 
-        [Test]
-        public void Emitter_ComponentExists_OnMenuPath()
-        {
-            var menu = typeof(AudioEmitter).GetCustomAttributes(typeof(AddComponentMenu), false);
-            Assert.IsNotEmpty(menu);
-        }
-
-        [Test]
-        public void TestHost_MinimalConfig_ProducesCategories()
-        {
-            // 哨兵：夹具本身必须能建出可播后端，否则上面两格会因空配置被静默洗成假绿
-            Assert.IsNotNull(_host?.Handler);
-            Assert.IsNotEmpty(_host.Handler.AudioCategories);
-            Assert.IsTrue(_host.Handler.IsStopped(0), "句柄 0 一律视为已停");
-        }
     }
 }

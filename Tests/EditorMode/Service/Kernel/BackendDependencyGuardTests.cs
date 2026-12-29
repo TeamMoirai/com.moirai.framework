@@ -41,6 +41,39 @@ namespace Service.Kernel
         public void SetUp() => Assert.IsTrue(Directory.Exists(ResolvePackageRoot()), "取不到包根，守卫空转");
 
         [Test]
+        public void Backends_DoNotUseGameAppServiceAccessors()
+        {
+            string servicesRoot = Path.Combine(ResolvePackageRoot(), "Runtime", "Services");
+            Assert.IsTrue(Directory.Exists(servicesRoot), "取不到 Runtime/Services 目录：" + servicesRoot);
+
+            var offenders = new List<string>();
+            var accessor = new Regex(@"\bGameApp\.(Timer|Audio|Asset|UI|Scene|ObjectPool|Procedure|Localization|Input|Save|ConfigTable|Debugger)\b");
+            foreach (var dir in Directory.GetDirectories(servicesRoot, "Backend", SearchOption.AllDirectories))
+            {
+                foreach (var file in Directory.GetFiles(dir, "*.cs"))
+                {
+                    int lineNo = 0;
+                    foreach (string raw in File.ReadLines(file))
+                    {
+                        lineNo++;
+                        string line = raw;
+                        int comment = line.IndexOf("//", StringComparison.Ordinal);
+                        if (comment >= 0) line = line.Substring(0, comment);
+                        line = Regex.Replace(line, "\"[^\"]*\"", "\"\"");
+                        if (accessor.IsMatch(line))
+                        {
+                            offenders.Add(file.Substring(ResolvePackageRoot().Length + 1) + "(" + lineNo + "): " + line.Trim());
+                        }
+                    }
+                }
+            }
+
+            Assert.IsEmpty(offenders,
+                "后端依赖须经 Context.GetRequiredService<T>() 注入并缓存字段，不得调用 GameApp 服务访问器："
+                + Environment.NewLine + string.Join(Environment.NewLine, offenders));
+        }
+
+        [Test]
         public void Backends_DoNotCallSiblingServiceFacades()
         {
             string servicesRoot = Path.Combine(ResolvePackageRoot(), "Runtime", "Services");
@@ -82,45 +115,6 @@ namespace Service.Kernel
             Assert.Greater(scanned, 0, "没有扫到任何 Backend 文件，守卫空转");
             Assert.IsEmpty(offenders,
                 "Backend 内不得调用兄弟服务静态门面（经 Context 按契约解析；白名单：自身门面、编辑器 ForEditor 入口）："
-                + Environment.NewLine + string.Join(Environment.NewLine, offenders));
-        }
-
-        [Test]
-        public void UIServiceRootFiles_DoNotCallSiblingServiceFacades()
-        {
-            string uiRoot = Path.Combine(ResolvePackageRoot(), "Runtime", "Services", "UI");
-            Assert.IsTrue(Directory.Exists(uiRoot), "取不到 UI 模块根目录：" + uiRoot);
-
-            var offenders = new List<string>();
-            int scanned = 0;
-            foreach (var file in Directory.GetFiles(uiRoot, "*.cs", SearchOption.TopDirectoryOnly))
-            {
-                scanned++;
-                int lineNo = 0;
-                foreach (string raw in File.ReadLines(file))
-                {
-                    lineNo++;
-                    string line = raw;
-                    int comment = line.IndexOf("//", StringComparison.Ordinal);
-                    if (comment >= 0) line = line.Substring(0, comment);
-
-                    foreach (var fac in s_FacadeNames)
-                    {
-                        // UI 根目录归 UI 门面自身：诊断标签等自引用不算兄弟门面调用
-                        if (fac == "UIService") continue;
-
-                        foreach (Match m in Regex.Matches(line, @"\b" + fac + @"\.(\w+)"))
-                        {
-                            if (m.Groups[1].Value.Contains("ForEditor")) continue;
-                            offenders.Add(file.Substring(ResolvePackageRoot().Length + 1) + "(" + lineNo + "): " + m.Value);
-                        }
-                    }
-                }
-            }
-
-            Assert.Greater(scanned, 0, "没有扫到任何 UI 根目录文件，守卫空转");
-            Assert.IsEmpty(offenders,
-                "UI 根目录文件不得调用兄弟服务静态门面（服务间引用范式：经当前上下文按契约解析）："
                 + Environment.NewLine + string.Join(Environment.NewLine, offenders));
         }
 
@@ -195,37 +189,6 @@ namespace Service.Kernel
             Assert.Greater(scanned, 0, "没有扫到任何门面文件，守卫空转");
             Assert.IsEmpty(offenders,
                 "静态门面文件不得声明业务静态字段（白名单：s_Warned* 会话级一次性诊断闩、static readonly）："
-                + Environment.NewLine + string.Join(Environment.NewLine, offenders));
-        }
-
-        [Test]
-        public void FacadeFiles_DoNotResolveViaGameServicesGetService()
-        {
-            var offenders = new List<string>();
-            int scanned = 0;
-            foreach (var file in EnumerateFacadeFiles())
-            {
-
-                scanned++;
-                int lineNo = 0;
-                foreach (string raw in File.ReadLines(file))
-                {
-                    lineNo++;
-                    string line = raw;
-                    int comment = line.IndexOf("//", StringComparison.Ordinal);
-                    if (comment >= 0) line = line.Substring(0, comment);
-
-                    int idx = line.IndexOf("GameServices.GetService<", StringComparison.Ordinal);
-                    int idxRequired = line.IndexOf("GameServices.GetRequiredService<", StringComparison.Ordinal);
-                    if (idx < 0 && idxRequired < 0) continue;
-
-                    offenders.Add(file.Substring(ResolvePackageRoot().Length + 1) + "(" + lineNo + "): " + line.Trim());
-                }
-            }
-
-            Assert.Greater(scanned, 0, "没有扫到任何门面文件，守卫空转");
-            Assert.IsEmpty(offenders,
-                "静态门面不得经 GameServices.GetService/GetRequiredService 解析（门面读面只认 AppServiceCache；装配面归 UIBackendAssembly）："
                 + Environment.NewLine + string.Join(Environment.NewLine, offenders));
         }
 

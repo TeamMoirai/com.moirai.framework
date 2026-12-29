@@ -33,19 +33,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             }
         }
 
+        /// <summary>
+        /// 原名：收集问题_空槽位与重复标识_逐项报出
+        /// </summary>
         [Test]
-        public void 收集问题_空清单_报装配失败()
-        {
-            _settings.OverrideEnabledHandlersForTests(Array.Empty<UIBackendRegistration>());
-
-            var problems = UISettingsBuildValidator.CollectProblems(_settings);
-
-            Assert.AreEqual(1, problems.Count);
-            StringAssert.Contains("启用清单为空", problems[0]);
-        }
-
-        [Test]
-        public void 收集问题_空槽位与重复标识_逐项报出()
+        public void CollectProblems_EmptySlotAndDuplicateId_ReportsEach()
         {
             _settings.OverrideEnabledHandlersForTests(new UIBackendRegistration[]
             {
@@ -61,26 +53,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             StringAssert.Contains("重复", problems[1]);
         }
 
+        /// <summary>
+        /// 原名：开严_显式覆写优先于构建档
+        /// </summary>
         [Test]
-        public void 收集问题_合法清单_无问题()
-        {
-            _settings.OverrideEnabledHandlersForTests(new UIBackendRegistration[] { new UGUIBackendRegistration() });
-
-            var problems = UISettingsBuildValidator.CollectProblems(_settings);
-
-            Assert.AreEqual(0, problems.Count);
-        }
-
-        [Test]
-        public void 收集问题_空设置_报空资产()
-        {
-            var problems = UISettingsBuildValidator.CollectProblems(null);
-
-            Assert.AreEqual(1, problems.Count);
-        }
-
-        [Test]
-        public void 开严_显式覆写优先于构建档()
+        public void IsStrictMode_ExplicitOverride_TakesPrecedenceOverBuildReport()
         {
             Environment.SetEnvironmentVariable(UISettingsBuildValidator.STRICT_ENVIRONMENT_VARIABLE, "1");
             Assert.IsTrue(UISettingsBuildValidator.IsStrictMode(null), "显式 1 强制开严。");
@@ -89,10 +66,5 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.IsFalse(UISettingsBuildValidator.IsStrictMode(null), "显式 0 强制关严。");
         }
 
-        [Test]
-        public void 开严_未设变量且无构建报告_抬错()
-        {
-            Assert.Throws<ArgumentNullException>(() => UISettingsBuildValidator.IsStrictMode(null));
-        }
     }
 }

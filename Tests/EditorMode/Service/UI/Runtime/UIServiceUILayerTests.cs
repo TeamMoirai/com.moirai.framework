@@ -2,7 +2,6 @@ using System;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using NUnit.Framework;
-using Moirai.Atropos;
 using Moirai.Atropos.Debugger;
 using Moirai.Atropos.UI.Contracts;
 using Moirai.Atropos.UI.Core;
@@ -18,17 +17,20 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         [SetUp]
         public void SetUp()
         {
-            DebuggerService.UnregisterDebuggerWindow("Profiler/UI");
+            GameApp.Debugger.UnregisterDebuggerWindow("Profiler/UI");
         }
 
         [TearDown]
         public void TearDown()
         {
-            DebuggerService.UnregisterDebuggerWindow("Profiler/UI");
+            GameApp.Debugger.UnregisterDebuggerWindow("Profiler/UI");
         }
 
+        /// <summary>
+        /// 原名：WithUILayer_后端Initialize前收到层
+        /// </summary>
         [Test]
-        public void WithUILayer_后端Initialize前收到层()
+        public void WithUILayer_BackendReceivesLayerBeforeInitialize()
         {
             var backend = new LayerProbeBackend();
             var service = new UIServiceBuilder()

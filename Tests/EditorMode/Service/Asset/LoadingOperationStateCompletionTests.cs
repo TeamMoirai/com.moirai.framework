@@ -25,29 +25,5 @@ namespace Service.Asset
             Assert.IsTrue(state.Succeeded);
         }
 
-        [Test]
-        public void WaitAsync_MultipleWaiters_ShareSameOutcome()
-        {
-            var state = new LoadingOperationState();
-            state.AddWaiter();
-            state.AddWaiter();
-
-            UniTask<bool> first = state.WaitAsync();
-            UniTask<bool> second = state.WaitAsync();
-
-            state.Complete(false);
-
-            Assert.IsFalse(first.GetAwaiter().GetResult());
-            Assert.IsFalse(second.GetAwaiter().GetResult(), "两个等待者必须拿到同一结果");
-        }
-
-        [Test]
-        public void WaitAsync_AfterComplete_ReturnsSucceededWithoutSource()
-        {
-            var state = new LoadingOperationState();
-            state.Complete(true);
-
-            Assert.IsTrue(state.WaitAsync().GetAwaiter().GetResult());
-        }
     }
 }

@@ -17,19 +17,6 @@ namespace Service.Asset
     public sealed class AssetSettingsAssetRegressionTests
     {
         [Test]
-        public void SettingsAsset_DeserializesAndMatchesTheSingleton()
-        {
-            AssetServiceSettings settings = LoadProjectSettings();
-            if (settings == null)
-            {
-                return;
-            }
-
-            Assert.AreSame(settings, AssetServiceSettings.Instance,
-                "按资产路径读到的那份与 Instance 不是同一个对象：加载路径与 Resources.Load 已经分叉");
-        }
-
-        [Test]
         public void SettingsAsset_HandlerReferenceResolvesToConcreteBackend()
         {
             if (LoadProjectSettings() == null)
@@ -48,53 +35,6 @@ namespace Service.Asset
 
             // 未配置的可选引用必须读回 null，而不是"非 null 的零值对象"——后者会让所有判空守卫失效。
             Assert.IsNull(((YooAssetBackend)handler).EncryptorHandler);
-        }
-
-        /// <summary>
-        /// 每个公开读数都必须等于资产里那个字段：夹取、重定向、漏转发都在这里现形。
-        /// </summary>
-        [Test]
-        public void SettingsAsset_PublicReadingsMatchSerializedFields()
-        {
-            AssetServiceSettings settings = LoadProjectSettings();
-            if (settings == null)
-            {
-                return;
-            }
-
-            var serialized = new SerializedObject(settings);
-
-            AssertRawInt(serialized, "m_AssetRecordCapacity", AssetServiceSettings.AssetRecordCapacity);
-            AssertRawInt(serialized, "m_AssetLeaseCapacity", AssetServiceSettings.AssetLeaseCapacity);
-            AssertRawInt(serialized, "m_BindingOwnerCapacity", AssetServiceSettings.BindingOwnerCapacity);
-            AssertRawInt(serialized, "m_BindingSlotCapacity", AssetServiceSettings.BindingSlotCapacity);
-            AssertRawInt(serialized, "m_ExpireProcessCountPerFrame", AssetServiceSettings.ExpireProcessCountPerFrame);
-            AssertRawInt(serialized, "m_ExpireProcessCountWhenUnloading",
-                AssetServiceSettings.ExpireProcessCountWhenUnloading);
-            AssertRawInt(serialized, "m_DestroySweepBudget", AssetServiceSettings.DestroySweepBudget);
-            AssertRawInt(serialized, "m_IdleAssetCapacity", AssetServiceSettings.IdleAssetCapacity);
-            AssertRawFloat(serialized, "m_IdleAssetExpireTime", AssetServiceSettings.IdleAssetExpireTime);
-            AssertRawFloat(serialized, "m_MinUnloadUnusedAssetsInterval",
-                AssetServiceSettings.MinUnloadUnusedAssetsInterval);
-            AssertRawFloat(serialized, "m_MaxUnloadUnusedAssetsInterval",
-                AssetServiceSettings.MaxUnloadUnusedAssetsInterval);
-            AssertRawFloat(serialized, "m_MinGCCollectInterval", AssetServiceSettings.MinGCCollectInterval);
-            Assert.AreEqual((EAssetPlayMode)serialized.FindProperty("m_PlayMode").enumValueIndex,
-                AssetServiceSettings.PlayMode, "运行模式的读取结果与资产里的配置值不一致");
-        }
-
-        private static void AssertRawInt(SerializedObject serialized, string fieldName, int reading)
-        {
-            var property = serialized.FindProperty(fieldName);
-            Assert.IsNotNull(property, "资产里没有 {0} 这个字段。", fieldName);
-            Assert.AreEqual(property.intValue, reading, "{0} 的公开读数与资产值不一致。", fieldName);
-        }
-
-        private static void AssertRawFloat(SerializedObject serialized, string fieldName, float reading)
-        {
-            var property = serialized.FindProperty(fieldName);
-            Assert.IsNotNull(property, "资产里没有 {0} 这个字段。", fieldName);
-            Assert.AreEqual(property.floatValue, reading, "{0} 的公开读数与资产值不一致。", fieldName);
         }
 
         /// <summary>

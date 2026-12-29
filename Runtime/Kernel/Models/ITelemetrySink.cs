@@ -11,7 +11,7 @@ namespace Moirai.Atropos
         /// <summary>服务异步关闭超预算（<see cref="TelemetryEvent.ContractFullName"/> = 实现类型全名；DetailCode 预留）。</summary>
         ServiceShutdownTimeout = 1,
 
-        /// <summary>存档迁移结果（<see cref="TelemetryEvent.ContractFullName"/> = 域标识 <c>SaveService.Migration</c>；DetailCode = Save 域 <c>SaveError</c> 值，0 = 成功）。</summary>
+        /// <summary>存档迁移结果（<see cref="TelemetryEvent.ContractFullName"/> = 域标识 <c>GameApp.Save.Migration</c>；DetailCode = Save 域 <c>SaveError</c> 值，0 = 成功）。</summary>
         SaveMigrationResult = 2,
     }
 
@@ -23,7 +23,7 @@ namespace Moirai.Atropos
         /// <summary>事件类别。</summary>
         public ETelemetryEventKind Kind { get; }
 
-        /// <summary>事件主体标识（服务实现类型全名，或域级标识如 <c>SaveService.Migration</c>）。</summary>
+        /// <summary>事件主体标识（服务实现类型全名，或域级标识如 <c>GameApp.Save.Migration</c>）。</summary>
         public string ContractFullName { get; }
 
         /// <summary>语义数值（按 <see cref="Kind"/> 解释：SaveError 值 / 预留码）。</summary>

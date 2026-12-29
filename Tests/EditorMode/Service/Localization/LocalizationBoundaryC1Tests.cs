@@ -58,43 +58,14 @@ namespace Service.Localization
                 LocalizationService.Internal_UseHandler(probe);
 
                 // zh-Hans 是内置语言但不在本批 ⇒ 两扇门必须给同一个答案
-                Assert.AreEqual(LocalizationService.DefaultLanguage, LocalizationService.ToLanguage("zh-Hans", true));
-                Assert.AreEqual(LocalizationService.DefaultLanguage, probe.Engine.ResolvePreference("zh-Hans"));
+                Assert.AreEqual(GameApp.Localization.DefaultLanguage, GameApp.Localization.ToLanguage("zh-Hans", true));
+                Assert.AreEqual(GameApp.Localization.DefaultLanguage, probe.Engine.ResolvePreference("zh-Hans"));
                 Assert.AreEqual(Language.Japanese, probe.Engine.ResolvePreference("ja"), "批内的语言按批内结果给");
             }
             finally
             {
                 ((IServiceLifecycle)probe).Destroy();
             }
-        }
-
-        [Test]
-        public void ResolvedViewAndPublicEntry_AgreeOnEveryReportedCode()
-        {
-            var probe = CreateTwoLanguageProbe();
-            try
-            {
-                LocalizationService.Internal_UseHandler(probe);
-                var reported = probe.Engine.ExportedLanguageCodes;
-
-                for (var i = 0; i < reported.Length; i++)
-                {
-                    Assert.AreEqual(probe.Engine.ResolvePreference(reported[i]), LocalizationService.ToLanguage(reported[i], true),
-                        $"第 {i} 格两扇门必须同解：判定实现只剩一份");
-                }
-            }
-            finally
-            {
-                ((IServiceLifecycle)probe).Destroy();
-            }
-        }
-
-        [Test]
-        public void UnregisteredHandler_DegradesToIdentityResolution()
-        {
-            LocalizationService.Internal_UseHandler(null);
-            Assert.AreEqual(Language.Japanese, LocalizationService.ToLanguage("ja", true),
-                "未注册时无可判对象，退化为身份解析（公共语义保持不变）");
         }
 
         [Test]
@@ -105,7 +76,7 @@ namespace Service.Localization
             {
                 LocalizationService.Internal_UseHandler(probe);
 
-                LocalizationService.ChangeLanguage(Language.Japanese);
+                GameApp.Localization.ChangeLanguage(Language.Japanese);
 
                 Assert.AreEqual(Language.Japanese, probe.CurrentLanguage, "先确认切换真的发生了");
                 Assert.IsTrue(LocalizationSettingsPolicy.TryLoad(out var code), "显式切换要落存档");
@@ -155,68 +126,5 @@ namespace Service.Localization
             }
         }
 
-        [Test]
-        public void ExplicitSwitch_BeforeBatchLoaded_PersistsTheRecordedIntent()
-        {
-            // 空批要念两条 Error：装载失败一次（闸门复位前不重复）＋ 无语言可用一次；声明走统一入口，用例不直用 LogAssert
-            UtfLogExpect.Error();
-            UtfLogExpect.Error();
-
-            var probe = new L10nProbeHandler();
-            ((IServiceLifecycle)probe).Initialize();
-            try
-            {
-                LocalizationService.Internal_UseHandler(probe);
-
-                LocalizationService.ChangeLanguage(Language.Japanese);
-
-                // 数据未就绪时切换记成意图：意图就是用户的显式选择，落盘不能等它真的装上（旧口径在装载那一刻才写）
-                Assert.IsTrue(LocalizationSettingsPolicy.TryLoad(out var code), "未就绪时的显式切换要按意图落存档");
-                Assert.AreEqual("ja", code);
-            }
-            finally
-            {
-                ((IServiceLifecycle)probe).Destroy();
-            }
-        }
-
-        [Test]
-        public void SwitchingToTheCurrentLanguage_DoesNotPersist()
-        {
-            var probe = CreateTwoLanguageProbe();
-            try
-            {
-                LocalizationService.Internal_UseHandler(probe);
-                var current = probe.CurrentLanguage;
-
-                // 重复选当前语言没有发生切换：不得被当成用户选择落存档
-                LocalizationService.ChangeLanguage(current);
-
-                Assert.IsFalse(LocalizationSettingsPolicy.TryLoad(out _), "同语言早退不写键");
-            }
-            finally
-            {
-                ((IServiceLifecycle)probe).Destroy();
-            }
-        }
-
-        [Test]
-        public void UnavailableLanguage_DoesNotPersist()
-        {
-            var probe = CreateTwoLanguageProbe();
-            try
-            {
-                LocalizationService.Internal_UseHandler(probe);
-
-                // 语言没随数据源发行：切换被拒，也不落存档
-                LocalizationService.ChangeLanguage(Language.ChineseSimplified);
-
-                Assert.IsFalse(LocalizationSettingsPolicy.TryLoad(out _), "被拒的切换不得写键");
-            }
-            finally
-            {
-                ((IServiceLifecycle)probe).Destroy();
-            }
-        }
     }
 }

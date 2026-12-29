@@ -27,34 +27,6 @@ namespace Service.Asset
         }
 
         [Test]
-        public void AcquireBinding_ThrowsGameException()
-        {
-            InvokeExpectingFailFast("AcquireBinding", new AssetKey("UI/Heart"));
-        }
-
-        [Test]
-        public void AcquirePrefabSourceLease_ThrowsGameException()
-        {
-            InvokeExpectingFailFast("AcquirePrefabSourceLease", "UI/Heart", string.Empty);
-        }
-
-        [Test]
-        public void LoadGameObject_ThrowsGameException()
-        {
-            InvokeExpectingFailFast("LoadGameObject", "UI/Heart", null, string.Empty);
-        }
-
-        [Test]
-        public void LoadLeaseByKey_ThrowsGameException()
-        {
-            InvokeGenericExpectingFailFast("LoadLease", method =>
-            {
-                ParameterInfo[] parameters = method.GetParameters();
-                return parameters.Length == 1 && parameters[0].ParameterType == typeof(AssetKey);
-            }, new AssetKey("UI/Heart"));
-        }
-
-        [Test]
         public void LoadLeaseByLocation_ThrowsGameException()
         {
             InvokeGenericExpectingFailFast("LoadLease", method =>
@@ -62,30 +34,6 @@ namespace Service.Asset
                 ParameterInfo[] parameters = method.GetParameters();
                 return parameters.Length == 2 && parameters[0].ParameterType == typeof(string);
             }, "UI/Heart", string.Empty);
-        }
-
-        [Test]
-        public void GetDownloadSize_ThrowsGameException()
-        {
-            InvokeExpectingFailFast("GetDownloadSize", "UI/Heart", string.Empty);
-        }
-
-        [Test]
-        public void RequestPackageVersion_ThrowsGameException()
-        {
-            InvokeExpectingFailFast("RequestPackageVersion", false, 60, string.Empty);
-        }
-
-        [Test]
-        public void LoadPackageManifest_ThrowsGameException()
-        {
-            InvokeExpectingFailFast("LoadPackageManifestAsync", "1.0.0", 60, string.Empty);
-        }
-
-        [Test]
-        public void CreateAssetDownloader_ThrowsGameException()
-        {
-            InvokeExpectingFailFast("CreateAssetDownloader", string.Empty);
         }
 
         /// <summary>

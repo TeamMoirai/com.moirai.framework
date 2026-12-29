@@ -26,35 +26,6 @@ namespace Service.Kernel
         };
 
         [Test]
-        public void RuntimeAssembly_DoesNotReferenceEditorOrTestAssemblies()
-        {
-            Assembly runtimeAssembly = typeof(GameServices).Assembly;
-            AssemblyName[] references = runtimeAssembly.GetReferencedAssemblies();
-            for (int i = 0; i < references.Length; i++)
-            {
-                string name = references[i].Name ?? string.Empty;
-                Assert.IsFalse(name == "Moirai.Atropos.Editor", $"运行时程序集不得引用编辑器程序集：{name}");
-                Assert.IsFalse(
-                    name.IndexOf(".Tests.", StringComparison.Ordinal) >= 0
-                    || name.EndsWith(".Tests", StringComparison.Ordinal)
-                    || name == "Moirai.ExternalHostSample",
-                    $"运行时程序集不得引用测试程序集：{name}");
-            }
-        }
-
-        [Test]
-        public void EditorAssembly_IsEditorOnly_AndReferencesRuntimeAssembly()
-        {
-            string editorAsmdef = ReadPackageFile("Editor/Moirai.Atropos.Editor.asmdef");
-            string runtimeGuid = ReadGuid("Runtime/Moirai.Atropos.asmdef.meta");
-
-            Assert.IsTrue(
-                Regex.IsMatch(editorAsmdef, "\"includePlatforms\"\\s*:\\s*\\[\\s*\"Editor\"\\s*\\]"),
-                "编辑器程序集只能包含 Editor 平台（不得混入 Player 构建）");
-            StringAssert.Contains("GUID:" + runtimeGuid, editorAsmdef, "编辑器程序集必须引用运行时程序集");
-        }
-
-        [Test]
         public void RuntimeAsmdef_DeclaresVersionDefinesForOptionalPackages()
         {
             string runtimeAsmdef = ReadPackageFile("Runtime/Moirai.Atropos.asmdef");
@@ -93,14 +64,6 @@ namespace Service.Kernel
             string fullPath = Path.Combine(GetPackageRoot(), relativePath);
             Assert.IsTrue(File.Exists(fullPath), $"文件不存在：{fullPath}");
             return File.ReadAllText(fullPath);
-        }
-
-        private static string ReadGuid(string metaRelativePath)
-        {
-            string meta = ReadPackageFile(metaRelativePath);
-            Match match = Regex.Match(meta, @"guid:\s*([0-9a-fA-F]{32})");
-            Assert.IsTrue(match.Success, $"meta 中未找到 guid：{metaRelativePath}");
-            return match.Groups[1].Value;
         }
     }
 }

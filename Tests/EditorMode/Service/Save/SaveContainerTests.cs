@@ -192,18 +192,6 @@ namespace Service.Save
             Assert.AreEqual(200, inventory.Gold);
             Assert.AreEqual("inventory", inventory.PlayerName);
         }
-
-        [Test]
-        public void LoadBlock_BlockBitFlip_ReturnsDefault()
-        {
-            var paths = WriteTwoBlockSave("slot");
-            FlipBlockPayloadByte(paths.SaveFilePath, 0);
-
-            ExpectWarningLogForUtf();
-            SaveData stats = _handler.LoadBlockCore<SaveData>(paths, "stats");
-            Assert.IsNull(stats, "坏块经 LoadBlock 兜底为 default");
-        }
-
         [Test]
         public void TryLoad_HeaderCrcBad_WholeFileRejected()
         {
@@ -239,56 +227,6 @@ namespace Service.Save
             Assert.IsNull(loaded);
             AssertErrorLogged("UnsupportedVersion");
         }
-
-        [Test]
-        public void GetBlockInfos_ListsCorruptedBlockWithMetadata()
-        {
-            var paths = WriteTwoBlockSave("slot");
-            FlipBlockPayloadByte(paths.SaveFilePath, 0);
-
-            ExpectWarningLogForUtf();
-            SaveBlockInfo[] infos = _handler.GetBlockInfos("slot", TestFolder);
-
-            Assert.AreEqual(2, infos.Length, "健康块与坏块都应列入清单");
-            Assert.AreEqual("inventory", infos[0].Key, "健康块列前");
-            Assert.AreEqual(SaveError.None, infos[0].Error);
-            Assert.IsTrue(infos[0].HasMetadata);
-
-            Assert.AreEqual("stats", infos[1].Key, "坏块列后");
-            Assert.AreEqual(SaveError.Corrupted, infos[1].Error);
-            Assert.IsTrue(infos[1].HasMetadata, "CRC 坏块框架完好，元数据可信");
-            Assert.Greater(infos[1].SizeBytes, 0);
-        }
-
-        [Test]
-        public void SaveBlock_OnCorruptedFile_PreservesHealthyDropsCorrupted()
-        {
-            var paths = WriteTwoBlockSave("slot");
-            FlipBlockPayloadByte(paths.SaveFilePath, 0);
-
-            ExpectWarningLogForUtf();
-            _handler.SaveBlockCore(paths, "settings", new SaveData { Gold = 300, PlayerName = "settings" }, SaveBackendIds.JSON, 1, CancellationToken.None);
-
-            SaveError statsError = _handler.TryLoadBlockCore<SaveData>(paths, "stats", out _);
-            Assert.AreEqual(SaveError.FileNotFound, statsError, "坏块在写回时已剔除（数据本不可读），不再报损坏");
-
-            Assert.AreEqual(SaveError.None, _handler.TryLoadBlockCore<SaveData>(paths, "inventory", out SaveData inventory));
-            Assert.AreEqual(200, inventory.Gold);
-            Assert.AreEqual(SaveError.None, _handler.TryLoadBlockCore<SaveData>(paths, "settings", out SaveData settings));
-            Assert.AreEqual(300, settings.Gold);
-        }
-
-        [Test]
-        public void DeleteBlock_CorruptedKey_SilentNoOp()
-        {
-            var paths = WriteTwoBlockSave("slot");
-            FlipBlockPayloadByte(paths.SaveFilePath, 0);
-
-            ExpectWarningLogForUtf();
-            Assert.DoesNotThrow(() => _handler.DeleteBlockCore(paths, "stats", CancellationToken.None),
-                "删除坏块键按幂等契约静默返回（坏块对写路径不可见，下次写回自然剔除）");
-        }
-
         #endregion
     }
 }

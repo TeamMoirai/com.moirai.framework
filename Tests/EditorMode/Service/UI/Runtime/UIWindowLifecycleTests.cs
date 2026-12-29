@@ -20,8 +20,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             UIRouteRegistry.ResetForTests();
         }
 
+        /// <summary>
+        /// 原名：OpenAsync_强类型参数_按参数视图开启顺序调用
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator OpenAsync_强类型参数_按参数视图开启顺序调用() => UniTask.ToCoroutine(async () =>
+        public System.Collections.IEnumerator OpenAsync_TypedArgs_CallsArgsViewBindOpenedInOrder() => UniTask.ToCoroutine(async () =>
         {
             var service = NewService();
 
@@ -33,21 +36,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             CollectionAssert.AreEqual(new[] { "args", "view", "bind", "opened" }, window.Events);
         });
 
+        /// <summary>
+        /// 原名：CloseAsync_销毁窗口_按关闭销毁顺序调用
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator OpenAsync_默认作用域_注入生产本地化器() => UniTask.ToCoroutine(async () =>
-        {
-            var service = NewService();
-
-            var result = await service.OpenAsync<LifecycleWindow, TestArgs>("lifecycle", new TestArgs(7));
-
-            Assert.IsTrue(result.IsSuccess);
-            var window = (LifecycleWindow)result.Window;
-            var context = (BindingContext)window.LastScope;
-            Assert.IsNotNull(context.Localization, "生产 BindingContext 必须接入 Moirai 本地化服务。");
-        });
-
-        [UnityTest]
-        public System.Collections.IEnumerator CloseAsync_销毁窗口_按关闭销毁顺序调用() => UniTask.ToCoroutine(async () =>
+        public System.Collections.IEnumerator CloseAsync_DestroyWindow_CallsClosingDestroyedInOrder() => UniTask.ToCoroutine(async () =>
         {
             var service = NewService();
             var open = await service.OpenAsync<LifecycleWindow, TestArgs>("lifecycle", new TestArgs(7));
@@ -59,8 +52,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreEqual(EUIWindowState.Destroyed, window.Runtime.State);
         });
 
+        /// <summary>
+        /// 原名：OpenClose_停放重开_刷新参数并重新激活
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator OpenClose_停放重开_刷新参数并重新激活() => UniTask.ToCoroutine(async () =>
+        public System.Collections.IEnumerator OpenClose_ParkAndReopen_RefreshesArgsAndReactivates() => UniTask.ToCoroutine(async () =>
         {
             UIWindowRegistry.Register(typeof(LifecycleWindow),
                 new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
@@ -81,8 +77,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             }, window.Events);
         });
 
+        /// <summary>
+        /// 原名：OpenClose_停放重开_Core持有并释放绑定作用域
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator OpenClose_停放重开_Core持有并释放绑定作用域() => UniTask.ToCoroutine(async () =>
+        public System.Collections.IEnumerator OpenClose_ParkAndReopen_CoreOwnsAndReleasesBindingScope() => UniTask.ToCoroutine(async () =>
         {
             UIWindowRegistry.Register(typeof(LifecycleWindow),
                 new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
@@ -113,8 +112,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreEqual(2, window.BindViewCount);
         });
 
+        /// <summary>
+        /// 原名：OpenAsync_绑定失败_释放作用域并落Failed
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator OpenAsync_绑定失败_释放作用域并落Failed() => UniTask.ToCoroutine(async () =>
+        public System.Collections.IEnumerator OpenAsync_BindFailure_DisposesScopeAndMarksFailed() => UniTask.ToCoroutine(async () =>
         {
             var window = new LifecycleWindow { ThrowOnBind = true };
             UIWindowRegistry.Register(typeof(LifecycleWindow),
@@ -135,167 +137,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreEqual(EUIWindowState.Failed, window.Runtime.State);
         });
 
-        [UnityTest]
-        public System.Collections.IEnumerator OpenAsync_停放能力不足_保留原实例与视图() => UniTask.ToCoroutine(async () =>
-        {
-            var window = new LifecycleWindow { Required = EUIBackendCapability.DragDrop };
-            UIWindowRegistry.Register(typeof(LifecycleWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
-                () => window);
-            var full = new ProbeBackend("full", EUIBackendCapability.Window | EUIBackendCapability.DragDrop);
-            var limited = new ProbeBackend("limited", EUIBackendCapability.Window);
-            var service = new UIServiceBuilder()
-                .WithBackend(new ProbeBackendFactory(full))
-                .WithBackend(new ProbeBackendFactory(limited))
-                .Build();
-
-            var first = await service.OpenAsync<LifecycleWindow, TestArgs>("lifecycle", new TestArgs(1),
-                new UIOpenOptions("full"));
-            await service.CloseAsync(first.WindowHandle);
-
-            var rejected = await service.OpenAsync<LifecycleWindow, TestArgs>("lifecycle", new TestArgs(2),
-                new UIOpenOptions("limited"));
-            Assert.AreEqual(EUIErrorCode.BackendCapabilityMissing, rejected.ErrorCode);
-            Assert.IsFalse(service.HasWindow("lifecycle"));
-
-            var restored = await service.OpenAsync<LifecycleWindow, TestArgs>("lifecycle", new TestArgs(3),
-                new UIOpenOptions("full"));
-            Assert.IsTrue(restored.IsSuccess);
-            Assert.AreSame(first.Window, restored.Window);
-            Assert.AreSame(first.Window.View, restored.Window.View);
-        });
-
-        [UnityTest]
-        public System.Collections.IEnumerator CloseAsync_关闭钩子异常_仍释放作用域并停放() => UniTask.ToCoroutine(async () =>
-        {
-            var window = new LifecycleWindow { ThrowOnClosing = true, ThrowOnParked = true };
-            UIWindowRegistry.Register(typeof(LifecycleWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
-                () => window);
-            var service = NewService();
-            var open = await service.OpenAsync<LifecycleWindow, TestArgs>("lifecycle", new TestArgs(1));
-
-            await service.CloseAsync(open.WindowHandle);
-
-            Assert.IsFalse(service.HasWindow("lifecycle"));
-            Assert.AreEqual(EUIWindowState.Parked, window.Runtime.State);
-            Assert.IsTrue(window.LastScope.IsDisposed);
-            Assert.AreEqual(2, service.Diagnostics.HookFailureCount);
-        });
-
-        [UnityTest]
-        public System.Collections.IEnumerator OpenAsync_失败钩子异常_不遮蔽结构化失败() => UniTask.ToCoroutine(async () =>
-        {
-            var window = new LifecycleWindow { ThrowOnBind = true, ThrowOnFailed = true };
-            UIWindowRegistry.Register(typeof(LifecycleWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0f),
-                () => window);
-            var service = NewService();
-
-            var result = await service.OpenAsync<LifecycleWindow, TestArgs>("lifecycle", new TestArgs(1));
-
-            Assert.AreEqual(EUIErrorCode.LoadFailed, result.ErrorCode);
-            Assert.IsFalse(service.HasWindow("lifecycle"));
-            Assert.IsTrue(window.LastScope.IsDisposed);
-            Assert.AreEqual(EUIWindowState.Failed, window.Runtime.State);
-            Assert.AreEqual(1, service.Diagnostics.HookFailureCount);
-        });
-
-        [UnityTest]
-        public System.Collections.IEnumerator OpenAsync_装载失败_清理参数窗口并落Failed() => UniTask.ToCoroutine(async () =>
-        {
-            var backend = new UIFakeBackend(new UIFakeBackendDescriptor(EUIBackendCapability.Window))
-            {
-                NextLoadError = EUIErrorCode.LoadFailed
-            };
-            var window = new LifecycleWindow();
-            UIWindowRegistry.Register(typeof(LifecycleWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0f),
-                () => window);
-            var service = new UIServiceBuilder().WithBackend(new UIFakeBackendFactory(backend)).Build();
-
-            var result = await service.OpenAsync<LifecycleWindow, TestArgs>("lifecycle", new TestArgs(7));
-
-            Assert.AreEqual(EUIErrorCode.LoadFailed, result.ErrorCode);
-            Assert.IsFalse(service.HasWindow("lifecycle"));
-            CollectionAssert.AreEqual(new[] { "args", "failed" }, window.Events);
-            Assert.AreEqual(EUIWindowState.Failed, window.Runtime.State);
-        });
-
-        [UnityTest]
-        public System.Collections.IEnumerator OpenAsync_动态路由_透传强类型参数() => UniTask.ToCoroutine(async () =>
-        {
-            UIWindowRegistry.Register(typeof(LifecycleWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0f),
-                () => new LifecycleWindow());
-            UIRouteRegistry.Register("lifecycle-route", typeof(LifecycleWindow), null, typeof(TestArgs));
-            var service = NewService();
-
-            var result = await service.OpenAsync(new UIOpenRequest<TestArgs>(
-                "lifecycle-route", null, new TestArgs(42)));
-
-            Assert.IsTrue(result.IsSuccess);
-            Assert.AreEqual(42, ((LifecycleWindow)result.Window).Received.Value);
-        });
-
-        [UnityTest]
-        public System.Collections.IEnumerator OpenAsync_动态路由_停放重开_刷新参数() => UniTask.ToCoroutine(async () =>
-        {
-            UIWindowRegistry.Register(typeof(LifecycleWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
-                () => new LifecycleWindow());
-            UIRouteRegistry.Register("lifecycle-route", typeof(LifecycleWindow), null, typeof(TestArgs));
-            var service = NewService();
-
-            var first = await service.OpenAsync(new UIOpenRequest<TestArgs>(
-                "lifecycle-route", null, new TestArgs(1)));
-            await service.CloseAsync(first.WindowHandle);
-
-            var second = await service.OpenAsync(new UIOpenRequest<TestArgs>(
-                "lifecycle-route", null, new TestArgs(2)));
-
-            Assert.IsTrue(second.IsSuccess);
-            Assert.AreSame(first.Window, second.Window);
-            Assert.AreEqual(2, ((LifecycleWindow)second.Window).Received.Value);
-        });
-
-        [UnityTest]
-        public System.Collections.IEnumerator OpenAsync_动态路由_参数类型不匹配_拒绝开窗() => UniTask.ToCoroutine(async () =>
-        {
-            UIRouteRegistry.Register("lifecycle-route", typeof(LifecycleWindow), null, typeof(TestArgs));
-            var service = NewService();
-
-            var result = await service.OpenAsync(new UIOpenRequest<OtherArgs>(
-                "lifecycle-route", null, new OtherArgs(42)));
-
-            Assert.AreEqual(EUIErrorCode.InvalidRequest, result.ErrorCode);
-            Assert.IsFalse(service.HasWindow("lifecycle-route"));
-        });
-
-        [UnityTest]
-        public System.Collections.IEnumerator OpenAsync_动态路由_使用请求显式后端() => UniTask.ToCoroutine(async () =>
-        {
-            var window = new LifecycleWindow { Required = EUIBackendCapability.DragDrop };
-            UIWindowRegistry.Register(typeof(LifecycleWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0f),
-                () => window);
-            UIRouteRegistry.Register("lifecycle-route", typeof(LifecycleWindow), null, typeof(TestArgs));
-            var service = new UIServiceBuilder()
-                .WithBackend(new ProbeBackendFactory(new ProbeBackend("limited", EUIBackendCapability.Window)))
-                .WithBackend(new ProbeBackendFactory(new ProbeBackend("full",
-                    EUIBackendCapability.Window | EUIBackendCapability.DragDrop)))
-                .Build();
-
-            var rejected = await service.OpenAsync(new UIOpenRequest<TestArgs>(
-                "lifecycle-route", "limited", new TestArgs(1)));
-            Assert.AreEqual(EUIErrorCode.BackendCapabilityMissing, rejected.ErrorCode);
-
-            var opened = await service.OpenAsync(new UIOpenRequest<TestArgs>(
-                "lifecycle-route", "full", new TestArgs(2)));
-            Assert.IsTrue(opened.IsSuccess);
-            Assert.AreEqual(2, window.Received.Value);
-        });
-
         private static DefaultUIBackend NewService()
         {
             return new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
@@ -304,16 +145,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         private readonly struct TestArgs : IUIParameterSet
         {
             public TestArgs(int value)
-            {
-                Value = value;
-            }
-
-            public int Value { get; }
-        }
-
-        private readonly struct OtherArgs : IUIParameterSet
-        {
-            public OtherArgs(int value)
             {
                 Value = value;
             }

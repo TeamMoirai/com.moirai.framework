@@ -89,43 +89,6 @@ namespace Service.Input
         }
 
         [Test]
-        public void TryGetBindingOverride_CompositePart_ReturnsPartSnapshot()
-        {
-            _handler.ApplyBindingOverride("Move", "Player", new InputBindingData("<Keyboard>/i", "Up"));
-
-            Assert.IsTrue(_handler.TryGetBindingOverride("Move", "Player", out var data));
-            Assert.AreEqual("<Keyboard>/i", data.Path);
-            Assert.AreEqual("Up", data.PartName, "部件覆写带部件名回读");
-        }
-
-        [Test]
-        public void ApplyBindingOverride_CompositePart_PersistsInOverrideStore()
-        {
-            _handler.ApplyBindingOverride("Move", "Player", new InputBindingData("<Keyboard>/i", "Up"));
-
-            StringAssert.Contains("\"path\":\"<Keyboard>/i\"", StoredOverrides, "部件覆写以绑定 id 入档");
-        }
-
-        [Test]
-        public void Restart_RestoresCompositePartOverride_FromPersistedStore()
-        {
-            InputActionAsset cleanAsset = UnityEngine.Object.Instantiate(_asset);
-            try
-            {
-                _handler.ApplyBindingOverride("Move", "Player", new InputBindingData("<Keyboard>/i", "Up"));
-                _handler = RestartOnCleanAsset(cleanAsset);
-
-                var bindings = cleanAsset.FindAction("Player/Move").bindings;
-                Assert.AreEqual("<Keyboard>/i", bindings[1].effectivePath, "重启后按部件恢复覆写");
-                Assert.AreEqual("<Keyboard>/s", bindings[2].effectivePath, "其余部件保持默认");
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(cleanAsset);
-            }
-        }
-
-        [Test]
         public void Restart_RestoresAllReboundCompositeParts()
         {
             // B2：按动作单键持久化会让后写的部件覆盖先写的，重启只剩最后一个

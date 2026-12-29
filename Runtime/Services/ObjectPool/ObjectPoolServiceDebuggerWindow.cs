@@ -64,7 +64,7 @@ namespace Moirai.Atropos.ObjectPool
         {
             _showInstances = GameSettings.GetBool(POOL_SHOW_INSTANCES, true);
 
-            if (!ObjectPoolService.IsValid)
+            if (!GameApp.IsAvailable<IObjectPoolService>())
             {
                 root.Add(DebuggerUI.CreateSectionTitle("GameObject Pool Information"));
                 root.Add(DebuggerUI.CreateHintLabel("ObjectPoolService is not registered (opt-in service)."));
@@ -180,7 +180,7 @@ namespace Moirai.Atropos.ObjectPool
             toolbar.Add(DebuggerUI.CreateToolbarButton("Refresh", Refresh));
             toolbar.Add(DebuggerUI.CreateToolbarButton("Flush All", () =>
             {
-                ObjectPoolService.FlushAll();
+                GameApp.ObjectPool.FlushAll();
                 Refresh();
             }, DebuggerUI.EButtonStyle.Danger));
 
@@ -189,7 +189,7 @@ namespace Moirai.Atropos.ObjectPool
 
         private void RefreshSummary()
         {
-            ObjectPoolSummarySnapshot summary = ObjectPoolService.GetDebugSummary();
+            ObjectPoolSummarySnapshot summary = GameApp.ObjectPool.GetDebugSummary();
             _readyButton.text = summary.IsReady ? "Yes" : "No";
             SetSeverity(_readyButton, false, !summary.IsReady);
 
@@ -244,7 +244,7 @@ namespace Moirai.Atropos.ObjectPool
             // 缓冲不足时倍增重取——返回值等于缓冲长度意味着还有池被截断
             while (true)
             {
-                int count = ObjectPoolService.GetDebugSnapshots(_snapshotBuffer);
+                int count = GameApp.ObjectPool.GetDebugSnapshots(_snapshotBuffer);
                 if (count < _snapshotBuffer.Length)
                 {
                     _snapshotCount = count;
@@ -447,7 +447,7 @@ namespace Moirai.Atropos.ObjectPool
                 return;
             }
 
-            ObjectPoolService.FillDebugInstances(snapshot);
+            GameApp.ObjectPool.FillDebugInstances(snapshot);
             if (snapshot.InstanceCount <= 0)
             {
                 return;
@@ -493,13 +493,13 @@ namespace Moirai.Atropos.ObjectPool
             VisualElement actions = DebuggerUI.CreateToolbarRow();
             actions.Add(DebuggerUI.CreateActionButton("Flush This", () =>
             {
-                ObjectPoolService.Flush(view.Location);
+                GameApp.ObjectPool.Flush(view.Location);
                 Refresh();
             }));
 
             Button flushGroupButton = DebuggerUI.CreateActionButton("Flush Group", () =>
             {
-                ObjectPoolService.FlushGroup(view.Group);
+                GameApp.ObjectPool.FlushGroup(view.Group);
                 Refresh();
             });
             flushGroupButton.SetEnabled(!string.IsNullOrEmpty(view.Group));

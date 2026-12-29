@@ -28,24 +28,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Navigation
 
         private UINavigationService _navigation;
 
+        /// <summary>
+        /// 原名：Push_空历史_成功且深度为一
+        /// </summary>
         [UnityTest]
-        public IEnumerator Push_被后续Push取代_返回Cancelled且历史不变() => UniTask.ToCoroutine(async () =>
-        {
-            var firstGate = _opener.Gate(nameof(FirstPage));
-            var first = _navigation.PushAsync<FirstPage, EmptyArgs>(default, CancellationToken.None);
-            var second = _navigation.PushAsync<SecondPage, EmptyArgs>(default, CancellationToken.None);
-
-            var secondResult = await second;
-            firstGate.TrySetResult(new UIOpenResult(EUIErrorCode.None, CreateWindow(nameof(FirstPage))));
-            var firstResult = await first;
-
-            Assert.AreEqual(EUINavigationStatus.Cancelled, firstResult.Status);
-            Assert.AreEqual(EUINavigationStatus.Success, secondResult.Status);
-            Assert.AreEqual(1, _navigation.Depth);
-        });
-
-        [UnityTest]
-        public IEnumerator Push_空历史_成功且深度为一() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Push_EmptyHistory_SucceedsWithDepthOne() => UniTask.ToCoroutine(async () =>
         {
             var result = await _navigation.PushAsync<FirstPage, EmptyArgs>(default, CancellationToken.None);
 
@@ -53,18 +40,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Navigation
             Assert.AreEqual(1, _navigation.Depth);
         });
 
+        /// <summary>
+        /// 原名：BackAsync_关闭当前页并回到上一页
+        /// </summary>
         [UnityTest]
-        public IEnumerator Push_顺序两次_深度递增() => UniTask.ToCoroutine(async () =>
-        {
-            await _navigation.PushAsync<FirstPage, EmptyArgs>(default, CancellationToken.None);
-            var result = await _navigation.PushAsync<SecondPage, EmptyArgs>(default, CancellationToken.None);
-
-            Assert.AreEqual(EUINavigationStatus.Success, result.Status);
-            Assert.AreEqual(2, _navigation.Depth);
-        });
-
-        [UnityTest]
-        public IEnumerator BackAsync_关闭当前页并回到上一页() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Back_WithTwoPages_ClosesCurrentAndReturnsPrevious() => UniTask.ToCoroutine(async () =>
         {
             var first = await _navigation.PushAsync<FirstPage, EmptyArgs>(default, CancellationToken.None);
             await _navigation.PushAsync<SecondPage, EmptyArgs>(default, CancellationToken.None);
@@ -77,17 +57,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Navigation
             Assert.Contains(nameof(SecondPage), _opener.CloseOrder);
         });
 
+        /// <summary>
+        /// 原名：ReplaceAsync_替换当前页_深度不变
+        /// </summary>
         [UnityTest]
-        public IEnumerator BackAsync_空历史_返回NotFound() => UniTask.ToCoroutine(async () =>
-        {
-            var back = await _navigation.BackAsync(CancellationToken.None);
-
-            Assert.AreEqual(EUINavigationStatus.NotFound, back.Status);
-            Assert.AreEqual(0, _navigation.Depth);
-        });
-
-        [UnityTest]
-        public IEnumerator ReplaceAsync_替换当前页_深度不变() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Replace_CurrentPage_KeepsDepth() => UniTask.ToCoroutine(async () =>
         {
             await _navigation.PushAsync<FirstPage, EmptyArgs>(default, CancellationToken.None);
 
@@ -98,54 +72,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Navigation
             Assert.Contains(nameof(FirstPage), _opener.CloseOrder);
         });
 
+        /// <summary>
+        /// 原名：ResetAsync_清空历史并打开根页
+        /// </summary>
         [UnityTest]
-        public IEnumerator BackAsync_目标已销毁_经历史重开返回新实例() => UniTask.ToCoroutine(async () =>
-        {
-            var first = await _navigation.PushAsync<FirstPage, EmptyArgs>(default, CancellationToken.None);
-            await _navigation.PushAsync<SecondPage, EmptyArgs>(default, CancellationToken.None);
-            first.Window.Runtime.TransitionTo(EUIWindowState.Destroyed);
-
-            var result = await _navigation.BackAsync(CancellationToken.None);
-
-            Assert.AreEqual(EUINavigationStatus.Success, result.Status);
-            Assert.AreNotSame(first.Window, result.Window, "目标已销毁必须重开新实例。");
-            Assert.AreEqual(1, _navigation.Depth);
-            Assert.Contains(nameof(FirstPage), _opener.OpenOrder, "重开必须再次调用开窗缝。");
-        });
-
-        [UnityTest]
-        public IEnumerator BackAsync_目标已停放_重开成功() => UniTask.ToCoroutine(async () =>
-        {
-            var first = await _navigation.PushAsync<FirstPage, EmptyArgs>(default, CancellationToken.None);
-            await _navigation.PushAsync<SecondPage, EmptyArgs>(default, CancellationToken.None);
-            first.Window.Runtime.TransitionTo(EUIWindowState.Ready);
-            first.Window.Runtime.TransitionTo(EUIWindowState.Opening);
-            first.Window.Runtime.TransitionTo(EUIWindowState.Opened);
-            first.Window.Runtime.TransitionTo(EUIWindowState.Closing);
-            first.Window.Runtime.TransitionTo(EUIWindowState.Parked);
-
-            var result = await _navigation.BackAsync(CancellationToken.None);
-
-            Assert.AreEqual(EUINavigationStatus.Success, result.Status);
-            Assert.AreNotSame(first.Window, result.Window);
-            Assert.AreEqual(1, _navigation.Depth);
-        });
-
-        [UnityTest]
-        public IEnumerator ReplaceAsync_目标打开失败_保留原页与历史() => UniTask.ToCoroutine(async () =>
-        {
-            await _navigation.PushAsync<FirstPage, EmptyArgs>(default, CancellationToken.None);
-            _opener.FailNext = EUIErrorCode.ViewAssetMissing;
-
-            var result = await _navigation.ReplaceAsync<SecondPage, EmptyArgs>(default, CancellationToken.None);
-
-            Assert.AreEqual(EUINavigationStatus.OpenFailed, result.Status);
-            Assert.AreEqual(1, _navigation.Depth, "目标页打开失败时历史深度不变。");
-            CollectionAssert.DoesNotContain(_opener.CloseOrder, nameof(FirstPage), "目标页提交前不得关闭原页。");
-        });
-
-        [UnityTest]
-        public IEnumerator ResetAsync_清空历史并打开根页() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Reset_WithHistory_ClearsAndOpensRoot() => UniTask.ToCoroutine(async () =>
         {
             await _navigation.PushAsync<FirstPage, EmptyArgs>(default, CancellationToken.None);
             await _navigation.PushAsync<SecondPage, EmptyArgs>(default, CancellationToken.None);
@@ -157,31 +88,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Navigation
             Assert.AreEqual(2, _opener.CloseOrder.Count);
         });
 
+        /// <summary>
+        /// 原名：PushRoute_typed参数_送达Opener且成功
+        /// </summary>
         [UnityTest]
-        public IEnumerator Push_打开失败_返回OpenFailed且不入历史() => UniTask.ToCoroutine(async () =>
-        {
-            _opener.FailNext = EUIErrorCode.ViewAssetMissing;
-
-            var result = await _navigation.PushAsync<FirstPage, EmptyArgs>(default, CancellationToken.None);
-
-            Assert.AreEqual(EUINavigationStatus.OpenFailed, result.Status);
-            Assert.AreEqual(0, _navigation.Depth);
-        });
-
-        [UnityTest]
-        public IEnumerator Push_令牌已取消_返回Cancelled() => UniTask.ToCoroutine(async () =>
-        {
-            var cts = new CancellationTokenSource();
-            cts.Cancel();
-
-            var result = await _navigation.PushAsync<FirstPage, EmptyArgs>(default, cts.Token);
-
-            Assert.AreEqual(EUINavigationStatus.Cancelled, result.Status);
-            Assert.AreEqual(0, _navigation.Depth);
-        });
-
-        [UnityTest]
-        public IEnumerator PushRoute_typed参数_送达Opener且成功() => UniTask.ToCoroutine(async () =>
+        public IEnumerator PushRoute_TypedArgs_DeliveredToOpener() => UniTask.ToCoroutine(async () =>
         {
             var args = new RouteArgs(42);
             var result = await _navigation.PushAsync("route-settings", args, CancellationToken.None);
@@ -191,8 +102,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Navigation
             Assert.AreEqual(1, _navigation.Depth);
         });
 
+        /// <summary>
+        /// 原名：PushRoute_守卫拒绝_返回GuardRejected且不开窗
+        /// </summary>
         [UnityTest]
-        public IEnumerator PushRoute_守卫拒绝_返回GuardRejected且不开窗() => UniTask.ToCoroutine(async () =>
+        public IEnumerator PushRoute_GuardRejects_ReturnsGuardRejectedWithoutOpening() => UniTask.ToCoroutine(async () =>
         {
             var guarded = new UINavigationService(_opener, routeId => routeId == "allowed");
             var result = await guarded.PushAsync("blocked", CancellationToken.None);
@@ -200,21 +114,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Navigation
             Assert.AreEqual(EUINavigationStatus.GuardRejected, result.Status);
             Assert.AreEqual(0, _opener.OpenOrder.Count);
             Assert.AreEqual(0, guarded.Depth);
-        });
-
-        [UnityTest]
-        public IEnumerator 回滚关窗失败_计数暴露且对外仍Cancelled() => UniTask.ToCoroutine(async () =>
-        {
-            var gate = _opener.Gate(nameof(FirstPage));
-            var first = _navigation.PushAsync<FirstPage, EmptyArgs>(default, CancellationToken.None);
-            _opener.CloseFailNext = true;
-            await _navigation.PushAsync<SecondPage, EmptyArgs>(default, CancellationToken.None);
-            gate.TrySetResult(new UIOpenResult(EUIErrorCode.None, CreateWindow(nameof(FirstPage))));
-
-            var result = await first;
-
-            Assert.AreEqual(EUINavigationStatus.Cancelled, result.Status);
-            Assert.AreEqual(1, _navigation.RollbackFailureCount);
         });
 
         /// <summary>

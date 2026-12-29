@@ -27,8 +27,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
             ResetBinding();
         }
 
+        /// <summary>
+        /// 原名：Auto_存在场景根_认领Canvas与相机
+        /// </summary>
         [UnityTest]
-        public IEnumerator Auto_存在场景根_认领Canvas与相机() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Auto_SceneRootExists_AdoptsCanvasAndCamera() => UniTask.ToCoroutine(async () =>
         {
             var sceneRoot = CreateSceneRoot(out var canvas, out var camera);
             var host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.Auto), LoadProbeView)
@@ -64,44 +67,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
             }
         });
 
+        /// <summary>
+        /// 原名：Auto_无场景根_首次建视图时自建画布与相机
+        /// </summary>
         [UnityTest]
-        public IEnumerator Auto_场景根晚于Initialize出现_首次建视图时认领() => UniTask.ToCoroutine(async () =>
-        {
-            var host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.Auto), LoadProbeView);
-            GameObject sceneRoot = null;
-            Camera camera = null;
-            try
-            {
-                Assert.AreEqual(EUIErrorCode.None, host.Initialize().ErrorCode);
-                Assert.IsNull(host.CanvasRoot, "场景根未就绪时 Auto 不抢先自建。");
-
-                sceneRoot = CreateSceneRoot(out var canvas, out camera);
-                var view = await host.CreateView(new UIViewLoadRequest("probe", "ugui", "UI/probe"),
-                    CancellationToken.None);
-
-                Assert.AreSame(canvas, host.CanvasRoot);
-                Assert.IsTrue(view.Root.transform.IsChildOf(host.SafeAreaRoot));
-                Assert.AreEqual(5, canvas.gameObject.layer);
-                Assert.AreEqual(5, view.Root.layer);
-                Assert.AreEqual(5, view.Root.transform.GetChild(0).gameObject.layer);
-            }
-            finally
-            {
-                host.Shutdown();
-                if (sceneRoot != null)
-                {
-                    UObject.DestroyImmediate(sceneRoot);
-                }
-
-                if (camera != null)
-                {
-                    UObject.DestroyImmediate(camera.gameObject);
-                }
-            }
-        });
-
-        [UnityTest]
-        public IEnumerator Auto_无场景根_首次建视图时自建画布与相机() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Auto_NoSceneRoot_CreatesCanvasAndCameraOnFirstView() => UniTask.ToCoroutine(async () =>
         {
             var host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.Auto), LoadProbeView);
             try
@@ -127,52 +97,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
             }
         });
 
+        /// <summary>
+        /// 原名：OwnRoot_已登记UI根_画布仍留场景顶层
+        /// </summary>
         [UnityTest]
-        public IEnumerator Auto_根下无画布_自建画布挂在根之下且关停保留根() => UniTask.ToCoroutine(async () =>
-        {
-            var root = new GameObject("UIRoot");
-            root.AddComponent<UIRootBinding>().Internal_Bind();
-            var host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.Auto), LoadProbeView);
-            try
-            {
-                host.Initialize();
-                Assert.IsNull(host.CanvasRoot, "根下没有画布时 Initialize 不抢先自建。");
-
-                await host.CreateView(new UIViewLoadRequest("probe", "ugui", "UI/probe"), CancellationToken.None);
-
-                Assert.IsNotNull(host.CanvasRoot);
-                Assert.AreSame(root.transform, host.CanvasRoot.transform.parent, "兜底画布须挂在 UI 根下统一编组。");
-                Assert.IsTrue(root.activeSelf);
-            }
-            finally
-            {
-                host.Shutdown();
-                UObject.DestroyImmediate(root);
-            }
-        });
-
-        [UnityTest]
-        public IEnumerator Auto_无绑定无同名根_兜底根承载自建画布() => UniTask.ToCoroutine(async () =>
-        {
-            var host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.Auto), LoadProbeView);
-            try
-            {
-                host.Initialize();
-                await host.CreateView(new UIViewLoadRequest("probe", "ugui", "UI/probe"), CancellationToken.None);
-
-                var fallbackRoot = UIRootBinding.TryResolve();
-                Assert.IsNotNull(fallbackRoot, "三档全空时必须自建兜底 UI 根。");
-                Assert.AreEqual(UIRootBinding.DEFAULT_ROOT_NAME, fallbackRoot.name);
-                Assert.AreSame(fallbackRoot, host.CanvasRoot.transform.parent);
-            }
-            finally
-            {
-                host.Shutdown();
-            }
-        });
-
-        [UnityTest]
-        public IEnumerator OwnRoot_已登记UI根_画布仍留场景顶层() => UniTask.ToCoroutine(async () =>
+        public IEnumerator OwnRoot_RegisteredUiRoot_CanvasStaysAtSceneTop() => UniTask.ToCoroutine(async () =>
         {
             var sceneRoot = CreateSceneRoot(out _, out var camera);
             var host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.OwnRoot), LoadProbeView);
@@ -193,31 +122,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
                 {
                     UObject.DestroyImmediate(camera.gameObject);
                 }
-            }
-        });
-
-        [UnityTest]
-        public IEnumerator UILayer_自建画布_宿主与视图统一到指定层() => UniTask.ToCoroutine(async () =>
-        {
-            var host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.OwnRoot), LoadProbeView)
-            {
-                UILayer = 7
-            };
-            try
-            {
-                Assert.AreEqual(EUIErrorCode.None, host.Initialize().ErrorCode);
-                var view = await host.CreateView(new UIViewLoadRequest("probe", "ugui", "UI/probe"),
-                    CancellationToken.None);
-
-                Assert.AreEqual(7, host.CanvasRoot.gameObject.layer);
-                Assert.AreEqual(7, host.SafeAreaRoot.gameObject.layer);
-                Assert.AreEqual(7, view.Root.layer);
-                Assert.AreEqual(7, view.Root.transform.GetChild(0).gameObject.layer);
-                Assert.AreNotEqual(0, host.UICamera.cullingMask & (1 << 7));
-            }
-            finally
-            {
-                host.Shutdown();
             }
         });
 

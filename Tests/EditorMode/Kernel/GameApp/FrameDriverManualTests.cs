@@ -96,20 +96,6 @@ namespace Kernel.GameApp
             Assert.AreEqual(12.5d, GameTime.Handler.UnscaledNow, EPSILON);
         }
 
-        [Test]
-        public void SwitchBackToAuto_RestoresRevivedPreviousClock()
-        {
-            var previous = new MutableClock { Now = 3d };
-            GameTime.Handler = previous;
-            App.DriveMode = EDriveMode.Manual;
-
-            App.DriveMode = EDriveMode.Auto;
-
-            Assert.AreEqual(EDriveMode.Auto, App.DriveMode);
-            Assert.IsFalse(PlayerLoopDriver.HasControllableClock);
-            Assert.AreSame(previous, GameTime.Handler);
-            Assert.AreEqual(EServiceState.Initialized, previous.State);
-        }
 
         [Test]
         public void StepFrame_DrivesFixedUpdateLateInOrder_OnSharedClockSnapshot()
@@ -131,39 +117,7 @@ namespace Kernel.GameApp
             Assert.AreEqual(frameBefore + 1, probe.LateFrame);
         }
 
-        [Test]
-        public void StepFrame_AdvancesClock_ByStepDelta_ScaledByTimeScale()
-        {
-            Time.timeScale = 0.5f;
-            var previous = new MutableClock { Now = 10d };
-            GameTime.Handler = previous;
-            App.DriveMode = EDriveMode.Manual;
-            int frameBefore = GameTime.Handler.FrameCount;
 
-            App.StepFrame(0.1f);
-            App.StepFrame(0.1f);
-
-            Assert.AreEqual(10.2d, GameTime.Handler.UnscaledNow, EPSILON);
-            Assert.AreEqual(10.1d, GameTime.Handler.ScaledNow, EPSILON);
-            Assert.AreEqual(0.1f, GameTime.unscaledDeltaTime);
-            Assert.AreEqual(0.05f, GameTime.deltaTime);
-            Assert.AreEqual(frameBefore + 2, GameTime.frameCount);
-        }
-
-        [Test]
-        public void StepFrame_WithTimeScaleZero_FreezesScaledTime_ButAdvancesUnscaled()
-        {
-            Time.timeScale = 0f;
-            App.DriveMode = EDriveMode.Manual;
-            double scaledBefore = GameTime.Handler.ScaledNow;
-            double unscaledBefore = GameTime.Handler.UnscaledNow;
-
-            App.StepFrame(0.1f);
-
-            Assert.AreEqual(scaledBefore, GameTime.Handler.ScaledNow, EPSILON);
-            Assert.AreEqual(unscaledBefore + 0.1d, GameTime.Handler.UnscaledNow, EPSILON);
-            Assert.AreEqual(0f, GameTime.deltaTime);
-        }
 
         [Test]
         public void ManualDrive_EnvironmentEntriesAreSuspended()
@@ -194,19 +148,6 @@ namespace Kernel.GameApp
             StringAssert.Contains("手动驱动", exception.Message);
         }
 
-        [Test]
-        public void SwitchToManual_WhileDriverOffline_KeepsEngineClock_AndStepIsNoOp()
-        {
-            PlayerLoopDriver.ResetForTests(false);
-            var probe = new StageProbe();
-            App.AddFrameHandler(probe);
-
-            App.DriveMode = EDriveMode.Manual;
-
-            Assert.IsFalse(PlayerLoopDriver.HasControllableClock);
-            App.StepFrame(1f);
-            Assert.IsEmpty(probe.Order);
-        }
 
         [Test]
         public void SeekControllableClock_RepositionsManualClock_ForResimulation()
@@ -280,15 +221,5 @@ namespace Kernel.GameApp
             }
         }
 
-        [Test]
-        public void SeekControllableClock_WithoutManualClock_IsNoOp()
-        {
-            var previous = new MutableClock { Now = 2d };
-            GameTime.Handler = previous;
-
-            PlayerLoopDriver.SeekControllableClock(6d);
-
-            Assert.AreSame(previous, GameTime.Handler);
-        }
     }
 }

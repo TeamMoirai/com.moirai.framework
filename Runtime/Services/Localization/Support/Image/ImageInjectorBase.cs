@@ -106,8 +106,8 @@ namespace Moirai.Atropos.Localization
             var version = ++_loadVersion;
 
 #if UNITY_EDITOR
-            // 服务未就绪（编辑态）直读资产库，同一趟类型校验/自动转换
-            if (!AssetService.IsInitialized)
+            // 编辑器非播放态经 AssetService 直读预览，同一趟类型校验/自动转换（Play 中不读资产库）
+            if (AssetService.IsEditorDirectReadAvailable)
             {
                 if (!AssetService.TryLoadAsset(location, out UObject editorAsset))
                 {

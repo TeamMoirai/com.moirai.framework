@@ -95,19 +95,19 @@ namespace Moirai.Atropos.Audio
         [Button]
         private void SaveAudioSettings()
         {
-            AudioService.SetSettings();
+            if (GameApp.TryGet<IAudioService>(out IAudioService audio)) audio.SetSettings();
         }
 
         [Button]
         private void LoadAudioSettings()
         {
-            AudioService.LoadSettings();
+            if (GameApp.TryGet<IAudioService>(out IAudioService audio)) audio.LoadSettings();
         }
 
         [Button]
         private void ResetAudioSettings()
         {
-            AudioService.RemoveSetting();
+            if (GameApp.TryGet<IAudioService>(out IAudioService audio)) audio.RemoveSetting();
         }
 
         #endregion

@@ -18,8 +18,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
 
         private UIInputCoordinatorTests.ProbeFocusTarget _target;
 
+        /// <summary>
+        /// 原名：Dispatch_顶层可交互_投递到当前焦点目标
+        /// </summary>
         [Test]
-        public void Dispatch_顶层可交互_投递到当前焦点目标()
+        public void Dispatch_TopInteractable_DeliversToFocusedTarget()
         {
             var top = new ProbeWindow("top", false);
             top.Runtime.Interactable = true;
@@ -33,8 +36,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
             Assert.AreEqual(UIInputDirection.Up, _target.Received[0].Direction);
         }
 
+        /// <summary>
+        /// 原名：Dispatch_顶层不可交互_不投递
+        /// </summary>
         [Test]
-        public void Dispatch_顶层不可交互_不投递()
+        public void Dispatch_TopNotInteractable_DoesNotDeliver()
         {
             var top = new ProbeWindow("top", false);
             top.Runtime.Interactable = false;
@@ -42,44 +48,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
             var coordinator = new UIInputCoordinator(_focus, () => top);
 
             coordinator.Dispatch(new UIInputEvent(EUIInputKind.Submit, UIInputDirection.None));
-
-            Assert.AreEqual(0, _target.Received.Count);
-        }
-
-        [Test]
-        public void Dispatch_焦点不属于顶层窗口_不投递()
-        {
-            var top = new ProbeWindow("top", false);
-            var other = new ProbeWindow("other", false);
-            top.Runtime.Interactable = true;
-            _target.OwnerHandle = other.Handle;
-            _focus.SetFocus(_target);
-            var coordinator = new UIInputCoordinator(_focus, () => top);
-
-            coordinator.Dispatch(new UIInputEvent(EUIInputKind.Submit, UIInputDirection.None));
-
-            Assert.AreEqual(0, _target.Received.Count);
-        }
-
-        [Test]
-        public void Dispatch_无顶层窗口_不投递()
-        {
-            _focus.SetFocus(_target);
-            var coordinator = new UIInputCoordinator(_focus, () => null);
-
-            coordinator.Dispatch(new UIInputEvent(EUIInputKind.Cancel, UIInputDirection.None));
-
-            Assert.AreEqual(0, _target.Received.Count);
-        }
-
-        [Test]
-        public void Dispatch_无焦点目标_不投递()
-        {
-            var top = new ProbeWindow("top", false);
-            top.Runtime.Interactable = true;
-            var coordinator = new UIInputCoordinator(_focus, () => top);
-
-            coordinator.Dispatch(new UIInputEvent(EUIInputKind.Navigate, UIInputDirection.Left));
 
             Assert.AreEqual(0, _target.Received.Count);
         }

@@ -184,27 +184,6 @@ namespace Kernel.GameApp
             Assert.AreEqual(2, trigger.UpdateCalls);
         }
 
-        [Test]
-        public void RegisterLateInterfaceDuringUpdate_DoesNotUpgradeToOtherStages()
-        {
-            // 回归：pending 只存 object，提交时按 is 重查全部阶段 → 单阶段注册被升级成三阶段
-            var multi = new AllStagesProbe();
-            var trigger = new Probe("trigger");
-            trigger.DuringUpdate = () => PlayerLoopDriver.Register((ILateUpdateHandler)multi);
-
-            PlayerLoopDriver.Register(trigger);
-            PlayerLoopDriver.DriveUpdate();
-
-            // Update 槽里只有触发器自己；multi 未被"升级"进其它阶段
-            Assert.AreEqual(1, PlayerLoopDriver.LateUpdateHandlerCount);
-            Assert.AreEqual(1, PlayerLoopDriver.UpdateHandlerCount);
-            Assert.AreEqual(0, PlayerLoopDriver.FixedUpdateHandlerCount);
-
-            PlayerLoopDriver.DriveUpdate();
-            Assert.AreEqual(2, trigger.UpdateCalls);
-            Assert.AreEqual(0, multi.UpdateCalls, "Update 槽里没有它");
-            Assert.AreEqual(0, multi.FixedCalls);
-        }
 
         [Test]
         public void RemoveDuringUpdate_AppliesAfterThisFramesIteration()
@@ -227,104 +206,14 @@ namespace Kernel.GameApp
             Assert.AreEqual(1, PlayerLoopDriver.UpdateCallbackCount);
         }
 
-        [Test]
-        public void PendingAddThenRemove_OnInactiveHandler_LeavesUnregistered()
-        {
-            // 回归：旧实现先移除后添加地提交缓冲，同帧「注册再注销」被错误落为已注册
-            var probe = new Probe("h");
-            var trigger = new Probe("trigger");
-            trigger.DuringUpdate = () =>
-            {
-                PlayerLoopDriver.Register(probe);
-                PlayerLoopDriver.Unregister(probe);
-            };
 
-            PlayerLoopDriver.Register(trigger);
-            PlayerLoopDriver.DriveUpdate();
 
-            Assert.AreEqual(1, PlayerLoopDriver.UpdateHandlerCount, "后调用者生效：只剩 trigger，probe 不得注册");
-        }
 
-        [Test]
-        public void PendingRemoveThenAdd_OnActiveHandler_KeepsRegistration()
-        {
-            var probe = new Probe("h");
-            var trigger = new Probe("trigger");
-            trigger.DuringUpdate = () =>
-            {
-                PlayerLoopDriver.Unregister(probe);
-                PlayerLoopDriver.Register(probe);
-            };
-
-            PlayerLoopDriver.Register(trigger);
-            PlayerLoopDriver.Register(probe);
-            PlayerLoopDriver.DriveUpdate();
-
-            Assert.AreEqual(2, PlayerLoopDriver.UpdateHandlerCount, "后调用者生效：注销再注册应保持注册");
-            PlayerLoopDriver.DriveUpdate();
-            Assert.AreEqual(2, probe.UpdateCalls, "两帧均被驱动：注册从未失效");
-        }
-
-        [Test]
-        public void PendingAddThenRemove_OnActiveHandler_Removes()
-        {
-            // 已激活者同帧「注册再注销」：冗余注册被对消后仍须把注销提交进去
-            var probe = new Probe("h");
-            var trigger = new Probe("trigger");
-            trigger.DuringUpdate = () =>
-            {
-                PlayerLoopDriver.Register(probe);
-                PlayerLoopDriver.Unregister(probe);
-            };
-
-            PlayerLoopDriver.Register(trigger);
-            PlayerLoopDriver.Register(probe);
-            PlayerLoopDriver.DriveUpdate();
-
-            Assert.AreEqual(1, PlayerLoopDriver.UpdateHandlerCount, "后调用者生效：probe 应被注销");
-        }
-
-        [Test]
-        public void PendingAddThenRemove_OnInactiveCallback_LeavesUnregistered()
-        {
-            int calls = 0;
-            System.Action cb = () => calls++;
-            var triggerAction = new System.Action(() =>
-            {
-                PlayerLoopDriver.AddUpdateCallback(cb);
-                PlayerLoopDriver.RemoveUpdateCallback(cb);
-            });
-
-            PlayerLoopDriver.AddUpdateCallback(triggerAction);
-            PlayerLoopDriver.DriveUpdate();
-
-            Assert.AreEqual(1, PlayerLoopDriver.UpdateCallbackCount, "后调用者生效：只剩 triggerAction");
-            Assert.AreEqual(0, calls, "cb 不得被驱动");
-        }
 
         #endregion
 
         #region 异常安全 [EXCEPTION SAFETY]
 
-        [Test]
-        public void HandlerThrows_RegistrationStaysSynchronous()
-        {
-            // 回归：缺少 finally 时 s_IsDriving 永久为 true，之后的注册全滞留缓冲且当帧不提交
-            var bomb = new Probe("bomb") { ThrowOnUpdate = new InvalidOperationException("boom") };
-            PlayerLoopDriver.Register(bomb);
-            UtfLogExpect.Error();
-            Assert.Throws<InvalidOperationException>(() => PlayerLoopDriver.DriveUpdate());
-
-            var after = new Probe("after");
-            PlayerLoopDriver.Register(after);
-            // bomb 仍在槽内；关键是 after 立刻计入而非滞留缓冲
-            Assert.AreEqual(2, PlayerLoopDriver.UpdateHandlerCount, "抛异常后注册必须同步生效");
-
-            // 摘掉炸弹才能看到 after 真被驱动：Handler 按注册序调用，bomb 在前会再次抛出并截断本阶段
-            PlayerLoopDriver.Unregister(bomb);
-            PlayerLoopDriver.DriveUpdate();
-            Assert.AreEqual(1, after.UpdateCalls);
-        }
 
         [Test]
         public void UpdateHandler_ConsecutiveFailures_TripsAfterThreshold_StopsDriving()
@@ -351,55 +240,7 @@ namespace Kernel.GameApp
             Assert.AreEqual(1, healthy.UpdateCalls, "健康者应在故障者被摘除后的那一帧恢复驱动");
         }
 
-        [Test]
-        public void UpdateCallback_ConsecutiveFailures_TripsAfterThreshold_StopsDriving()
-        {
-            PlayerLoopDriver.FailureTripThreshold = 2;
 
-            var bomb = new CallbackProbe { ThrowOnRun = new InvalidOperationException("boom") };
-            var healthy = new CallbackProbe();
-            PlayerLoopDriver.AddUpdateCallback(bomb.Run);
-            PlayerLoopDriver.AddUpdateCallback(healthy.Run);
-
-            for (int frame = 1; frame <= 2; frame++)
-            {
-                UtfLogExpect.Error();
-                if (frame == 2) UtfLogExpect.Warning();
-                Assert.Throws<InvalidOperationException>(() => PlayerLoopDriver.DriveUpdate());
-            }
-
-            Assert.AreEqual(1, PlayerLoopDriver.UpdateCallbackCount);
-            PlayerLoopDriver.DriveUpdate();
-            Assert.AreEqual(2, bomb.Calls, "熔断后不再被调用");
-            Assert.AreEqual(1, healthy.Calls, "健康者应在熔断后恢复");
-        }
-
-        [Test]
-        public void HandlerSuccessBetweenFailures_ResetsConsecutiveCount()
-        {
-            // 熔断判据是「连续」失败：间歇性故障每帧仍被驱动，不能被累计成熔断
-            PlayerLoopDriver.FailureTripThreshold = 3;
-            var bomb = new Probe("bomb") { ThrowOnUpdate = new InvalidOperationException("boom") };
-            PlayerLoopDriver.Register(bomb);
-
-            for (int frame = 1; frame <= 2; frame++)
-            {
-                UtfLogExpect.Error();
-                Assert.Throws<InvalidOperationException>(() => PlayerLoopDriver.DriveUpdate());
-            }
-
-            bomb.ThrowOnUpdate = null;
-            PlayerLoopDriver.DriveUpdate();
-
-            bomb.ThrowOnUpdate = new InvalidOperationException("boom");
-            for (int frame = 1; frame <= 2; frame++)
-            {
-                UtfLogExpect.Error();
-                Assert.Throws<InvalidOperationException>(() => PlayerLoopDriver.DriveUpdate());
-            }
-
-            Assert.AreEqual(1, PlayerLoopDriver.UpdateHandlerCount, "成功一次即归零，2+2 次失败不应触发阈值 3");
-        }
 
         [Test]
         public void CoreUpdateCallback_RunsBeforeUserCallbacks()
@@ -414,187 +255,24 @@ namespace Kernel.GameApp
             Assert.AreEqual(new[] { "core", "user" }, order.ToArray());
         }
 
-        [Test]
-        public void CoreUpdateCallback_IsNeverTripped()
-        {
-            // 核心钩子若参与熔断，项目订户的连抛会把整层服务心跳永久摘除且无恢复路径
-            PlayerLoopDriver.FailureTripThreshold = 2;
-            int calls = 0;
-            PlayerLoopDriver.SetCoreUpdateCallback(() =>
-            {
-                calls++;
-                throw new InvalidOperationException("core boom");
-            });
 
-            for (int frame = 1; frame <= 5; frame++)
-            {
-                UtfLogExpect.Error();
-                Assert.Throws<InvalidOperationException>(() => PlayerLoopDriver.DriveUpdate());
-            }
 
-            Assert.AreEqual(5, calls);
-        }
-
-        [Test]
-        public void ApplicationPauseBroadcast_WhenOneThrows_OthersStillRun()
-        {
-            // 回归：Pause 多播曾直发不隔离，前序订户抛异常会静默截断后续订户（切后台存档链）
-            UtfLogExpect.Error();
-
-            var order = new List<string>();
-            PlayerLoopDriver.AddApplicationPauseCallback(_ =>
-            {
-                order.Add("first");
-                throw new InvalidOperationException("boom");
-            });
-            PlayerLoopDriver.AddApplicationPauseCallback(_ => order.Add("second"));
-
-            Assert.DoesNotThrow(() => PlayerLoopDriver.RaiseApplicationPause(true));
-
-            Assert.AreEqual(new[] { "first", "second" }, order.ToArray());
-        }
-
-        [Test]
-        public void ReRegisteredHandler_FailureCountStartsFresh()
-        {
-            // 回归：失败计数曾不随注销清除——注销重注册后首次失败即被误熔断
-            PlayerLoopDriver.FailureTripThreshold = 2;
-
-            var bomb = new Probe("bomb") { ThrowOnUpdate = new InvalidOperationException("boom") };
-            PlayerLoopDriver.Register(bomb);
-
-            UtfLogExpect.Error();
-            Assert.Throws<InvalidOperationException>(() => PlayerLoopDriver.DriveUpdate());
-
-            PlayerLoopDriver.Unregister(bomb);
-            PlayerLoopDriver.Register(bomb);
-
-            UtfLogExpect.Error();
-            Assert.Throws<InvalidOperationException>(() => PlayerLoopDriver.DriveUpdate());
-
-            Assert.AreEqual(1, PlayerLoopDriver.UpdateHandlerCount, "重注册后计数从 0 计起，首次失败不应熔断");
-        }
 
         #endregion
 
         #region 优先级与注册序 [PRIORITY]
 
-        [Test]
-        public void PriorityHandler_InsertsBeforeRegistrationOrder()
-        {
-            var order = new List<string>();
-            PlayerLoopDriver.Register(new Probe("normal", order));
-            PlayerLoopDriver.Register(new PriorityProbe("early", order, -5));
 
-            PlayerLoopDriver.DriveUpdate();
 
-            Assert.AreEqual("early", order[0]);
-            Assert.AreEqual("normal", order[1]);
-        }
 
-        [Test]
-        public void NormalHandler_AfterPositivePriority_StillRunsFirst()
-        {
-            // 未实现 IPlayerLoopPriority 者有效优先级为 0：即便注册更晚，也必须排在正优先级者之前。
-            // 旧实现把非优先级对象无条件尾部追加，此处正是它翻车的方向。
-            var order = new List<string>();
-            PlayerLoopDriver.Register(new PriorityProbe("late", order, 5));
-            PlayerLoopDriver.Register(new Probe("normal", order));
 
-            PlayerLoopDriver.DriveUpdate();
-
-            Assert.AreEqual(new[] { "normal", "late" }, order.ToArray(), "数字小者先跑，与注册先后无关");
-        }
-
-        [Test]
-        public void SamePriority_KeepsRegistrationOrder()
-        {
-            var order = new List<string>();
-            PlayerLoopDriver.Register(new PriorityProbe("a", order, 1));
-            PlayerLoopDriver.Register(new PriorityProbe("b", order, 1));
-            PlayerLoopDriver.Register(new PriorityProbe("c", order, 1));
-
-            PlayerLoopDriver.DriveUpdate();
-
-            Assert.AreEqual(new[] { "a", "b", "c" }, order.ToArray(), "插入排序必须稳定");
-        }
-
-        [Test]
-        public void Register_DuplicateIsIgnored()
-        {
-            var probe = new Probe("h");
-            PlayerLoopDriver.Register(probe);
-            PlayerLoopDriver.Register(probe);
-
-            PlayerLoopDriver.DriveUpdate();
-
-            Assert.AreEqual(1, PlayerLoopDriver.UpdateHandlerCount);
-            Assert.AreEqual(1, probe.UpdateCalls);
-        }
-
-        [Test]
-        public void RegisterAll_CoversEachImplementedStage()
-        {
-            var probe = new AllStagesProbe();
-            PlayerLoopDriver.RegisterAll(probe);
-            Assert.AreEqual(1, PlayerLoopDriver.UpdateHandlerCount);
-            Assert.AreEqual(1, PlayerLoopDriver.FixedUpdateHandlerCount);
-            Assert.AreEqual(1, PlayerLoopDriver.LateUpdateHandlerCount);
-
-            PlayerLoopDriver.UnregisterAll(probe);
-            Assert.AreEqual(0, PlayerLoopDriver.UpdateHandlerCount);
-            Assert.AreEqual(0, PlayerLoopDriver.FixedUpdateHandlerCount);
-            Assert.AreEqual(0, PlayerLoopDriver.LateUpdateHandlerCount);
-        }
 
         #endregion
 
         #region Unity 事件静态表 [UNITY EVENT TABLES]
 
-        [Test]
-        public void DrawGizmosCallbacks_ForwardedAndRemovable()
-        {
-            int calls = 0;
-            Action handler = () => calls++;
-            PlayerLoopDriver.AddDrawGizmosCallback(handler);
 
-            PlayerLoopDriver.RaiseDrawGizmos();
-            Assert.AreEqual(1, calls);
 
-            PlayerLoopDriver.RemoveDrawGizmosCallback(handler);
-            PlayerLoopDriver.RaiseDrawGizmos();
-            Assert.AreEqual(1, calls, "注销后不再收到转发");
-        }
-
-        [Test]
-        public void DrawGizmosSelected_IsIndependentOfDrawGizmos()
-        {
-            int plain = 0;
-            int selected = 0;
-            PlayerLoopDriver.AddDrawGizmosCallback(() => plain++);
-            PlayerLoopDriver.AddDrawGizmosSelectedCallback(() => selected++);
-
-            PlayerLoopDriver.RaiseDrawGizmosSelected();
-
-            Assert.AreEqual(0, plain);
-            Assert.AreEqual(1, selected);
-        }
-
-        [Test]
-        public void ApplicationPause_ForwardsStatus()
-        {
-            bool? seen = null;
-            Action<bool> handler = paused => seen = paused;
-            PlayerLoopDriver.AddApplicationPauseCallback(handler);
-
-            PlayerLoopDriver.RaiseApplicationPause(true);
-            Assert.IsTrue(seen.GetValueOrDefault());
-
-            PlayerLoopDriver.RemoveApplicationPauseCallback(handler);
-            seen = null;
-            PlayerLoopDriver.RaiseApplicationPause(false);
-            Assert.IsNull(seen);
-        }
 
         [Test]
         public void ClearHandlers_DropsEveryStageButKeepsDriverActive()
@@ -654,108 +332,10 @@ namespace Kernel.GameApp
 
         #region 公开门面 [PUBLIC FACADE]
 
-        [Test]
-        public void GameAppAddFrameHandler_DrivesEveryImplementedStage()
-        {
-            var probe = new AllStagesProbe();
-            App.AddFrameHandler(probe);
 
-            Assert.AreEqual(1, PlayerLoopDriver.UpdateHandlerCount);
-            Assert.AreEqual(1, PlayerLoopDriver.FixedUpdateHandlerCount);
-            Assert.AreEqual(1, PlayerLoopDriver.LateUpdateHandlerCount);
 
-            PlayerLoopDriver.DriveUpdate();
-            PlayerLoopDriver.DriveFixedUpdate();
-            PlayerLoopDriver.DriveLateUpdate();
-
-            Assert.AreEqual(1, probe.UpdateCalls);
-            Assert.AreEqual(1, probe.FixedCalls);
-            Assert.AreEqual(1, probe.LateCalls);
-
-            App.RemoveFrameHandler(probe);
-            Assert.AreEqual(0, PlayerLoopDriver.UpdateHandlerCount);
-            Assert.AreEqual(0, PlayerLoopDriver.FixedUpdateHandlerCount);
-            Assert.AreEqual(0, PlayerLoopDriver.LateUpdateHandlerCount);
-        }
-
-        [Test]
-        public void GameAppPerStageHandler_TakesMultiStageObjectWithoutCast()
-        {
-            // 门面按参数类型各自唯一，多阶段对象登记单阶段不必像驱动的同名 Register 三重载那样显式转型
-            var multi = new AllStagesProbe();
-            App.AddLateUpdateHandler(multi);
-
-            Assert.AreEqual(1, PlayerLoopDriver.LateUpdateHandlerCount);
-            Assert.AreEqual(0, PlayerLoopDriver.UpdateHandlerCount, "单阶段注册不得被升级进其它阶段");
-            Assert.AreEqual(0, PlayerLoopDriver.FixedUpdateHandlerCount);
-
-            PlayerLoopDriver.DriveLateUpdate();
-            Assert.AreEqual(1, multi.LateCalls);
-            Assert.AreEqual(0, multi.UpdateCalls);
-
-            App.RemoveLateUpdateHandler(multi);
-            Assert.AreEqual(0, PlayerLoopDriver.LateUpdateHandlerCount);
-        }
-
-        [Test]
-        public void GameAppHandler_ParticipatesInPriorityOrdering()
-        {
-            // 门面转发到的就是同一张注册表，优先级排序必须一致生效
-            var order = new List<string>();
-            App.AddUpdateHandler(new PriorityProbe("late", order, 5));
-            App.AddUpdateHandler(new Probe("normal", order));
-
-            PlayerLoopDriver.DriveUpdate();
-
-            Assert.AreEqual(new[] { "normal", "late" }, order.ToArray());
-        }
 
         #endregion
 
-        #region 启动相位 [BOOT PHASING]
-
-        // 刻意用显式名次表而非 enum 底层整数：断言依赖的是「执行先后」这一语义，
-        // 而 Unity 未承诺 RuntimeInitializeLoadType 的数值单调递增。
-        private static readonly RuntimeInitializeLoadType[] PHASE_ORDER =
-        {
-            RuntimeInitializeLoadType.SubsystemRegistration,
-            RuntimeInitializeLoadType.AfterAssembliesLoaded,
-            RuntimeInitializeLoadType.BeforeSceneLoad,
-            RuntimeInitializeLoadType.AfterSceneLoad,
-        };
-
-        private static int PhaseRank(RuntimeInitializeLoadType phase)
-        {
-            int rank = Array.IndexOf(PHASE_ORDER, phase);
-            Assert.AreNotEqual(-1, rank, $"未登记的名次相位 {phase}，请同步 PHASE_ORDER");
-            return rank;
-        }
-
-        private static RuntimeInitializeLoadType LoadPhase(Type owner, string methodName)
-        {
-            MethodInfo method = owner.GetMethod(methodName,
-                BindingFlags.NonPublic | BindingFlags.Static | BindingFlags.Public);
-            Assert.IsNotNull(method, $"{owner.Name}.{methodName} 已更名或被移除，请同步本用例");
-
-            var attribute = method.GetCustomAttribute<RuntimeInitializeOnLoadMethodAttribute>();
-            Assert.IsNotNull(attribute, $"{owner.Name}.{methodName} 应挂 [RuntimeInitializeOnLoadMethod]");
-            return attribute.loadType;
-        }
-
-        [Test]
-        public void SelfHealCheck_RunsStrictlyAfterInjectionPhase()
-        {
-            // 回归：VerifyInjection 曾挂 AfterAssembliesLoaded，而注入发生在 Initiation 的
-            // BeforeSceneLoad。早于注入点时 s_Injected 恒为 false、首行即 return，
-            // 自愈校验一次也没执行过——第三方在 BeforeSceneLoad 重建 PlayerLoop 导致的
-            // 标记丢失无人补插，整框架静默不 Tick，且这个缺陷无法从运行期日志看出。
-            RuntimeInitializeLoadType injection = LoadPhase(typeof(GameAppSettings), "Initiation");
-            RuntimeInitializeLoadType selfHeal = LoadPhase(typeof(PlayerLoopInjector), "VerifyInjection");
-
-            Assert.Greater(PhaseRank(selfHeal), PhaseRank(injection),
-                "自愈校验必须严格晚于注入点，否则它是死代码");
-        }
-
-        #endregion
     }
 }

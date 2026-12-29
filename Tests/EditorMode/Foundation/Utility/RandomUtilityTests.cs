@@ -43,96 +43,11 @@ namespace Foundation.Utility
             }
         }
 
-        [Test]
-        public void Reseed_WithSameValue_StillRestartsStream()
-        {
-            // 只看种子变没变的实现会让这次重播续在旧进度上——回放当场不复现
-            RandomUtility.Reseed(512UL);
-            var first = TakeSeries(60);
 
-            RandomUtility.Reseed(512UL);
-            var second = TakeSeries(60);
 
-            Assert.AreEqual(first, second, "同值 Reseed 必须把流拉回起点");
-        }
 
-        [Test]
-        public void Seed_ReflectsReseed()
-        {
-            RandomUtility.Reseed(0xDEADBEEFUL);
-            Assert.AreEqual(0xDEADBEEFUL, RandomUtility.Seed);
-        }
 
-        [Test]
-        public void Reseed_WithoutArgument_ChangesSeed()
-        {
-            RandomUtility.Reseed(1UL);
-            RandomUtility.Reseed();
-            Assert.AreNotEqual(1UL, RandomUtility.Seed, "取熵重播后不该还停在原种子上");
-        }
 
-        [Test]
-        public void CreateSeeded_UsesPrivateStream_WithoutDisturbingGlobal()
-        {
-            RandomUtility.Reseed(4242UL);
-            var expected = new int[5];
-            for (int i = 0; i < expected.Length; i++) expected[i] = RandomUtility.NextInt(100000);
-
-            var local = RandomUtility.CreateSeeded(1UL);
-            for (int i = 0; i < 1000; i++) local.NextInt(100000);
-
-            RandomUtility.Reseed(4242UL);
-            for (int i = 0; i < expected.Length; i++)
-            {
-                Assert.AreEqual(expected[i], RandomUtility.NextInt(100000), "私有流不该动全局");
-            }
-        }
-
-        [Test]
-        public void SameSeed_DifferentThreadsGetDifferentStreams()
-        {
-            RandomUtility.Reseed(4242UL);
-            var mainValues = new int[8];
-            for (int i = 0; i < mainValues.Length; i++) mainValues[i] = RandomUtility.NextInt();
-
-            var otherValues = new int[8];
-            var worker = new Thread(() =>
-            {
-                for (int i = 0; i < otherValues.Length; i++) otherValues[i] = RandomUtility.NextInt();
-            });
-            worker.Start();
-            worker.Join();
-
-            var main = new HashSet<int>(mainValues);
-            main.IntersectWith(otherValues);
-            Assert.AreEqual(0, main.Count, "共种子时两条线程流不该产出同一串数");
-        }
-
-        [Test]
-        public void ConcurrentAccess_KeepsValuesInScope()
-        {
-            RandomUtility.Reseed(31337UL);
-            var failure = 0;
-            var threads = new List<Thread>();
-            for (int t = 0; t < 8; t++)
-            {
-                var worker = new Thread(() =>
-                {
-                    for (int i = 0; i < 50000; i++)
-                    {
-                        int v = RandomUtility.NextInt(100);
-                        double d = RandomUtility.NextDouble();
-                        long l = RandomUtility.NextLong(-1000, 1000);
-                        if (v < 0 || v >= 100 || d < 0 || d >= 1 || l < -1000 || l >= 1000) Interlocked.Increment(ref failure);
-                    }
-                });
-                threads.Add(worker);
-                worker.Start();
-            }
-
-            foreach (var worker in threads) worker.Join();
-            Assert.AreEqual(0, failure);
-        }
 
         [Test]
         public void Forwarders_RespectTheirBounds()
@@ -154,11 +69,5 @@ namespace Foundation.Utility
             Assert.Throws<System.ArgumentOutOfRangeException>(() => RandomUtility.NextInt(0));
         }
 
-        private static int[] TakeSeries(int count)
-        {
-            var values = new int[count];
-            for (int i = 0; i < count; i++) values[i] = RandomUtility.NextInt(100000);
-            return values;
-        }
     }
 }

@@ -68,7 +68,7 @@ namespace Moirai.Atropos.Audio
         public ulong Handle => _handle;
 
         /// <summary>是否正在播放。</summary>
-        public bool IsPlaying => _handle != 0UL && AudioService.IsPlaying(_handle);
+        public bool IsPlaying => _handle != 0UL && GameApp.TryGet<IAudioService>(out IAudioService audio) && audio.IsPlaying(_handle);
 
         private void Awake() => _cachedTransform = transform;
 
@@ -185,23 +185,25 @@ namespace Moirai.Atropos.Audio
             options.Location = _cachedTransform.position + m_FollowOffset;
             options.AttachToTransform = m_FollowSelf ? _cachedTransform : null;
 
+            if (!GameApp.TryGet<IAudioService>(out IAudioService audio)) return;
+
             if (m_ClipMode == EClipMode.Clip)
             {
                 if (m_Clip == null) return;
-                _handle = AudioService.Play(m_Clip, options);
+                _handle = audio.Play(m_Clip, options);
             }
             else
             {
                 if (string.IsNullOrEmpty(m_Address)) return;
-                _handle = AudioService.Play(m_Address, options, m_Async);
+                _handle = audio.Play(m_Address, options, m_Async);
             }
         }
 
         private void StopPlayback()
         {
-            if (_handle != 0UL)
+            if (_handle != 0UL && GameApp.TryGet<IAudioService>(out IAudioService audio))
             {
-                AudioService.Stop(_handle, m_StopWithFadeout ? AudioAgent.FADEOUT_DEFAULT_DURATION : 0f);
+                audio.Stop(_handle, m_StopWithFadeout ? AudioAgent.FADEOUT_DEFAULT_DURATION : 0f);
             }
 
             _handle = 0UL;

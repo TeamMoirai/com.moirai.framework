@@ -39,8 +39,11 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UGUI
             _list = null;
         }
 
+        /// <summary>
+        /// 万条数据_快速滚动_实例有界且每帧索引只绑定一次
+        /// </summary>
         [UnityTest]
-        public IEnumerator 万条数据_快速滚动_实例有界且每帧索引只绑定一次() => UniTask.ToCoroutine(async () =>
+        public IEnumerator TenThousandItems_FastScroll_InstancesBoundedAndBindOncePerFrame() => UniTask.ToCoroutine(async () =>
         {
             var created = 0;
             var bound = 0;
@@ -83,8 +86,11 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UGUI
             Assert.IsNotNull(list.GetItemRoot(9999), "末尾条目必须可物化。");
         });
 
+        /// <summary>
+        /// 分页联动_滚到底加载下一页_跨页不重复且状态收口
+        /// </summary>
         [UnityTest]
-        public IEnumerator 分页联动_滚到底加载下一页_跨页不重复且状态收口() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Paging_ScrollToBottomLoadsNextPage_NoDuplicatesAcrossPagesAndStateSettles() => UniTask.ToCoroutine(async () =>
         {
             var source = new PagedSource(pageSize: 20, pages: 3);
             var controller = new UIListDataController<PagedItem>(source, pageSize: 20);

@@ -68,7 +68,7 @@ namespace Moirai.Atropos.Localization
 			// 资源模式：有文本 ID 时单趟解析出 location 作为载荷交注入器异步加载；索引模式才需要语言下标
 			if (!string.IsNullOrEmpty(m_LocalizedTextID))
 			{
-				if (!LocalizationService.TryGetTextFromId(m_LocalizedTextID, out var location))
+				if (!GameApp.Localization.TryGetTextFromId(m_LocalizedTextID, out var location))
 				{
 					if (Application.isPlaying) LogUtility.Error("Text ID: {0} is incorrect.", m_LocalizedTextID);
 					return;
@@ -78,7 +78,7 @@ namespace Moirai.Atropos.Localization
 				return;
 			}
 
-			var index = LocalizationService.CurrentLanguageIndex;
+			var index = GameApp.Localization.CurrentLanguageIndex;
 			if (index < 0) return;
 
 			// ImageInjectorBase：无文本 ID 时按索引取预分配数组
@@ -94,7 +94,7 @@ namespace Moirai.Atropos.Localization
 			// 非播放态不注入：编辑态没有后端可取资产，写进组件还会把场景标脏
 			if (!Application.isPlaying) return false;
 #endif
-			if (!LocalizationService.TryGetTextFromId(textId, out var location))
+			if (!GameApp.Localization.TryGetTextFromId(textId, out var location))
 			{
 				if (Application.isPlaying) LogUtility.Error("Text ID: {0} is incorrect.", textId);
 				return false;

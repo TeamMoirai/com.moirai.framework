@@ -15,14 +15,6 @@ namespace Service.Kernel
     /// </summary>
     public class FacadeTestSeamTests
     {
-        private interface ISeamProbeOther : IService
-        {
-        }
-
-        private sealed class SeamProbeOther : ServiceBase, ISeamProbeOther
-        {
-        }
-
         private sealed class StubConfigTableHandler : ServiceBase, IConfigTableService
         {
         }
@@ -49,21 +41,6 @@ namespace Service.Kernel
 
             Assert.AreSame(original, ConfigTableService.Internal_PeekHandler(),
                 "夹具恢复后门面应重新读到原实例");
-        }
-
-        [Test]
-        public void UseHandler_DuringReplacement_OtherAppServicesStayResolvable()
-        {
-            var other = new SeamProbeOther();
-            GameServices.RegisterService(EServiceScopeKind.App, typeof(ISeamProbeOther), other);
-
-            var replacement = new StubConfigTableHandler();
-            using (new ServiceHostFixture().WithAppService<IConfigTableService>(replacement))
-            {
-                Assert.AreSame(replacement, ConfigTableService.Internal_PeekHandler(), "前提：替换已生效");
-                Assert.AreSame(other, GameServices.GetService<ISeamProbeOther>(),
-                    "接缝只改动被替换契约，默认世界上的其它 App 服务不受影响");
-            }
         }
 
         [Test]

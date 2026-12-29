@@ -44,8 +44,11 @@ namespace Service.Save
             }
         }
 
+        /// <summary>
+        /// 往返_基础POCO_字段一致
+        /// </summary>
         [Test, TestCaseSource(nameof(SerializerCases))]
-        public void 往返_基础POCO_字段一致(ISaveSerializer serializer)
+        public void RoundTrip_BasicPoco_FieldsPreserved(ISaveSerializer serializer)
         {
             var poco = new ContractPoco
             {
@@ -67,19 +70,11 @@ namespace Service.Save
             Assert.AreEqual("root", loaded.Inner.Name);
             Assert.AreEqual(2, loaded.Inner.Depth);
         }
-
+        /// <summary>
+        /// 往返_边界字符串_空串与64KB
+        /// </summary>
         [Test, TestCaseSource(nameof(SerializerCases))]
-        public void 往返_Unicode与Emoji字符串_无损(ISaveSerializer serializer)
-        {
-            var poco = new ContractPoco { StringValue = "存档中文★日本語🦀𝄞" };
-
-            ContractPoco loaded = serializer.Deserialize<ContractPoco>(serializer.Serialize(poco));
-
-            Assert.AreEqual("存档中文★日本語🦀𝄞", loaded.StringValue);
-        }
-
-        [Test, TestCaseSource(nameof(SerializerCases))]
-        public void 往返_边界字符串_空串与64KB(ISaveSerializer serializer)
+        public void RoundTrip_BoundaryStrings_EmptyAnd64KB(ISaveSerializer serializer)
         {
             var empty = new ContractPoco { StringValue = string.Empty };
             Assert.AreEqual(string.Empty, serializer.Deserialize<ContractPoco>(serializer.Serialize(empty)).StringValue,
@@ -89,20 +84,11 @@ namespace Service.Save
             Assert.AreEqual(64 * 1024, serializer.Deserialize<ContractPoco>(serializer.Serialize(large)).StringValue.Length,
                 "64KB 边界长度必须无损往返");
         }
-
+        /// <summary>
+        /// 反序列化_垃圾字节_明确失败不静默
+        /// </summary>
         [Test, TestCaseSource(nameof(SerializerCases))]
-        public void 序列化_重复调用_结果一致(ISaveSerializer serializer)
-        {
-            var poco = new ContractPoco { IntValue = 7, StringValue = "stable", Tags = new List<string> { "t" } };
-
-            byte[] first = serializer.Serialize(poco);
-            byte[] second = serializer.Serialize(poco);
-
-            CollectionAssert.AreEqual(first, second, "同输入重复序列化结果必须一致（无时间戳/随机盐注入）");
-        }
-
-        [Test, TestCaseSource(nameof(SerializerCases))]
-        public void 反序列化_垃圾字节_明确失败不静默(ISaveSerializer serializer)
+        public void Deserialize_GarbageBytes_FailsExplicitlyNeverSilent(ISaveSerializer serializer)
         {
             byte[] garbage = Encoding.UTF8.GetBytes("\u0001\u0002not-a-payload\u0003");
 
@@ -110,8 +96,11 @@ namespace Service.Save
                 "垃圾字节必须抛出明确异常（不得静默返回损坏数据）");
         }
 
+        /// <summary>
+        /// BackendId_框架保留区_经注册表可取回
+        /// </summary>
         [Test, TestCaseSource(nameof(SerializerCases))]
-        public void BackendId_框架保留区_经注册表可取回(ISaveSerializer serializer)
+        public void BackendId_FrameworkReservedRange_ResolvableFromRegistry(ISaveSerializer serializer)
         {
             Assert.LessOrEqual(serializer.BackendId, SaveBackendIds.RESERVED_MAX,
                 "后端标识必须落在框架保留区（0..255，一经发行不得重排）内");

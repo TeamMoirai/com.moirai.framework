@@ -18,12 +18,12 @@ namespace Moirai.Atropos.Save
     /// </remarks>
     /// <example>
     /// <code lang="csharp">
-    /// await SaveService.SaveAsync(save, "slot1");
-    /// MySave restored = await SaveService.LoadAsync&lt;MySave&gt;("slot1");
+    /// await GameApp.Save.SaveAsync(save, "slot1");
+    /// MySave restored = await GameApp.Save.LoadAsync&lt;MySave&gt;("slot1");
     /// </code>
     /// </example>
     [ProviderHandlerHost(typeof(ISaveService), typeof(PlainSaveBackend))]
-    public static partial class SaveService
+    internal static partial class SaveService
     {
         /// <summary>便捷单对象 API 读写的保留数据块键。</summary>
         public const string MAIN_BLOCK_KEY = SaveServiceDefaults.MAIN_BLOCK_KEY;
@@ -669,33 +669,6 @@ namespace Moirai.Atropos.Save
             RequireHandler().DeleteAllSaveFilesAsync(cancellationToken);
 
         /// <summary>
-        /// 删除单个存档并返回目标先前的存在性（幂等语义与 <see cref="DeleteSave"/> 一致；<c>false</c> = 目标本不存在）。
-        /// </summary>
-        /// <param name="fileName">文件名。</param>
-        /// <param name="folderName">文件夹名称。</param>
-        /// <returns>存在并已删除返回 <c>true</c>；本不存在或处理器未就绪（未发生删除）返回 <c>false</c>。</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool TryDeleteSave(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
-            Internal_PeekHandler()?.TryDeleteSave(fileName, folderName) ?? false;
-
-        /// <summary>
-        /// 删除整个存档文件夹并返回目录先前的存在性（事件行为与 <see cref="DeleteSaveFolder"/> 一致；<c>false</c> = 目录本不存在）。
-        /// </summary>
-        /// <param name="folderName">文件夹名称；不允许为空。</param>
-        /// <returns>存在并已删除返回 <c>true</c>；本不存在或处理器未就绪（未发生删除）返回 <c>false</c>。</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool TryDeleteSaveFolder(string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
-            Internal_PeekHandler()?.TryDeleteSaveFolder(folderName) ?? false;
-
-        /// <summary>
-        /// 删除存档数据根目录并返回目录先前的存在性（事件行为与 <see cref="DeleteAllSaveFiles"/> 一致；<c>false</c> = 根目录本不存在）。
-        /// </summary>
-        /// <returns>存在并已删除返回 <c>true</c>；本不存在或处理器未就绪（未发生删除）返回 <c>false</c>。</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool TryDeleteAllSaveFiles() =>
-            Internal_PeekHandler()?.TryDeleteAllSaveFiles() ?? false;
-
-        /// <summary>
         /// 异步删除单个存档并返回目标先前的存在性（幂等语义与 <see cref="DeleteSaveAsync"/> 一致；<c>false</c> = 目标本不存在）。
         /// </summary>
         /// <param name="fileName">文件名。</param>
@@ -728,16 +701,6 @@ namespace Moirai.Atropos.Save
         #endregion
 
         #region 存档查询 [QUERY]
-
-        /// <summary>
-        /// 是否存在存档文件。
-        /// </summary>
-        /// <param name="fileName">文件名。</param>
-        /// <param name="folderName">文件夹名称。</param>
-        /// <returns>存在返回 <c>true</c>。</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool FileExists(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
-            Internal_PeekHandler()?.FileExists(fileName, folderName) ?? false;
 
         /// <summary>
         /// 枚举指定文件夹内的全部存档槽位（按最后写入时间倒序，最近优先）。
@@ -779,15 +742,6 @@ namespace Moirai.Atropos.Save
         #endregion
 
         #region 路径管理 [PATH]
-
-        /// <summary>
-        /// 获取文件夹的完整保存路径（以目录分隔符结尾）。
-        /// </summary>
-        /// <param name="folderName">文件夹名称。</param>
-        /// <returns>保存路径；处理器未就绪时降级返回 <c>null</c>。</returns>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string DetermineSavePath(string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
-            Internal_PeekHandler()?.DetermineSavePath(folderName);
 
         #endregion
 

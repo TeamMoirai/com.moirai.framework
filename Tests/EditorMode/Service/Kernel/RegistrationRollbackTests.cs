@@ -25,8 +25,6 @@ namespace Moirai.Atropos.Tests.EditorMode.Service.Kernel
             protected override void OnShutdown() { }
         }
 
-
-
         [Test]
         public void ValidateFailure_LeavesContainerClean()
         {

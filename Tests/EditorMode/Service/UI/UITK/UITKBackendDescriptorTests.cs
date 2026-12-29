@@ -6,8 +6,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UITK
 {
     public sealed class UITKBackendDescriptorTests
     {
+        /// <summary>
+        /// 原名：Descriptor_只声明已实现能力
+        /// </summary>
         [Test]
-        public void Descriptor_只声明已实现能力()
+        public void Descriptor_DeclaresOnlyImplementedCapabilities()
         {
             var expected = EUIBackendCapability.Window
                            | EUIBackendCapability.Text

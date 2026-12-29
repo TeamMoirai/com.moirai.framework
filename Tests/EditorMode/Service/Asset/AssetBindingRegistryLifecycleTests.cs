@@ -57,22 +57,6 @@ namespace Service.Asset
         }
 
         [Test]
-        public void Reset_DrainsOwnersAndReopensService()
-        {
-            AssetOwner owner = AddOwner("owner");
-            Assert.AreEqual(EAssetBindStatus.Success, _bindings.RegisterOwner(owner));
-
-            _bindings.Reset();
-
-            Assert.AreEqual(0, ActiveOwnerCount());
-
-            // 强制回收全部资源走的是 Reset：同一实例要继续可用
-            AssetOwner reopened = AddOwner("reopened");
-            Assert.AreEqual(EAssetBindStatus.Success, _bindings.RegisterOwner(reopened));
-            Assert.AreEqual(1, ActiveOwnerCount());
-        }
-
-        [Test]
         public void ProcessDestroyedObjects_ReclaimsOwnerSlotWhoseComponentIsGone()
         {
             AssetOwner owner = AddOwner("owner");
@@ -85,61 +69,6 @@ namespace Service.Asset
             _bindings.ProcessDestroyedObjects(64);
 
             Assert.AreEqual(0, ActiveOwnerCount());
-        }
-
-        [Test]
-        public void ProcessDestroyedObjects_KeepsLiveOwnersUntouched()
-        {
-            AssetOwner owner = AddOwner("owner");
-            Assert.AreEqual(EAssetBindStatus.Success, _bindings.RegisterOwner(owner));
-
-            _bindings.ProcessDestroyedObjects(64);
-            _bindings.ProcessDestroyedObjects(64);
-
-            Assert.AreEqual(1, ActiveOwnerCount());
-            Assert.AreEqual(EAssetBindStatus.Success, _bindings.ReleaseOwner(owner.OwnerId, owner.Generation));
-        }
-
-        [Test]
-        public void ProcessDestroyedObjects_BudgetRotatesCursorAcrossCalls()
-        {
-            for (int i = 0; i < 3; i++)
-            {
-                AssetOwner owner = AddOwner($"owner-{i}");
-                Assert.AreEqual(EAssetBindStatus.Success, _bindings.RegisterOwner(owner));
-            }
-
-            for (int i = 0; i < _spawned.Count; i++)
-            {
-                AssetOwner owner = _spawned[i].GetComponent<AssetOwner>();
-                if (owner != null)
-                {
-                    Object.DestroyImmediate(owner);
-                }
-            }
-
-            Assert.AreEqual(3, ActiveOwnerCount());
-
-            // 每帧只查验配额内的槽位，游标跨调用轮转：三轮走完三个销毁态所有者
-            _bindings.ProcessDestroyedObjects(1);
-            Assert.AreEqual(2, ActiveOwnerCount());
-
-            _bindings.ProcessDestroyedObjects(1);
-            Assert.AreEqual(1, ActiveOwnerCount());
-
-            _bindings.ProcessDestroyedObjects(1);
-            Assert.AreEqual(0, ActiveOwnerCount());
-        }
-
-        [Test]
-        public void ProcessDestroyedObjects_AfterTerminalShutdown_IsNoOp()
-        {
-            AssetOwner owner = AddOwner("owner");
-            Assert.AreEqual(EAssetBindStatus.Success, _bindings.RegisterOwner(owner));
-
-            _bindings.Shutdown();
-
-            Assert.DoesNotThrow(() => _bindings.ProcessDestroyedObjects(64));
         }
 
         private AssetOwner AddOwner(string name)

@@ -1,3 +1,5 @@
+using System.Threading;
+using Cysharp.Threading.Tasks;
 using UnityEngine;
 
 namespace Moirai.Atropos.Input
@@ -101,6 +103,23 @@ namespace Moirai.Atropos.Input
         /// 清除所有输入状态。
         /// </summary>
         void ResetAllInputStates();
+
+        #endregion
+
+        #region 重绑定能力 [REBINDING CAPABILITY]
+
+        /// <summary>当前后端是否支持运行期重绑定。</summary>
+        bool SupportsRebinding => this is IInputRebindable;
+
+        /// <summary>获取当前后端的重绑定能力面；不支持时抛 <see cref="GameException"/>。</summary>
+        IInputRebindable Rebinding => this is IInputRebindable rebindable
+            ? rebindable
+            : throw new GameException($"输入后端 {GetType().Name} 不支持运行期重绑定（IInputRebindable）。");
+
+        /// <summary>交互式重绑的直通入口。</summary>
+        UniTask<InputRebindResult> RebindAsync(string actionName, string actionGroup = "",
+            InputRebindOptions options = default, CancellationToken cancelToken = default) =>
+            Rebinding.RebindAsync(actionName, actionGroup, options, cancelToken);
 
         #endregion
     }

@@ -18,8 +18,11 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.Binding
         private const string PREFAB_RESOURCE = "BindingProbe";
         private const string WINDOW_ID = "bindingProbe";
 
+        /// <summary>
+        /// Prefab_生成Binder_属性命令绑定与退绑生效
+        /// </summary>
         [UnityTest]
-        public IEnumerator Prefab_生成Binder_属性命令绑定与退绑生效() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Prefab_GeneratedBinder_BindsPropertiesCommandsAndUnbinds() => UniTask.ToCoroutine(async () =>
         {
             var prefab = Resources.Load<GameObject>(PREFAB_RESOURCE);
             Assert.IsNotNull(prefab, "测试 Prefab 必须位于 Resources。");
@@ -56,8 +59,11 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.Binding
             }
         });
 
+        /// <summary>
+        /// Window_真实Prefab_关闭停放与重开保持绑定
+        /// </summary>
         [UnityTest]
-        public IEnumerator Window_真实Prefab_关闭停放与重开保持绑定() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Window_RealPrefab_ParkOnCloseAndRebindOnReopen() => UniTask.ToCoroutine(async () =>
         {
             UIWindowRegistry.ResetForTests();
             UIWindowRegistry.Register(typeof(BindingProbeWindow),

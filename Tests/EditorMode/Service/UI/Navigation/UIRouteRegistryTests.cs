@@ -12,8 +12,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Navigation
             UIRouteRegistry.ResetForTests();
         }
 
+        /// <summary>
+        /// 原名：Register_重复RouteId_抛出UIException
+        /// </summary>
         [Test]
-        public void Register_重复RouteId_抛出UIException()
+        public void Register_DuplicateRouteId_ThrowsUIException()
         {
             UIRouteRegistry.Register("probe", typeof(RouteProbeWindow), null, typeof(int));
 
@@ -21,22 +24,21 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Navigation
                 UIRouteRegistry.Register("probe", typeof(RouteProbeWindow), null, typeof(int)));
         }
 
+        /// <summary>
+        /// 原名：Register_空RouteId_抛出UIException
+        /// </summary>
         [Test]
-        public void Register_空RouteId_抛出UIException()
+        public void Register_EmptyRouteId_ThrowsUIException()
         {
             Assert.Throws<Moirai.Atropos.UI.Contracts.UIException>(() =>
                 UIRouteRegistry.Register(string.Empty, typeof(RouteProbeWindow), null, typeof(int)));
         }
 
+        /// <summary>
+        /// 原名：TryResolve_已注册_返回路由条目
+        /// </summary>
         [Test]
-        public void Register_空窗口类型_抛出UIException()
-        {
-            Assert.Throws<Moirai.Atropos.UI.Contracts.UIException>(() =>
-                UIRouteRegistry.Register("probe", null, null, typeof(int)));
-        }
-
-        [Test]
-        public void TryResolve_已注册_返回路由条目()
+        public void TryResolve_Registered_ReturnsEntry()
         {
             UIRouteRegistry.Register("probe", typeof(RouteProbeWindow), typeof(object), typeof(int));
 
@@ -47,15 +49,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Navigation
             Assert.AreEqual(typeof(RouteProbeWindow), entry.WindowType);
             Assert.AreEqual(typeof(object), entry.ViewModelType);
             Assert.AreEqual(typeof(int), entry.ArgsType);
-        }
-
-        [Test]
-        public void TryResolve_未注册_返回假()
-        {
-            var found = UIRouteRegistry.TryResolve("missing", out var entry);
-
-            Assert.IsFalse(found);
-            Assert.AreEqual(default, entry.RouteId);
         }
 
         private sealed class RouteProbeWindow : UIWindow

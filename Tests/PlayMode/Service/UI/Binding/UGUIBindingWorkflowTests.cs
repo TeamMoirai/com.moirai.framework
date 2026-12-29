@@ -16,8 +16,11 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.Binding
     /// </summary>
     public sealed class UGUIBindingWorkflowTests
     {
+        /// <summary>
+        /// Collect_创建适配器_契约写入落到UGUI组件
+        /// </summary>
         [UnityTest]
-        public IEnumerator Collect_创建适配器_契约写入落到UGUI组件() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Collect_CreatesAdapter_ContractWriteLandsOnUGUIComponent() => UniTask.ToCoroutine(async () =>
         {
             var root = new GameObject("WorkflowRoot");
             var textObject = new GameObject("Text@Name", typeof(Text));
@@ -40,8 +43,11 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.Binding
             await UniTask.Yield();
         });
 
+        /// <summary>
+        /// ButtonAdapter_点击回调_触发命令写入
+        /// </summary>
         [UnityTest]
-        public IEnumerator ButtonAdapter_点击回调_触发命令写入() => UniTask.ToCoroutine(async () =>
+        public IEnumerator ButtonAdapter_ClickCallback_TriggersCommandWrite() => UniTask.ToCoroutine(async () =>
         {
             var root = new GameObject("WorkflowRoot");
             var buttonObject = new GameObject("Button@Submit", typeof(Button));

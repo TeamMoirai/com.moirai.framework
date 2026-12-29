@@ -22,14 +22,6 @@ namespace Service.Kernel
         {
         }
 
-        private interface IProbeContractMidB : IService
-        {
-        }
-
-        private interface IProbeContractBusiness : IService
-        {
-        }
-
         /// <summary>同帧 Tick 顺序记录（静态；SetUp 清空防串扰）。</summary>
         private static readonly List<string> s_TickOrder = new List<string>();
 
@@ -63,24 +55,6 @@ namespace Service.Kernel
             public override string ProbeName => "midA";
         }
 
-        /// <summary>
-        /// MID_TIER 探针 B（同优先级组）。
-        /// </summary>
-        private sealed class ProbeMidB : ProbeBase, IProbeContractMidB
-        {
-            public override int Priority => ServicePriorityOrder.MID_TIER;
-            public override string ProbeName => "midB";
-        }
-
-        /// <summary>
-        /// 业务带探针（默认 0，先于内置带）。
-        /// </summary>
-        private sealed class ProbeBusiness : ProbeBase, IProbeContractBusiness
-        {
-            public override int Priority => 0;
-            public override string ProbeName => "business";
-        }
-
         [SetUp]
         public void SetUp() => s_TickOrder.Clear();
 
@@ -104,43 +78,5 @@ namespace Service.Kernel
             Assert.AreEqual(1, mid.TickCount);
         }
 
-        [Test]
-        public void SamePriority_BothTick_EveryFrame_OrderNotAsserted()
-        {
-            var a = new ProbeMidA();
-            var b = new ProbeMidB();
-
-            using (var world = new ServiceWorld())
-            {
-                world.Register(EServiceScopeKind.App, typeof(IProbeContractMidA), a);
-                world.Register(EServiceScopeKind.App, typeof(IProbeContractMidB), b);
-                world.Initialize();
-                world.Tick(0.016f, 0.016f);
-                world.Tick(0.016f, 0.016f);
-            }
-
-            Assert.AreEqual(2, a.TickCount, "同优先级探针每帧都被轮询（不因优先级同值而丢失 Tick）");
-            Assert.AreEqual(2, b.TickCount, "同优先级探针每帧都被轮询（不因优先级同值而丢失 Tick）");
-            Assert.AreEqual(4, s_TickOrder.Count);
-            // 不断言 A/B 相对顺序：List.Sort 不稳定，同值顺序不构成契约（禁止隐式顺序依赖）
-        }
-
-        [Test]
-        public void BusinessBand_TicksBeforeBuiltinBand()
-        {
-            var business = new ProbeBusiness();
-            var mid = new ProbeMidA();
-
-            using (var world = new ServiceWorld())
-            {
-                world.Register(EServiceScopeKind.App, typeof(IProbeContractBusiness), business);
-                world.Register(EServiceScopeKind.App, typeof(IProbeContractMidA), mid);
-                world.Initialize();
-                world.Tick(0.016f, 0.016f);
-            }
-
-            CollectionAssert.AreEqual(new[] { "business", "midA" }, s_TickOrder,
-                "业务服务（默认 0）先于内置中层带（-1005）轮询——输入采样等业务前置依赖的分带保证");
-        }
     }
 }

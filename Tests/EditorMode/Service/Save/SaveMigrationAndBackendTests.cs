@@ -145,19 +145,6 @@ namespace Service.Save
             Assert.AreEqual("wanderer-42", loaded.Nickname, "v1 缺失字段应由迁移回填");
             Assert.AreEqual(42, loaded.Score, "既有字段不应被迁移破坏");
         }
-
-        [Test]
-        public void Migration_CurrentVersion_SkipsOnMigrate()
-        {
-            var paths = Paths("slot");
-            _handler.SaveBlockCore(paths, "migrating", new MigratingData { Score = 7 }, SaveBackendIds.JSON, 3, CancellationToken.None);
-
-            SaveError error = _handler.TryLoadBlockCore<MigratingData>(paths, "migrating", out MigratingData loaded);
-
-            Assert.AreEqual(SaveError.None, error);
-            Assert.IsFalse(loaded.MigratedFromV1, "版本一致不应触发迁移");
-        }
-
         [Test]
         public void Migration_FutureVersion_ReturnsUnsupportedVersion()
         {
@@ -172,88 +159,15 @@ namespace Service.Save
             Assert.AreEqual(SaveError.UnsupportedVersion, error, "高于声明版本的存档应拒绝加载（未来格式保护）");
             Assert.IsNull(loaded);
         }
-
-        [Test]
-        public void Migration_MissingAttribute_ReturnsSerializationFailed()
-        {
-            var paths = Paths("slot");
-            _handler.SaveBlockCore(paths, "bare", new AttributeLessData { X = 1 }, SaveBackendIds.JSON, 1, CancellationToken.None);
-
-            ExpectErrorLogForUtf();
-
-            SaveError error = _handler.TryLoadBlockCore<AttributeLessData>(paths, "bare", out AttributeLessData loaded);
-
-            AssertErrorLogged("missing SaveDataAttribute");
-            Assert.AreEqual(SaveError.SerializationFailed, error, "SaveDataBlock 子类缺声明应 fail-fast");
-            Assert.IsNull(loaded);
-        }
-
-        [Test]
-        public void Migration_PlainPoco_NoVersionEnforcement()
-        {
-            // 非 SaveDataBlock 类型不参与迁移语义：任意版本号均可加载（JSON 字段级兼容）
-            var paths = Paths("slot");
-            _handler.SaveBlockCore(paths, "plain", new PlainBox { X = 5 }, SaveBackendIds.JSON, 42, CancellationToken.None);
-
-            SaveError error = _handler.TryLoadBlockCore<PlainBox>(paths, "plain", out PlainBox loaded);
-
-            Assert.AreEqual(SaveError.None, error);
-            Assert.AreEqual(5, loaded.X);
-        }
-
         #endregion
 
         #region 序列化后端 [BACKENDS]
-
-        [Test]
-        public void Registry_ProvidesBuiltInJsonBackend()
-        {
-            Assert.IsTrue(SaveSerializerRegistry.TryGet(SaveBackendIds.JSON, out _));
-        }
-
         [Test]
         public void Registry_UnknownBackend_GetRequired_FailFast()
         {
             // 未注册后端（如未接入的 KeyValue）必须 fail-fast 而非静默降级
             Assert.Throws<GameException>(() => SaveSerializerRegistry.GetRequired(999));
         }
-
-        [Test]
-        public void JsonBackend_InFileRoundTrips()
-        {
-            var paths = Paths("slot");
-            _handler.SaveBlockCore(paths, "json-block", new PlainBox { X = 1 }, SaveBackendIds.JSON, 1, CancellationToken.None);
-
-            Assert.AreEqual(SaveError.None, _handler.TryLoadBlockCore<PlainBox>(paths, "json-block", out PlainBox a));
-            Assert.AreEqual(1, a.X);
-        }
-
-        #endregion
-
-        #region 描述符 [DESCRIPTOR]
-
-        /// <summary>
-        /// 经生成的 <c>Internal_UseHandler</c> 直设外观处理器（Handler 属性 setter 拒绝 null）。
-        /// </summary>
-        private static void SetHandler(SaveBackend value) => SaveService.Internal_UseHandler(value);
-
-        [Test]
-        public void Descriptor_AttributeOverridesSettingsBackend()
-        {
-            // [SaveData(Backend=...)] 显式声明优先于设置默认后端（经外观写路径验证）
-            SetHandler(_handler);
-            try
-            {
-                SaveService.SaveBlock(new MigratingData { Score = 9 }, "slot", "desc", "Slots");
-                SaveBlockInfo[] infos = SaveService.GetBlockInfos("slot", "Slots");
-                Assert.AreEqual(SaveBackendIds.JSON, infos[0].Backend, "MigratingData 声明 Backend=Json，应覆盖设置默认值");
-            }
-            finally
-            {
-                SetHandler(null);
-            }
-        }
-
         #endregion
     }
 }

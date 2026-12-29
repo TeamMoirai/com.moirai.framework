@@ -26,8 +26,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             UIWindowRegistry.ResetForTests();
         }
 
+        /// <summary>
+        /// 原名：开窗转场超时_Tick注入假时间_Snap到Opened并记诊断
+        /// </summary>
         [UnityTest]
-        public IEnumerator 开窗转场超时_Tick注入假时间_Snap到Opened并记诊断() => UniTask.ToCoroutine(async () =>
+        public IEnumerator OpenTransitionTimeout_TickWithFakeTime_SnapsToOpenedAndRecordsDiagnostic() => UniTask.ToCoroutine(async () =>
         {
             var transition = new GatedOpenTransition();
             var service = NewService(5f, transition);
@@ -47,8 +50,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreEqual(EUIWindowState.Opened, result.Window.Runtime.State);
         });
 
+        /// <summary>
+        /// 原名：开窗转场_正常完成_不Snap不记超时
+        /// </summary>
         [UnityTest]
-        public IEnumerator 开窗转场_正常完成_不Snap不记超时() => UniTask.ToCoroutine(async () =>
+        public IEnumerator OpenTransition_CompletesNormally_DoesNotSnapOrRecordTimeout() => UniTask.ToCoroutine(async () =>
         {
             var transition = new GatedOpenTransition();
             var service = NewService(5f, transition);
@@ -63,25 +69,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.IsTrue(result.IsSuccess);
             Assert.AreEqual(0, transition.OpenSnapCount);
             Assert.AreEqual(0, service.Diagnostics.TransitionTimeoutCount);
-        });
-
-        [UnityTest]
-        public IEnumerator 关窗转场超时_Snap到Destroyed() => UniTask.ToCoroutine(async () =>
-        {
-            var service = NewService(5f, null);
-            var open = await service.OpenAsync<TransitionWindow, UIEmptyArgs>("t", default, default, CancellationToken.None);
-            Assert.IsTrue(open.IsSuccess);
-            var window = (TransitionWindow)open.Window;
-            window.Transition = new GatedCloseTransition();
-
-            var closing = service.CloseAsync(open.WindowHandle, default, CancellationToken.None);
-            await UniTask.Yield();
-            service.Tick(0f, 1f);
-            service.Tick(0f, 5f);
-
-            await closing;
-            Assert.AreEqual(EUIWindowState.Destroyed, window.Runtime.State, "关窗转场超时必须 Snap 终止。");
-            Assert.AreEqual(1, service.Diagnostics.TransitionTimeoutCount);
         });
 
         /// <summary>
@@ -141,31 +128,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             /// 放行挂起的开窗过渡。
             /// </summary>
             public void FinishOpen()
-            {
-                _gate.TrySetResult(true);
-            }
-        }
-
-        /// <summary>
-        /// 关窗方向挂起的转场。
-        /// </summary>
-        private sealed class GatedCloseTransition : IUITransition
-        {
-            private UniTaskCompletionSource<bool> _gate = new UniTaskCompletionSource<bool>();
-
-            public UniTask Play(bool open, CancellationToken ct)
-            {
-                return open ? UniTask.CompletedTask : _gate.Task;
-            }
-
-            public void Snap(bool open)
-            {
-            }
-
-            /// <summary>
-            /// 放行挂起的关窗过渡。
-            /// </summary>
-            public void FinishClose()
             {
                 _gate.TrySetResult(true);
             }

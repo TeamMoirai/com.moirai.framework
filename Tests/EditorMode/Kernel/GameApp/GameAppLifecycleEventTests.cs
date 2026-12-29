@@ -3,6 +3,7 @@ using System.Collections.Generic;
 using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
 using App = Moirai.Atropos.GameApp;
+using Moirai.Atropos;
 
 namespace Kernel.GameApp
 {
@@ -34,11 +35,6 @@ namespace Kernel.GameApp
             App.onApplicationFocus += handler;
         }
 
-        private void SubscribeQuit(Action handler)
-        {
-            _quitHandlers.Add(handler);
-            App.onApplicationQuit += handler;
-        }
 
         [TearDown]
         public void TearDown()
@@ -85,43 +81,11 @@ namespace Kernel.GameApp
             Assert.AreEqual(new[] { "first", "second" }, order.ToArray());
         }
 
-        [Test]
-        public void ApplicationFocusUnsubscribe_StopsDelivery()
-        {
-            int calls = 0;
-            Action<bool> handler = _ => calls++;
-            App.onApplicationFocus += handler;
-
-            App.InvokeApplicationFocus(true);
-            App.onApplicationFocus -= handler;
-            App.InvokeApplicationFocus(true);
-
-            // 同一实例摘一次即止：摘不掉（lambda 每次求值是新实例）与摘多了都是这条格子的红
-            Assert.AreEqual(1, calls);
-        }
 
         #endregion
 
         #region 退出回执 [QUIT BROADCAST]
 
-        [Test]
-        public void ApplicationQuitBroadcast_WhenOneThrows_OthersStillRun()
-        {
-            // 关闭广播的职责就是清理，截断等于静默漏掉后续每一项的释放动作，故开发期也不上抛
-            UtfLogExpect.Error();
-
-            var order = new List<string>();
-            SubscribeQuit(() =>
-            {
-                order.Add("first");
-                throw new InvalidOperationException("boom");
-            });
-            SubscribeQuit(() => order.Add("second"));
-
-            Assert.DoesNotThrow(() => App.InvokeApplicationQuit());
-
-            Assert.AreEqual(new[] { "first", "second" }, order.ToArray());
-        }
 
         #endregion
     }

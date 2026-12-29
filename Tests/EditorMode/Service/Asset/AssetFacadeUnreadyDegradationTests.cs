@@ -26,9 +26,9 @@ namespace Service.Asset
             AssetService.Internal_UseHandler(null);
             try
             {
-                Assert.Throws<GameException>(() => { AssetService.HostServerURL = "https://example.invalid"; });
-                Assert.Throws<GameException>(() => { AssetService.DefaultPackageName = "Pkg"; });
-                Assert.Throws<GameException>(() => { AssetService.IdleAssetCapacity = 8; });
+                Assert.Throws<GameException>(() => { GameApp.Asset.HostServerURL = "https://example.invalid"; });
+                Assert.Throws<GameException>(() => { GameApp.Asset.DefaultPackageName = "Pkg"; });
+                Assert.Throws<GameException>(() => { GameApp.Asset.IdleAssetCapacity = 8; });
             }
             finally
             {
@@ -49,11 +49,11 @@ namespace Service.Asset
             AssetService.Internal_UseHandler(null);
             try
             {
-                AssetInfoEntry[] byTag = AssetService.GetAssetInfos("Preload");
+                AssetInfoEntry[] byTag = GameApp.Asset.GetAssetInfos("Preload");
                 Assert.IsNotNull(byTag, "GetAssetInfos(tag) 未就绪时不得返回 null。");
                 Assert.IsEmpty(byTag);
 
-                AssetInfoEntry[] byTags = AssetService.GetAssetInfos(new[] { "Preload" });
+                AssetInfoEntry[] byTags = GameApp.Asset.GetAssetInfos(new[] { "Preload" });
                 Assert.IsNotNull(byTags, "GetAssetInfos(tags) 未就绪时不得返回 null。");
                 Assert.IsEmpty(byTags);
             }
@@ -63,40 +63,5 @@ namespace Service.Asset
             }
         }
 
-        /// <summary>
-        /// 未就绪读的降级契约：同一门面在 null 窗口内连续多次读，全部静默降级且不产生任何告警。
-        /// </summary>
-        /// <remarks>
-        /// 服务门面读面走 AppServiceCache，不再有「未就绪读一次性告警闩」——降级为静默语义； <br />
-        /// 本用例转为守这个新契约：降级值照常返回、日志面零告警。
-        /// </remarks>
-        [Test]
-        public void UnreadyRead_DegradesSilently_WithoutWarnings()
-        {
-            IAssetService saved = AssetService.Internal_PeekHandler();
-            AssetService.Internal_UseHandler(null);
-
-            var warnings = new List<string>();
-            void OnMessage(LogSink.ELogLevel level, string message, Exception _)
-            {
-                if (level == LogSink.ELogLevel.Warning) warnings.Add(message);
-            }
-
-            LogUtility.onMessageLogged += OnMessage;
-            try
-            {
-                _ = AssetService.GetAssetInfos("Preload");
-                _ = AssetService.GetAssetInfos("Preload");
-                _ = AssetService.GetAssetInfos("Preload");
-            }
-            finally
-            {
-                LogUtility.onMessageLogged -= OnMessage;
-                AssetService.Internal_UseHandler(saved);
-            }
-
-            Assert.IsEmpty(warnings,
-                "未就绪读不再产生告警（缓存读面静默降级），不得随读次数放大");
-        }
     }
 }

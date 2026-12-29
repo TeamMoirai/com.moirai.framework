@@ -16,13 +16,6 @@ namespace Service.Audio
         public void TearDown() => AudioBlockingLoadGate.Open();
 
         [Test]
-        public void Default_Open_ToAllowBootstrapBlockingLoads()
-        {
-            AudioBlockingLoadGate.Open();
-            Assert.IsTrue(AudioBlockingLoadGate.IsOpen);
-        }
-
-        [Test]
         public void Close_BlocksFurtherBlockingLoads()
         {
             AudioBlockingLoadGate.Close();

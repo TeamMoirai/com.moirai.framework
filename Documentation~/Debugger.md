@@ -10,7 +10,7 @@ Debugger 服务由 `DebuggerService` 静态外观负责窗口注册表与轮询�
 - **Console 日志台**：分级过滤芯片（增量计数，零遍历刷新）、日志搜索、锁定滚动、堆栈详情与一键复制
 - **信息窗口**：System / Environment / Screen / Graphics / Input（Input System 设备与传感器）/ Scene / Time / Quality / Path
 - **Profiler 窗口**：Summary、Memory Summary、Memory 明细（All / Texture / Mesh / Material / Shader / AnimationClip / AudioClip / Font / TextAsset / ScriptableObject）、Object Pool / GameObject Pool / Memory Pool、Service Kernel（服务容器诊断）
-- **服务调试面板**：Timer / Resource / Audio / Procedure / Localization 各服务模块自带的调试视图，经服务 OnInit 自动注册（见「服务调试面板」章节）
+- **服务调试面板**：Timer / Resource / Audio / Procedure / Localization / ObjectPool / Save / UI 各服务模块自带的调试视图，后端实现 `IServiceDebuggerPanels` 后由调试器按作用域自动发现（见「服务调试面板」章节）
 - **游戏应用设置**：目标帧率/游戏速度实时控制与本地设置键值清单（`Other/Game Settings`）
 - **常驻统计 HUD**：FPS / Tris / Batches / DrawCall / SetPass / Mono / Alloc / GfxDrv（`ProfilerRecorder` 按需启停 + 0.25s 节流）
 - **Operations**：GameObject 池冲刷、资源卸载 / GC、Time Scale 滑条、框架关停（None / Restart / Quit）
@@ -25,7 +25,7 @@ Debugger 服务由 `DebuggerService` 静态外观负责窗口注册表与轮询�
 
 | 类/接口 | 说明 |
 |---------|------|
-| `DebuggerService` | 静态门面（`[ProviderHandlerHost]`）：`ActiveWindow` / `ShowFullWindow` / `ActiveWindowType` / `WindowRegistry` / `LogCapture`；`RegisterDebuggerWindow` / `UnregisterDebuggerWindow` / `GetDebuggerWindow` / `SelectDebuggerWindow` / `RegisterPanel` / `RegisterDebugView` / `GetRecentLogs`。经 `Internal_PeekHandler()?.` 转发（未注册时静默降级——仅主动注册方可使用服务） |
+| `DebuggerService` | internal 注册描述符（`[ProviderHandlerHost]`）；用户面经 `GameApp.Debugger` 取 `IDebuggerService`：`ActiveWindow` / `ShowFullWindow` / `WindowRegistry` / `LogCapture` / `RegisterDebuggerWindow` / `UnregisterDebuggerWindow` / `GetDebuggerWindow` / `SelectDebuggerWindow`，`RegisterPanel` / `RegisterDebugView` / `GetRecentLogs` 由 `DebuggerServiceExtensions` 提供；未绑定抛 `InvalidOperationException` |
 | `IDebuggerService` | 调试器服务契约：`ActiveWindow` / `ShowFullWindow` / `WindowRegistry` / `LogCapture` / 注册族四方法；轮询由后端的 `IServiceTickable` 承接（`Tick` 不在契约上） |
 | `DefaultDebuggerBackend` | 内置后端：持有窗口注册表与日志捕获器，按激活策略解析可见性，首个 Tick 懒建运行时宿主；序列化字段 `ConsoleCapacity`（环形缓冲容量，默认 256）/ `FpsUpdateInterval` / `StatsOverlayVisible` / `WindowOpacity` |
 | `DebuggerServiceSettings` | 设置资产（`[FrameworkSetting]`）：`ActiveWindowType` 激活策略 + `m_DebuggerServiceHandler` 处理器 |
@@ -52,10 +52,10 @@ Debugger 服务由 `DebuggerService` 静态外观负责窗口注册表与轮询�
 ```csharp
 using Moirai.Atropos.Debugger;
 
-DebuggerService.ActiveWindow = true;          // 悬浮入口可见开关
-DebuggerService.ShowFullWindow = true;        // 完整窗口 <-> 悬浮入口
-DebuggerService.SelectDebuggerWindow("Profiler/Memory/Texture");  // 选中窗口
-IDebuggerWindow window = DebuggerService.GetDebuggerWindow("Console");
+GameApp.Debugger.ActiveWindow = true;          // 悬浮入口可见开关
+GameApp.Debugger.ShowFullWindow = true;        // 完整窗口 <-> 悬浮入口
+GameApp.Debugger.SelectDebuggerWindow("Profiler/Memory/Texture");  // 选中窗口
+IDebuggerWindow window = GameApp.Debugger.GetDebuggerWindow("Console");
 ```
 
 获取运行期间记录的日志：
@@ -65,8 +65,8 @@ using System.Collections.Generic;
 using Moirai.Atropos.Debugger;
 
 var logs = new List<LogNode>();
-DebuggerService.GetRecentLogs(logs);       // 全部（环形缓冲内）
-DebuggerService.GetRecentLogs(logs, 100);  // 最近 100 条
+GameApp.Debugger.GetRecentLogs(logs);       // 全部（环形缓冲内）
+GameApp.Debugger.GetRecentLogs(logs, 100);  // 最近 100 条
 
 foreach (LogNode node in logs)
 {
@@ -83,7 +83,7 @@ foreach (LogNode node in logs)
 ```csharp
 using Moirai.Atropos.Debugger;
 
-DebuggerService.RegisterPanel("Game/Player", builder => builder
+GameApp.Debugger.RegisterPanel("Game/Player", builder => builder
     .AddLabel("Player runtime tweaks")
     .AddSlider("Move Speed", 0f, 20f, () => player.MoveSpeed, v => player.MoveSpeed = v)
     .AddToggle("God Mode", () => player.Invulnerable, v => player.Invulnerable = v)
@@ -125,23 +125,23 @@ public class MyWindow : IDebuggerWindow
     }
 }
 
-DebuggerService.RegisterDebuggerWindow("Other/My", new MyWindow());
+GameApp.Debugger.RegisterDebuggerWindow("Other/My", new MyWindow());
 ```
 
 既有 IMGUI 调试视图（`ServiceDebugView` 派生）零改动接入——`CreateView()` 默认经 `IMGUIContainer` 包装 `OnDraw()` 的 GUILayout 内容：
 
 ```csharp
 // 便捷注册（内部经 IMGUIDebuggerWindow 适配）——视图类型由调用方自备
-DebuggerService.RegisterDebugView("Profiler/My Service", new MyServiceDebugView());
+GameApp.Debugger.RegisterDebugView("Profiler/My Service", new MyServiceDebugView());
 ```
 
-框架内置的服务面板**不**走这条路径：它们是实现 `IDebuggerWindow` 的原生 UI Toolkit 窗口，由服务自身注册（见下节）。
+框架内置的服务面板**不**走这条路径：它们是实现 `IDebuggerWindow` 的原生 UI Toolkit 窗口，由服务后端经 `IServiceDebuggerPanels` 声明、调试器自动登记（见下节）。
 
 样式辅助统一收口 `DebuggerUI`（仅构建结构与挂 USS 类）：`CreateSection` / `CreateCard` / `CreateRow`（值区域点击复制，2/3 宽行重载）/ `CreateActionButton` / `CreateToggle` / `CreateFilterChip` / `CreateSlider` / `CreateReadOnlyMultilineText` / `StyleScrollView` 等；视觉样式（色板/尺寸/三态）统一定义于共享样式库「`Runtime/Services/Debugger/Resources/Debugger UI.uss`」（经「`Debugger UI Theme.tss`」挂载到 `DebuggerPanelSettings.themeStyleSheet`，悬停/按下/选中由 USS 伪类驱动）——与 [DebugUI](https://github.com/annulusgames/DebugUI) 共用同一主题结构；侧边栏组节点使用内置 `Foldout`（自带旋转箭头与内容折叠）。
 
 ## 服务调试面板（框架内置）
 
-各框架服务模块在其自身目录下持有原生 UI Toolkit 调试视图（实现 `IDebuggerWindow`），由**服务自己的 `OnInit` 经 `DebuggerService.RegisterDebuggerWindow` 自动注册**——组合根中调试器先行注册（顺序契约），服务初始化即完成面板挂载，无需场景组件。侧边栏路径与承载内容：
+各框架服务模块在其自身目录下持有原生 UI Toolkit 调试视图（实现 `IDebuggerWindow`）；服务后端实现可选能力接口 `IServiceDebuggerPanels`（`RegisterDebuggerPanels` / `UnregisterDebuggerPanels`），**不再依赖 `IDebuggerService`**。`DefaultDebuggerBackend` 在 `OnInit` 按激活序扫描各作用域已注册服务（`ServiceScope.SnapshotRegisteredServices`）并挂接 `IServiceInterceptor` 跟进运行期注册、关停与注销，自动登记/摘除服务面板；插件后端实现同一接口即可接入。侧边栏路径与承载内容：
 
 | 路径 | 视图（模块目录） | 内容 |
 |------|-----------------|------|
@@ -149,7 +149,10 @@ DebuggerService.RegisterDebugView("Profiler/My Service", new MyServiceDebugView(
 | `Profiler/Resource` | `AssetServiceDebuggerWindow`（Resource 模块） | 运行模式、已加载资产快照（状态/引用计数，0.5s 节流） |
 | `Profiler/Audio` | `AudioServiceDebuggerWindow`（Audio 模块） | 主音量与五条音轨的音量/静音实时控制 |
 | `Profiler/Procedure` | `ProcedureServiceDebuggerWindow`（Procedure 模块） | 当前流程状态与持续时长（0.5s 节流） |
+| `Profiler/GameObject Pool` | `ObjectPoolServiceDebuggerWindow`（ObjectPool 模块） | 对象池摘要、池视图折叠浏览、实例清单与冲刷操作 |
 | `Profiler/Localization` | `LocalizationInformationWindow`（Localization 模块） | 当前语言展示与一键切换（1s 节流） |
+| `Profiler/Save` | `SaveServiceDebuggerWindow`（Save 模块） | 存档管线状态、槽位清单与选中槽位详情（1s 节流） |
+| `Profiler/UI` | `UIServiceDebuggerWindow`（UI 模块） | 窗口/导航/Loading/Toast 快照与最近事件 |
 | `Other/Game Settings` | `GameAppInformationWindow`（Debugger 内置） | 目标帧率/游戏速度实时控制（预设 0x 定格 ~ 8x）、暂停请求深度与时间冻结指示、本地设置键值清单与保存/清除 |
 
 新增服务调试面板的固定模式：
@@ -157,11 +160,16 @@ DebuggerService.RegisterDebugView("Profiler/My Service", new MyServiceDebugView(
 ```csharp
 // 1) 视图类是门面四件套之一，平铺在该服务模块根（如 Runtime/Services/Audio/AudioServiceDebuggerWindow.cs），
 //    继承 PollingDebuggerWindowBase（数据型）或 ScrollableDebuggerWindowBase（控制型），内容经 DebuggerUI 主题化辅助构建；
-// 2) 服务 OnInit 末尾注册（组合根已保证 DebuggerService 先行——外观未就绪时静默跳过）：
-protected override void OnInit()
+// 2) 后端实现 IServiceDebuggerPanels（显式接口，不引入对 IDebuggerService 的 [ServiceDependency]），
+//    调试器按作用域激活/注册/关停/注销自动调用（多契约别名去重，同一面板不重复登记）：
+void IServiceDebuggerPanels.RegisterDebuggerPanels(IDebuggerService debugger)
 {
-    _ = Handler;
-    DebuggerService.RegisterDebuggerWindow("Profiler/<Service>", new XxxServiceDebugView());
+    debugger?.RegisterDebuggerWindow("Profiler/<Service>", new XxxServiceDebugView());
+}
+
+void IServiceDebuggerPanels.UnregisterDebuggerPanels(IDebuggerService debugger)
+{
+    debugger?.UnregisterDebuggerWindow("Profiler/<Service>");
 }
 ```
 
@@ -172,7 +180,7 @@ protected override void OnInit()
 游戏侧已有或偏好 GUILayout 的调试视图（`ServiceDebugView` 派生）零改动接入——默认 `CreateView()` 经 `IMGUIContainer` 包装（自动提亮皮肤文字色保证深底可读）：
 
 ```csharp
-DebuggerService.RegisterDebugView("My/IMGUI View", new MyIMGUIDebugView());
+GameApp.Debugger.RegisterDebugView("My/IMGUI View", new MyIMGUIDebugView());
 ```
 
 自定义弹窗等任意 OnGUI 上下文也可直接 `view.OnDraw()`。
@@ -188,7 +196,7 @@ DebuggerService.RegisterDebugView("My/IMGUI View", new MyIMGUIDebugView());
 - **后端序列化字段**（`DefaultDebuggerBackend`）：`ConsoleCapacity` / `FpsUpdateInterval` / `StatsOverlayVisible` / `WindowOpacity`
 - **扩展信息窗口**：继承 `PollingDebuggerWindowBase`（节流重建）或 `ScrollableDebuggerWindowBase`，注册到 `"Information/..."` 路径
 - **自定义后端**：实现 `IDebuggerService`（`: ServiceBase`，以 `[SerializeField]` 字段承载配置），在设置资产中替换
-- `DebuggerService.Tick` 仅在 `ShowFullWindow` 展开时轮询可见窗口；日志捕获的排空始终执行（捕获不依赖 UI 状态）
+- `GameApp.Debugger.Tick` 仅在 `ShowFullWindow` 展开时轮询可见窗口；日志捕获的排空始终执行（捕获不依赖 UI 状态）
 
 ## 注意事项
 

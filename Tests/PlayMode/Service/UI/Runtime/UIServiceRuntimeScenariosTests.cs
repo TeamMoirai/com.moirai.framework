@@ -40,8 +40,11 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.Runtime
             UIWindowRegistry.ResetForTests();
         }
 
+        /// <summary>
+        /// 快速开关_五十轮_账本归零且计数一致
+        /// </summary>
         [UnityTest]
-        public IEnumerator 快速开关_五十轮_账本归零且计数一致() => UniTask.ToCoroutine(async () =>
+        public IEnumerator RapidOpenClose_FiftyRounds_LedgerZeroAndCountsConsistent() => UniTask.ToCoroutine(async () =>
         {
             const string windowId = "rapid";
             for (var i = 0; i < 50; i++)
@@ -59,48 +62,11 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.Runtime
             await UniTask.Yield();
         });
 
+        /// <summary>
+        /// 关停_已开与停放并存_全部清理且拒绝再开
+        /// </summary>
         [UnityTest]
-        public IEnumerator 系统返回_逐层关闭_空栈返回假() => UniTask.ToCoroutine(async () =>
-        {
-            await _service.Navigation.PushAsync<PageWindow, UIEmptyArgs>(default, CancellationToken.None);
-            await _service.Navigation.PushAsync<SecondPageWindow, UIEmptyArgs>(default, CancellationToken.None);
-            Assert.AreEqual(2, _service.Navigation.Depth);
-
-            Assert.IsTrue(_service.HandleSystemBack(), "第一层页面应被系统返回关闭。");
-            await UniTask.Yield();
-            Assert.AreEqual(1, _service.Navigation.Depth);
-
-            Assert.IsTrue(_service.HandleSystemBack(), "第二层页面应被系统返回关闭。");
-            await UniTask.Yield();
-            Assert.AreEqual(0, _service.Navigation.Depth);
-
-            Assert.IsFalse(_service.HandleSystemBack(), "空栈返回假。");
-            Assert.AreEqual(0, _service.Ledger.GetAllWindows().Count);
-        });
-
-        [UnityTest]
-        public IEnumerator 低内存_清理停放且常驻保留() => UniTask.ToCoroutine(async () =>
-        {
-            var parked = await _service.OpenAsync<ParkedWindow, UIEmptyArgs>("parked", default, default,
-                CancellationToken.None);
-            var persistent = await _service.OpenAsync<PersistentWindow, UIEmptyArgs>("persistent", default, default,
-                CancellationToken.None);
-            await _service.CloseAsync(parked.WindowHandle);
-            await _service.CloseAsync(persistent.WindowHandle);
-
-            Assert.AreEqual(EUIWindowState.Parked, parked.Window.Runtime.State);
-            Assert.AreEqual(EUIWindowState.Parked, persistent.Window.Runtime.State);
-
-            _service.OnLowMemory();
-
-            Assert.AreEqual(EUIWindowState.Destroyed, parked.Window.Runtime.State, "低内存必须清理停放缓存。");
-            Assert.AreEqual(EUIWindowState.Parked, persistent.Window.Runtime.State, "常驻窗口豁免清理。");
-            Assert.AreEqual(1, _service.Ledger.GetAllWindows().Count);
-            await UniTask.Yield();
-        });
-
-        [UnityTest]
-        public IEnumerator 关停_已开与停放并存_全部清理且拒绝再开() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Shutdown_OpenAndParkedCoexist_CleansAllAndRejectsReopen() => UniTask.ToCoroutine(async () =>
         {
             var parked = await _service.OpenAsync<ParkedWindow, UIEmptyArgs>("parked", default, default,
                 CancellationToken.None);

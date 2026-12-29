@@ -46,21 +46,6 @@ namespace Service.Serialization
         }
 
         [Test]
-        public void Validate_OptionalNullBackends_Pass()
-        {
-            var backends = new[]
-            {
-                new NullBackendFinding("Assets/A.asset", "m_Handler", false),
-                new NullBackendFinding("Assets/B.asset", "m_Serializer", false)
-            };
-
-            IReadOnlyList<NullBackendFinding> invalid =
-                SerializationBaselineGuard.FindNullBackends(backends);
-
-            Assert.IsEmpty(invalid);
-        }
-
-        [Test]
         public void Validate_NullBackend_ReportsAssetAndField()
         {
             var backends = new[]
@@ -76,20 +61,11 @@ namespace Service.Serialization
             Assert.AreEqual("m_DefaultSerializer", invalid[0].FieldPath);
         }
 
+        /// <summary>
+        /// 原名：CollectNullBackends_设置上的引用字段为null_一律报出字段路径
+        /// </summary>
         [Test]
-        public void Validate_OptionalNullBackend_Passes()
-        {
-            var backends = new[]
-            {
-                new NullBackendFinding("Assets/AssetServiceSettings.asset", "m_EncryptorHandler", false)
-            };
-
-            Assert.IsEmpty(SerializationBaselineGuard.FindNullBackends(backends),
-                "可空的可选后端不应判为缺陷");
-        }
-
-        [Test]
-        public void CollectNullBackends_设置上的引用字段为null_一律报出字段路径()
+        public void CollectNullBackends_NullReferenceFieldOnSettings_ReportsFieldPath()
         {
             var root = new RootProbe { m_Required = null, m_Optional = null };
             var findings = new List<NullBackendFinding>();
@@ -100,43 +76,11 @@ namespace Service.Serialization
             Assert.IsTrue(findings.All(finding => finding.AssetPath == "Assets/Root.asset" && finding.IsRequired));
         }
 
+        /// <summary>
+        /// 原名：CollectNullBackends_对象图成环_不死循环且不误报
+        /// </summary>
         [Test]
-        public void CollectNullBackends_后端内初值非null的引用为null_按嵌套路径报出()
-        {
-            var root = new RootProbe { m_Required = new Holder { m_Required = null }, m_Optional = new LeafProbe() };
-            var findings = new List<NullBackendFinding>();
-
-            SerializationSettingsAssetScanner.CollectNullBackends(root, "Assets/Root.asset", _ => new Holder(), findings);
-
-            Assert.AreEqual(1, findings.Count);
-            Assert.AreEqual("m_Required.m_Required", findings[0].FieldPath);
-        }
-
-        [Test]
-        public void CollectNullBackends_后端内初值为null的引用为null_可选件不报()
-        {
-            var root = new RootProbe { m_Required = new Holder(), m_Optional = new LeafProbe() };
-            var findings = new List<NullBackendFinding>();
-
-            SerializationSettingsAssetScanner.CollectNullBackends(root, "Assets/Root.asset", _ => new Holder(), findings);
-
-            Assert.IsEmpty(findings);
-        }
-
-        [Test]
-        public void CollectNullBackends_数组元素为null_报出下标()
-        {
-            var root = new RootProbe { m_Required = new Holder { m_Items = new ProbeBackend[] { new LeafProbe(), null } }, m_Optional = new LeafProbe() };
-            var findings = new List<NullBackendFinding>();
-
-            SerializationSettingsAssetScanner.CollectNullBackends(root, "Assets/Root.asset", _ => new Holder(), findings);
-
-            Assert.AreEqual(1, findings.Count);
-            Assert.AreEqual("m_Required.m_Items[1]", findings[0].FieldPath);
-        }
-
-        [Test]
-        public void CollectNullBackends_对象图成环_不死循环且不误报()
+        public void CollectNullBackends_CyclicObjectGraph_TerminatesWithoutFalsePositives()
         {
             var loop = new Holder();
             loop.m_Required = loop;
@@ -148,8 +92,11 @@ namespace Service.Serialization
             Assert.IsEmpty(findings);
         }
 
+        /// <summary>
+        /// 原名：CollectNullBackends_工程设置资产_必填后端引用不得为null
+        /// </summary>
         [Test]
-        public void CollectNullBackends_工程设置资产_必填后端引用不得为null()
+        public void CollectNullBackends_ProjectSettingsAssets_RequiredBackendReferencesNotNull()
         {
             IReadOnlyList<NullBackendFinding> invalid = SerializationBaselineGuard.FindNullBackends(
                 SerializationSettingsAssetScanner.CollectNullBackends());

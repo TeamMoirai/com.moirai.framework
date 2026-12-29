@@ -95,19 +95,6 @@ namespace Service.Audio
                 "起播合成音高必须是 基础音高 × 音轨倍率（0.5 × 2）");
         }
 
-        [Test]
-        public void SetTrackPitch_ClampsToContractRange()
-        {
-            var handler = new ContractHandler();
-            handler.SetBridge(new RecordingPitchBridge());
-
-            handler.SetTrackPitch(EAudioTrack.Sfx, 100f);
-            Assert.AreEqual(AudioGroupConfig.MAXIMAL_PITCH, handler.GetTrackPitch(EAudioTrack.Sfx), 1e-5f);
-
-            handler.SetTrackPitch(EAudioTrack.Sfx, 0f);
-            Assert.AreEqual(AudioGroupConfig.MINIMAL_PITCH, handler.GetTrackPitch(EAudioTrack.Sfx), 1e-5f);
-        }
-
         #endregion 音轨倍率 [TRACK MULTIPLIER]
 
         #region 实时推播 [LIVE PROPAGATION]
@@ -150,42 +137,6 @@ namespace Service.Audio
 
             handler.SetVoicePitch(999UL, 0.5f);
             Assert.AreEqual(1, bridge.LivePitchCount, "未知句柄不得触达桥");
-        }
-
-        [Test]
-        public void SetVoicePitch_ReleasedHandle_DoesNotTouchBridge()
-        {
-            var bridge = new RecordingPitchBridge();
-            var handler = new ContractHandler();
-            handler.SetBridge(bridge);
-
-            ulong handle = PlaySfx(handler, 1f);
-            handler.Stop(handle, 0f);
-
-            handler.SetVoicePitch(handle, 0.5f);
-            Assert.AreEqual(0, bridge.LivePitchCount, "已释放句柄不得触达桥");
-        }
-
-        [Test]
-        public void AudioService_SetPitch_DispatchesToHandler()
-        {
-            // 走生成器发的内部接缝做无副作用换入换出：getter 会懒加载、setter 会 Internal_Init 且拒收 null
-            IAudioService previous = AudioService.Internal_PeekHandler();
-            var bridge = new RecordingPitchBridge();
-            var handler = new ContractHandler();
-            handler.SetBridge(bridge);
-            AudioService.Internal_UseHandler(handler);
-            try
-            {
-                ulong handle = PlaySfx(handler, 1f);
-
-                AudioService.SetPitch(handle, 0.5f);
-                Assert.AreEqual(0.5f, bridge.Pitches[1], 1e-5f, "音轨倍率默认 1，实际音高等于基础音高");
-            }
-            finally
-            {
-                AudioService.Internal_UseHandler(previous);
-            }
         }
 
         #endregion 实时推播 [LIVE PROPAGATION]

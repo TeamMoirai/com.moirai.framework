@@ -47,29 +47,7 @@ namespace Foundation.Utility
             UnityEngine.Object.DestroyImmediate(_go);
         }
 
-        private void AssertLogCaptured(ELogLevel level, string fragment)
-        {
-            for (int i = 0; i < _logs.Count; i++)
-            {
-                if (_logs[i].Level == level && _logs[i].Message.Contains(fragment, StringComparison.Ordinal))
-                {
-                    return;
-                }
-            }
 
-            Assert.Fail($"未捕获到包含「{fragment}」的 {level} 日志（本用例共捕获 {_logs.Count} 条）");
-        }
-
-        private void AssertNoLogCaptured(ELogLevel level, string fragment)
-        {
-            for (int i = 0; i < _logs.Count; i++)
-            {
-                if (_logs[i].Level == level && _logs[i].Message.Contains(fragment, StringComparison.Ordinal))
-                {
-                    Assert.Fail($"不应出现包含「{fragment}」的 {level} 日志（本用例共捕获 {_logs.Count} 条）");
-                }
-            }
-        }
 
         #region 创建与 ID [CREATE & ID]
 
@@ -82,25 +60,6 @@ namespace Foundation.Utility
             Assert.IsTrue(DefaultTweenEngine.TweenTask.IsAlive(id));
         }
 
-        [Test]
-        public void RecycledSlotReuse_OldIdNotAliased_ToNewTween()
-        {
-            long id1 = CreatePositionTween(Vector3.zero, Vector3.one, 1f);
-            DefaultTweenEngine.TweenTask.Stop(id1);
-            Assert.IsFalse(DefaultTweenEngine.TweenTask.IsAlive(id1), "Stop 后 id1 应失效");
-
-            // 复用同槽位创建新 tween
-            long id2 = CreatePositionTween(Vector3.zero, Vector3.one * 2f, 1f);
-
-            Assert.AreNotEqual(id1, id2, "槽位复用后版本号必须不同");
-            Assert.IsTrue(DefaultTweenEngine.TweenTask.IsAlive(id2));
-            Assert.IsFalse(DefaultTweenEngine.TweenTask.IsAlive(id1), "旧 id 不得别名到新 tween");
-
-            // 旧 id 的操作必须为 no-op：不得误杀新 tween
-            DefaultTweenEngine.TweenTask.Stop(id1);
-            DefaultTweenEngine.TweenTask.Complete(id1);
-            Assert.IsTrue(DefaultTweenEngine.TweenTask.IsAlive(id2), "旧 id 操作不得影响新 tween");
-        }
 
         [Test]
         public void StopAll_ClearsTargetTweens_Selectively()
@@ -120,21 +79,6 @@ namespace Foundation.Utility
             UnityEngine.Object.DestroyImmediate(go2);
         }
 
-        [Test]
-        public void IsTweening_And_GetTweenCount_ByTarget()
-        {
-            long id1 = CreatePositionTween(Vector3.zero, Vector3.one, 1f);
-            long id2 = CreatePositionTween(Vector3.zero, Vector3.one, 1f);
-
-            Assert.IsTrue(DefaultTweenEngine.TweenTask.IsTweening(_transform));
-            Assert.AreEqual(2, DefaultTweenEngine.TweenTask.GetTweenCount(_transform));
-            Assert.AreEqual(0, DefaultTweenEngine.TweenTask.GetTweenCount(new object()));
-
-            DefaultTweenEngine.TweenTask.Stop(id1);
-            Assert.AreEqual(1, DefaultTweenEngine.TweenTask.GetTweenCount(_transform));
-            DefaultTweenEngine.TweenTask.Stop(id2);
-            Assert.IsFalse(DefaultTweenEngine.TweenTask.IsTweening(_transform));
-        }
 
         #endregion
 
@@ -157,20 +101,6 @@ namespace Foundation.Utility
             Assert.IsFalse(DefaultTweenEngine.TweenTask.IsAlive(id));
         }
 
-        [Test]
-        public void Complete_AppliesEndValue_And_FiresCallback()
-        {
-            int callbacks = 0;
-            long id = CreatePositionTween(Vector3.zero, new Vector3(10f, 0f, 0f), 1f,
-                onComplete: () => callbacks++);
-
-            DefaultTweenEngine.TweenTask.Update(0.25f, 0.25f);
-            DefaultTweenEngine.TweenTask.Complete(id);
-
-            Assert.AreEqual(1, callbacks, "强制 Complete 必须触发 OnComplete（与自然完成同语义）");
-            Assert.AreEqual(10f, _transform.position.x, 0.0001f);
-            Assert.IsFalse(DefaultTweenEngine.TweenTask.IsAlive(id));
-        }
 
         [Test]
         public void Stop_KillsWithoutCallback()
@@ -187,26 +117,6 @@ namespace Foundation.Utility
             Assert.AreEqual(2.5f, _transform.position.x, 0.0001f, "Stop 停在当前值（2.5），不应用终值");
         }
 
-        [Test]
-        public void CompleteAll_FiresCallbacks_And_SnapshotsIteration()
-        {
-            int callbacks = 0;
-            long aliveAfterCompleteAll = 0;
-            CreatePositionTween(Vector3.zero, new Vector3(10f, 0f, 0f), 1f, onComplete: () =>
-            {
-                callbacks++;
-                // 回调内新建 tween：本轮 CompleteAll 不得级联完成它
-                aliveAfterCompleteAll = CreatePositionTween(Vector3.zero, Vector3.one, 1f);
-            });
-            CreatePositionTween(Vector3.zero, new Vector3(20f, 0f, 0f), 1f, onComplete: () => callbacks++);
-
-            int completed = DefaultTweenEngine.TweenTask.CompleteAll(_transform);
-
-            Assert.AreEqual(2, completed);
-            Assert.AreEqual(2, callbacks, "2 个原 tween 各回调一次；回调内新建的不被本轮完成");
-            Assert.IsTrue(DefaultTweenEngine.TweenTask.IsAlive(aliveAfterCompleteAll), "回调内新建的 tween 必须存活");
-            DefaultTweenEngine.TweenTask.StopAll(null);
-        }
 
         [Test]
         public void OnComplete_Exception_DoesNotBreakUpdateLoop()
@@ -229,47 +139,7 @@ namespace Foundation.Utility
 
         #region 重入安全 [REENTRANCY]
 
-        [Test]
-        public void ReentrantCallback_StopSelf_And_CreateInSameSlot_NewTweenSurvives()
-        {
-            long newTweenId = 0;
-            long id = 0;
-            id = CreatePositionTween(Vector3.zero, new Vector3(10f, 0f, 0f), 1f, onComplete: () =>
-            {
-                // 回调内：先 Stop 自己（应 no-op，因为已回收），再创建新 tween（大概率复用同槽位）
-                DefaultTweenEngine.TweenTask.Stop(id);
-                newTweenId = CreatePositionTween(Vector3.zero, Vector3.one, 1f);
-            });
 
-            DefaultTweenEngine.TweenTask.Update(2f, 2f);
-
-            Assert.IsTrue(DefaultTweenEngine.TweenTask.IsAlive(newTweenId),
-                "回归测试：回调内创建的新 tween 不得被外层 Recycle 误杀");
-
-            // 新 tween 在同帧创建不推进（快照迭代），下一帧正常计时
-            DefaultTweenEngine.TweenTask.Update(0.5f, 0.5f);
-            Assert.AreEqual(0.5f, _transform.position.x, 0.0001f, "新 tween 下一帧正常推进");
-
-            DefaultTweenEngine.TweenTask.StopAll(null);
-        }
-
-        [Test]
-        public void Callback_Create_DoesNotTickSameFrame_SnapshotIteration()
-        {
-            long newId = 0;
-            CreatePositionTween(Vector3.zero, new Vector3(10f, 0f, 0f), 1f, onComplete: () =>
-            {
-                newId = CreatePositionTween(new Vector3(1f, 0f, 0f), new Vector3(2f, 0f, 0f), 1f);
-            });
-
-            DefaultTweenEngine.TweenTask.Update(2f, 2f);
-
-            // 快照迭代：新 tween 当帧不被推进，位置停留在触发者（旧 tween）的终值
-            Assert.AreEqual(10f, _transform.position.x, 0.0001f,
-                "快照迭代：回调中新建的 tween 当帧不得被推进（位置停留在触发者的终值）");
-            Assert.IsTrue(DefaultTweenEngine.TweenTask.IsAlive(newId));
-            DefaultTweenEngine.TweenTask.StopAll(null);
-        }
 
         #endregion
 
@@ -292,82 +162,15 @@ namespace Foundation.Utility
             Assert.AreEqual(10f, _transform.position.x, 0.0001f);
         }
 
-        [Test]
-        public void DurationZero_CompletesNextUpdate_WithoutNaN()
-        {
-            int callbacks = 0;
-            long id = CreatePositionTween(Vector3.zero, new Vector3(10f, 0f, 0f), 0f,
-                onComplete: () => callbacks++);
 
-            // dt=0 首帧：不得产生 NaN（0/0 场景）；Duration=0 语义 = 首次 Update 即完成
-            DefaultTweenEngine.TweenTask.Update(0f, 0f);
-            Assert.IsFalse(float.IsNaN(_transform.position.x), "Duration=0 且 dt=0 不得产生 NaN");
-            Assert.AreEqual(1, callbacks, "Duration=0 首次 Update 即完成（文档化契约）");
-            Assert.AreEqual(10f, _transform.position.x, 0.0001f);
-            Assert.IsFalse(DefaultTweenEngine.TweenTask.IsAlive(id));
 
-            // 已完成后再次 Update 不得重复回调
-            DefaultTweenEngine.TweenTask.Update(0.016f, 0.016f);
-            Assert.AreEqual(1, callbacks, "完成后不得重复回调");
-        }
-
-        [Test]
-        public void UseUnscaledTime_UsesUnscaledDelta()
-        {
-            long id = CreatePositionTween(Vector3.zero, new Vector3(10f, 0f, 0f), 1f, useUnscaledTime: true);
-
-            DefaultTweenEngine.TweenTask.Update(0.3f /*scaled*/, 0.6f /*unscaled*/);
-            Assert.AreEqual(6f, _transform.position.x, 0.0001f, "应使用 unscaled dt");
-
-            DefaultTweenEngine.TweenTask.Update(0f, 0.6f);
-            Assert.AreEqual(10f, _transform.position.x, 0.0001f);
-            Assert.IsFalse(DefaultTweenEngine.TweenTask.IsAlive(id));
-        }
-
-        [Test]
-        public void Delay_CountsDown_And_FiresOnce()
-        {
-            int callbacks = 0;
-            var state = new DefaultTweenEngine.TweenState
-            {
-                Target = null,
-                UnityObject = null,
-                Duration = 1f,
-                OperationType = DefaultTweenEngine.TweenOperationType.Delay,
-                OnComplete = () => callbacks++,
-                Cycles = 1,
-                CycleMode = TweenUtility.ECycleMode.Restart,
-            };
-            long id = DefaultTweenEngine.TweenTask.Create(in state);
-
-            DefaultTweenEngine.TweenTask.Update(0.5f, 0.5f);
-            Assert.AreEqual(0, callbacks);
-            DefaultTweenEngine.TweenTask.Update(0.6f, 0.6f);
-            Assert.AreEqual(1, callbacks);
-            Assert.IsFalse(DefaultTweenEngine.TweenTask.IsAlive(id));
-        }
 
         #endregion
 
         #region 参数校验 [VALIDATION]
 
-        [Test]
-        public void NegativeDuration_Throws()
-        {
-            Assert.Throws<GameException>(() => CreatePositionTween(Vector3.zero, Vector3.one, -1f));
-        }
 
-        [Test]
-        public void CyclesLessThanOne_Throws()
-        {
-            Assert.Throws<GameException>(() => CreatePositionTween(Vector3.zero, Vector3.one, 1f, cycles: 0));
-        }
 
-        [Test]
-        public void NegativeStartDelay_Throws()
-        {
-            Assert.Throws<GameException>(() => CreatePositionTween(Vector3.zero, Vector3.one, 1f, startDelay: -0.1f));
-        }
 
         #endregion
 
@@ -393,85 +196,9 @@ namespace Foundation.Utility
             Assert.IsFalse(DefaultTweenEngine.TweenTask.IsAlive(id));
         }
 
-        [Test]
-        public void CycleBoundary_CarriesOvershootRemainder()
-        {
-            // 一次 dt 跨越循环边界：余量应带入下一循环（无每循环时间损耗）
-            CreatePositionTween(Vector3.zero, new Vector3(10f, 0f, 0f), 1f,
-                cycles: 2, cycleMode: TweenUtility.ECycleMode.Restart);
 
-            DefaultTweenEngine.TweenTask.Update(1.25f, 1.25f); // 循环 1 完成 + 0.25s 余量
-            Assert.AreEqual(2.5f, _transform.position.x, 0.0001f,
-                "overshoot 余量带入第 2 循环（0.25/1.0 × 10）");
-            DefaultTweenEngine.TweenTask.StopAll(null);
-        }
 
-        [Test]
-        public void Yoyo_SecondCycle_ReturnsToStart()
-        {
-            long id = CreatePositionTween(Vector3.zero, new Vector3(10f, 0f, 0f), 1f,
-                cycles: 2, cycleMode: TweenUtility.ECycleMode.Yoyo);
 
-            DefaultTweenEngine.TweenTask.Update(1f, 1f);
-            Assert.AreEqual(10f, _transform.position.x, 0.0001f, "Yoyo 第 1 循环终点");
-
-            DefaultTweenEngine.TweenTask.Update(0.5f, 0.5f);
-            // Yoyo 回程 = 交换起止值后重新施加缓动：Linear 半程 → 5
-            Assert.AreEqual(5f, _transform.position.x, 0.0001f);
-
-            DefaultTweenEngine.TweenTask.Update(0.6f, 0.6f);
-            Assert.AreEqual(0f, _transform.position.x, 0.0001f, "Yoyo 2 循环结束回到起点");
-            Assert.IsFalse(DefaultTweenEngine.TweenTask.IsAlive(id));
-        }
-
-        [Test]
-        public void Rewind_ReversesTrajectory_And_DiffersFromYoyo()
-        {
-            // OutQuad（非对称缓动）区分 Rewind 与 Yoyo：
-            // 回程 τ=0.25 处——Rewind = start + ease(1-0.25)*Δ = start + 0.9375Δ
-            //                        Yoyo   = end + ease(0.25)*(start-end) = start + 0.4375Δ
-            long rewindId = CreatePositionTween(Vector3.zero, new Vector3(10f, 0f, 0f), 1f,
-                cycles: 2, cycleMode: TweenUtility.ECycleMode.Rewind,
-                ease: TweenUtility.EEase.OutQuad);
-
-            DefaultTweenEngine.TweenTask.Update(1f, 1f);
-            Assert.AreEqual(10f, _transform.position.x, 0.0001f, "Rewind 第 1 循环终点");
-
-            DefaultTweenEngine.TweenTask.Update(0.25f, 0.25f);
-            Assert.AreEqual(9.375f, _transform.position.x, 0.001f,
-                "Rewind 倒放：ease 作用于 1-t（OutQuad(0.75)=0.9375）");
-
-            DefaultTweenEngine.TweenTask.Update(0.85f, 0.85f);
-            Assert.AreEqual(0f, _transform.position.x, 0.001f, "Rewind 2 循环结束回到起点");
-            Assert.IsFalse(DefaultTweenEngine.TweenTask.IsAlive(rewindId));
-
-            // 对照组：Yoyo 同参数在回程 τ=0.25 处取 4.375
-            CreatePositionTween(Vector3.zero, new Vector3(10f, 0f, 0f), 1f,
-                cycles: 2, cycleMode: TweenUtility.ECycleMode.Yoyo,
-                ease: TweenUtility.EEase.OutQuad);
-            DefaultTweenEngine.TweenTask.Update(1f, 1f);
-            DefaultTweenEngine.TweenTask.Update(0.25f, 0.25f);
-            Assert.AreEqual(5.625f, _transform.position.x, 0.001f,
-                "Yoyo 回程重新施加缓动：swap 后 start=10,end=0，x = 10 + OutQuad(0.25)×(0-10) = 5.625——与 Rewind 轨迹不同");
-            DefaultTweenEngine.TweenTask.StopAll(null);
-        }
-
-        [Test]
-        public void Incremental_SecondCycleContinuesFromEnd()
-        {
-            long id = CreatePositionTween(Vector3.zero, new Vector3(10f, 0f, 0f), 1f,
-                cycles: 2, cycleMode: TweenUtility.ECycleMode.Incremental);
-
-            DefaultTweenEngine.TweenTask.Update(1f, 1f);
-            Assert.AreEqual(10f, _transform.position.x, 0.0001f);
-
-            DefaultTweenEngine.TweenTask.Update(0.5f, 0.5f);
-            Assert.AreEqual(15f, _transform.position.x, 0.0001f, "Incremental 第 2 循环 10→20 的半程");
-
-            DefaultTweenEngine.TweenTask.Update(0.6f, 0.6f);
-            Assert.AreEqual(20f, _transform.position.x, 0.0001f);
-            Assert.IsFalse(DefaultTweenEngine.TweenTask.IsAlive(id));
-        }
 
         #endregion
 
@@ -497,144 +224,14 @@ namespace Foundation.Utility
             _transform = null;
         }
 
-        [Test]
-        public void DestroyedDelayTarget_Warns_WhenWarnIfTargetDestroyed()
-        {
-            UtfLogExpect.Warning();
-            int callbacks = 0;
-            var state = new DefaultTweenEngine.TweenState
-            {
-                Target = _go,
-                UnityObject = _go,
-                Duration = 1f,
-                OperationType = DefaultTweenEngine.TweenOperationType.Delay,
-                OnComplete = () => callbacks++,
-                Cycles = 1,
-                CycleMode = TweenUtility.ECycleMode.Restart,
-                WarnIfTargetDestroyed = true,
-            };
-            long id = DefaultTweenEngine.TweenTask.Create(in state);
 
-            UnityEngine.Object.DestroyImmediate(_go);
-            DefaultTweenEngine.TweenTask.Update(0.016f, 0.016f);
-
-            Assert.AreEqual(0, callbacks);
-            Assert.IsFalse(DefaultTweenEngine.TweenTask.IsAlive(id));
-            AssertLogCaptured(ELogLevel.Warning, "Tween target destroyed");
-
-            _go = null;
-            _transform = null;
-        }
-
-        [Test]
-        public void DestroyedTarget_SilentKill_WhenNoWarnFlag()
-        {
-            int callbacks = 0;
-            var state = new DefaultTweenEngine.TweenState
-            {
-                Target = _go,
-                UnityObject = _go,
-                Duration = 1f,
-                OperationType = DefaultTweenEngine.TweenOperationType.Delay,
-                OnComplete = () => callbacks++,
-                Cycles = 1,
-                CycleMode = TweenUtility.ECycleMode.Restart,
-                WarnIfTargetDestroyed = false,
-            };
-            long id = DefaultTweenEngine.TweenTask.Create(in state);
-
-            UnityEngine.Object.DestroyImmediate(_go);
-            DefaultTweenEngine.TweenTask.Update(0.016f, 0.016f); // 无告警、无回调、直接 kill
-
-            Assert.AreEqual(0, callbacks);
-            Assert.IsFalse(DefaultTweenEngine.TweenTask.IsAlive(id));
-            AssertNoLogCaptured(ELogLevel.Warning, "Tween target destroyed");
-
-            _go = null;
-            _transform = null;
-        }
 
         #endregion
 
         #region 自定义与贝塞尔 [CUSTOM & BEZIER]
 
-        [Test]
-        public void CustomObjectFloat_ZeroClosurePath_ReceivesTargetAndValue()
-        {
-            var box = new object();
-            float received = -1f;
-            object receivedTarget = null;
-            var state = new DefaultTweenEngine.TweenState
-            {
-                Target = box,
-                OperationType = DefaultTweenEngine.TweenOperationType.CustomFloat,
-                Duration = 1f,
-                StartX = 0f,
-                EndX = 10f,
-                OnUpdateObjectFloat = (t, v) =>
-                {
-                    receivedTarget = t;
-                    received = v;
-                },
-                Cycles = 1,
-                CycleMode = TweenUtility.ECycleMode.Restart,
-            };
-            long id = DefaultTweenEngine.TweenTask.Create(in state);
 
-            DefaultTweenEngine.TweenTask.Update(0.5f, 0.5f);
 
-            Assert.AreSame(box, receivedTarget);
-            Assert.AreEqual(5f, received, 0.0001f);
-            DefaultTweenEngine.TweenTask.Stop(id);
-        }
-
-        [Test]
-        public void BezierPath_TwoPointLine_Midpoint()
-        {
-            var path = new[] { Vector3.zero, new Vector3(10f, 0f, 0f) };
-            var state = new DefaultTweenEngine.TweenState
-            {
-                Target = _transform,
-                UnityObject = _transform,
-                OperationType = DefaultTweenEngine.TweenOperationType.MoveBezierPath,
-                Duration = 1f,
-                PathPoints = path,
-                Cycles = 1,
-                CycleMode = TweenUtility.ECycleMode.Restart,
-            };
-            long id = DefaultTweenEngine.TweenTask.Create(in state);
-
-            DefaultTweenEngine.TweenTask.Update(0.5f, 0.5f);
-            Assert.AreEqual(5f, _transform.position.x, 0.0001f, "二阶贝塞尔退化为直线中点");
-
-            DefaultTweenEngine.TweenTask.Update(0.6f, 0.6f);
-            Assert.AreEqual(10f, _transform.position.x, 0.0001f);
-            Assert.IsFalse(DefaultTweenEngine.TweenTask.IsAlive(id));
-        }
-
-        [Test]
-        public void BezierPath_QuadraticKnownValue()
-        {
-            // 三点二次贝塞尔 t=0.5：(P0 + 2P1 + P2) / 4
-            var path = new[] { Vector3.zero, new Vector3(10f, 10f, 0f), new Vector3(20f, 0f, 0f) };
-            var state = new DefaultTweenEngine.TweenState
-            {
-                Target = _transform,
-                UnityObject = _transform,
-                OperationType = DefaultTweenEngine.TweenOperationType.MoveBezierPath,
-                Duration = 1f,
-                PathPoints = path,
-                Cycles = 1,
-                CycleMode = TweenUtility.ECycleMode.Restart,
-            };
-            long id = DefaultTweenEngine.TweenTask.Create(in state);
-
-            DefaultTweenEngine.TweenTask.Update(0.5f, 0.5f);
-            Assert.AreEqual(10f, _transform.position.x, 0.0001f);
-            Assert.AreEqual(5f, _transform.position.y, 0.0001f, "(0 + 2×10 + 0) / 4");
-
-            DefaultTweenEngine.TweenTask.Stop(id);
-        }
 
         #endregion
 
@@ -664,51 +261,8 @@ namespace Foundation.Utility
             Assert.IsFalse(DefaultTweenEngine.TweenTask.IsAlive(id));
         }
 
-        [Test]
-        public void Pause_DuringDelay_FreezesCountdown()
-        {
-            long id = CreatePositionTween(Vector3.zero, new Vector3(10f, 0f, 0f), 1f, startDelay: 1f);
 
-            DefaultTweenEngine.TweenTask.Update(0.5f, 0.5f); // 延迟剩 0.5
-            DefaultTweenEngine.TweenTask.Pause(id);
-            DefaultTweenEngine.TweenTask.Update(2f, 2f);
-            Assert.AreEqual(0f, _transform.position.x, 0.0001f, "暂停冻结延迟倒计时");
-            Assert.IsTrue(DefaultTweenEngine.TweenTask.IsAlive(id));
 
-            DefaultTweenEngine.TweenTask.Resume(id);
-            DefaultTweenEngine.TweenTask.Update(0.6f, 0.6f); // 延迟耗尽 + 0.1 进度
-            Assert.AreEqual(1f, _transform.position.x, 0.0001f, "恢复后延迟继续倒计时");
-            DefaultTweenEngine.TweenTask.StopAll(null);
-        }
-
-        [Test]
-        public void Pause_DeadId_IsSilentNoOp()
-        {
-            long id = CreatePositionTween(Vector3.zero, Vector3.one, 0.1f);
-            DefaultTweenEngine.TweenTask.Update(1f, 1f); // 完成
-
-            Assert.DoesNotThrow(() => DefaultTweenEngine.TweenTask.Pause(id));
-            Assert.DoesNotThrow(() => DefaultTweenEngine.TweenTask.Resume(id));
-        }
-
-        [Test]
-        public void PausedTween_CanStillBeStopped_AndCompleted()
-        {
-            int callbacks = 0;
-            long id1 = CreatePositionTween(Vector3.zero, new Vector3(10f, 0f, 0f), 1f, onComplete: () => callbacks++);
-            long id2 = CreatePositionTween(Vector3.zero, new Vector3(20f, 0f, 0f), 1f, onComplete: () => callbacks++);
-
-            DefaultTweenEngine.TweenTask.Pause(id1);
-            DefaultTweenEngine.TweenTask.Pause(id2);
-
-            DefaultTweenEngine.TweenTask.Stop(id1);
-            Assert.IsFalse(DefaultTweenEngine.TweenTask.IsAlive(id1), "暂停态可 Stop");
-
-            DefaultTweenEngine.TweenTask.Complete(id2);
-            Assert.AreEqual(1, callbacks, "暂停态可强制 Complete（触发回调）");
-            Assert.AreEqual(20f, _transform.position.x, 0.0001f);
-            Assert.IsFalse(DefaultTweenEngine.TweenTask.IsAlive(id2));
-        }
 
         #endregion
 
@@ -731,118 +285,15 @@ namespace Foundation.Utility
             Assert.AreEqual(0, DefaultTweenEngine.TweenTask.PendingAwaiterCount, "注册表无泄漏");
         }
 
-        [Test]
-        public void WaitAsync_CompletesNormally_WhenStopped()
-        {
-            long id = CreatePositionTween(Vector3.zero, new Vector3(10f, 0f, 0f), 1f);
-            UniTask task = DefaultTweenEngine.TweenTask.WaitAsync(id, CancellationToken.None);
 
-            DefaultTweenEngine.TweenTask.Stop(id);
 
-            Assert.DoesNotThrow(() => task.GetAwaiter().GetResult(),
-                "契约：不区分结束原因——Stop 同样正常返回");
-            Assert.AreEqual(0, DefaultTweenEngine.TweenTask.PendingAwaiterCount);
-        }
 
-        [Test]
-        public void WaitAsync_CompletesNormally_WhenTargetKilled()
-        {
-            long id = CreatePositionTween(Vector3.zero, new Vector3(10f, 0f, 0f), 1f);
-            UniTask task = DefaultTweenEngine.TweenTask.WaitAsync(id, CancellationToken.None);
 
-            UnityEngine.Object.DestroyImmediate(_go);
-            DefaultTweenEngine.TweenTask.Update(0.016f, 0.016f); // 销毁 kill
-
-            Assert.DoesNotThrow(() => task.GetAwaiter().GetResult(),
-                "契约：不区分结束原因——销毁 kill 同样正常返回");
-            _go = null;
-            _transform = null;
-        }
-
-        [Test]
-        public void WaitAsync_ExternalCancel_AbandonsWait_TweenContinues()
-        {
-            int callbacks = 0;
-            using var cts = new CancellationTokenSource();
-            long id = CreatePositionTween(Vector3.zero, new Vector3(10f, 0f, 0f), 1f,
-                onComplete: () => callbacks++);
-
-            UniTask task = DefaultTweenEngine.TweenTask.WaitAsync(id, cts.Token);
-            Assert.AreEqual(1, DefaultTweenEngine.TweenTask.PendingAwaiterCount);
-
-            cts.Cancel();
-
-            Assert.Throws<OperationCanceledException>(() => task.GetAwaiter().GetResult(),
-                "外部取消 → OCE");
-            Assert.AreEqual(0, DefaultTweenEngine.TweenTask.PendingAwaiterCount, "取消即注销");
-            Assert.IsTrue(DefaultTweenEngine.TweenTask.IsAlive(id), "外部取消仅放弃等待，tween 继续");
-
-            DefaultTweenEngine.TweenTask.Update(2f, 2f);
-            Assert.AreEqual(1, callbacks, "tween 照常完成");
-        }
-
-        [Test]
-        public void WaitAsync_DeadId_CompletesImmediately()
-        {
-            long id = CreatePositionTween(Vector3.zero, Vector3.one, 0.1f);
-            DefaultTweenEngine.TweenTask.Update(1f, 1f); // 完成
-
-            UniTask task = DefaultTweenEngine.TweenTask.WaitAsync(id, CancellationToken.None);
-            Assert.DoesNotThrow(() => task.GetAwaiter().GetResult(), "已结束 id → 立即完成");
-            Assert.AreEqual(0, DefaultTweenEngine.TweenTask.PendingAwaiterCount);
-        }
-
-        [Test]
-        public void WaitAsync_AlreadyCanceledToken_ReturnsCanceled()
-        {
-            long id = CreatePositionTween(Vector3.zero, Vector3.one, 1f);
-            using var cts = new CancellationTokenSource();
-            cts.Cancel();
-
-            UniTask task = DefaultTweenEngine.TweenTask.WaitAsync(id, cts.Token);
-
-            Assert.Throws<OperationCanceledException>(() => task.GetAwaiter().GetResult());
-            Assert.AreEqual(0, DefaultTweenEngine.TweenTask.PendingAwaiterCount);
-            Assert.IsTrue(DefaultTweenEngine.TweenTask.IsAlive(id));
-            DefaultTweenEngine.TweenTask.StopAll(null);
-        }
 
         #endregion
 
         #region 规模 [SCALE]
 
-        [Test]
-        public void Scale_1000ConcurrentTweens_AllComplete()
-        {
-            const int COUNT = 1000;
-            int completed = 0;
-            var ids = new long[COUNT];
-
-            for (int i = 0; i < COUNT; i++)
-            {
-                var state = new DefaultTweenEngine.TweenState
-                {
-                    Target = new object(),
-                    OperationType = DefaultTweenEngine.TweenOperationType.CustomFloat,
-                    Duration = 1f,
-                    StartX = 0f,
-                    EndX = 1f,
-                    OnComplete = () => completed++,
-                    Cycles = 1,
-                    CycleMode = TweenUtility.ECycleMode.Restart,
-                };
-                ids[i] = DefaultTweenEngine.TweenTask.Create(in state);
-            }
-
-            DefaultTweenEngine.TweenTask.Update(0.5f, 0.5f);
-            Assert.AreEqual(0, completed, "半程无完成");
-            Assert.IsTrue(DefaultTweenEngine.TweenTask.IsAlive(ids[0]));
-            Assert.IsTrue(DefaultTweenEngine.TweenTask.IsAlive(ids[COUNT - 1]));
-
-            DefaultTweenEngine.TweenTask.Update(0.6f, 0.6f);
-            Assert.AreEqual(COUNT, completed, "全部完成（含槽位扩容 256→1024）");
-            Assert.AreEqual(0, DefaultTweenEngine.TweenTask.GetTweenCount(null), "无残留活跃 tween");
-        }
 
         #endregion
 

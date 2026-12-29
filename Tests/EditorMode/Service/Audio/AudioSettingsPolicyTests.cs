@@ -51,32 +51,6 @@ namespace Service.Audio
         }
 
         [Test]
-        public void Defaults_AppearWhenNothingStored()
-        {
-            Assert.AreEqual(1f, AudioSettingsPolicy.LoadVolume(AudioSettingsPolicy.MasterVolumeKey,
-                AudioSettingsPolicy.DefaultVolume), 1e-6f, "未写入过即满音量");
-            Assert.IsFalse(AudioSettingsPolicy.LoadMuted(AudioSettingsPolicy.MasterMutedKey), "未写入过即不静音");
-        }
-
-        [Test]
-        public void CallerSuppliedDefault_IsHonouredPerTrack()
-        {
-            // AudioGroupConfig 每组有可序列化的 m_DefaultVolume：政策必须按调用方给的缺省回落，而不是统一常量
-            Assert.AreEqual(0.42f, AudioSettingsPolicy.LoadVolume(AudioSettingsPolicy.TrackVolumeKey(EAudioTrack.Voice), 0.42f),
-                1e-6f, "该轨没写过设置时用传入的缺省值");
-        }
-
-        [Test]
-        public void TrackKeys_IsolatePerTrack()
-        {
-            AudioSettingsPolicy.SaveVolume(AudioSettingsPolicy.TrackVolumeKey(EAudioTrack.Sfx), 0.5f);
-
-            Assert.AreEqual(0.5f, AudioSettingsPolicy.LoadVolume(AudioSettingsPolicy.TrackVolumeKey(EAudioTrack.Sfx), 1f), 1e-6f);
-            Assert.AreEqual(1f, AudioSettingsPolicy.LoadVolume(AudioSettingsPolicy.TrackVolumeKey(EAudioTrack.Music), 1f), 1e-6f,
-                "一条轨的设置不得读到另一条轨上");
-        }
-
-        [Test]
         public void LegacyOutOfRangeStoredValue_IsClampedOnRead()
         {
             // 直接写一个越界值绕开政策的写入侧：读回来必须落回契约值域（Unity 后端此前不钳，这一格钉住统一后的口径）

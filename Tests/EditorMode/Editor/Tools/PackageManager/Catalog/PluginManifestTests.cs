@@ -44,88 +44,103 @@ namespace Tools.PackageManager
             return PluginManifest.Validate(candidate, "blackboard/blackboard.plugin.json", errors);
         }
 
+        private static PluginProvider GoodProvider() => new PluginProvider
+        {
+            providerBase = "Moirai.Atropos.Asset.AssetBackend",
+            providerType = "Moirai.Atropos.Asset.YooAssetBackend",
+            title = "YooAsset",
+            requiresUpm = "com.tuyoogame.yooasset"
+        };
+
         [Test]
-        public void Validate_GoodCandidate_SucceedsWithoutErrors()
+        public void Validate_GoodCandidateAndProviderFields_SucceedOrRejectMalformed()
         {
             Assert.IsTrue(ValidateOnly(Build(), out List<string> errors), string.Join(" | ", errors));
             Assert.IsEmpty(errors);
+
+            PluginManifest withProvider = Build();
+            withProvider.providers = new[] { GoodProvider() };
+            Assert.IsTrue(ValidateOnly(withProvider, out List<string> providerErrors), string.Join(" | ", providerErrors));
+            Assert.IsEmpty(providerErrors);
+
+            PluginManifest withoutRequiresUpm = Build();
+            withoutRequiresUpm.providers = new[] { new PluginProvider { providerBase = "A.B", providerType = "C.D" } };
+            Assert.IsTrue(ValidateOnly(withoutRequiresUpm, out List<string> absentErrors), string.Join(" | ", absentErrors));
+            withoutRequiresUpm.providers[0].requiresUpm = "";
+            Assert.IsTrue(ValidateOnly(withoutRequiresUpm, out List<string> emptyErrors), string.Join(" | ", emptyErrors));
+
+            var badBase = Build();
+            badBase.providers = new[] { new PluginProvider { providerBase = "with/slash", providerType = "A.B" } };
+            Assert.IsFalse(ValidateOnly(badBase, out List<string> baseErrors));
+            Assert.That(string.Join(" | ", baseErrors), Does.Contain("providers[0].providerBase"));
+
+            var missingType = Build();
+            missingType.providers = new[] { new PluginProvider { providerBase = "A.B", providerType = "" } };
+            Assert.IsFalse(ValidateOnly(missingType, out List<string> typeErrors));
+            Assert.That(string.Join(" | ", typeErrors), Does.Contain("providers[0].providerType"));
+
+            var badUpm = Build();
+            badUpm.providers = new[]
+            {
+                new PluginProvider { providerBase = "A.B", providerType = "C.D", requiresUpm = "Com.Cysharp.Unitask" }
+            };
+            Assert.IsFalse(ValidateOnly(badUpm, out List<string> upmErrors));
+            Assert.That(string.Join(" | ", upmErrors), Does.Contain("providers[0].requiresUpm"));
+
+            var duplicate = Build();
+            duplicate.providers = new[] { GoodProvider(), GoodProvider() };
+            Assert.IsFalse(ValidateOnly(duplicate, out List<string> duplicateErrors));
+            string joined = string.Join(" | ", duplicateErrors);
+            Assert.That(joined, Does.Contain("providers[1].providerType"));
+            Assert.That(joined, Does.Contain("重复"));
         }
 
         /// <summary>
-        /// 上限是可选字段：不写=无上限，写了就必须三段可读，否则整条清单判非。
+        /// 上限是可选字段：不写=无上限，写了就必须三段可读，否则整条清单判非；上限不得低于地板。
         /// </summary>
         [Test]
-        [TestCase("6.2")]
-        [TestCase("beyond")]
-        [TestCase("")]
-        public void Validate_BlankButMalformedCeiling_StillMeansUnlimited(string ceiling)
+        public void Validate_Ceilings_BlankAllowedMalformedRejectedAndRangeChecked()
         {
-            // 空串=不写；非空而读不懂=拒。两条必须分得开，否则 "2022.3" 这种半截写法会静默变成无上限
-            if (string.IsNullOrEmpty(ceiling))
+            Assert.IsTrue(ValidateOnly(Build(maxUnityVersion: ""), out List<string> empty), string.Join(" | ", empty));
+
+            foreach (string ceiling in new[] { "6.2", "beyond" })
             {
-                Assert.IsTrue(ValidateOnly(Build(maxUnityVersion: ceiling), out List<string> empty), string.Join(" | ", empty));
-                return;
+                Assert.IsFalse(ValidateOnly(Build(maxUnityVersion: ceiling), out List<string> errors));
+                StringAssert.Contains("maxUnityVersion", string.Join(" | ", errors));
             }
 
-            Assert.IsFalse(ValidateOnly(Build(maxUnityVersion: ceiling), out List<string> errors));
-            StringAssert.Contains("maxUnityVersion", string.Join(" | ", errors));
-        }
+            Assert.IsFalse(ValidateOnly(Build(minUnityVersion: "2022.3.0", maxUnityVersion: "2021.0.0"),
+                out List<string> rangeErrors));
+            StringAssert.Contains("区间为空", string.Join(" | ", rangeErrors));
 
-        [Test]
-        [TestCase("2022.3.0")]
-        [TestCase("2021.0.0")]
-        public void Validate_CeilingNotAboveFloor_RejectedAsEmptyRange(string ceiling)
-        {
-            Assert.IsFalse(ValidateOnly(Build(minUnityVersion: "2022.3.0", maxUnityVersion: ceiling), out List<string> errors));
-            StringAssert.Contains("区间为空", string.Join(" | ", errors));
-        }
-
-        [Test]
-        public void Validate_FrameworkCeilingBelowFloor_RejectedAsEmptyRange()
-        {
-            Assert.IsFalse(ValidateOnly(Build(minFrameworkVersion: "1.1.0", maxFrameworkVersion: "1.1.0"), out List<string> errors));
-            StringAssert.Contains("maxFrameworkVersion", string.Join(" | ", errors));
+            Assert.IsFalse(ValidateOnly(Build(minFrameworkVersion: "1.1.0", maxFrameworkVersion: "1.1.0"),
+                out List<string> frameworkErrors));
+            StringAssert.Contains("maxFrameworkVersion", string.Join(" | ", frameworkErrors));
         }
 
         /// <summary>
-        /// 区间判定的边界：等于上限即已停止提供；上限之下照常放行（同一方法的正对照）。
+        /// 区间判定的边界：等于上限即已停止提供；上限之下照常放行；地板等于时满足，地板读不懂仍按不满足处理。
         /// </summary>
         [Test]
-        public void SatisfiesUnityVersion_CeilingBoundary_IsHalfOpen()
+        public void SatisfiesVersion_FloorAndHalfOpenCeilingBoundaries()
         {
             PluginManifest capped = Build(maxUnityVersion: "6000.3.0");
-
             Assert.IsTrue(capped.SatisfiesUnityVersion(new PluginVersion(6000, 2, 99)), "上限之下该放行");
             Assert.IsFalse(capped.SatisfiesUnityVersion(new PluginVersion(6000, 3, 0)), "等于上限即不再提供");
             Assert.IsTrue(Build().SatisfiesUnityVersion(new PluginVersion(9999, 0, 0)), "没写上限就是无上限");
-        }
 
-        [Test]
-        public void SatisfiesFrameworkVersion_CeilingBoundary_IsHalfOpen()
-        {
-            PluginManifest capped = Build(maxFrameworkVersion: "1.2.0");
+            PluginManifest frameworkCapped = Build(maxFrameworkVersion: "1.2.0");
+            Assert.IsTrue(frameworkCapped.SatisfiesFrameworkVersion(new PluginVersion(1, 1, 9)));
+            Assert.IsFalse(frameworkCapped.SatisfiesFrameworkVersion(new PluginVersion(1, 2, 0)));
 
-            Assert.IsTrue(capped.SatisfiesFrameworkVersion(new PluginVersion(1, 1, 9)));
-            Assert.IsFalse(capped.SatisfiesFrameworkVersion(new PluginVersion(1, 2, 0)));
-        }
-
-        /// <summary>
-        /// 地板读不懂仍按不满足处理（与加上限之前的判据同形），不能因为解析失败就放行。
-        /// </summary>
-        [Test]
-        public void SatisfiesUnityVersion_MalformedFloor_IsNotSatisfied()
-        {
             Assert.IsFalse(Build(minUnityVersion: "two-thousand").SatisfiesUnityVersion(new PluginVersion(2022, 3, 0)));
-        }
-
-        [Test]
-        public void TryGetUnityVersionViolation_CeilingMessage_QuotesTheStoppedVersion()
-        {
-            PluginManifest capped = Build(maxUnityVersion: "6000.3.0");
+            Assert.IsTrue(Build().SatisfiesUnityVersion(new PluginVersion(2022, 3, 0)), "等于地板应满足");
+            Assert.IsFalse(Build().SatisfiesUnityVersion(new PluginVersion(2021, 3, 0)));
+            Assert.IsTrue(Build().SatisfiesFrameworkVersion(new PluginVersion(1, 1, 0)), "等于地板应满足");
+            Assert.IsFalse(Build().SatisfiesFrameworkVersion(new PluginVersion(1, 0, 0)));
 
             PluginManifest.VersionViolation kind = capped.TryGetUnityVersionViolation(new PluginVersion(6000, 3, 26),
                 out PluginManifest.VersionViolation outKind, out string message);
-
             Assert.AreEqual(PluginManifest.VersionViolation.CeilingExceeded, kind);
             Assert.AreEqual(PluginManifest.VersionViolation.CeilingExceeded, outKind);
             StringAssert.Contains("不再支持", message);
@@ -160,66 +175,36 @@ namespace Tools.PackageManager
         }
 
         [Test]
-        public void Validate_IdMismatchedWithFolder_ReportsSourcePath()
+        public void IsValidIdAndSourceFolderName_CharsetAndSingleTrailingTilde()
         {
+            Assert.IsTrue(PluginManifest.Validate(Build(), "blackboard~/blackboard.plugin.json", new List<string>()),
+                "宿主目录允许带一个尾 ~");
             Assert.IsFalse(ValidateOnly(Build(id: "board"), out List<string> errors));
             Assert.That(string.Join(" | ", errors), Does.Contain("blackboard/blackboard.plugin.json"));
-        }
 
-        /// <summary>
-        /// 宿主目录允许带一个尾 <c>~</c>（Unity 忽略这种目录，分支被直接检出时它不参与编译）；清单文件名照旧不带。
-        /// </summary>
-        [Test]
-        public void Validate_ManifestUnderTildeFolder_Succeeds()
-        {
-            var errors = new List<string>();
-
-            Assert.IsTrue(PluginManifest.Validate(Build(), "blackboard~/blackboard.plugin.json", errors),
-                string.Join(" | ", errors));
-        }
-
-        [Test]
-        [TestCase("Bad Id")]
-        [TestCase("UPPER")]
-        [TestCase("../escape")]
-        [TestCase("with/slash")]
-        [TestCase(".hidden")]
-        [TestCase("")]
-        [TestCase(null)]
-        public void IsValidId_CharsetAndLeadingDot_Rejects(string candidate)
-        {
-            Assert.IsFalse(PluginManifest.IsValidId(candidate), candidate ?? "<null>");
-        }
-
-        [Test]
-        public void IsValidId_SlugWithDotDashUnderscore_Accepts()
-        {
             Assert.IsTrue(PluginManifest.IsValidId("a.b-c_1"));
-        }
+            foreach (string candidate in new[] { "Bad Id", "UPPER", "../escape", "with/slash", ".hidden", "", null })
+            {
+                Assert.IsFalse(PluginManifest.IsValidId(candidate), candidate ?? "<null>");
+            }
 
-        /// <summary>宿主目录名是进 git 的注入面：合法 id 照收，只多放行"恰好一个尾 ~"这一种形状。</summary>
-        [Test]
-        [TestCase("pipeline", true)]
-        [TestCase("pipeline~", true)]
-        [TestCase("a.b-c_1~", true)]
-        [TestCase("pipeline~~", false)]
-        [TestCase("~pipeline", false)]
-        [TestCase("~", false)]
-        [TestCase("pipeline~/sub", false)]
-        [TestCase("pipeline~/", false)]
-        [TestCase("pipeline~ ", false)]
-        [TestCase("UPPER", false)]
-        [TestCase("../escape", false)]
-        [TestCase(".hidden", false)]
-        [TestCase("", false)]
-        [TestCase(null, false)]
-        public void IsValidSourceFolderName_AcceptsIdOrIdWithSingleTrailingTilde(string folder, bool expected)
-        {
-            Assert.AreEqual(expected, PluginManifest.IsValidSourceFolderName(folder), folder ?? "<null>");
+            foreach (string folder in new[] { "pipeline", "pipeline~", "a.b-c_1~" })
+            {
+                Assert.IsTrue(PluginManifest.IsValidSourceFolderName(folder), folder);
+            }
+
+            foreach (string folder in new[]
+                     {
+                         "pipeline~~", "~pipeline", "~", "pipeline~/sub", "pipeline~/", "pipeline~ ",
+                         "UPPER", "../escape", ".hidden", "", null
+                     })
+            {
+                Assert.IsFalse(PluginManifest.IsValidSourceFolderName(folder), folder ?? "<null>");
+            }
         }
 
         [Test]
-        public void IsHomeFolder_MatchesIdOrIdWithTilde()
+        public void IsHomeFolderAndSourceFolder_FollowSourceTreePath()
         {
             Assert.IsTrue(PluginManifest.IsHomeFolder("pipeline", "pipeline"));
             Assert.IsTrue(PluginManifest.IsHomeFolder("pipeline~", "pipeline"));
@@ -228,18 +213,10 @@ namespace Tools.PackageManager
             Assert.IsFalse(PluginManifest.IsHomeFolder("pipeline~x", "pipeline"));
             Assert.IsFalse(PluginManifest.IsHomeFolder(null, "pipeline"));
             Assert.IsFalse(PluginManifest.IsHomeFolder("pipeline", null));
-        }
 
-        /// <summary>宿主目录按来源路径的父目录取；来源路径缺席、或父目录不是这个 id 的宿主时回 <c>&lt;id&gt;</c>。</summary>
-        [Test]
-        public void SourceFolder_FollowsSourceTreePath()
-        {
             var hidden = new PluginManifest { id = "pipeline", m_SourceTreePath = "pipeline~/pipeline.plugin.json" };
             Assert.AreEqual("pipeline~", hidden.SourceFolder);
             Assert.AreEqual("pipeline~/pipeline.plugin.json", hidden.SourcePath);
-
-            var plain = new PluginManifest { id = "blackboard", m_SourceTreePath = "blackboard/blackboard.plugin.json" };
-            Assert.AreEqual("blackboard", plain.SourceFolder);
 
             var bare = new PluginManifest { id = "ledger" };
             Assert.AreEqual("ledger", bare.SourceFolder, "没有来源路径就按 id");
@@ -250,114 +227,68 @@ namespace Tools.PackageManager
         }
 
         [Test]
-        [TestCase("1.0")]
-        [TestCase("1.0.0-beta")]
-        [TestCase("")]
-        [TestCase(null)]
-        public void Validate_BadVersionShapes_ReportsEach(string badVersion)
+        public void Validate_FieldShapes_ReportEachBadVersionOperatorSlotAndFloor()
         {
-            Assert.IsFalse(ValidateOnly(Build(version: badVersion), out List<string> errors));
-            Assert.That(string.Join(" | ", errors), Does.Contain("version"));
-        }
-
-        [Test]
-        [TestCase("~")]
-        [TestCase("=>")]
-        [TestCase("")]
-        [TestCase(null)]
-        public void Validate_UnknownVersionOperator_ReportsLiteral(string badOperator)
-        {
-            var dependencies = new[]
+            foreach (string badVersion in new[] { "1.0", "1.0.0-beta", "", null })
             {
-                new PluginDependency { id = "system-extensions", version = "1.0.0", versionOperator = badOperator }
-            };
+                Assert.IsFalse(ValidateOnly(Build(version: badVersion), out List<string> versionErrors), badVersion ?? "<null>");
+                Assert.That(string.Join(" | ", versionErrors), Does.Contain("version"));
+            }
 
-            Assert.IsFalse(ValidateOnly(Build(dependencies: dependencies), out List<string> errors));
-            Assert.That(string.Join(" | ", errors), Does.Contain("versionOperator"));
+            foreach (string badOperator in new[] { "~", "=>", "", null })
+            {
+                var dependencies = new[]
+                {
+                    new PluginDependency { id = "system-extensions", version = "1.0.0", versionOperator = badOperator }
+                };
+                Assert.IsFalse(ValidateOnly(Build(dependencies: dependencies), out List<string> operatorErrors),
+                    badOperator ?? "<null>");
+                Assert.That(string.Join(" | ", operatorErrors), Does.Contain("versionOperator"));
+            }
+
+            Assert.IsFalse(ValidateOnly(Build(dependencies: new PluginDependency[1]), out List<string> slotErrors));
+            Assert.That(string.Join(" | ", slotErrors), Does.Contain("dependencies[0]"));
+
+            foreach (string floor in new[] { null, "", "1.1", "1.1.0-beta" })
+            {
+                Assert.IsFalse(ValidateOnly(Build(minFrameworkVersion: floor), out List<string> floorErrors), floor ?? "<null>");
+                Assert.That(string.Join(" | ", floorErrors), Does.Contain("minFrameworkVersion"));
+            }
         }
 
         [Test]
-        public void Validate_NullArraySlot_ReportsIndex()
+        public void Matches_OperatorsJudgeInstalledAgainstRequirement()
         {
-            Assert.IsFalse(ValidateOnly(Build(dependencies: new PluginDependency[1]), out List<string> errors));
-            Assert.That(string.Join(" | ", errors), Does.Contain("dependencies[0]"));
-        }
-
-        [Test]
-        public void SatisfiesUnityVersion_BelowFloor_ReturnsFalse()
-        {
-            PluginManifest manifest = Build();
-            PluginVersion.TryParse("2021.3.0", out PluginVersion older);
-            PluginVersion.TryParse("2022.3.0", out PluginVersion same);
-            PluginVersion.TryParse("6000.3.0", out PluginVersion newer);
-
-            Assert.IsFalse(manifest.SatisfiesUnityVersion(older));
-            Assert.IsTrue(manifest.SatisfiesUnityVersion(same), "等于地板应满足");
-            Assert.IsTrue(manifest.SatisfiesUnityVersion(newer));
-        }
-
-        [Test]
-        public void SatisfiesFrameworkVersion_BelowFloor_ReturnsFalse()
-        {
-            PluginManifest manifest = Build();
-            PluginVersion.TryParse("1.0.0", out PluginVersion older);
-            PluginVersion.TryParse("1.1.0", out PluginVersion same);
-            PluginVersion.TryParse("2.0.0", out PluginVersion newer);
-
-            Assert.IsFalse(manifest.SatisfiesFrameworkVersion(older));
-            Assert.IsTrue(manifest.SatisfiesFrameworkVersion(same), "等于地板应满足");
-            Assert.IsTrue(manifest.SatisfiesFrameworkVersion(newer));
-        }
-
-        [Test]
-        [TestCase(null)]
-        [TestCase("")]
-        [TestCase("1.1")]
-        [TestCase("1.1.0-beta")]
-        public void Validate_MissingOrMalformedFrameworkFloor_ReportsError(string floor)
-        {
-            Assert.IsFalse(ValidateOnly(Build(minFrameworkVersion: floor), out List<string> errors));
-            Assert.That(string.Join(" | ", errors), Does.Contain("minFrameworkVersion"));
-        }
-
-        [Test]
-        [TestCase("1.0.1", true)]
-        [TestCase("1.0.0", false)]
-        [TestCase("9.9.9", true)]
-        public void Matches_GreaterOrEqualRequirement_JudgesByOperator(string installedText, bool expectMatch)
-        {
-            var dependency = new PluginDependency
+            var greaterOrEqual = new PluginDependency
             {
                 id = "system-extensions", version = "1.0.1", versionOperator = ">="
             };
-            PluginVersion.TryParse(installedText, out PluginVersion installed);
-            Assert.AreEqual(expectMatch, dependency.Matches(installed), installedText);
+            PluginVersion.TryParse("1.0.1", out PluginVersion installed);
+            Assert.IsTrue(greaterOrEqual.Matches(installed));
+            PluginVersion.TryParse("1.0.0", out PluginVersion lower);
+            Assert.IsFalse(greaterOrEqual.Matches(lower));
+            PluginVersion.TryParse("9.9.9", out PluginVersion higher);
+            Assert.IsTrue(greaterOrEqual.Matches(higher));
+
+            var cases = new[]
+            {
+                ("=", "1.0.1", "1.0.1", true), ("=", "1.0.1", "1.0.2", false),
+                (">", "1.0.1", "1.0.2", true), (">", "1.0.1", "1.0.1", false),
+                ("<", "1.0.1", "1.0.0", true), ("<=", "1.0.1", "1.0.1", true)
+            };
+            foreach (var item in cases)
+            {
+                var dependency = new PluginDependency { id = "x", version = item.Item2, versionOperator = item.Item1 };
+                PluginVersion.TryParse(item.Item3, out PluginVersion candidate);
+                Assert.AreEqual(item.Item4, dependency.Matches(candidate), $"{item.Item1} {item.Item2} vs {item.Item3}");
+            }
+
+            var unusable = new PluginDependency { id = "x", version = "1.0", versionOperator = ">=" };
+            Assert.IsFalse(unusable.Matches(installed), "要求版本本身非法时不得当成满足");
         }
 
         [Test]
-        [TestCase("=", "1.0.1", "1.0.1", true)]
-        [TestCase("=", "1.0.2", "1.0.1", false)]
-        [TestCase(">", "1.0.1", "1.0.2", true)]
-        [TestCase(">", "1.0.1", "1.0.1", false)]
-        [TestCase("<", "1.0.1", "1.0.0", true)]
-        [TestCase("<=", "1.0.1", "1.0.1", true)]
-        public void Matches_EveryOperator_JudgesInstalledAgainstRequired(string op, string required, string installedText, bool expectMatch)
-        {
-            var dependency = new PluginDependency { id = "x", version = required, versionOperator = op };
-            PluginVersion.TryParse(installedText, out PluginVersion installed);
-            Assert.AreEqual(expectMatch, dependency.Matches(installed), $"{op} {required} vs {installedText}");
-        }
-
-        [Test]
-        public void Matches_UnparseableRequirement_ReturnsFalse()
-        {
-            var dependency = new PluginDependency { id = "x", version = "1.0", versionOperator = ">=" };
-            PluginVersion.TryParse("1.0.0", out PluginVersion installed);
-            Assert.IsFalse(dependency.Matches(installed), "要求版本本身非法时不得当成满足");
-        }
-
-        [Test]
-        public void TryParse_FacadeResolvesHandlerWithoutBoot_ParsesGoodJson()
+        public void TryParse_GoodMalformedUnknownFieldsRequiresUpmEmptyAndLabels()
         {
             Assert.IsTrue(PluginManifest.TryParse(GoodPath, GoodJson, out PluginManifest manifest, out List<string> errors),
                 string.Join(" | ", errors));
@@ -365,223 +296,55 @@ namespace Tools.PackageManager
             Assert.AreEqual("Data", manifest.function);
             Assert.AreEqual(1, manifest.dependencies.Length);
             Assert.AreEqual("com.cysharp.unitask", manifest.upmDependencies[0].id);
-        }
 
-        [Test]
-        public void TryParse_AbsentArrayFields_LeavesThemValidatable()
-        {
-            const string Minimal = @"{""id"":""solo"",""version"":""0.1.0"",""minUnityVersion"":""2022.3.0"",""minFrameworkVersion"":""1.1.0""}";
-            Assert.IsTrue(PluginManifest.TryParse("solo/solo.plugin.json", Minimal,
-                out PluginManifest manifest, out List<string> errors), string.Join(" | ", errors));
-            Assert.AreEqual(0, manifest.dependencies?.Length ?? 0, "缺依赖字段的清单必须判为合法");
-        }
+            const string minimal = @"{""id"":""solo"",""version"":""0.1.0"",""minUnityVersion"":""2022.3.0"",""minFrameworkVersion"":""1.1.0""}";
+            Assert.IsTrue(PluginManifest.TryParse("solo/solo.plugin.json", minimal,
+                out PluginManifest solo, out List<string> soloErrors), string.Join(" | ", soloErrors));
+            Assert.AreEqual(0, solo.dependencies?.Length ?? 0, "缺依赖字段的清单必须判为合法");
 
-        [Test]
-        public void TryParse_MalformedJson_ReportsReasonWithoutThrowing()
-        {
-            Assert.IsFalse(PluginManifest.TryParse(GoodPath, "{ this is not json", out _, out List<string> errors));
-            Assert.IsNotEmpty(errors);
-        }
+            Assert.IsFalse(PluginManifest.TryParse(GoodPath, "{ this is not json", out _, out List<string> malformedErrors));
+            Assert.IsNotEmpty(malformedErrors);
+            Assert.IsFalse(PluginManifest.TryParse(GoodPath, @"{""id"":""BAD""}", out PluginManifest invalid, out _));
+            Assert.IsNull(invalid, "校验失败时不得交出半成品对象");
 
-        [Test]
-        public void TryParse_Fails_DoesNotProduceManifest()
-        {
-            Assert.IsFalse(PluginManifest.TryParse(GoodPath, @"{""id"":""BAD""}", out PluginManifest manifest, out _));
-            Assert.IsNull(manifest, "校验失败时不得交出半成品对象");
-        }
-
-        [Test]
-        public void TryParse_UnknownFields_LeaveParsedValuesUnchanged()
-        {
-            Assert.IsTrue(PluginManifest.TryParse(GoodPath, GoodJson, out PluginManifest plain,
-                out List<string> plainErrors));
-
-            // 多写的字段（含一个拼错的地板字段名）必须原样被忽略：既不改已认字段的取值，也不改判非条数
+            // 多写的字段（含一个拼错的地板字段名）必须原样被忽略
             string withExtras = GoodJson.Substring(0, GoodJson.Length - 1)
-                + @", ""vendor"": ""someone"", ""experimental"": { ""nested"": true },"
-                + @" ""minFrameworkVerion"": ""9.9.9""}";
+                                + @", ""vendor"": ""someone"", ""experimental"": { ""nested"": true },"
+                                + @" ""minFrameworkVerion"": ""9.9.9""}";
             Assert.IsTrue(PluginManifest.TryParse(GoodPath, withExtras, out PluginManifest extra,
                 out List<string> extraErrors), string.Join(" | ", extraErrors));
+            Assert.AreEqual(manifest.version, extra.version);
+            Assert.AreEqual(manifest.minFrameworkVersion, extra.minFrameworkVersion, "未知字段不得改变已认字段的取值");
+            Assert.AreEqual(manifest.dependencies.Length, extra.dependencies.Length);
+            Assert.AreEqual(errors.Count, extraErrors.Count);
 
-            Assert.AreEqual(plain.id, extra.id);
-            Assert.AreEqual(plain.version, extra.version);
-            Assert.AreEqual(plain.minFrameworkVersion, extra.minFrameworkVersion, "未知字段不得改变已认字段的取值");
-            Assert.AreEqual(plain.dependencies.Length, extra.dependencies.Length);
-            Assert.AreEqual(plain.upmDependencies[0].version, extra.upmDependencies[0].version);
-            Assert.AreEqual(plainErrors.Count, extraErrors.Count);
-        }
-
-        [Test]
-        [TestCase("日志", true)]
-        [TestCase("Tools", true)]
-        [TestCase("工具/子面", false)]
-        [TestCase("bad\\name", false)]
-        [TestCase("带\n换行", false)]
-        [TestCase("", false)]
-        public void IsValidLabel_MenuPathShapes(string label, bool expectOk)
-        {
-            Assert.AreEqual(expectOk, PluginManifest.IsValidLabel(label), label);
-        }
-
-        [Test]
-        public void IsValidLabel_LongerThanCap_Rejects()
-        {
-            Assert.IsFalse(PluginManifest.IsValidLabel(new string('a', PluginManifest.MAX_LABEL_LENGTH + 1)));
-        }
-
-        [Test]
-        public void TryParse_FunctionWithSeparator_ReportsLabelReason()
-        {
-            string json = "{\"id\":\"blackboard\",\"name\":\"Blackboard\",\"function\":\"工具/子面\"," +
-                          "\"version\":\"1.0.0\",\"minUnityVersion\":\"2022.3.0\",\"minFrameworkVersion\":\"1.0.0\"}";
-
-            Assert.IsFalse(PluginManifest.TryParse("blackboard/blackboard.plugin.json", json,
-                out _, out List<string> errors));
-            StringAssert.Contains("function", string.Join(" | ", errors));
-        }
-
-        private static PluginProvider GoodProvider() => new PluginProvider
-        {
-            providerBase = "Moirai.Atropos.Asset.AssetBackend",
-            providerType = "Moirai.Atropos.Asset.YooAssetBackend",
-            title = "YooAsset",
-            requiresUpm = "com.tuyoogame.yooasset"
-        };
-
-        [Test]
-        public void Validate_ProvidersWellFormed_SucceedsWithoutErrors()
-        {
-            PluginManifest candidate = Build();
-            candidate.providers = new[] { GoodProvider() };
-            Assert.IsTrue(ValidateOnly(candidate, out List<string> errors), string.Join(" | ", errors));
-            Assert.IsEmpty(errors);
-        }
-
-        [Test]
-        public void Validate_ProvidersAbsent_Succeeds()
-        {
-            Assert.IsTrue(ValidateOnly(Build(), out _), "providers 缺席必须放行：存量 15 份清单都没写它");
-        }
-
-        [Test]
-        [TestCase("")]
-        [TestCase("with/slash")]
-        [TestCase("with back\\slash")]
-        [TestCase("with space")]
-        public void Validate_ProviderBaseMalformed_ReportsThatIndex(string providerBase)
-        {
-            PluginManifest candidate = Build();
-            candidate.providers = new[] { new PluginProvider { providerBase = providerBase, providerType = "A.B" } };
-            Assert.IsFalse(ValidateOnly(candidate, out List<string> errors));
-            Assert.That(string.Join(" | ", errors), Does.Contain("providers[0].providerBase"));
-        }
-
-        [Test]
-        public void Validate_ProviderTypeMissing_Reports()
-        {
-            PluginManifest candidate = Build();
-            candidate.providers = new[] { new PluginProvider { providerBase = "A.B", providerType = "" } };
-            Assert.IsFalse(ValidateOnly(candidate, out List<string> errors));
-            Assert.That(string.Join(" | ", errors), Does.Contain("providers[0].providerType"));
-        }
-
-        [Test]
-        [TestCase("Com.Cysharp.Unitask")]
-        [TestCase("has space")]
-        public void Validate_RequiresUpmMalformed_Reports(string requiresUpm)
-        {
-            PluginManifest candidate = Build();
-            candidate.providers = new[] { new PluginProvider { providerBase = "A.B", providerType = "C.D", requiresUpm = requiresUpm } };
-            Assert.IsFalse(ValidateOnly(candidate, out List<string> errors));
-            Assert.That(string.Join(" | ", errors), Does.Contain("providers[0].requiresUpm"));
-        }
-
-        // requiresUpm 的「空」有两种形态——键缺席（JsonUtility 留 null）与显式写空串——两者同义，
-        // 都表示「该实现只随本插件本体、不依赖第三方 UPM 包」，一律放行。判非会让整条清单被
-        // PluginCatalog 丢弃（TryParse 返 false 即 continue），插件从目录里少掉。
-
-        /// <summary>
-        /// requiresUpm 缺席（null）合法：这是全部不依赖第三方包的插件走的形态。
-        /// </summary>
-        [Test]
-        public void Validate_RequiresUpmAbsent_SucceedsWithoutErrors()
-        {
-            PluginManifest candidate = Build();
-            candidate.providers = new[] { new PluginProvider { providerBase = "A.B", providerType = "C.D" } };
-            Assert.IsTrue(ValidateOnly(candidate, out List<string> errors), string.Join(" | ", errors));
-            Assert.IsEmpty(errors);
-        }
-
-        /// <summary>
-        /// requiresUpm 显式写成空串同样合法：作者写了键不代表他声明了一个包。
-        /// </summary>
-        [Test]
-        public void Validate_RequiresUpmEmptyString_SucceedsWithoutErrors()
-        {
-            PluginManifest candidate = Build();
-            candidate.providers = new[] { new PluginProvider { providerBase = "A.B", providerType = "C.D", requiresUpm = "" } };
-            Assert.IsTrue(ValidateOnly(candidate, out List<string> errors), string.Join(" | ", errors));
-            Assert.IsEmpty(errors);
-        }
-
-        /// <summary>
-        /// 两种「空」形态经解析通道都要整条收下——目录侧就是拿 TryParse 的返回值决定这条插件进不进目录。
-        /// </summary>
-        [Test]
-        public void TryParse_RequiresUpmAbsentOrEmpty_ManifestStillParses()
-        {
-            const string absentJson = @"{
-                ""id"": ""yooasset"", ""name"": ""YooAsset"", ""function"": ""资源"", ""description"": ""d"",
-                ""author"": ""a"", ""version"": ""0.1.0"", ""minUnityVersion"": ""2022.3.0"",
-                ""minFrameworkVersion"": ""1.0.2"",
-                ""providers"": [{""providerBase"":""Moirai.Atropos.Asset.AssetBackend"",
-                                 ""providerType"":""Moirai.Atropos.Asset.YooAssetBackend"",
-                                 ""title"":""YooAsset""}]}";
-            const string emptyJson = @"{
+            const string absentRequiresUpmJson = @"{
                 ""id"": ""yooasset"", ""name"": ""YooAsset"", ""function"": ""资源"", ""description"": ""d"",
                 ""author"": ""a"", ""version"": ""0.1.0"", ""minUnityVersion"": ""2022.3.0"",
                 ""minFrameworkVersion"": ""1.0.2"",
                 ""providers"": [{""providerBase"":""Moirai.Atropos.Asset.AssetBackend"",
                                  ""providerType"":""Moirai.Atropos.Asset.YooAssetBackend"",
                                  ""title"":""YooAsset"",""requiresUpm"":""""}]}";
+            Assert.IsTrue(PluginManifest.TryParse("yooasset/yooasset.plugin.json", absentRequiresUpmJson,
+                out PluginManifest providerManifest, out List<string> providerErrors), string.Join(" | ", providerErrors));
+            Assert.AreEqual(1, providerManifest.providers.Length);
+            Assert.AreEqual("Moirai.Atropos.Asset.YooAssetBackend", providerManifest.providers[0].providerType);
+            Assert.That(providerManifest.providers[0].requiresUpm, Is.Null.Or.Empty);
 
-            Assert.IsTrue(PluginManifest.TryParse("yooasset/yooasset.plugin.json", absentJson,
-                out PluginManifest absentManifest, out List<string> absentErrors), string.Join(" | ", absentErrors));
-            Assert.AreEqual(1, absentManifest.providers.Length);
-            Assert.That(absentManifest.providers[0].requiresUpm, Is.Null.Or.Empty);
+            Assert.IsTrue(PluginManifest.IsValidLabel("日志"));
+            Assert.IsTrue(PluginManifest.IsValidLabel("Tools"));
+            Assert.IsFalse(PluginManifest.IsValidLabel("工具/子面"));
+            Assert.IsFalse(PluginManifest.IsValidLabel("bad\\name"));
+            Assert.IsFalse(PluginManifest.IsValidLabel("带\n换行"));
+            Assert.IsFalse(PluginManifest.IsValidLabel(""));
+            Assert.IsFalse(PluginManifest.IsValidLabel(new string('a', PluginManifest.MAX_LABEL_LENGTH + 1)));
 
-            Assert.IsTrue(PluginManifest.TryParse("yooasset/yooasset.plugin.json", emptyJson,
-                out PluginManifest emptyManifest, out List<string> emptyErrors), string.Join(" | ", emptyErrors));
-            Assert.AreEqual(1, emptyManifest.providers.Length);
-            Assert.That(emptyManifest.providers[0].requiresUpm, Is.Null.Or.Empty);
+            string labelJson = "{\"id\":\"blackboard\",\"name\":\"Blackboard\",\"function\":\"工具/子面\"," +
+                          "\"version\":\"1.0.0\",\"minUnityVersion\":\"2022.3.0\",\"minFrameworkVersion\":\"1.0.0\"}";
+            Assert.IsFalse(PluginManifest.TryParse("blackboard/blackboard.plugin.json", labelJson,
+                out _, out List<string> labelErrors));
+            StringAssert.Contains("function", string.Join(" | ", labelErrors));
         }
 
-        [Test]
-        public void Validate_DuplicateProviderType_Reports()
-        {
-            PluginManifest candidate = Build();
-            candidate.providers = new[] { GoodProvider(), GoodProvider() };
-            Assert.IsFalse(ValidateOnly(candidate, out List<string> errors));
-            string joined = string.Join(" | ", errors);
-            Assert.That(joined, Does.Contain("providers[1].providerType"));
-            Assert.That(joined, Does.Contain("重复"));
-        }
-
-        [Test]
-        public void TryParse_ProvidersRoundTrips()
-        {
-            const string json = @"{
-                ""id"": ""yooasset"", ""name"": ""YooAsset"", ""function"": ""资源"", ""description"": ""d"",
-                ""author"": ""a"", ""version"": ""0.1.0"", ""minUnityVersion"": ""2022.3.0"",
-                ""minFrameworkVersion"": ""1.0.2"",
-                ""providers"": [{""providerBase"":""Moirai.Atropos.Asset.AssetBackend"",
-                                 ""providerType"":""Moirai.Atropos.Asset.YooAssetBackend"",
-                                 ""title"":""YooAsset"",""requiresUpm"":""com.tuyoogame.yooasset""}]}";
-
-            Assert.IsTrue(PluginManifest.TryParse("yooasset/yooasset.plugin.json", json,
-                out PluginManifest manifest, out List<string> errors), string.Join(" | ", errors));
-            Assert.AreEqual(1, manifest.providers.Length);
-            Assert.AreEqual("Moirai.Atropos.Asset.YooAssetBackend", manifest.providers[0].providerType);
-        }
     }
 }

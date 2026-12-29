@@ -70,6 +70,7 @@ namespace Service.Save
             Assert.AreEqual(payload.Stamp, restored.Stamp);
         }
 
+
         [Test]
         public void SerializerTypes_ContainsAtLeastOneBackend()
         {

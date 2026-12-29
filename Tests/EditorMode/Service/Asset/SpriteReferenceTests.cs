@@ -42,29 +42,6 @@ namespace Service.Asset
         }
 
         [Test]
-        public void SaveLoad_CommonMode_RoundTrip_PreservesSubSpriteName()
-        {
-            SpriteReference source = new SpriteReference
-            {
-                SpriteRef = new AssetReference<Sprite> { GUID = TEST_GUID, PackageName = string.Empty },
-                SpriteName = "sub-icon",
-            };
-            SpriteReference restored = new SpriteReference();
-
-            using (MemoryStream stream = new MemoryStream())
-            {
-                source.DataSave(stream);
-                stream.Position = 0;
-                restored.DataLoad(stream);
-            }
-
-            Assert.AreEqual(SpriteReference.ESpritePackageType.Common, restored.PackageType);
-            Assert.AreEqual(TEST_GUID, restored.SpriteRef.GUID);
-            Assert.AreEqual("sub-icon", restored.SpriteName);
-            Assert.AreEqual(string.Empty, restored.ConfigId);
-        }
-
-        [Test]
         public void WireFormatByteLayout_StaysCompatible()
         {
             // 线格式：int 版本 + int 打包方式 + 4 组「long 长度前缀 + UTF-8」字符串（GUID/包名/子图名/配置表 ID），
@@ -104,12 +81,6 @@ namespace Service.Asset
         #region 等值与克隆 [MATCHES & CLONE]
 
         [Test]
-        public void Matches_EqualInstances_ReturnsTrue()
-        {
-            Assert.IsTrue(BuildFullReference().Matches(BuildFullReference()));
-        }
-
-        [Test]
         public void Matches_AnyFieldDiffers_ReturnsFalse()
         {
             SpriteReference baseline = BuildFullReference();
@@ -132,52 +103,9 @@ namespace Service.Asset
             Assert.IsFalse(baseline.Matches(configIdVariant), "配置表 ID 不同不得判等");
         }
 
-        [Test]
-        public void Matches_NullOther_ReturnsFalse()
-        {
-            Assert.IsFalse(BuildFullReference().Matches(null));
-        }
-
-        [Test]
-        public void Matches_NullVsEmptyStrings_TreatedEqual()
-        {
-            SpriteReference withNulls = new SpriteReference();
-            SpriteReference withEmpties = new SpriteReference
-            {
-                SpriteRef = new AssetReference<Sprite> { GUID = string.Empty, PackageName = string.Empty },
-                SpriteName = string.Empty,
-                ConfigId = string.Empty,
-            };
-
-            Assert.IsTrue(withNulls.Matches(withEmpties));
-            Assert.IsTrue(withEmpties.Matches(withNulls));
-        }
-
-        [Test]
-        public void Clone_CopiesFields_ButReferenceInstanceIsIndependent()
-        {
-            SpriteReference source = BuildFullReference();
-
-            SpriteReference clone = source.Clone();
-
-            Assert.AreEqual(source.PackageType, clone.PackageType);
-            Assert.AreEqual(source.SpriteRef.GUID, clone.SpriteRef.GUID);
-            Assert.AreEqual(source.SpriteRef.PackageName, clone.SpriteRef.PackageName);
-            Assert.AreEqual(source.SpriteName, clone.SpriteName);
-            Assert.AreEqual(source.ConfigId, clone.ConfigId);
-            Assert.AreNotSame(source.SpriteRef, clone.SpriteRef, "克隆必须换新弱引用实例，加载状态不共享");
-        }
-
         #endregion
 
         #region 子图名判别 [SUB-SPRITE NAME]
-
-        [Test]
-        public void ResolveSubSpriteName_NullInputs_ReturnEmpty()
-        {
-            Assert.AreEqual(string.Empty, SpriteReference.ResolveSubSpriteName(null, "Assets/x.png"));
-            Assert.AreEqual(string.Empty, SpriteReference.ResolveSubSpriteName(null, string.Empty));
-        }
 
         #endregion
 

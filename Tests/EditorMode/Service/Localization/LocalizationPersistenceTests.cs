@@ -65,31 +65,11 @@ namespace Service.Localization
             LocalizationService.Internal_UseHandler(probe);
             try
             {
-                LocalizationService.ChangeLanguage(Language.Japanese);
+                GameApp.Localization.ChangeLanguage(Language.Japanese);
 
                 Assert.AreEqual(Language.Japanese, probe.CurrentLanguage, "先确认切换真的发生了");
                 Assert.AreEqual(Language.Japanese.Code, ReadStoredLanguage(_recording), "写进配置项的是当前语言的 Code");
                 Assert.AreEqual(0, _recording.SaveCount, "显式切换一次都不落盘：落盘时机属于设置界面的确认动作");
-            }
-            finally
-            {
-                ((IServiceLifecycle)probe).Destroy();
-            }
-        }
-
-        [Test]
-        public void DirectHandlerSwitchDoesNotFlush()
-        {
-            var probe = NewEnglishFirstProbe();
-            LocalizationService.Internal_UseHandler(probe);
-            try
-            {
-                // 越过服务直接调后端：换语言照常发生，但持久化是服务的政策（本刀的边界）
-                probe.ChangeLanguage(Language.Japanese);
-
-                Assert.AreEqual(Language.Japanese, probe.CurrentLanguage, "切换真的发生了，否则这条判据恒真");
-                Assert.AreEqual(0, _recording.SaveCount, "后端没有写入点，也就没有 flush");
-                Assert.IsNull(ReadStoredLanguage(_recording));
             }
             finally
             {

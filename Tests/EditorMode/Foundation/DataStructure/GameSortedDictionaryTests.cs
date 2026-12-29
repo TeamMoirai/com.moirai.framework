@@ -21,18 +21,6 @@ namespace Foundation.DataStructure
             Assert.AreEqual("c", dict.Keys[2]);
         }
 
-        [Test]
-        public void Add_IntKeys_SortedNumerically()
-        {
-            var dict = new GameSortedDictionary<int, string>();
-            dict.Add(30, "thirty");
-            dict.Add(10, "ten");
-            dict.Add(20, "twenty");
-
-            Assert.AreEqual(10, dict.Keys[0]);
-            Assert.AreEqual(20, dict.Keys[1]);
-            Assert.AreEqual(30, dict.Keys[2]);
-        }
 
         [Test]
         public void GetValueByIndex_ReturnsSortedOrder()

@@ -6,7 +6,7 @@ using UnityEngine.UIElements;
 namespace Moirai.Atropos.Audio
 {
     /// <summary>
-    /// 音频服务调试视图（原生 UI Toolkit，经 <see cref="AudioService.OnInit"/> 注册进游戏内调试器 "Profiler/Audio"）。
+    /// 音频服务调试视图（原生 UI Toolkit，由音频后端实现 <see cref="IServiceDebuggerPanels"/> 自动登记进游戏内调试器 "Profiler/Audio"）。
     /// </summary>
     /// <remarks>提供主音量与各音轨（枚举全量生成）的音量/静音/暂停/恢复/停止实时控制，并支持写入音频设置。</remarks>
     public sealed class AudioServiceDebuggerWindow : ScrollableDebuggerWindowBase
@@ -16,7 +16,7 @@ namespace Moirai.Atropos.Audio
         /// <inheritdoc />
         protected override void BuildWindow(VisualElement root)
         {
-            if (!AudioService.IsValid)
+            if (!GameApp.IsAvailable<IAudioService>())
             {
                 root.Add(DebuggerUI.CreateSectionTitle("Audio Service"));
                 root.Add(DebuggerUI.CreateHintLabel("Audio service not ready (enter Play Mode and finish initialization)."));
@@ -38,7 +38,7 @@ namespace Moirai.Atropos.Audio
 
             VisualElement settingsCard = AddSection(root, "SETTINGS");
             VisualElement settingsRow = DebuggerUI.CreateToolbarRow();
-            settingsRow.Add(DebuggerUI.CreateToolbarButton("Save Settings", () => AudioService.SetSettings(), DebuggerUI.EButtonStyle.Positive));
+            settingsRow.Add(DebuggerUI.CreateToolbarButton("Save Settings", () => GameApp.Audio.SetSettings(), DebuggerUI.EButtonStyle.Positive));
             settingsCard.Add(settingsRow);
         }
 
@@ -86,8 +86,8 @@ namespace Moirai.Atropos.Audio
             }
 
             VisualElement row = DebuggerUI.CreateToolbarRow();
-            row.Add(DebuggerUI.CreateToolbarButton("Clear Cache (Keep Playing)", () => AudioService.ClearClipCache(false)));
-            row.Add(DebuggerUI.CreateToolbarButton("Force Clear", () => AudioService.ClearClipCache(true), DebuggerUI.EButtonStyle.Danger));
+            row.Add(DebuggerUI.CreateToolbarButton("Clear Cache (Keep Playing)", () => GameApp.Audio.ClearClipCache(false)));
+            row.Add(DebuggerUI.CreateToolbarButton("Force Clear", () => GameApp.Audio.ClearClipCache(true), DebuggerUI.EButtonStyle.Danger));
             card.Add(row);
         }
 
@@ -97,38 +97,38 @@ namespace Moirai.Atropos.Audio
 
             VisualElement muteRow = DebuggerUI.CreateToolbarRow();
             muteRow.style.marginRight = 0f;
-            VisualElement muteToggle = DebuggerUI.CreateToggle("Mute", AudioService.MasterMute, value => AudioService.MasterMute = value);
+            VisualElement muteToggle = DebuggerUI.CreateToggle("Mute", GameApp.Audio.MasterMute, value => GameApp.Audio.MasterMute = value);
             muteToggle.style.minHeight = 26f;
             muteRow.Add(muteToggle);
             card.Add(muteRow);
 
             VisualElement actionRow = DebuggerUI.CreateToolbarRow();
-            actionRow.Add(DebuggerUI.CreateToolbarButton("Pause All", () => AudioService.PauseAll()));
-            actionRow.Add(DebuggerUI.CreateToolbarButton("Unpause All", () => AudioService.UnpauseAll()));
-            actionRow.Add(DebuggerUI.CreateToolbarButton("Stop All", () => AudioService.StopAll(), DebuggerUI.EButtonStyle.Danger));
+            actionRow.Add(DebuggerUI.CreateToolbarButton("Pause All", () => GameApp.Audio.PauseAll()));
+            actionRow.Add(DebuggerUI.CreateToolbarButton("Unpause All", () => GameApp.Audio.UnpauseAll()));
+            actionRow.Add(DebuggerUI.CreateToolbarButton("Stop All", () => GameApp.Audio.StopAll(), DebuggerUI.EButtonStyle.Danger));
             card.Add(actionRow);
         }
 
         private static void AddTrackControls(VisualElement card, EAudioTrack track)
         {
             AddTrackVolumeRow(card, track.ToString(),
-                () => AudioService.GetTrackVolume(track),
-                value => AudioService.SetTrackVolume(track, value));
+                () => GameApp.Audio.GetTrackVolume(track),
+                value => GameApp.Audio.SetTrackVolume(track, value));
 
             AddTrackPitchRow(card, track + " Pitch",
-                () => AudioService.GetTrackPitch(track),
-                value => AudioService.SetTrackPitch(track, value));
+                () => GameApp.Audio.GetTrackPitch(track),
+                value => GameApp.Audio.SetTrackPitch(track, value));
 
             VisualElement actionRow = DebuggerUI.CreateToolbarRow();
             actionRow.style.marginRight = 0f;
 
-            VisualElement muteToggle = DebuggerUI.CreateToggle("Mute", AudioService.GetTrackMute(track), value => AudioService.SetTrackMute(track, value));
+            VisualElement muteToggle = DebuggerUI.CreateToggle("Mute", GameApp.Audio.GetTrackMute(track), value => GameApp.Audio.SetTrackMute(track, value));
             muteToggle.style.minHeight = 26f;
             actionRow.Add(muteToggle);
 
-            actionRow.Add(DebuggerUI.CreateToolbarButton("Pause", () => AudioService.PauseTrack(track)));
-            actionRow.Add(DebuggerUI.CreateToolbarButton("Unpause", () => AudioService.UnpauseTrack(track)));
-            actionRow.Add(DebuggerUI.CreateToolbarButton("Stop", () => AudioService.StopTrack(track), DebuggerUI.EButtonStyle.Danger));
+            actionRow.Add(DebuggerUI.CreateToolbarButton("Pause", () => GameApp.Audio.PauseTrack(track)));
+            actionRow.Add(DebuggerUI.CreateToolbarButton("Unpause", () => GameApp.Audio.UnpauseTrack(track)));
+            actionRow.Add(DebuggerUI.CreateToolbarButton("Stop", () => GameApp.Audio.StopTrack(track), DebuggerUI.EButtonStyle.Danger));
             card.Add(actionRow);
         }
 
@@ -148,12 +148,12 @@ namespace Moirai.Atropos.Audio
         {
             VisualElement row = CreateVolumeRow("Master");
 
-            Label valueLabel = new Label(StringUtility.Format("{0:P0}", AudioService.MasterVolume));
+            Label valueLabel = new Label(StringUtility.Format("{0:P0}", GameApp.Audio.MasterVolume));
             valueLabel.AddToClassList("dbg-slider-value");
 
-            Slider slider = DebuggerUI.CreateSlider(0f, 1f, AudioService.MasterVolume, value =>
+            Slider slider = DebuggerUI.CreateSlider(0f, 1f, GameApp.Audio.MasterVolume, value =>
             {
-                AudioService.MasterVolume = value;
+                GameApp.Audio.MasterVolume = value;
                 valueLabel.text = StringUtility.Format("{0:P0}", value);
             });
             slider.RegisterValueChangedCallback(evt => valueLabel.text = StringUtility.Format("{0:P0}", evt.newValue));

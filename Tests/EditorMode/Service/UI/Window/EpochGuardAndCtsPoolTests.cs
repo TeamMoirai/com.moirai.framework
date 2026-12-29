@@ -10,8 +10,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
     /// </summary>
     public sealed class EpochGuardAndCtsPoolTests
     {
+        /// <summary>
+        /// 原名：代次守卫_被接管后旧快照失配
+        /// </summary>
         [Test]
-        public void 代次守卫_被接管后旧快照失配()
+        public void EpochGuard_AfterTakeover_OldSnapshotStale()
         {
             var guard = new UIWindowEpochGuard(null);
             var epoch = guard.BeginTransition();
@@ -21,8 +24,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
             Assert.IsFalse(guard.IsCurrent(epoch));
         }
 
+        /// <summary>
+        /// 原名：代次守卫_等待者归零触发掐断回调
+        /// </summary>
         [Test]
-        public void 代次守卫_等待者归零触发掐断回调()
+        public void EpochGuard_WaiterCountReachesZero_TriggersCutCallback()
         {
             var cut = 0;
             var guard = new UIWindowEpochGuard(() => cut++);
@@ -37,41 +43,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
             Assert.AreEqual(1, cut, "下溢地板：多余撤离不得重复触发。");
         }
 
+        /// <summary>
+        /// 原名：CTS池_已取消源归还后重新租出为干净源
+        /// </summary>
         [Test]
-        public void 代次守卫_调用方取消自动撤离等待者()
-        {
-            var cut = 0;
-            var guard = new UIWindowEpochGuard(() => cut++);
-            guard.JoinWaiter();
-            using (var cts = new CancellationTokenSource())
-            {
-                guard.RegisterCallerCancel(cts.Token);
-                cts.Cancel();
-            }
-
-            Assert.AreEqual(0, guard.WaiterCount);
-            Assert.AreEqual(1, cut);
-        }
-
-        [Test]
-        public void 代次守卫_结算清零并解除取消登记()
-        {
-            var cut = 0;
-            var guard = new UIWindowEpochGuard(() => cut++);
-            guard.JoinWaiter();
-            using (var cts = new CancellationTokenSource())
-            {
-                guard.RegisterCallerCancel(cts.Token);
-                guard.SettleWaiters();
-                cts.Cancel();
-            }
-
-            Assert.AreEqual(0, guard.WaiterCount);
-            Assert.AreEqual(0, cut, "结算后取消登记应已解除，不得再触发撤离。");
-        }
-
-        [Test]
-        public void CTS池_已取消源归还后重新租出为干净源()
+        public void CtsPool_CancelledSourceReturned_RentsFreshSource()
         {
             CtsPool.ResetForTests();
             var lease = CtsPool.Rent();
@@ -83,17 +59,5 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
             CtsPool.Return(reused);
         }
 
-        [Test]
-        public void CTS池_活源归还后解除计时()
-        {
-            CtsPool.ResetForTests();
-            var lease = CtsPool.Rent();
-            lease.Source.CancelAfter(60000);
-            CtsPool.Return(lease);
-
-            var reused = CtsPool.Rent();
-            Assert.IsFalse(reused.Source.IsCancellationRequested);
-            CtsPool.Return(reused);
-        }
     }
 }

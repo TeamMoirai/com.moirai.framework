@@ -112,72 +112,51 @@ namespace Tools.PackageManager
             Assert.AreEqual("// tilde\n", File.ReadAllText(Path.Combine(tilde, "Code.cs")));
         }
 
-        /// <summary>目标里还没有这个插件：按清单的宿主目录新建，带 <c>~</c> 就建成 <c>&lt;id&gt;~/</c>。</summary>
+        /// <summary>目标里还没有这个插件：按清单的宿主目录新建，带 <c>~</c> 就建成 <c>&lt;id&gt;~/</c>；首选形状不对就不采纳。</summary>
         [Test]
-        public void Sync_TargetMissingPlugin_CreatesPreferredTildeFolder()
+        public void Sync_TargetMissingPlugin_UsesPreferredTildeFolderOrFallsBack()
         {
-            PluginSyncReport report = PluginFolderSync.Sync(PluginId, _source, _targetRoot, PluginId + "~");
+            string preferredRoot = Path.Combine(_root, "preferred");
+            Directory.CreateDirectory(preferredRoot);
+            PluginSyncReport preferred = PluginFolderSync.Sync(PluginId, _source, preferredRoot, PluginId + "~");
+            Assert.IsTrue(preferred.Ok, preferred.FailureReason);
+            Assert.IsTrue(File.Exists(Path.Combine(preferredRoot, PluginId + "~", "Code.cs")));
+            Assert.IsFalse(Directory.Exists(Path.Combine(preferredRoot, PluginId)), "首选目录合法时不该退回不带 ~ 的写法");
 
-            Assert.IsTrue(report.Ok, report.FailureReason);
-            Assert.IsTrue(File.Exists(Path.Combine(_targetRoot, PluginId + "~", "Code.cs")));
-            Assert.IsFalse(Directory.Exists(Path.Combine(_targetRoot, PluginId)), "首选目录合法时不该退回不带 ~ 的写法");
-        }
-
-        /// <summary>首选目录形状不对（不是这个 id 的宿主目录）就不采纳，按 <c>&lt;id&gt;</c> 建。</summary>
-        [Test]
-        [TestCase("blackboard~~")]
-        [TestCase("../escape")]
-        [TestCase("board~")]
-        public void Sync_TargetMissingPlugin_IgnoresMalformedPreferredFolder(string preferredFolder)
-        {
-            PluginSyncReport report = PluginFolderSync.Sync(PluginId, _source, _targetRoot, preferredFolder);
-
-            Assert.IsTrue(report.Ok, report.FailureReason);
-            Assert.IsTrue(File.Exists(Path.Combine(_targetRoot, PluginId, "Code.cs")), preferredFolder);
+            foreach (string malformed in new[] { "blackboard~~", "../escape", "board~" })
+            {
+                string fallbackRoot = Path.Combine(_root, "fallback-" + Math.Abs(malformed.GetHashCode()));
+                Directory.CreateDirectory(fallbackRoot);
+                PluginSyncReport fallback = PluginFolderSync.Sync(PluginId, _source, fallbackRoot, malformed);
+                Assert.IsTrue(fallback.Ok, fallback.FailureReason);
+                Assert.IsTrue(File.Exists(Path.Combine(fallbackRoot, PluginId, "Code.cs")), malformed);
+            }
         }
 
         [Test]
-        public void Sync_InvalidPluginId_RejectsBeforeTouchingDisk()
+        public void Sync_InvalidIdMissingFolderAndOverlap_RejectBeforeTouchingDisk()
         {
-            PluginSyncReport report = PluginFolderSync.Sync("../escape", _source, _targetRoot);
-
-            Assert.IsFalse(report.Ok);
-            StringAssert.Contains("字符集", report.FailureReason);
+            PluginSyncReport invalidId = PluginFolderSync.Sync("../escape", _source, _targetRoot);
+            Assert.IsFalse(invalidId.Ok);
+            StringAssert.Contains("字符集", invalidId.FailureReason);
             Assert.IsEmpty(Directory.GetDirectories(_targetRoot), "形状不过就不该写任何目录");
-        }
 
-        [Test]
-        public void Sync_MissingInstalledFolder_ReportsReason()
-        {
-            PluginSyncReport report = PluginFolderSync.Sync(PluginId, Path.Combine(_root, "nope"), _targetRoot);
+            PluginSyncReport missing = PluginFolderSync.Sync(PluginId, Path.Combine(_root, "nope"), _targetRoot);
+            Assert.IsFalse(missing.Ok);
+            StringAssert.Contains("已装目录不存在", missing.FailureReason);
 
-            Assert.IsFalse(report.Ok);
-            StringAssert.Contains("已装目录不存在", report.FailureReason);
-        }
-
-        [Test]
-        public void Sync_TargetEqualsInstalledFolder_RejectsWithoutSelfCopy()
-        {
             string parent = Path.Combine(_root, "equal");
             string source = Path.Combine(parent, PluginId);
             Directory.CreateDirectory(source);
+            PluginSyncReport same = PluginFolderSync.Sync(PluginId, source, parent);
+            Assert.IsFalse(same.Ok);
+            StringAssert.Contains("重叠", same.FailureReason);
 
-            PluginSyncReport report = PluginFolderSync.Sync(PluginId, source, parent);
-
-            Assert.IsFalse(report.Ok);
-            StringAssert.Contains("重叠", report.FailureReason);
-        }
-
-        [Test]
-        public void Sync_TargetInsideInstalledFolder_RejectsWithoutRecursion()
-        {
             string nested = Path.Combine(_source, "nested");
             Directory.CreateDirectory(nested);
-
-            PluginSyncReport report = PluginFolderSync.Sync(PluginId, _source, nested);
-
-            Assert.IsFalse(report.Ok);
-            StringAssert.Contains("重叠", report.FailureReason);
+            PluginSyncReport inside = PluginFolderSync.Sync(PluginId, _source, nested);
+            Assert.IsFalse(inside.Ok);
+            StringAssert.Contains("重叠", inside.FailureReason);
             Assert.IsFalse(Directory.Exists(Path.Combine(nested, PluginId)), "拒绝后不该建出同步落点");
         }
 

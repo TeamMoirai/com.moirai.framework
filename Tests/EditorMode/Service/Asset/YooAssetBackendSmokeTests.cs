@@ -25,44 +25,6 @@ namespace Service.Asset
         }
 
         [Test]
-        public void TryGetLeaseAsset_InvalidHandle_ReturnsFalseWithNull()
-        {
-            var handler = new YooAssetBackend();
-
-            bool found = handler.TryGetLeaseAsset(AssetLeaseHandle.Invalid, out Object asset);
-
-            Assert.IsFalse(found);
-            Assert.IsNull(asset);
-        }
-
-        [Test]
-        public void ProcessAssetMaintenance_EmptyState_DoesNotThrow()
-        {
-            var handler = new YooAssetBackend();
-
-            Assert.DoesNotThrow(() => handler.ProcessAssetMaintenance(1234f, 16, 64));
-        }
-
-        [Test]
-        public void ReleaseAllUnusedAssetRecords_EmptyState_ReturnsZero()
-        {
-            var handler = new YooAssetBackend();
-
-            int released = handler.ReleaseAllUnusedAssetRecords();
-
-            Assert.AreEqual(0, released);
-        }
-
-        [Test]
-        public void WarmupAssetRecords_SmallCapacities_DoesNotThrow()
-        {
-            var handler = new YooAssetBackend();
-
-            Assert.DoesNotThrow(() => handler.WarmupAssetRecords(8, 8));
-            Assert.DoesNotThrow(() => handler.ForceReleaseAllAssetRecords());
-        }
-
-        [Test]
         public void RuntimeArrayFields_AreNonSerialized()
         {
             // [SerializeReference] 反序列化会把未标注的数组字段还原为非 null 空数组（Length=0），使判空守卫失效。

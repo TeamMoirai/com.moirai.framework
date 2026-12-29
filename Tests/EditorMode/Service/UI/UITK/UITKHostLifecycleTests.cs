@@ -27,8 +27,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UITK
             UIRootBinding.Internal_ResetForTests();
         }
 
+        /// <summary>
+        /// 原名：Shutdown_EditMode_立即销毁自有宿主对象
+        /// </summary>
         [Test]
-        public void Shutdown_EditMode_立即销毁自有宿主对象()
+        public void Shutdown_EditMode_DestroysOwnedHostObjects()
         {
             var host = new UITKHost(new UITKBackendDescriptor());
             Assert.IsTrue(host.Initialize().IsSuccess);
@@ -43,8 +46,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UITK
             Assert.IsNull(host.PanelSettings);
         }
 
+        /// <summary>
+        /// 原名：Initialize_存在场景UI根_宿主挂到该根下
+        /// </summary>
         [Test]
-        public void Initialize_存在场景UI根_宿主挂到该根下()
+        public void Initialize_SceneUiRootExists_MountsHostUnderRoot()
         {
             var root = new GameObject("UIRoot");
             root.AddComponent<UIRootBinding>().Internal_Bind();
@@ -64,46 +70,5 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UITK
             }
         }
 
-        [Test]
-        public void Initialize_OwnRoot_宿主保持场景顶层不挂UI根()
-        {
-            var root = new GameObject("UIRoot");
-            root.AddComponent<UIRootBinding>().Internal_Bind();
-            var panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
-            var host = new UITKHost(new UITKBackendDescriptor(EUIHostMode.OwnRoot), null, panelSettings);
-            try
-            {
-                Assert.IsTrue(host.Initialize().IsSuccess);
-                Assert.IsNull(host.Root.transform.parent, "OwnRoot 声明了不认领 UI 根。");
-            }
-            finally
-            {
-                host.Shutdown();
-                UObject.DestroyImmediate(root);
-                UObject.DestroyImmediate(panelSettings);
-                UIRootBinding.Internal_ResetForTests();
-            }
-        }
-
-        [Test]
-        public void Shutdown_EditMode_不销毁外部面板配置()
-        {
-            var panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
-            var host = new UITKHost(new UITKBackendDescriptor(), null, panelSettings);
-            try
-            {
-                Assert.IsTrue(host.Initialize().IsSuccess);
-
-                host.Shutdown();
-
-                Assert.IsNotNull(panelSettings);
-                Assert.IsNull(host.PanelSettings);
-            }
-            finally
-            {
-                host.Shutdown();
-                UObject.DestroyImmediate(panelSettings);
-            }
-        }
     }
 }

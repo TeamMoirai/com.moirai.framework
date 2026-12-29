@@ -12,8 +12,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
     /// </remarks>
     public sealed class BindingBoxingTests
     {
+        /// <summary>
+        /// 原名：Update_值类型_值经绑定到达目标
+        /// </summary>
         [TestCaseSource(nameof(ValueTypeCases))]
-        public void Update_值类型_值经绑定到达目标(Type type)
+        public void Update_ValueType_ValueReachesTarget(Type type)
         {
             var method = typeof(BindingBoxingTests).GetMethod(nameof(RunMatrix),
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);

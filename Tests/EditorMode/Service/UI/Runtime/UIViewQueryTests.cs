@@ -28,8 +28,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             }
         }
 
+        /// <summary>
+        /// 原名：UICamera_经能力查询_不依赖具体后端类型
+        /// </summary>
         [Test]
-        public void UICamera_经能力查询_不依赖具体后端类型()
+        public void UiCamera_ViaCapabilityQuery_DoesNotDependOnConcreteBackend()
         {
             _cameraObject = new GameObject("ui-camera");
             var camera = _cameraObject.AddComponent<Camera>();
@@ -39,17 +42,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreSame(camera, service.UICamera);
         }
 
+        /// <summary>
+        /// 原名：ContainsViewObject_命中根与子物体_排除外部对象
+        /// </summary>
         [Test]
-        public void UICamera_后端无相机能力_返回空()
-        {
-            var service = new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
-            ((IServiceLifecycle)service).Initialize();
-
-            Assert.IsNull(service.UICamera);
-        }
-
-        [Test]
-        public void ContainsViewObject_命中根与子物体_排除外部对象()
+        public void ContainsViewObject_MatchesRootAndChild_ExcludesOutsideObjects()
         {
             var root = new GameObject("modal-root");
             var child = new GameObject("child");

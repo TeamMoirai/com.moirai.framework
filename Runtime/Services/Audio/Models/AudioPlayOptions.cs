@@ -118,7 +118,7 @@ namespace Moirai.Atropos.Audio
         /// options.Loop = true;
         /// options.Location = Vector3.zero;
         /// options.AudioTrack = EAudioTrack.Music;
-        /// AudioService.Play(clip, options);
+        /// GameApp.Audio.Play(clip, options);
         /// </code>
         /// </example>
         public static AudioPlayOptions Default => new AudioPlayOptions()

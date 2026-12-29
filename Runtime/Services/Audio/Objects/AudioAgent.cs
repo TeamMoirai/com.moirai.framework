@@ -281,8 +281,9 @@ namespace Moirai.Atropos.Audio
         /// </summary>
         /// <param name="audioCategory">音频轨道（类别）。</param>
         /// <param name="index">音频代理辅助器编号。</param>
-        public void Init(AudioCategory audioCategory, int index = 0)
+        public void Init(AudioCategory audioCategory, int index = 0, ITimerService timer = null)
         {
+            _timer = timer;
             // 必须绑定创建它的 Handler，不能读全局 AudioService.Handler（隔离实例/测试会串）
             _audioHandler = audioCategory.Handler;
             _clipCache = (_audioHandler as UnityAudioBackend)?.ClipCache;

@@ -27,8 +27,8 @@ Resource 服务（`AssetService`）对 [YooAsset](https://github.com/tuyoogame/Y
 | 结构体/接口 | 说明 |
 |---------|------|
 | `AssetReference` | 可序列化资源弱引用基类（对齐 Addressables 的 `AssetReferenceT` 与 YooAsset 官方 `AssetReference` 扩展）：序列化面只有 `m_GUID` 与 `m_PackageName` 两个字符串，资源本体不进序列化快照；`TryGetLocation` 按 GUID 解析定位地址，`RuntimeKeyIsValid` 检查引用键。检视器经 GUID 引用资源，运行时按需异步加载，不产生强引用 |
-| `AssetReference<T>` | 类型化弱引用：`LoadAssetAsync(ct)` 自持租约加载（已加载幂等回放、在途并发并入同一次加载、失败/取消回 `null` 可重试）、`ReleaseAsset()` 释放（未加载时空操作）、`Asset`/`IsLoaded` 读缓存；编辑器另有 `EditorAsset` 直读 `AssetDatabase` 预览 |
-| `SpriteReference` | 精灵引用门面：数据为 `AssetReference<Sprite>` 弱引用 + 打包方式判别（`ESpritePackageType`：Common 常规散图/合图、Config 经 `ConfigTableService.LoadSpriteByID` 取 SpriteAtlas 图集精灵）+ 子图名/配置表 ID 各占一字段。`SetSprite(Image/SpriteRenderer)` 异步取像并赋给目标：普通与配置表精灵走保活窗口，合图子精灵按名经绑定服务挂目标元素；`DataSave/DataLoad` 自带版本号；编辑器面 `LoadEditorSubSprite` 按名直取子精灵 |
+| `AssetReference<T>` | 类型化弱引用：`LoadAssetAsync(ct)` 自持租约加载（已加载幂等回放、在途并发并入同一次加载、失败/取消回 `null` 可重试）、`ReleaseAsset()` 释放（未加载时空操作）、`Asset`/`IsLoaded` 读缓存；编辑器另有 `EditorAsset` 经 `AssetService` 按 GUID 直读预览 |
+| `SpriteReference` | 精灵引用门面：数据为 `AssetReference<Sprite>` 弱引用 + 打包方式判别（`ESpritePackageType`：Common 常规散图/合图、Config 经 `GameApp.ConfigTable.LoadSpriteByID` 取 SpriteAtlas 图集精灵）+ 子图名/配置表 ID 各占一字段。`SetSprite(Image/SpriteRenderer)` 异步取像并赋给目标：普通与配置表精灵走保活窗口，合图子精灵按名经绑定服务挂目标元素；`DataSave/DataLoad` 自带版本号；编辑器面 `LoadEditorSubSprite` 按名直取子精灵 |
 | `AssetLeaseHandle` | generation 校验的槽位句柄（`readonly struct`），用于安全引用资源记录。字段：`Index`、`Generation`。静态 `Invalid` 表示无效句柄。`IsValid` 检查有效性。 |
 | `AssetLease<T>` | 类型化租约（`struct`，实现 `IDisposable`），持有资源对象并在 `Dispose` 时自动释放。支持 `using` 语句。字段：`Asset`、`Handle`、`IsValid`。 |
 | `AssetKey` | `readonly struct`，描述资源位置、包名、类型和种类。工厂方法 `AssetKey.Asset<T>(location, packageName)` 创建类型化键。`HasResolvedIds` 检查内部 ID 解析状态。 |
@@ -50,7 +50,7 @@ Resource 服务（`AssetService`）对 [YooAsset](https://github.com/tuyoogame/Y
 | `AssetNameRegistry<TValue>` | 单条名称轴的登记、引用计数与 ID 回收；package / location / type 三轴各持一份 |
 | `AssetBindingRegistry` | 绑定服务实现（`internal sealed`），`partial` 按职责拆分：主文件（所有者注册、释放、槽位快照）/ Bindings（绑定注册与组件应用）/ Async（异步绑定安全的预约与代次判定）/ Maintenance（关停、重置与销毁态回收）/ Slots（分页槽位借还） |
 | `AssetBackend` | 记录宿主链的家族基座（`AssetBackend → AssetBackendBase`，非后端契约）：承载与 `IAssetService` 契约无关的宿主级共享实现；框架内置实现 `YooAssetBackend`（`: ServiceBase, IAssetService`），实验性的 Addressables 后端由 `plugin` 分支的 `addressables` 插件提供 |
-| `IAssetBindingRegistry` | 声明式资源-组件绑定服务接口，经 `AssetService.Bindings` 访问 |
+| `IAssetBindingRegistry` | 声明式资源-组件绑定服务接口，经 `GameApp.Asset.Bindings` 访问 |
 | `AssetOwner` | MonoBehaviour 组件（`[DisallowMultipleComponent]`），`OnDestroy` 时自动释放所有绑定。提供 `ReleaseBindings()`、`EnsureFor(target, bindingService)`。单个所有者抛出只记账不截断其余绑定，末尾汇总重抛。 |
 | `AssetBindingExtension` | 静态扩展类：`Image/SpriteRenderer.SetSprite`、`Image/SpriteRenderer.SetSubSprite`、`Image/SpriteRenderer/MeshRenderer.SetMaterial`、`MeshRenderer.SetSharedMaterial` |
 | `AssetBindingTypes` | 绑定相关枚举与接口：`EAssetBindStatus`、`EAssetBindingOption`、`EAssetBindingSlotType` |
@@ -67,29 +67,31 @@ Resource 服务（`AssetService`）对 [YooAsset](https://github.com/tuyoogame/Y
 
 ### 取用族 TryLoadAsset（不想管租约时用）
 
-只想要对象、不接管所有权时用这一族：内部取租约 → 读出对象 → 即刻归还，归还时按 `IdleAssetExpireTime`（默认 60 秒）保活。服务已初始化走租约，未初始化（编辑器非播放态）直读 `AssetDatabase`，调用方不必再写 `#if UNITY_EDITOR` 分支。
+只想要对象、不接管所有权时用这一族：编辑器非播放态经 `AssetService` 直读 `AssetDatabase`（地址经编辑器地址索引换算 GUID，完整资产路径直通）；运行期走租约，内部取租约 → 读出对象 → 即刻归还，归还时按 `IdleAssetExpireTime`（默认 60 秒）保活。Play 中服务未初始化时返回 `false` / `null`，与真机一致；调用方不必再写 `#if UNITY_EDITOR` 分支。
 
 ```csharp
-if (AssetService.TryLoadAsset("Assets/AssetRaw/UI/icon.png", out Sprite icon))
+if (GameApp.Asset.TryLoadAsset("Assets/AssetRaw/UI/icon.png", out Sprite icon))
 {
     // 在保活窗口内使用；要长期显示就每帧回本入口取，别把 icon 存起来跨过窗口
 }
 
-Texture2D tex = await AssetService.TryLoadAssetAsync<Texture2D>("Assets/AssetRaw/UI/atlas.png", ct);
+Texture2D tex = await GameApp.Asset.TryLoadAssetAsync<Texture2D>("Assets/AssetRaw/UI/atlas.png", ct);
 // 异步形以 null 表失败：异步方法不能带 out 参数
 ```
+
+编辑器预览与工具面统一使用预览安全入口（调用方不判断播放/初始化状态）：`TryLoadAssetByGuid<T>` / `TryLoadAssetByGuid(guid, assetType, ...)`、`TryLoadAssetByName<T>` / `TryLoadAssetByNameAsync<T>`、`TryGetAssetPathFromGuid`。编辑态按 GUID/路径直读；播放态经 GUID 解析 location 后走运行时加载与子资产管线。
 
 需要自己掌握引用计数生命周期时，改用下面的 Lease API。
 
 ### 弱引用 AssetReference（Inspector 经 GUID 引资源）
 
-可序列化弱引用：对齐 Addressables 的 `AssetReferenceT` 与 YooAsset 官方 `AssetReference` 扩展，序列化面只有 `m_GUID` 与 `m_PackageName` 两个字符串，不产生序列化强引用。运行时经后端清单按 GUID 解析定位地址后按需异步加载（YooAsset 收集器须勾选 **IncludeAssetGUID** 并重新生成清单）；服务未就绪时（编辑器预览与工具面）回退 `AssetDatabase`。
+可序列化弱引用：对齐 Addressables 的 `AssetReferenceT` 与 YooAsset 官方 `AssetReference` 扩展，序列化面只有 `m_GUID` 与 `m_PackageName` 两个字符串，不产生序列化强引用。运行时经后端清单按 GUID 解析定位地址后按需异步加载（YooAsset 收集器须勾选 **IncludeAssetGUID** 并重新生成清单）；编辑器非播放态加载与定位统一经 `AssetService` 直读（`TryLoadAssetByGuid` 不要求资产已收录，`TryGetLocation` 经收集器地址索引）。
 
 ```csharp
 [SerializeField] private AssetReference<AudioClip> m_Bgm;
 
 // 只解析定位地址，交给按 location 加载的 API
-if (m_Bgm.TryGetLocation(out string location)) AudioService.Play(location, options);
+if (m_Bgm.TryGetLocation(out string location)) GameApp.Audio.Play(location, options);
 
 // 自持租约加载（Addressables 语义）：已加载幂等回放，在途并发并入同一次加载
 AudioClip clip = await m_Bgm.LoadAssetAsync(this.GetCancellationTokenOnDestroy());
@@ -122,12 +124,12 @@ using Moirai.Atropos.Asset;
 using UnityEngine;
 
 // 同步租约 + using 语句（作用域结束时自动释放）
-using var lease = AssetService.LoadLease<Sprite>("Assets/AssetRaw/UI/icon.png");
+using var lease = GameApp.Asset.LoadLease<Sprite>("Assets/AssetRaw/UI/icon.png");
 Sprite icon = lease.Asset;
 
 // 异步租约 + CancellationToken
 var cts = new CancellationTokenSource();
-using (var lease2 = await AssetService.LoadLeaseAsync<Texture2D>(
+using (var lease2 = await GameApp.Asset.LoadLeaseAsync<Texture2D>(
     "Assets/AssetRaw/UI/atlas.png", cts.Token))
 {
     Texture2D tex = lease2.Asset;
@@ -136,17 +138,17 @@ using (var lease2 = await AssetService.LoadLeaseAsync<Texture2D>(
 
 // AcquireDirect 手动管理句柄生命周期
 AssetKey key = AssetKey.Asset<GameObject>("Assets/AssetRaw/Prefabs/Hero.prefab");
-AssetLeaseHandle handle = AssetService.AcquireDirect(key);
-if (AssetService.TryGetLeaseAsset(handle, out Object asset))
+AssetLeaseHandle handle = GameApp.Asset.AcquireDirect(key);
+if (GameApp.Asset.TryGetLeaseAsset(handle, out Object asset))
 {
     // ... 使用 asset
 }
-AssetService.Release(handle);
+GameApp.Asset.Release(handle);
 
 // 异步 AcquireDirect
-AssetLeaseHandle handle2 = await AssetService.AcquireDirectAsync(key, cts.Token);
+AssetLeaseHandle handle2 = await GameApp.Asset.AcquireDirectAsync(key, cts.Token);
 // ... 使用 handle2
-AssetService.Release(handle2);
+GameApp.Asset.Release(handle2);
 ```
 
 ### Binding API（推荐）
@@ -184,11 +186,11 @@ meshRenderer.SetMaterial("Assets/AssetRaw/Mat/skin.mat", isAsync: true);
 
 ```csharp
 // 异步实例化：销毁实例即自动归还预制体源租约
-GameObject hero = await AssetService.LoadGameObjectAsync(
+GameObject hero = await GameApp.Asset.LoadGameObjectAsync(
     "Assets/AssetRaw/Prefabs/Hero.prefab", parent);
 
 // 同步实例化
-GameObject go = AssetService.LoadGameObject("Assets/AssetRaw/Prefabs/Item.prefab", parent);
+GameObject go = GameApp.Asset.LoadGameObject("Assets/AssetRaw/Prefabs/Item.prefab", parent);
 ```
 
 > **说明：** `LoadGameObject` / `LoadGameObjectAsync` 返回的是**实例化副本** —— 它们内部经 `AcquirePrefabSourceLease` 取得预制体源租约，并在实例上挂载 `AssetOwner` 绑定该租约。`Destroy` 实例即自动归还源租约；调用方不持有预制体源，因此不要销毁源预制体对象本身。需要自行掌握资源生命周期时改用 Lease API：`LoadLease<T>` / `LoadLeaseAsync<T>` 以显式所有权承担引用，不存在手工配对释放的步骤。
@@ -251,7 +253,7 @@ public struct AssetLease<T> : IDisposable where T : UnityEngine.Object
     public T Asset { get; }
     public AssetLeaseHandle Handle { get; }
     public bool IsValid { get; }
-    public void Dispose(); // 调用 AssetService.Release(Handle)
+    public void Dispose(); // 调用 GameApp.Asset.Release(Handle)
 }
 ```
 
@@ -285,14 +287,23 @@ public readonly struct AssetKey
 | `AssetLease<T> LoadLease<T>(string location, string packageName = "")` | 按地址同步加载并返回类型化租约。 |
 | `UniTask<AssetLease<T>> LoadLeaseAsync<T>(AssetKey key, CancellationToken)` | 异步加载并返回类型化租约。 |
 | `UniTask<AssetLease<T>> LoadLeaseAsync<T>(string location, CancellationToken, string packageName)` | 按地址异步加载并返回类型化租约。 |
-| `bool TryLoadAsset<T>(string location, out T asset, string packageName = "")` | 取用族：内部取租约、读出对象后即刻归还（归还时保活 `IdleAssetExpireTime` 秒），不向调用方交租约；服务未初始化时在编辑器下直读 `AssetDatabase`。 |
-| `UniTask<T> TryLoadAssetAsync<T>(string location, CancellationToken, string packageName)` | 上条的异步版。异步方法不能带 `out` 参数，以 `null` 表失败。 |
+| `bool TryLoadAsset<T>(string location, out T asset, string packageName = "")` | 取用族：编辑器非播放态经 `AssetService` 直读 `AssetDatabase`；运行期内部取租约、读出对象后即刻归还（归还时保活 `IdleAssetExpireTime` 秒），不向调用方交租约；Play 中未初始化返回 `false`。 |
+| `UniTask<T> TryLoadAssetAsync<T>(string location, CancellationToken, string packageName)` | 上条的异步版。异步方法不能带 `out` 参数，以 `null` 表失败；Play 中未初始化返回 `null`。 |
+| `bool TryLoadAssetByGuid<T>(string guid, out T asset, string packageName = "")` | 预览安全入口：编辑器非播放态按 GUID 直读；运行时经清单解析 location 后走取用族。另有按类型与按名子资产重载。 |
+| `bool TryLoadAssetByName<T>(string location, string assetName, out T asset, string packageName = "")` / `UniTask<T> TryLoadAssetByNameAsync<T>(...)` | 按名取子资产（图集子精灵等）：编辑器 `LoadAllAssetsAtPath` 按名匹配并回退 `SpriteAtlas.GetSprite`，运行时图集走 `SpriteAtlas.GetSprite`。 |
+| `bool TryGetLocationFromGuid(string guid, out string location, string packageName = "")` | 编辑器非播放态经收集器地址索引（可寻址包返回寻址地址，非可寻址包返回资产路径）；运行时经后端清单按 GUID 解析。 |
+| `bool TryGetAssetPathFromGuid(string guid, out string assetPath)` | 编辑器非播放态按 GUID 返回资产路径；播放/运行时返回 `false`。 |
 | `bool TryGetLeaseAsset(AssetLeaseHandle handle, out Object asset)` | 从租约句柄读取 Unity 资产对象。 |
 | `IAssetBindingRegistry Bindings { get; }` | 访问绑定服务。 |
 
 ### 编辑器预览取资产（仅编辑器）
 
-编辑态没有可用的后端运行时（服务世界没起来、包没初始化），预览因此不走租约：一次 `LoadAssetAtPath` 拿到的对象取完即弃，进引用计数就等于 Inspector 每重绘一次白租一份。非播放态按地址取资产只有取用族 `TryLoadAsset` 这一条入口：本地化预览查「这条地址背后是什么资产」用 `TryLoadAsset<Object>`。地址默认就是资产路径——本框架的发行配置里 `EnableAddressable` 关着，清单因此以 AssetPath 定位。
+编辑器非播放态没有可用的后端运行时（服务世界没起来、包没初始化），预览因此不走租约：经 `AssetService` 直读 `AssetDatabase`，取到的对象不建记录、不进引用计数，避免 Inspector 每次重绘白租一份。
+
+- **单一判定**：`GameApp.Asset.IsEditorDirectReadAvailable`（`!Application.isPlaying && !EditorApplication.isPlayingOrWillChangePlaymode`）是唯一判据；Play 中与真机走同一运行时路径，服务未初始化时 `TryLoadAsset*` 返回 `false` / `null`。
+- **编辑器地址索引**：`EditorAssetAddressIndex` 按包从 YooAsset 收集器配置延迟构建 location ↔ GUID 缓存：可寻址包按寻址规则产出地址，非可寻址包沿用资产路径（与运行时清单口径一致）；收集器设置变更、`projectChanged` 与撤销重做时失效。非播放态按 location 取资产时，完整资产路径（`Assets/` / `Packages/`）直通，否则走地址 → 索引 → GUID → 路径 → `AssetDatabase`。
+- **预览安全入口**（调用方不判断播放/初始化状态）：`TryLoadAsset` / `TryLoadAssetAsync`、`TryLoadAssetByGuid<T>`（及按类型/按名子资产重载）、`TryLoadAssetByName<T>` / `TryLoadAssetByNameAsync<T>`、`TryGetAssetPathFromGuid`、`TryGetLocationFromGuid`。
+- **调用方收口**：`AssetReference`、`SpriteReference`（`LoadEditorSubSprite` 保留签名改为委托）、`LocalizerBase`、配置表图标入口及游戏侧编辑器工具统一委托 `AssetService`；编辑器预览失败时 `out` 参数归一为 `null`。
 
 ## Binding API 参考
 
@@ -406,7 +417,7 @@ int GetAssetInfos(AssetInfo[] results, int startIndex, int maxCount);
 | `void UnloadUnusedAssets(bool force)` | `force=true`：忽略空闲过期时间，立即处理 keep-alive 队列并释放所有无用记录。 |
 | `void ForceUnloadAllAssets()` | 强制卸载所有包上的所有资产（WebGL 不支持 —— 仅打印警告）。 |
 | `void ForceUnloadUnusedAssets(bool performGCCollect)` | 触发驱动器的强制卸载路径（可选 GC.Collect）。 |
-| `void ProcessAssetMaintenance(float unscaledTime, int expireBudget, int destroySweepBudget)` | 每帧资源维护：时间轮过期处理（idle + keep-alive 桶）+ 空闲容量淘汰 + 销毁态槽位回收。**internal**，由 `AssetService.Tick()` 内部调用。 |
+| `void ProcessAssetMaintenance(float unscaledTime, int expireBudget, int destroySweepBudget)` | 每帧资源维护：时间轮过期处理（idle + keep-alive 桶）+ 空闲容量淘汰 + 销毁态槽位回收。**internal**，由 `GameApp.Asset.Tick()` 内部调用。 |
 
 ## 配置与扩展
 
@@ -431,47 +442,47 @@ int GetAssetInfos(AssetInfo[] results, int startIndex, int maxCount);
 
 - `UpdatableWhilePlaying`：边玩边下载
 - `MinUnloadUnusedAssetsInterval / MaxUnloadUnusedAssetsInterval`：无用资源回收的最小/最大间隔（默认 60s / 300s）
-- `UseSystemUnloadUnusedAssets`：是否在系统卸载周期中调用 `AssetService.UnloadUnusedAssets()`
+- `UseSystemUnloadUnusedAssets`：是否在系统卸载周期中调用 `GameApp.Asset.UnloadUnusedAssets()`
 
 ### 热更流程相关 API
 
 ```csharp
 // 初始化指定资源包（needInitMainFest: true 时顺带请求并更新清单，单机 OtherPackage 场景）
-await AssetService.InitializePackageAsync("DefaultPackage", needInitManifest: true);
+await GameApp.Asset.InitializePackageAsync("DefaultPackage", needInitManifest: true);
 
 // 布尔薄壳：可写远程地址，不更新清单，收成成败布尔；
 // 并发去重/幂等语义与 InitializePackageAsync 一致；
 // hostServerURL/fallbackHostServerURL 非空时写入 HostServerURL/FallbackHostServerURL；
 // HostPlay/WebPlay 模式下两属性均为空时抛 GameException（fail-fast）。
-bool succeed = await AssetService.TryInitializePackageAsync();
-bool succeed2 = await AssetService.TryInitializePackageAsync("OtherPackage", "https://cdn.example.com/res");
+bool succeed = await GameApp.Asset.TryInitializePackageAsync();
+bool succeed2 = await GameApp.Asset.TryInitializePackageAsync("OtherPackage", "https://cdn.example.com/res");
 
 // 联机模式：请求远端版本 -> 更新清单 -> 创建下载器 -> 下载
-var op = await AssetService.RequestPackageVersion();
-AssetService.PackageVersion = op.PackageVersion;
-await AssetService.LoadPackageManifestAsync(AssetService.PackageVersion);
-var downloader = AssetService.CreateAssetDownloader();   // 之后轮询 downloader
+var op = await GameApp.Asset.RequestPackageVersion();
+GameApp.Asset.PackageVersion = op.PackageVersion;
+await GameApp.Asset.LoadPackageManifestAsync(GameApp.Asset.PackageVersion);
+var downloader = GameApp.Asset.CreateAssetDownloader();   // 之后轮询 downloader
 
 // 下载量查询：定位地址待下载字节数（用于更新 UI 剩余下载量展示；定位/包无效抛 GameException）
-long downloadBytes = AssetService.GetDownloadSize("Assets/AssetRaw/UI/logo.png");
-bool needRemote = AssetService.IsNeedDownloadFromRemote("Assets/AssetRaw/UI/logo.png");
+long downloadBytes = GameApp.Asset.GetDownloadSize("Assets/AssetRaw/UI/logo.png");
+bool needRemote = GameApp.Asset.IsNeedDownloadFromRemote("Assets/AssetRaw/UI/logo.png");
 
 // 远端地址与缓存清理
-AssetService.SetRemoteServicesUrl("https://cdn.example.com/res", "https://backup.example.com/res");
-AssetService.StartClearCache(EAssetClearMode.ClearUnusedBundleFiles);            // 清理未使用的缓存文件
-AssetService.ClearAllBundleFiles();             // 清空沙盒路径
+GameApp.Asset.SetRemoteServicesUrl("https://cdn.example.com/res", "https://backup.example.com/res");
+GameApp.Asset.StartClearCache(EAssetClearMode.ClearUnusedBundleFiles);            // 清理未使用的缓存文件
+GameApp.Asset.ClearAllBundleFiles();             // 清空沙盒路径
 ```
 
 ### 资源查询与句柄
 
 ```csharp
-EAssetHasResult result = AssetService.HasAsset("Assets/AssetRaw/UI/icon.png");
+EAssetHasResult result = GameApp.Asset.HasAsset("Assets/AssetRaw/UI/icon.png");
 // NotExist：定位无效或清单中不存在；AssetOnline：存在但需远端下载；AssetOnDisk：已可用
-bool valid = AssetService.IsLocationValid("Assets/AssetRaw/UI/icon.png");
-AssetInfoEntry[] infos = AssetService.GetAssetInfos("Preload");   // 按标签批量获取
+bool valid = GameApp.Asset.IsLocationValid("Assets/AssetRaw/UI/icon.png");
+AssetInfoEntry[] infos = GameApp.Asset.GetAssetInfos("Preload");   // 按标签批量获取
 
 // 需要精细控制句柄生命周期时，使用租约 API（不经 AssetOwner 自动管理）
-using var lease = AssetService.LoadLeaseAsync<GameObject>("path").GetAwaiter().GetResult();
+using var lease = GameApp.Asset.LoadLeaseAsync<GameObject>("path").GetAwaiter().GetResult();
 // ... 使用 lease.Asset，using 结束自动释放
 ```
 

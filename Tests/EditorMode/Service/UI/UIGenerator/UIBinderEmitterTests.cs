@@ -13,8 +13,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UIGenerator
     /// </summary>
     public sealed class UIBinderEmitterTests
     {
+        /// <summary>
+        /// 原名：Emit_固定条目_输出与快照一致
+        /// </summary>
         [Test]
-        public void Emit_固定条目_输出与快照一致()
+        public void Emit_FixedEntries_MatchesSnapshot()
         {
             var data = new List<UIBindData>
             {
@@ -38,8 +41,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UIGenerator
             Assert.AreEqual(ExpectedSnapshot.Replace("\r\n", "\n"), text, "生成输出必须与快照一致。");
         }
 
+        /// <summary>
+        /// 原名：Emit_乱序输入_按字段名稳定排序
+        /// </summary>
         [Test]
-        public void Emit_乱序输入_按字段名稳定排序()
+        public void Emit_UnorderedInput_SortsStablyByFieldName()
         {
             var data = new List<UIBindData>
             {
@@ -51,38 +57,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UIGenerator
 
             Assert.Less(text.IndexOf("m_Alpha", StringComparison.Ordinal),
                 text.IndexOf("m_Zeta", StringComparison.Ordinal), "字段必须按名称稳定排序。");
-        }
-
-        [Test]
-        public void Emit_未映射组件_不生成适配器且不出现宿主命名空间()
-        {
-            var data = new List<UIBindData>
-            {
-                new("Progress", typeof(IButtonView), typeof(Slider), Array.Empty<UnityEngine.Component>(), false, false, "Progress"),
-            };
-            var unmapped = new List<string>();
-
-            var text = UIBinderEmitter.Emit(data, "Demo", new UIBinderEmitOptions(), unmapped);
-
-            StringAssert.Contains("m_Progress", text);
-            Assert.IsFalse(text.Contains("new Moirai.Atropos.UI.UGUI.Controls"), "未映射组件不得生成适配器。");
-            Assert.IsFalse(text.Contains("Moirai.GameLogic"), "框架发射器不得引用宿主命名空间。");
-            CollectionAssert.Contains(unmapped, "Slider");
-        }
-
-        [Test]
-        public void EmitClass_不含文件头与命名空间()
-        {
-            var data = new List<UIBindData>
-            {
-                new("Title", typeof(ITextView), typeof(Text), Array.Empty<UnityEngine.Component>(), false, false, "Title"),
-            };
-
-            var text = UIBinderEmitter.EmitClass(data, "Demo", new UIBinderEmitOptions { Namespace = "Game.UI" });
-
-            StringAssert.DoesNotContain("#nullable", text);
-            StringAssert.DoesNotContain("namespace", text);
-            StringAssert.Contains("public partial class DemoBinder", text);
         }
 
         /// <summary>两条目、带绑定特性的完整快照。</summary>

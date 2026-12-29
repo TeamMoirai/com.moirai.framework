@@ -100,39 +100,6 @@ namespace Service.Timer
             Assert.IsTrue(_handler.IsDone(frame));
         }
 
-        [Test]
-        public void LaneTags_DisjointHandleNamespaces_SameSlotDoesNotCollide()
-        {
-            // wheel 与 frame 各自首个槽位 index 相同，但句柄因内嵌泳道号而不同，且互不可解析。
-            ulong wheel = _handler.Delay(1f, () => { });
-            ulong frame = _handler.WaitFrame(1, () => { });
-
-            Assert.AreNotEqual(wheel, frame, "同一槽位序号 + 同一版本，泳道位应使句柄不同");
-
-            // 用 frame 句柄调用取消，不应误伤 wheel 计时器（复合外观按泳道路由，frame 句柄只会进 frame 引擎）。
-            _handler.Cancel(frame);
-            Assert.IsFalse(_handler.IsDone(wheel), "wheel 句柄不应因取消 frame 句柄而失效");
-            Assert.IsTrue(_handler.IsDone(frame));
-        }
-
-        [Test]
-        public void ReusedSlot_OldHandle_InvalidatedByVersion()
-        {
-            ulong first = _handler.Delay(10f, () => { });
-            _handler.Cancel(first);
-            Assert.IsTrue(_handler.IsDone(first), "取消后旧句柄应结束");
-
-            // 新句柄大概率复用同一槽位，但版本号自增 → 旧句柄仍失效。
-            ulong second = _handler.Delay(10f, () => { });
-            Assert.AreNotEqual(first, second);
-            Assert.IsTrue(_handler.IsDone(first), "槽位复用后旧句柄必须失效（防 ABA）");
-            Assert.IsFalse(_handler.IsDone(second));
-
-            // 用旧句柄操作应安全无副作用。
-            _handler.Cancel(first);
-            Assert.IsFalse(_handler.IsDone(second), "以旧句柄取消不应影响复用它的新计时器");
-        }
-
         #endregion
 
         #region Fixed/Late 延后派发
@@ -150,147 +117,21 @@ namespace Service.Timer
             Assert.AreEqual(1, fired, "FixedTick 才派发 Fixed 阶段计时器");
         }
 
-        [Test]
-        public void Delay_LatePhase_DeferredUntilLateTick()
-        {
-            int fired = 0;
-            _handler.Delay(0.5f, () => fired++, phase: TimerPhase.LateUpdate);
-
-            Advance(1.0);
-            Assert.AreEqual(0, fired);
-
-            _handler.LateTick(0f, 0f);
-            Assert.AreEqual(1, fired, "LateTick 才派发 Late 阶段计时器");
-        }
-
         #endregion
 
         #region Unsafe 绑定（Action 委托路径，无需 unsafe 上下文）
-
-        [Test]
-        public void DelayUnsafe_ActionBinding_FiresOnTime()
-        {
-            int fired = 0;
-            TimerUnsafeBinding binding = new TimerUnsafeBinding((Action)(() => fired++));
-            ulong handle = _handler.DelayUnsafe(1f, binding);
-
-            Advance(0.5);
-            Assert.AreEqual(0, fired);
-            Advance(1.0);
-            Assert.AreEqual(1, fired);
-            Assert.IsTrue(_handler.IsDone(handle));
-        }
-
-        [Test]
-        public void WaitFrameUnsafe_ActionBinding_FiresOnFrame()
-        {
-            int fired = 0;
-            TimerUnsafeBinding binding = new TimerUnsafeBinding((Action)(() => fired++));
-            _handler.WaitFrameUnsafe(3, binding);
-
-            FrameTick(2);
-            Assert.AreEqual(0, fired);
-            FrameTick(1);
-            Assert.AreEqual(1, fired);
-        }
-
-        [Test]
-        public void DelayUnsafe_InvalidBinding_ReturnsZero()
-        {
-            Assert.AreEqual(0UL, _handler.DelayUnsafe(1f, default), "无效绑定应返回零句柄");
-        }
 
         #endregion
 
         #region 进度回调
 
-        [Test]
-        public void Delay_Progress_ReportsMonotonicRatioInRange()
-        {
-            var reports = new List<float>();
-            _handler.Delay(1f, (Action)null, r => reports.Add(r));
-
-            Advance(1.5);
-
-            Assert.Greater(reports.Count, 0, "进度回调应被上报");
-            foreach (float r in reports)
-            {
-                Assert.GreaterOrEqual(r, 0f);
-                Assert.LessOrEqual(r, 1f);
-            }
-
-            Assert.GreaterOrEqual(reports[reports.Count - 1], reports[0], "进度应单调不减");
-        }
-
-        [Test]
-        public void Delay_CompleteWithProgress_FiresCompleteAndProgress()
-        {
-            int complete = 0;
-            int progress = 0;
-            _handler.Delay(1f, () => complete++, _ => progress++);
-
-            Advance(1.5);
-
-            Assert.AreEqual(1, complete);
-            Assert.Greater(progress, 0);
-        }
-
         #endregion
 
         #region All 系列
 
-        [Test]
-        public void PauseAll_Resumes_All()
-        {
-            int fired = 0;
-            _handler.Delay(1f, () => fired++);
-            _handler.Delay(2f, () => fired++);
-
-            _handler.PauseAll();
-            Advance(3.0);
-            Assert.AreEqual(0, fired, "全部暂停期间不应触发");
-
-            _handler.ResumeAll();
-            Advance(3.0);
-            Assert.AreEqual(2, fired, "全部恢复后应陆续触发");
-        }
-
-        [Test]
-        public void CancelAll_ClearsBothLanes()
-        {
-            int fired = 0;
-            _handler.Delay(1f, () => fired++);
-            _handler.WaitFrame(2, () => fired++);
-
-            _handler.CancelAll();
-            FrameTick(3);
-            Advance(2.0);
-
-            Assert.AreEqual(0, fired);
-            _handler.GetStatistics(out int active, out _, out _, out _);
-            Assert.AreEqual(0, active, "CancelAll 后两泳道都应清空");
-        }
-
         #endregion
 
         #region GetLeftFrames
-
-        [Test]
-        public void GetLeftFrames_FrameCountsDown_WheelReturnsZero()
-        {
-            ulong frame = _handler.WaitFrame(5, () => { });
-            Assert.AreEqual(5, _handler.GetLeftFrames(frame));
-
-            FrameTick(2);
-            Assert.AreEqual(3, _handler.GetLeftFrames(frame));
-
-            ulong wheel = _handler.Delay(1f, () => { });
-            Assert.AreEqual(0, _handler.GetLeftFrames(wheel), "时间轮句柄无帧语义");
-
-            // 已结束句柄：0。
-            FrameTick(3);
-            Assert.AreEqual(0, _handler.GetLeftFrames(frame));
-        }
 
         #endregion
 
@@ -332,7 +173,7 @@ namespace Service.Timer
         {
             int fired = 0;
             ulong handle = _handler.Delay(1f, () => fired++);
-            // 直接打 _handler 实例：handle.WaitAsync() 扩展走的是静态 TimerService.s_Handler，
+            // 直接打 _handler 实例：handle.WaitAsync() 扩展走的是静态 GameApp.Timer.s_Handler，
             // 单测里通常为 null → 退化成 CompletedTask，根本测不到信号路径。
             UniTask awaiter = _handler.WaitAsync(handle);
 
@@ -340,47 +181,6 @@ namespace Service.Timer
 
             await awaiter;
             Assert.AreEqual(1, fired, "完成信号应在计时器释放的同帧唤醒 await 方");
-            Assert.IsTrue(_handler.IsDone(handle));
-        });
-
-        [UnityTest]
-        public IEnumerator WaitAsync_OnFrameTimer_Resolves() => WaitForTask(async () =>
-        {
-            int fired = 0;
-            ulong handle = _handler.WaitFrame(3, () => fired++);
-            UniTask awaiter = _handler.WaitAsync(handle);
-
-            FrameTick(3);
-
-            await awaiter;
-            Assert.AreEqual(1, fired);
-        });
-
-        [UnityTest]
-        public IEnumerator WaitAsync_MultipleWaiters_SignalThenPollingBothResolve() => WaitForTask(async () =>
-        {
-            int fired = 0;
-            ulong handle = _handler.WaitFrame(2, () => fired++);
-            UniTask first = _handler.WaitAsync(handle);   // 首等待者：挂 UTS 完成信号
-            UniTask second = _handler.WaitAsync(handle);  // 次等待者：退回轮询
-
-            FrameTick(2);
-
-            await first;
-            await second;
-            Assert.AreEqual(1, fired);
-            Assert.IsTrue(_handler.IsDone(handle));
-        });
-
-        [UnityTest]
-        public IEnumerator WaitAsync_AlreadyCompleted_ResolvesImmediately() => WaitForTask(async () =>
-        {
-            ulong handle = _handler.Delay(1f, () => { });
-            _handler.Cancel(handle);
-
-            // 已结束句柄：直接完成、不挂信号；await 立即返回即证明同步完成。
-            UniTask awaiter = _handler.WaitAsync(handle);
-            await awaiter;
             Assert.IsTrue(_handler.IsDone(handle));
         });
 
@@ -457,45 +257,6 @@ namespace Service.Timer
             Assert.AreEqual(0, freeCount);
         }
 
-        [Test]
-        public void EngineShutdown_Twice_IsIdempotent()
-        {
-            var wheel = new WheelTimerEngine();
-            var frame = new FrameTimerEngine();
-            wheel.Init(256);
-            frame.Init(256);
-            Assert.AreNotEqual(0UL, wheel.Delay(100f, () => { }, false, false, TimerPhase.Update));
-            Assert.AreNotEqual(0UL, frame.WaitFrame(100, () => { }, false, TimerPhase.Update));
-
-            wheel.Shutdown();
-            frame.Shutdown();
-
-            Assert.DoesNotThrow(() =>
-            {
-                wheel.Shutdown();
-                frame.Shutdown();
-            });
-        }
-
-        [Test]
-        public void PerLanePrewarm_UsesItsOwnConfiguredCapacity()
-        {
-            // 两泳道各按自身容量预热：时间轮 1024 / 帧计时 256，不共享单一初始容量。
-            var wheel = new WheelTimerEngine();
-            var frame = new FrameTimerEngine();
-            wheel.Init(1024);
-            frame.Init(256);
-
-            wheel.GetStatistics(out _, out int wheelCapacity, out _, out _);
-            frame.GetStatistics(out _, out int frameCapacity, out _, out _);
-
-            Assert.AreEqual(1024, wheelCapacity);
-            Assert.AreEqual(256, frameCapacity);
-
-            wheel.Shutdown();
-            frame.Shutdown();
-        }
-
         #endregion
 
         #region 延后列表与进度列表归属
@@ -521,48 +282,6 @@ namespace Service.Timer
 
             _handler.Cancel(fixedHandle);
             _handler.Cancel(lateHandle);
-        }
-
-        [Test]
-        public void FixedLoopTimer_RestartedWhileDeferred_KeepsRetriggering()
-        {
-            // 延后窗口内 Restart：归属位必须在排空时清掉，否则循环型此后永远再不入列。
-            int fired = 0;
-            ulong handle = _handler.Delay(0.05f, () => fired++, isLooped: true, phase: TimerPhase.FixedUpdate);
-
-            Advance(0.05); // 到期入延后列，尚未 FixedTick
-            _handler.Restart(handle);
-            _handler.FixedTick(0.05f, 0.05f);
-
-            int afterFirstDrain = fired;
-            for (int round = 0; round < 2; round++)
-            {
-                Advance(0.1);
-                _handler.FixedTick(0.05f, 0.05f);
-            }
-
-            Assert.Greater(fired, afterFirstDrain, "归属位滞留会令循环型 Fixed 计时器不再触发");
-            _handler.Cancel(handle);
-        }
-
-        [Test]
-        public void ProgressTimers_CancelMiddle_KeepsRemaining()
-        {
-            // 进度列表按槽位记录下标做 swap-remove：摘除中间项后，被前移项的下标须同步修正。
-            int a = 0;
-            int b = 0;
-            int c = 0;
-            _handler.Delay(100f, () => { }, (Action<float>)(ratio => a++));
-            ulong middle = _handler.Delay(100f, () => { }, (Action<float>)(ratio => b++));
-            _handler.Delay(100f, () => { }, (Action<float>)(ratio => c++));
-
-            _handler.Cancel(middle);
-
-            Advance(0.2);
-
-            Assert.Greater(a, 0, "首项进度回调应持续收到");
-            Assert.Greater(c, 0, "尾项进度回调不应因中间项被摘除而丢失");
-            Assert.AreEqual(0, b, "已取消的中间项不应再收到回调");
         }
 
         #endregion

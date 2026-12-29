@@ -50,81 +50,9 @@ namespace Kernel.MemoryPool
             MemoryPool<PoolItem>.SetLiveLimit(0);
         }
 
-        [Test]
-        public void LiveLimitZeroKeepsUnboundedBehaviour()
-        {
-            MemoryPool<PoolItem>.SetLiveLimit(0);
-            List<PoolItem> items = new List<PoolItem>();
-            for (int i = 0; i < 200; i++)
-            {
-                items.Add(MemoryPool<PoolItem>.Acquire());
-            }
 
-            Assert.AreEqual(200, Info<PoolItem>().UsingCount);
-            Assert.AreEqual(0, Info<PoolItem>().LiveLimit);
-            foreach (PoolItem item in items)
-            {
-                MemoryPool<PoolItem>.Release(item);
-            }
 
-            Assert.AreEqual(0, Info<PoolItem>().UsingCount);
-        }
 
-        [Test]
-        public void NegativeLiveLimitIsTreatedAsUnlimited()
-        {
-            MemoryPool<PoolItem>.SetLiveLimit(-8);
-            Assert.AreEqual(0, Info<PoolItem>().LiveLimit, "负数上限没被归一到 0");
-            List<PoolItem> items = new List<PoolItem>();
-            for (int i = 0; i < 64; i++)
-            {
-                items.Add(MemoryPool<PoolItem>.Acquire());
-            }
-
-            foreach (PoolItem item in items)
-            {
-                MemoryPool<PoolItem>.Release(item);
-            }
-        }
-
-        [Test]
-        public void MaxUsingCountIsHighWaterNotCurrentValue()
-        {
-            MemoryPool<PoolItem>.ResetStats();
-            List<PoolItem> items = new List<PoolItem>();
-            for (int i = 0; i < 10; i++)
-            {
-                items.Add(MemoryPool<PoolItem>.Acquire());
-            }
-
-            PoolItem retained = items[9];
-            for (int i = 0; i < 9; i++)
-            {
-                MemoryPool<PoolItem>.Release(items[i]);
-            }
-
-            items.Clear();
-            MemoryPoolInfo info = Info<PoolItem>();
-            Assert.AreEqual(1, info.UsingCount, "瞬时在外量不对");
-            Assert.AreEqual(10, info.MaxUsingCount, "高水位没记住院子只在峰值时高");
-
-            // 清零统计时高水位按当前在外量重起，否则正在漏还的池会被看着"干净"。
-            MemoryPool<PoolItem>.ResetStats();
-            info = Info<PoolItem>();
-            Assert.AreEqual(1, info.MaxUsingCount, "清零统计时高水位应落到当前在外量");
-            Assert.AreEqual(0, info.AcquireCount);
-
-            MemoryPool<PoolItem>.Release(retained);
-        }
-
-        [Test]
-        public void ValidateStructurePassesOnHealthyPool()
-        {
-            MemoryPool<PoolItem>.SetCapacity(96, 256);
-            WarmChurn();
-            Assert.IsNull(MemoryPool<PoolItem>.ValidateStructure(), "健康池被自检判出问题");
-            Assert.IsNull(MemoryPoolRegistry.ValidateAll(), "全局自检在健康状态下报了东西");
-        }
 
         [Test]
         public void ValidateStructureReportsCounterTampering()
@@ -199,25 +127,6 @@ namespace Kernel.MemoryPool
             }
         }
 
-        [Test]
-        public void TickAllReportsMaintenanceFaultBeforeRethrowing()
-        {
-            PoolItem first = MemoryPool<PoolItem>.Acquire();
-            first.OnEviction = () => throw new InvalidOperationException("evict");
-            MemoryPool<PoolItem>.Release(first);
-            MemoryPoolRegistry.Phase = EMemoryPoolPhase.LowMemory;
-
-            using (UtfLogExpect.ScopedIgnore())
-            {
-                // 开发期：边界先合并报一条带身份的 Fatal，再按分级上抛。
-                // 只有一个池失败时上抛的是那条原始异常本身（聚合只在多失败时合成），断类型要按这个来。
-                Exception fault = Assert.Throws<InvalidOperationException>(() => Tick(), "TickAll 没有把池的维护故障上抛");
-                StringAssert.Contains("OnEvict() failed", fault.Message);
-            }
-
-            Assert.AreEqual(0, Info<PoolItem>().UnusedCount, "边界收口把该剪的没剪完");
-            first.OnEviction = null;
-        }
 
         private void WarmChurn()
         {

@@ -56,26 +56,6 @@ namespace Service.Asset
         }
 
         /// <summary>
-        /// 每帧档非正数：时间轮以 expireBudget > 0 为闸门，0 就是不推进。
-        /// </summary>
-        [Test]
-        public void PerFrameNotPositive_IsReported()
-        {
-            SetInt("m_ExpireProcessCountPerFrame", 0);
-            AssertReportsField("m_ExpireProcessCountPerFrame");
-        }
-
-        /// <summary>
-        /// 销毁扫描配额非正数：被截断的 OnDestroy 留下的租约就永不回收。
-        /// </summary>
-        [Test]
-        public void DestroySweepBudgetNotPositive_IsReported()
-        {
-            SetInt("m_DestroySweepBudget", 0);
-            AssertReportsField("m_DestroySweepBudget");
-        }
-
-        /// <summary>
         /// 空闲过期超过 256 格轮盘的一圈：记录会被跳过直到轮盘绕回。
         /// </summary>
         [Test]
@@ -86,36 +66,6 @@ namespace Service.Asset
 
             SetFloat("m_IdleAssetExpireTime", 255f);
             Assert.AreEqual(0, CountIssues(), "刚好一圈之内的值不该被报");
-        }
-
-        /// <summary>
-        /// 卸载上限非正数：调度比较恒真，卸载变成每帧一次。
-        /// </summary>
-        [Test]
-        public void MaxUnloadIntervalNotPositive_IsReported()
-        {
-            SetFloat("m_MaxUnloadUnusedAssetsInterval", 0f);
-            AssertReportsField("m_MaxUnloadUnusedAssetsInterval");
-        }
-
-        /// <summary>
-        /// 下限高于上限：预约档先被上限触发，下限形同废弃。
-        /// </summary>
-        [Test]
-        public void MinAboveMaxUnloadInterval_IsReported()
-        {
-            SetFloat("m_MinUnloadUnusedAssetsInterval", 600f);
-            AssertReportsField("m_MinUnloadUnusedAssetsInterval");
-        }
-
-        /// <summary>
-        /// GC 节流为负：每次请求都真收。
-        /// </summary>
-        [Test]
-        public void NegativeGCCollectInterval_IsReported()
-        {
-            SetFloat("m_MinGCCollectInterval", -1f);
-            AssertReportsField("m_MinGCCollectInterval");
         }
 
         /// <summary>

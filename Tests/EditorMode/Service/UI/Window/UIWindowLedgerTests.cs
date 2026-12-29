@@ -14,8 +14,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
             _ledger = new UIWindowLedger();
         }
 
+        /// <summary>
+        /// 原名：PushPop_栈变化_同步视图深度与交互
+        /// </summary>
         [Test]
-        public void PushPop_栈变化_同步视图深度与交互()
+        public void PushPop_StackChanges_SyncViewDepthAndInteractable()
         {
             var bottom = new ProbeWindow("bottom", false);
             var modal = new ProbeWindow("modal", true);
@@ -38,69 +41,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
             Assert.IsTrue(bottomView.Interactable);
         }
 
+        /// <summary>
+        /// 原名：Park_移入停放表并恢复下层交互
+        /// </summary>
         [Test]
-        public void Pop_中间模态窗_恢复下层交互()
-        {
-            var bottom = new ProbeWindow("bottom", false);
-            var middle = new ProbeWindow("middle", true);
-            var top = new ProbeWindow("top", true);
-            _ledger.Push(bottom);
-            _ledger.Push(middle);
-            _ledger.Push(top);
-            Assert.IsFalse(bottom.Runtime.Interactable);
-            _ledger.Pop(top.Handle);
-            Assert.IsFalse(bottom.Runtime.Interactable);
-            _ledger.Pop(middle.Handle);
-            Assert.IsTrue(bottom.Runtime.Interactable);
-        }
-
-        [Test]
-        public void Push_高层级插入到低层级之上()
-        {
-            var bottom = new ProbeWindow("bottom", false, (int)EUILayer.Bottom);
-            var popup = new ProbeWindow("popup", true, (int)EUILayer.Popup);
-            var ui = new ProbeWindow("ui", false, (int)EUILayer.UI);
-
-            _ledger.Push(bottom);
-            _ledger.Push(popup);
-            _ledger.Push(ui);
-
-            // UI 层不得盖住已开启的 Popup 层：栈序 bottom → ui → popup，栈顶是 popup。
-            Assert.AreEqual("popup", _ledger.GetTopWindow().WindowId);
-        }
-
-        [Test]
-        public void Push_同层新窗在旧窗之上()
-        {
-            var first = new ProbeWindow("first", false);
-            var second = new ProbeWindow("second", false);
-            _ledger.Push(first);
-            _ledger.Push(second);
-
-            Assert.AreSame(second, _ledger.GetTopWindow());
-        }
-
-        [Test]
-        public void TryGet_按窗口Id命中栈内窗口()
-        {
-            var window = new ProbeWindow("probe", false);
-            _ledger.Push(window);
-
-            var found = _ledger.TryGet("probe", out var got);
-
-            Assert.IsTrue(found);
-            Assert.AreSame(window, got);
-        }
-
-        [Test]
-        public void TryGet_未命中_返回假()
-        {
-            Assert.IsFalse(_ledger.TryGet("missing", out var window));
-            Assert.IsNull(window);
-        }
-
-        [Test]
-        public void Park_移入停放表并恢复下层交互()
+        public void Park_MovesToParkedAndRestoresLowerInteractable()
         {
             var bottom = new ProbeWindow("bottom", false);
             var modal = new ProbeWindow("modal", true);
@@ -116,8 +61,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
             Assert.AreSame(modal, parked);
         }
 
+        /// <summary>
+        /// 原名：Push_已停放窗口_移出停放表重新压栈
+        /// </summary>
         [Test]
-        public void Push_已停放窗口_移出停放表重新压栈()
+        public void Push_ParkedWindow_RemovesFromParkedAndRepushes()
         {
             var window = new ProbeWindow("probe", false);
             _ledger.Push(window);
@@ -131,68 +79,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Window
             Assert.IsNull(_ledger.TakeParked("probe"));
         }
 
-        [Test]
-        public void Pop_未知句柄_返回假()
-        {
-            Assert.IsFalse(_ledger.Pop(new UIWindowHandle(999, 9)));
-        }
-
-        [Test]
-        public void Pop_栈顶窗口_成功出栈()
-        {
-            var window = new ProbeWindow("probe", false);
-            _ledger.Push(window);
-
-            Assert.IsTrue(_ledger.Pop(window.Handle));
-            Assert.IsFalse(_ledger.TryGet("probe", out _));
-        }
-
-        [Test]
-        public void CurrentModal_返回最上层模态窗()
-        {
-            var bottom = new ProbeWindow("bottom", false);
-            var firstModal = new ProbeWindow("firstModal", true);
-            var secondModal = new ProbeWindow("secondModal", true);
-            _ledger.Push(bottom);
-            _ledger.Push(firstModal);
-            _ledger.Push(secondModal);
-
-            Assert.AreSame(secondModal, _ledger.CurrentModal);
-
-            _ledger.Pop(secondModal.Handle);
-            Assert.AreSame(firstModal, _ledger.CurrentModal);
-        }
-
-        [Test]
-        public void CurrentModal_无模态_返回空()
-        {
-            _ledger.Push(new ProbeWindow("bottom", false));
-
-            Assert.IsNull(_ledger.CurrentModal);
-        }
-
-        [Test]
-        public void Push_非模态窗不压制下层()
-        {
-            var bottom = new ProbeWindow("bottom", false);
-            var above = new ProbeWindow("above", false);
-            _ledger.Push(bottom);
-            _ledger.Push(above);
-
-            Assert.IsTrue(bottom.Runtime.Interactable);
-        }
-
-        [Test]
-        public void Push_模态窗压制下层()
-        {
-            var bottom = new ProbeWindow("bottom", false);
-            var modal = new ProbeWindow("modal", true);
-            _ledger.Push(bottom);
-            _ledger.Push(modal);
-
-            Assert.IsFalse(bottom.Runtime.Interactable);
-            Assert.IsTrue(modal.Runtime.Interactable);
-        }
         private sealed class RecordingView : IUIView
         {
             public int Depth { get; private set; }

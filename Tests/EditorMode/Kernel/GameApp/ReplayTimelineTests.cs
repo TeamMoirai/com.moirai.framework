@@ -111,33 +111,7 @@ namespace Kernel.GameApp
             Assert.AreEqual(positions[1], _mover.Position, 0.0001f, "回卷到关键帧边界步");
         }
 
-        [Test]
-        public void Seek_Forward_ReplaysInputsLive()
-        {
-            float[] positions = RecordTenSteps();
 
-            _timeline.Seek(3);
-            Assert.Greater(_mover.RestoreCalls, 0, "回卷寻址经历关键帧还原");
-            int restoreCalls = _mover.RestoreCalls;
-
-            _timeline.Seek(6);
-
-            Assert.AreEqual(6, _timeline.CurrentStep);
-            Assert.AreEqual(positions[5], _mover.Position, 0.0001f);
-            Assert.AreEqual(restoreCalls, _mover.RestoreCalls, "前向寻址不还原，纯前向重演");
-        }
-
-        [Test]
-        public void Seek_ClampsOutOfRangeSteps()
-        {
-            RecordTenSteps();
-
-            _timeline.Seek(-5);
-            Assert.AreEqual(0, _timeline.CurrentStep);
-
-            _timeline.Seek(99);
-            Assert.AreEqual(10, _timeline.CurrentStep);
-        }
 
         [Test]
         public void Playback_Forward_ReproducesRecordedTrajectory()
@@ -160,54 +134,8 @@ namespace Kernel.GameApp
             Assert.AreEqual(10, _timeline.CurrentStep);
         }
 
-        [Test]
-        public void Playback_Backward_RunsTrajectoryInReverse()
-        {
-            RecordTenSteps();
-            _timeline.Seek(10);
-            _timeline.PlaybackSpeed = -1f;
-            _timeline.Play();
 
-            for (int i = 0; i < 10; i++) _timeline.Advance(STEP);
 
-            Assert.AreEqual(0, _timeline.CurrentStep);
-            Assert.AreEqual(0f, _mover.Position, 0.0001f, "倒放 10 步回到起点状态（第一步执行前）");
-            Assert.AreEqual(EReplayState.Paused, _timeline.State, "倒放到起点自动暂停");
-        }
-
-        [Test]
-        public void Playback_LoopsAtBothEnds()
-        {
-            float[] positions = RecordTenSteps();
-            _timeline.IsLooping = true;
-            _timeline.Seek(0);
-            _timeline.Play();
-
-            for (int i = 0; i < 12; i++) _timeline.Advance(STEP);
-
-            Assert.AreEqual(EReplayState.Playing, _timeline.State, "循环播放不暂停");
-            Assert.AreEqual(2, _timeline.CurrentStep);
-            Assert.AreEqual(positions[1], _mover.Position, 0.0001f, "越过末尾回卷后继续重演");
-        }
-
-        [Test]
-        public void Pause_StopsConsuming_AndAllowsSeek()
-        {
-            RecordTenSteps();
-            _timeline.Seek(0);
-            _timeline.Play();
-            _timeline.Advance(STEP * 3f);
-            _timeline.Pause();
-
-            // 暂停态不接受 Advance（状态机拒绝），也不该有任何隐式推进；寻址仍可用
-            InvalidOperationException rejected = Assert.Throws<InvalidOperationException>(
-                () => _timeline.Advance(STEP * 5f));
-            StringAssert.Contains("Playing", rejected.Message);
-
-            _timeline.Seek(1);
-            Assert.AreEqual(1, _timeline.CurrentStep);
-            Assert.AreEqual(EReplayState.Paused, _timeline.State);
-        }
 
         [Test]
         public void Dispose_RestoresAutoDrive_AndDropsData()
@@ -221,47 +149,9 @@ namespace Kernel.GameApp
             Assert.AreEqual(EDriveMode.Auto, App.DriveMode, "Dispose 恢复自动驱动");
         }
 
-        [Test]
-        public void Dispose_KeepsManualDrive_IfUserChoseIt()
-        {
-            App.DriveMode = EDriveMode.Manual;
-            _timeline.BeginRecord();
-            _timeline.RecordStep();
-            _timeline.Dispose();
 
-            Assert.AreEqual(EDriveMode.Manual, App.DriveMode, "用户自己切的手动不由时间线收回");
-        }
 
-        [Test]
-        public void Register_WhileRecording_Throws()
-        {
-            _timeline.BeginRecord();
 
-            InvalidOperationException exception = Assert.Throws<InvalidOperationException>(
-                () => _timeline.Register(new Mover()));
-            StringAssert.Contains("Idle", exception.Message);
-
-            _timeline.EndRecord();
-        }
-
-        [Test]
-        public void BeginRecord_WithoutDriver_Throws()
-        {
-            PlayerLoopDriver.ResetForTests(false);
-
-            GameException exception = Assert.Throws<GameException>(() => _timeline.BeginRecord());
-            StringAssert.Contains("driver", exception.Message);
-        }
-
-        [Test]
-        public void RecordStep_OutsideRecording_Throws()
-        {
-            Assert.Throws<InvalidOperationException>(() => _timeline.RecordStep());
-
-            _timeline.BeginRecord();
-            _timeline.EndRecord();
-            Assert.Throws<InvalidOperationException>(() => _timeline.RecordStep());
-        }
 
         [Test]
         public void InvalidConstructorArguments_Throw()

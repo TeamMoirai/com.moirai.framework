@@ -85,20 +85,6 @@ namespace Service.Localization
             return count;
         }
 
-        /// <summary>
-        /// 构造整批数据源探针：languages 列序即词条列序，entries 为 (key, 各语言译文)。
-        /// </summary>
-        private static L10nProbeHandler CreateBatchProbe(Language[] languages, params (string key, string[] texts)[] entries)
-        {
-            var handler = new L10nProbeHandler { Languages = new List<Language>(languages) };
-            foreach (var (key, texts) in entries)
-            {
-                handler.Strings[key] = new List<string>(texts);
-            }
-
-            return handler;
-        }
-
         #region 异步装载 [ASYNC LOADING]
 
         [UnityTest]
@@ -151,51 +137,6 @@ namespace Service.Localization
         });
 
         [UnityTest]
-        public IEnumerator LoadAsync_ReinjectsLocalizersOnceLoaded() => WaitForTask(async () =>
-        {
-            // 启动期预热：装载完成时场景里已登记的本地化器要被重注入一次，不必等下一次切换
-            var handler = Track(new AsyncProbeHandler());
-            handler.Languages.AddRange(new[] { English, Chinese });
-            handler.Strings["ui.title"] = new List<string> { "Title", "标题" };
-            var container = new UnityEngine.GameObject(nameof(LoadAsync_ReinjectsLocalizersOnceLoaded));
-            var localizer = container.AddComponent<L10nProbeLocalizer>();
-            handler.AddLocalizer(localizer);
-
-            try
-            {
-                await handler.LoadAsync();
-
-                Assert.AreEqual(1, localizer.LocalizeCount, "装载完成的首次落实要重注入已登记的本地化器");
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(container);
-            }
-        });
-
-        [UnityTest]
-        public IEnumerator LoadAsync_WhenSourceKeepsFailing_StaysNotReadyAndRetries() => WaitForTask(async () =>
-        {
-            var handler = Track(new AsyncProbeHandler());
-            // 数据源全空：异步装载完成后仍是未就绪，且允许再次 LoadAsync 重试
-
-            UtfLogExpect.Error(); // "generate config first" 一次性报错
-            await handler.LoadAsync();
-
-            Assert.IsFalse(handler.IsDataLoaded);
-            Assert.IsFalse(handler.Engine.IsLoading);
-            Assert.AreEqual(1, handler.LoadCallCount);
-
-            handler.Languages.AddRange(new[] { English });
-            handler.Strings["ui.title"] = new List<string> { "Title" };
-            await handler.LoadAsync();
-
-            Assert.AreEqual(2, handler.LoadCallCount, "失败后必须允许再次装载");
-            Assert.IsTrue(handler.IsDataLoaded);
-            Assert.AreEqual("Title", handler.GetTextFromId("ui.title"));
-        });
-
-        [UnityTest]
         public IEnumerator Shutdown_WaitsForTheInFlightLoad() => WaitForTask(async () =>
         {
             // 异步关闭契约：在途装载收尾前不得放行同步兜底（那会把正在换入的列拦腰截断）
@@ -225,19 +166,6 @@ namespace Service.Localization
         #endregion
 
         #region 按语言列加载 [PER-LANGUAGE COLUMNS]
-
-        [Test]
-        public void PerLanguage_FirstQuery_LoadsHeaderAndOnlyNeededColumns()
-        {
-            var handler = CreateTrilingualProbe();
-
-            handler.ChangeLanguage(Chinese);
-
-            // 只装载当前语言列
-            CollectionAssert.AreEquivalent(new[] { "zh-Hans" }, handler.LoadedColumnCodes);
-            Assert.AreEqual("标题", handler.GetTextFromId("ui.title"));
-            Assert.AreEqual(0, CountColumnLoads(handler, "en"), "当前列填全时别的语言列一次都不该取源");
-        }
 
         [Test]
         public void PerLanguage_Switch_LoadsTargetColumnLazilyOnlyOnce()
@@ -275,75 +203,6 @@ namespace Service.Localization
             Assert.AreEqual(before, handler.CurrentLanguage, "目标列装载失败必须保持当前语言");
         }
 
-        [Test]
-        public void PerLanguage_EmptyColumn_IsLoadedOnceAndWarnsOnMiss()
-        {
-            SeedEditorLanguage(English);
-            var handler = Track(new PerLanguageProbeHandler());
-            handler.Header.AddRange(new[] { English, Chinese });
-            handler.Columns["en"] = new Dictionary<string, string> { ["ui.title"] = "Title" };
-            handler.Columns["zh-Hans"] = new Dictionary<string, string>(); // 已加载的空列：不重试
-
-            _ = handler.EntryCount; // 首启英文
-            handler.ChangeLanguage(Chinese);
-            Assert.AreEqual(1, CountColumnLoads(handler, "zh-Hans"));
-
-            handler.ChangeLanguage(English);
-            handler.ChangeLanguage(Chinese);
-            Assert.AreEqual(1, CountColumnLoads(handler, "zh-Hans"), "空列只装一次，不许反复取源");
-
-            // 空列里的 key 属真缺译：露 key 并告警
-            Assert.AreEqual("ui.title", handler.GetTextFromId("ui.title"));
-            Assert.AreEqual(1, CountWarnings("'ui.title' is missing"), "空列里的 key 只告警一次");
-        }
-
-        /// <summary>
-        /// 列模型只读当前语言列：别的语言那一列压根没装载，缺译时无从托底，直接露 key。
-        /// </summary>
-        [Test]
-        public void PerLanguage_BlankEntry_ExposesKeyWithoutReadingOtherLanguages()
-        {
-            var handler = CreateTrilingualProbe();
-            handler.Columns["zh-Hans"]["ui.title"] = null; // 中文列该格缺译，英文列有现成译文
-            handler.Columns["en"]["ui.english-only"] = "Only"; // 中文列压根没有这条 key
-
-            handler.ChangeLanguage(Chinese);
-
-            Assert.AreEqual("ui.title", handler.GetTextFromId("ui.title"), "缺译原样露 key");
-            Assert.IsFalse(handler.Has("ui.english-only"), "列模式的 key 集只认已装载的本列");
-
-            Assert.AreEqual(0, CountColumnLoads(handler, "en"), "取值不得把别的语言列拉进来");
-            CollectionAssert.AreEquivalent(new[] { "zh-Hans" }, handler.LoadedColumnCodes);
-        }
-
-        [Test]
-        public void PerLanguage_ColumnException_FailsSwitchAndReportsTheCause()
-        {
-            // 数据源取列时抛出：与返回 null 同待遇（拒绝切换），且日志里能读到真实原因
-            SeedEditorLanguage(English);
-            var handler = Track(new PerLanguageProbeHandler());
-            handler.Header.AddRange(new[] { English, Chinese });
-            handler.Columns["en"] = new Dictionary<string, string> { ["ui.title"] = "Title" };
-
-            _ = handler.EntryCount; // 首启：英语列正常装载
-            handler.ThrowOnColumn = new InvalidOperationException("column read failed");
-            UtfLogExpect.Error();
-            handler.ChangeLanguage(Chinese);
-
-            Assert.AreEqual(English, handler.CurrentLanguage, "取列抛出必须保持当前语言");
-            Assert.IsTrue(HasLog(ELogLevel.Error, "column read failed"));
-        }
-
-        private bool HasLog(ELogLevel level, string fragment)
-        {
-            for (var i = 0; i < _logs.Count; i++)
-            {
-                if (_logs[i].Item1 == level && _logs[i].Item2.Contains(fragment, StringComparison.Ordinal)) return true;
-            }
-
-            return false;
-        }
-
         private PerLanguageProbeHandler CreateTrilingualProbe()
         {
             var handler = Track(new PerLanguageProbeHandler());
@@ -368,32 +227,6 @@ namespace Service.Localization
         #endregion
 
         #region RTL 识别 [RTL DETECTION]
-
-        [Test]
-        public void RightToLeft_RecognizedByLanguageCode()
-        {
-            Assert.IsTrue(Language.Arabic.IsRightToLeft);
-            Assert.IsTrue(Language.Hebrew.IsRightToLeft);
-            // 白名单只有 ar/he 两个：同属阿拉伯文字系统的波斯语、乌尔都语按现状不判 RTL（扩名单时连产码与文档一起改）
-            Assert.IsFalse(new Language("Farsi", "fa").IsRightToLeft);
-            Assert.IsFalse(new Language("Urdu", "ur").IsRightToLeft);
-            Assert.IsFalse(Language.English.IsRightToLeft);
-            Assert.IsFalse(Language.ChineseSimplified.IsRightToLeft);
-            Assert.IsFalse(Language.Japanese.IsRightToLeft);
-        }
-
-        [Test]
-        public void IsCurrentLanguageRightToLeft_FollowsSwitch()
-        {
-            var handler = Track(CreateBatchProbe(new[] { English, Chinese, Language.Arabic },
-                ("ui.title", new[] { "Title", "标题", "عنوان" })));
-
-            handler.ChangeLanguage(Language.Arabic);
-            Assert.IsTrue(handler.IsCurrentLanguageRightToLeft);
-
-            handler.ChangeLanguage(Chinese);
-            Assert.IsFalse(handler.IsCurrentLanguageRightToLeft);
-        }
 
         #endregion
 

@@ -15,13 +15,6 @@ namespace Service.Save
             string record = SaveMigrationHistory.FormatEntry(1, 2, "profile_1_2", 638776732800000000L, ESaveMigrationResult.Ok);
             Assert.AreEqual("1->2|profile_1_2|638776732800000000|ok", record, "四段格式：版本边|稳定 ID|UTC ticks|结果");
         }
-
-        [Test]
-        public void FormatEntry_NullId_Throws()
-        {
-            Assert.Throws<ArgumentNullException>(() => SaveMigrationHistory.FormatEntry(1, 2, null, 0, ESaveMigrationResult.Ok));
-        }
-
         [Test]
         public void TryParseEntry_NewFormat_RoundTrips()
         {

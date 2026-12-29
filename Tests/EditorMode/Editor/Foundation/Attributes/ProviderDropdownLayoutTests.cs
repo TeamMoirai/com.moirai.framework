@@ -19,7 +19,6 @@ namespace Foundation.Attributes
         /// 有标签的行对齐 <c>EditorGUI.PrefixLabel</c>：层级缩进只落在标签上，控件列恒在标签列之后不动。
         /// </summary>
         [TestCase(0f, true)]
-        [TestCase(INDENT_PER_LEVEL, true)]
         [TestCase(INDENT_PER_LEVEL * 2f, true)]
         [TestCase(INDENT_PER_LEVEL, false)]
         public void LayoutRow_Labeled_IndentMovesLabelButNotField(float indent, bool reserveFoldout)

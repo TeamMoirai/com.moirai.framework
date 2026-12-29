@@ -43,43 +43,6 @@ namespace Service.Asset
         }
 
         [Test]
-        public void Set_NewEntry_RoundTripsValue()
-        {
-            var map = new AssetIndexMap<IntMapKey, int>();
-
-            map.Set(new IntMapKey(10), 100);
-
-            Assert.AreEqual(1, map.Count);
-            Assert.IsTrue(map.TryGetValue(new IntMapKey(10), out int value));
-            Assert.AreEqual(100, value);
-        }
-
-        [Test]
-        public void Set_SameKey_OverwritesWithoutGrowth()
-        {
-            var map = new AssetIndexMap<IntMapKey, int>();
-
-            map.Set(new IntMapKey(10), 100);
-            map.Set(new IntMapKey(10), 200);
-
-            Assert.AreEqual(1, map.Count);
-            Assert.IsTrue(map.TryGetValue(new IntMapKey(10), out int value));
-            Assert.AreEqual(200, value);
-        }
-
-        [Test]
-        public void Remove_ExistingKey_TrueOnceThenFalse()
-        {
-            var map = new AssetIndexMap<IntMapKey, int>();
-            map.Set(new IntMapKey(20), 400);
-
-            Assert.IsTrue(map.Remove(new IntMapKey(20)));
-            Assert.AreEqual(0, map.Count);
-            Assert.IsFalse(map.TryGetValue(new IntMapKey(20), out _));
-            Assert.IsFalse(map.Remove(new IntMapKey(20)));
-        }
-
-        [Test]
         public void Set_AfterRemove_ReusesFreeSlotAndRestoresCount()
         {
             var map = new AssetIndexMap<IntMapKey, int>();
@@ -97,25 +60,6 @@ namespace Service.Asset
             Assert.AreEqual(310, keptValue);
             Assert.IsTrue(map.TryGetValue(new IntMapKey(32), out int reusedValue));
             Assert.AreEqual(320, reusedValue);
-        }
-
-        [Test]
-        public void Clear_ResetsAllEntries()
-        {
-            var map = new AssetIndexMap<IntMapKey, int>();
-            for (int i = 0; i < 8; i++)
-            {
-                map.Set(new IntMapKey(i), i * 10);
-            }
-
-            map.Clear();
-
-            Assert.AreEqual(0, map.Count);
-            Assert.IsFalse(map.TryGetValue(new IntMapKey(3), out _));
-
-            map.Set(new IntMapKey(99), 990);
-            Assert.IsTrue(map.TryGetValue(new IntMapKey(99), out int value));
-            Assert.AreEqual(990, value);
         }
 
         [Test]

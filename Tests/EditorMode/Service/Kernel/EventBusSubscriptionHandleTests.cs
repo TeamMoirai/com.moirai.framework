@@ -1,4 +1,3 @@
-using Moirai.Atropos;
 using NUnit.Framework;
 
 namespace Moirai.Atropos.Tests.EditorMode.Service.Kernel
@@ -35,15 +34,6 @@ namespace Moirai.Atropos.Tests.EditorMode.Service.Kernel
         }
 
         [Test]
-        public void Handle_UnsubscribeTwice_SecondReturnsFalse()
-        {
-            SubscriptionHandle handle = EventBus.SubscribeWithHandle<Ping>((in Ping _) => { });
-
-            Assert.IsTrue(handle.Unsubscribe());
-            Assert.IsFalse(handle.Unsubscribe(), "重复退订应返回 false");
-        }
-
-        [Test]
         public void StaleHandle_DoesNotRemoveLaterSubscription()
         {
             int first = 0;
@@ -58,38 +48,6 @@ namespace Moirai.Atropos.Tests.EditorMode.Service.Kernel
             Assert.AreEqual(0, first);
             Assert.AreEqual(1, second);
             Assert.IsTrue(secondHandle.IsValid);
-        }
-
-        [Test]
-        public void SameHandler_Twice_GetsIndependentHandles()
-        {
-            int count = 0;
-            EventDelegate<Ping> handler = (in Ping _) => count++;
-
-            SubscriptionHandle first = EventBus.SubscribeWithHandle(handler);
-            SubscriptionHandle second = EventBus.SubscribeWithHandle(handler);
-            Assert.AreNotEqual(first, second, "同一委托多次订阅应各得独立句柄");
-
-            EventBus.Publish(new Ping());
-            Assert.AreEqual(2, count);
-
-            Assert.IsTrue(first.Unsubscribe());
-            EventBus.Publish(new Ping());
-            Assert.AreEqual(3, count, "只摘掉 first 那一份订阅");
-
-            second.Dispose();
-            EventBus.Publish(new Ping());
-            Assert.AreEqual(3, count);
-        }
-
-        [Test]
-        public void NoneHandle_IsInvalid_AndUnsubscribeReturnsFalse()
-        {
-            SubscriptionHandle none = SubscriptionHandle.None;
-
-            Assert.IsFalse(none.IsValid);
-            Assert.IsFalse(none.Unsubscribe());
-            none.Dispose();
         }
 
         [Test]

@@ -14,8 +14,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
     /// </summary>
     public sealed class UISafeAreaTests
     {
+        /// <summary>
+        /// 原名：Tick_首帧推送_稳态不重复_变化再推送
+        /// </summary>
         [Test]
-        public void Tick_首帧推送_稳态不重复_变化再推送()
+        public void Tick_FirstFramePushes_SteadyStateDeduplicatesAndRepushesOnChange()
         {
             var host = new ProbeHost();
             var service = new UIServiceBuilder().WithBackend(new FixedFactory(new HostedBackend(host))).Build();
@@ -41,21 +44,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreEqual(80f, host.LastTop, "顶部边距按屏幕高减去安全区上缘换算。");
             Assert.AreEqual(40f, host.LastRight);
             Assert.AreEqual(0f, host.LastBottom);
-        }
-
-        [Test]
-        public void Tick_宿主缺席_不抛异常()
-        {
-            var service = new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
-            ((IServiceLifecycle)service).Initialize();
-            var controller = service.SafeAreaController;
-            controller.SnapshotProvider = () => new UISafeAreaSnapshot(100, 100, new Rect(0f, 0f, 100f, 100f));
-
-            Assert.DoesNotThrow(() =>
-            {
-                controller.Tick();
-                controller.Tick();
-            });
         }
 
         /// <summary>

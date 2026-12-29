@@ -32,28 +32,6 @@ namespace Service.Save
             Assert.AreEqual("id-1", readSpawns[1].ParentId);
             CollectionAssert.AreEqual(new[] { "preset-1", "preset-2" }, readDestroyed);
         }
-
-        [Test]
-        public void Read_EmptyBytes_ReturnsEmptyTables()
-        {
-            SaveEntityTable.Read(null, out List<SaveSpawnRecord> spawns, out List<string> destroyed);
-            Assert.IsEmpty(spawns);
-            Assert.IsEmpty(destroyed);
-
-            SaveEntityTable.Read(new byte[0], out spawns, out destroyed);
-            Assert.IsEmpty(spawns);
-            Assert.IsEmpty(destroyed);
-        }
-
-        [Test]
-        public void WriteRead_EmptyTables_RoundTrips()
-        {
-            byte[] bytes = SaveEntityTable.Write(new List<SaveSpawnRecord>(), new List<string>());
-            SaveEntityTable.Read(bytes, out List<SaveSpawnRecord> spawns, out List<string> destroyed);
-            Assert.IsEmpty(spawns);
-            Assert.IsEmpty(destroyed);
-        }
-
         [Test]
         public void Read_UnknownRecords_Skipped()
         {

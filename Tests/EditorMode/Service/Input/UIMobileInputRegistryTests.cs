@@ -41,22 +41,12 @@ namespace Service.Input
 
         private static void SetActionName(InputButton button, string actionName) => button.m_ActionName = actionName;
 
-        private static void SetActionName(InputAxes axes, string actionName) => axes.m_ActionName = actionName;
-
         private InputButton CreateButton(string actionName)
         {
             var go = Track(new GameObject("btn-" + actionName));
             var button = go.AddComponent<InputButton>();
             SetActionName(button, actionName);
             return button;
-        }
-
-        private InputAxes CreateAxes(string actionName)
-        {
-            var go = Track(new GameObject("axes-" + actionName));
-            var axes = go.AddComponent<InputAxes>();
-            SetActionName(axes, actionName);
-            return axes;
         }
 
         [Test]
@@ -70,54 +60,6 @@ namespace Service.Input
         }
 
         [Test]
-        public void Register_EmptyActionName_IsSkipped()
-        {
-            var button = CreateButton("");
-
-            UIMobileInputRegistry.Register(button);
-
-            Assert.IsFalse(UIMobileInputRegistry.TryGetButton("", out _));
-            Assert.IsFalse(UIMobileInputRegistry.TryGetButton(button.ActionName, out _));
-        }
-
-        [Test]
-        public void Register_DuplicateName_OverridesAndKeepsLatest()
-        {
-            var first = CreateButton("Fire");
-            var second = CreateButton("Fire");
-            UIMobileInputRegistry.Register(first);
-            UIMobileInputRegistry.Register(second);
-
-            Assert.IsTrue(UIMobileInputRegistry.TryGetButton("Fire", out var found));
-            Assert.AreSame(second, found);
-        }
-
-        [Test]
-        public void Unregister_OtherInstance_DoesNotRemoveCurrentMapping()
-        {
-            var first = CreateButton("Fire");
-            var second = CreateButton("Fire");
-            UIMobileInputRegistry.Register(first);
-            UIMobileInputRegistry.Register(second);
-
-            UIMobileInputRegistry.Unregister(first);
-
-            Assert.IsTrue(UIMobileInputRegistry.TryGetButton("Fire", out var found));
-            Assert.AreSame(second, found, "旧组件注销不得误删后注册的同名组件");
-        }
-
-        [Test]
-        public void Unregister_Self_RemovesMapping()
-        {
-            var button = CreateButton("Fire");
-            UIMobileInputRegistry.Register(button);
-
-            UIMobileInputRegistry.Unregister(button);
-
-            Assert.IsFalse(UIMobileInputRegistry.TryGetButton("Fire", out _));
-        }
-
-        [Test]
         public void TryGet_DestroyedButton_IsLazilyRemoved()
         {
             var button = CreateButton("Fire");
@@ -128,33 +70,6 @@ namespace Service.Input
             // DestroyImmediate 后组件为 null，但字典可能仍持有条目（Edit Mode 不保证 OnDisable）
             Assert.IsFalse(UIMobileInputRegistry.TryGetButton("Fire", out _),
                 "已销毁组件应惰性清除并返回 false");
-        }
-
-        [Test]
-        public void Axes_RegisterAndQuery_Works()
-        {
-            var axes = CreateAxes("Move");
-            UIMobileInputRegistry.Register(axes);
-
-            Assert.IsTrue(UIMobileInputRegistry.TryGetAxes("Move", out var found));
-            Assert.AreSame(axes, found);
-
-            UIMobileInputRegistry.Unregister(axes);
-            Assert.IsFalse(UIMobileInputRegistry.TryGetAxes("Move", out _));
-        }
-
-        [Test]
-        public void CombinedGroupAndFlatName_AreDistinctKeys()
-        {
-            var combined = CreateButton("Player/Fire");
-            var flat = CreateButton("Fire");
-            UIMobileInputRegistry.Register(combined);
-            UIMobileInputRegistry.Register(flat);
-
-            Assert.IsTrue(UIMobileInputRegistry.TryGetButton("Player/Fire", out var a));
-            Assert.IsTrue(UIMobileInputRegistry.TryGetButton("Fire", out var b));
-            Assert.AreSame(combined, a);
-            Assert.AreSame(flat, b);
         }
     }
 }

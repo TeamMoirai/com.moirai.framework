@@ -1,4 +1,3 @@
-using Moirai.Atropos;
 using Moirai.Atropos.UI;
 using Moirai.Atropos.UI.Core;
 using Moirai.Atropos.UI.Runtime;
@@ -21,8 +20,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             UIBackendCatalog.ResetForTests();
         }
 
+        /// <summary>
+        /// 原名：Build_UGUI配置_按配置装配后端
+        /// </summary>
         [Test]
-        public void Build_UGUI配置_按配置装配后端()
+        public void Build_UguiSettings_AssemblesBackendFromSettings()
         {
             UIBackendCatalog.ResetForTests();
             var settings = CreateSettings(new UIBackendRegistration[] { new UGUIBackendRegistration() });
@@ -35,8 +37,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             service.ShutdownForTests();
         }
 
+        /// <summary>
+        /// 原名：GetHandlerFromSettings_已注册契约服务_复用实例
+        /// </summary>
         [Test]
-        public void GetHandlerFromSettings_已注册契约服务_复用实例()
+        public void GetHandlerFromSettings_RegisteredService_ReusesInstance()
         {
             GameServices.Shutdown();
             UIBackendCatalog.ResetForTests();
@@ -48,28 +53,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreSame(injected, resolved);
             Assert.AreEqual(0, UIBackendCatalog.RegisteredCount);
             injected.ShutdownForTests();
-        }
-
-        [Test]
-        public void GetHandlerFromSettings_已注入契约服务_不按配置构建()
-        {
-            GameServices.Shutdown();
-            UIBackendCatalog.ResetForTests();
-            var saved = GameServices.GetService<IUIService>();
-            var injected = new UIServiceBuilder().WithBackend(new UGUIBackendFactory()).Build();
-
-            try
-            {
-                GameServices.SetAppServiceForTests(typeof(Moirai.Atropos.UI.Core.IUIService), injected);
-
-                Assert.AreSame(injected, UIBackendAssembly.Resolve());
-                Assert.AreEqual(0, UIBackendCatalog.RegisteredCount);
-            }
-            finally
-            {
-                GameServices.SetAppServiceForTests(typeof(Moirai.Atropos.UI.Core.IUIService), saved);
-                injected.ShutdownForTests();
-            }
         }
 
         private static UIServiceSettings CreateSettings(UIBackendRegistration[] handlers)

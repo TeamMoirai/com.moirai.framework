@@ -1128,7 +1128,7 @@ namespace Moirai.Atropos.Debugger
             IDebuggerWindow selectedWindow = _registry.SelectedWindow;
             if (selectedWindow == null)
             {
-                _contentHost.Add(DebuggerUI.CreateHintLabel("No registered windows — register via DebuggerService.RegisterDebuggerWindow."));
+                _contentHost.Add(DebuggerUI.CreateHintLabel("No registered windows — register via GameApp.Debugger.RegisterDebuggerWindow."));
                 return;
             }
 

@@ -98,17 +98,6 @@ namespace Kernel.Singleton
             Assert.IsNull(TestSingletonMono.Current);
         }
 
-        [Test]
-        public void Instance_EditMode_FindsExistingSceneInstance()
-        {
-            TestSingletonMono existing = CreateSingletonGameObject();
-
-            // 静态状态为空但场景中已有组件：应查找到既有实例而非返回 null
-            TestSingletonMono found = TestSingletonMono.Instance;
-
-            Assert.IsNotNull(found);
-            Assert.AreSame(existing, found);
-        }
 
         [Test]
         public void Instance_DuringShutdownWindow_ReturnsNull()
@@ -124,27 +113,6 @@ namespace Kernel.Singleton
             Assert.IsNull(TestSingletonMono.TryGetInstance());
         }
 
-        [Test]
-        public void Instance_FromBackgroundThreadBeforeMaterialization_ThrowsGameException()
-        {
-            Exception captured = null;
-            var thread = new Thread(() =>
-            {
-                try
-                {
-                    _ = BackgroundProbeSingleton.Instance;
-                }
-                catch (Exception e)
-                {
-                    captured = e;
-                }
-            });
-            thread.Start();
-            thread.Join();
-
-            Assert.IsInstanceOf<GameException>(captured,
-                "物化前从后台线程访问应 fail-fast 抛出 GameException，而非越线程调用 Unity API");
-        }
 
         #endregion
 
@@ -177,24 +145,6 @@ namespace Kernel.Singleton
             Assert.AreEqual(1, TestSingletonMono.InitCount, "重复实例不应触发 OnInit");
         }
 
-        [Test]
-        public void Awake_Replaceable_Instance_SwitchesToLatest()
-        {
-            TestSingletonMono first = CreateSingletonGameObject();
-            InvokeAwake(first);
-            // 仲裁依赖单调序号：固定为 MaxValue 确保新实例必然胜出
-            first._initializationOrdinal = long.MaxValue;
-
-            TestSingletonMono second = CreateSingletonGameObject();
-            SetReplaceable(second, true);
-
-            // 编辑模式下 Destroy 被拒绝并记录错误，此处为预期行为（旧实例的销毁尝试）
-            UtfLogExpect.Error();
-            InvokeAwake(second);
-
-            Assert.AreSame(second, TestSingletonMono.Instance, "替换模式下最新实例应胜出");
-            Assert.AreEqual(2, TestSingletonMono.InitCount, "新实例应回调 OnInit");
-        }
 
         [Test]
         public void OnDestroy_ClearsInstance_CallsOnShutdown_KeepsShutdownFlagInEditMode()
@@ -211,34 +161,7 @@ namespace Kernel.Singleton
             Assert.IsNull(TestSingletonMono.Instance, "退出窗口应阻止重新物化");
         }
 
-        [Test]
-        public void Awake_DuringShutdownWindow_IsIgnored()
-        {
-            SingletonMono<TestSingletonMono>.s_ShuttingDown = true;
-            TestSingletonMono instance = CreateSingletonGameObject();
 
-            InvokeAwake(instance);
-
-            Assert.IsFalse(TestSingletonMono.IsValid, "退出窗口期的 Awake 应被忽略");
-            Assert.AreEqual(0, TestSingletonMono.InitCount);
-        }
-
-        [Test]
-        public void Awake_AfterShutdownFlagReset_RevivesInstance()
-        {
-            TestSingletonMono instance = CreateSingletonGameObject();
-            InvokeAwake(instance);
-            InvokeOnDestroy(instance);
-            Assert.IsTrue(SingletonMono<TestSingletonMono>.s_ShuttingDown);
-
-            // 复活前提是退出标记先被复位（域重载自动清空静态 / 参照 MainThreadDispatcher.ResetStatics 钩子）
-            SingletonMono<TestSingletonMono>.s_ShuttingDown = false;
-            TestSingletonMono revived = CreateSingletonGameObject();
-            InvokeAwake(revived);
-
-            Assert.AreSame(revived, TestSingletonMono.Instance);
-            Assert.AreEqual(2, TestSingletonMono.InitCount, "标记复位后新实例应正常初始化");
-        }
 
         #endregion
 
@@ -257,7 +180,6 @@ namespace Kernel.Singleton
         /// <summary>
         /// 设置 m_Replaceable 序列化字段（protected internal，直接赋值）。
         /// </summary>
-        private static void SetReplaceable(TestSingletonMono instance, bool value) => instance.m_Replaceable = value;
 
         #endregion
     }

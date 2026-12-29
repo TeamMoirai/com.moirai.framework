@@ -4,7 +4,7 @@ using UnityEngine;
 
 namespace Moirai.Atropos.Localization
 {
-    partial class LocalizationService
+    internal static partial class LocalizationService
     {
         #region 编辑器预览 [EDITOR PREVIEW]
 

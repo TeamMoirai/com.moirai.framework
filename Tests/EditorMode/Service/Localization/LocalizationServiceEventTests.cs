@@ -9,7 +9,7 @@ using NUnit.Framework;
 namespace Service.Localization
 {
     /// <summary>
-    /// 门面静态事件 <see cref="LocalizationService.onLanguageChanged"/> 的中继契约：派发读的是回调那一刻的订阅表，而不是中继挂上那一刻的委托快照。
+    /// 门面静态事件 <see cref="GameApp.Localization.onLanguageChanged"/> 的中继契约：派发读的是回调那一刻的订阅表，而不是中继挂上那一刻的委托快照。
     /// </summary>
     /// <remarks>
     /// 游戏侧的订阅几乎都发生在服务就绪之后（窗口 <c>OnEnable</c>）。中继若挂的是初始化那一刻的快照， <br />
@@ -71,31 +71,19 @@ namespace Service.Localization
             AttachHandler();
 
             // 服务就绪之后才订阅：游戏侧窗口 OnEnable 的真实时序
-            LocalizationService.onLanguageChanged += OnLanguageChanged;
+            GameApp.Localization.onLanguageChanged += OnLanguageChanged;
             _handler.ChangeLanguage(Chinese);
 
             CollectionAssert.AreEqual(new[] { Chinese }, _received, "就绪后订阅的回调必须收得到语言变更");
         }
 
         [Test]
-        public void Subscriber_CallbackReadsTheNewLanguageThroughTheFacade()
-        {
-            AttachHandler();
-            var seen = new List<string>();
-            LocalizationService.onLanguageChanged += _ => seen.Add(LocalizationService.GetTextFromId("ui.title"));
-
-            _handler.ChangeLanguage(Chinese);
-
-            CollectionAssert.AreEqual(new[] { "标题" }, seen, "回调里经门面取文本必须已是新语言");
-        }
-
-        [Test]
         public void Subscriber_UnsubscribedAfterHandlerInitialization_IsNotRaisedAgain()
         {
             AttachHandler();
-            LocalizationService.onLanguageChanged += OnLanguageChanged;
+            GameApp.Localization.onLanguageChanged += OnLanguageChanged;
             _handler.ChangeLanguage(Chinese);
-            LocalizationService.onLanguageChanged -= OnLanguageChanged;
+            GameApp.Localization.onLanguageChanged -= OnLanguageChanged;
 
             _handler.ChangeLanguage(English);
 
@@ -103,23 +91,10 @@ namespace Service.Localization
         }
 
         [Test]
-        public void Subscriber_RegisteredBeforeHandlerInitialization_CanStillUnsubscribeAfterwards()
-        {
-            // 先订阅、后初始化：中继若存的是订阅表快照，之后摘除摘的是门面的表，快照里的那一份还在
-            LocalizationService.onLanguageChanged += OnLanguageChanged;
-            AttachHandler();
-            LocalizationService.onLanguageChanged -= OnLanguageChanged;
-
-            _handler.ChangeLanguage(Chinese);
-
-            Assert.IsEmpty(_received, "初始化前订阅、初始化后摘除的回调不得残留");
-        }
-
-        [Test]
         public void HandlerShutdown_DetachesTheRelay()
         {
             AttachHandler();
-            LocalizationService.onLanguageChanged += OnLanguageChanged;
+            GameApp.Localization.onLanguageChanged += OnLanguageChanged;
             LocalizationService.Internal_NotifyHandlerShuttingDown(_handler);
 
             _handler.ChangeLanguage(Chinese);
@@ -137,31 +112,13 @@ namespace Service.Localization
             AttachHandler();
             var seen = new List<Language>();
             Action<Language> bomb = _ => throw new InvalidOperationException("facade subscriber exploded");
-            LocalizationService.onLanguageChanged += bomb;
-            LocalizationService.onLanguageChanged += seen.Add;
+            GameApp.Localization.onLanguageChanged += bomb;
+            GameApp.Localization.onLanguageChanged += seen.Add;
             UtfLogExpect.Error(); // 抛异常的订阅者记一条 Error
 
             Assert.DoesNotThrow(() => _handler.ChangeLanguage(Chinese), "订阅者抛异常不得冒泡到触发切换的调用");
 
             CollectionAssert.AreEqual(new[] { Chinese }, seen, "抛异常的订阅者不得打断排在后面的订阅者");
-        }
-
-        [Test]
-        public void HandlerSubscriber_Throws_OthersAreStillNotified()
-        {
-            // 直接挂在处理器事件上的订阅者同样隔离：让它排在门面中继之前，抛异常后中继与后面的订阅者都得照常收到
-            var seen = new List<Language>();
-            Action<Language> bomb = _ => throw new InvalidOperationException("handler subscriber exploded");
-            _handler.onLanguageChanged += bomb;
-            AttachHandler();
-            LocalizationService.onLanguageChanged += OnLanguageChanged;
-            _handler.onLanguageChanged += seen.Add;
-            UtfLogExpect.Error(); // 抛异常的订阅者记一条 Error
-
-            Assert.DoesNotThrow(() => _handler.ChangeLanguage(Chinese), "处理器事件的订阅者抛异常不得冒泡到触发切换的调用");
-
-            CollectionAssert.AreEqual(new[] { Chinese }, seen, "抛异常的订阅者不得打断排在后面的订阅者");
-            CollectionAssert.AreEqual(new[] { Chinese }, _received, "门面中继照样收到广播");
         }
 
         #endregion

@@ -15,7 +15,7 @@ namespace Moirai.Atropos.Asset
     /// </summary>
     /// <remarks>
     /// <b>只报不改</b>：夹取会掩盖配置错误，取向与 <see cref="PlayMode"/> 读取时"只归一返回值、不回写资产"一致。
-    /// 判据以数组形式交给调用方，同一份规则可被 <c>AssetService.OnInit</c> 启动期与构建期检查各复用一次。
+    /// 判据以数组形式交给调用方，同一份规则可被 <c>GameApp.Asset.OnInit</c> 启动期与构建期检查各复用一次。
     /// </remarks>
     partial class AssetServiceSettings
     {

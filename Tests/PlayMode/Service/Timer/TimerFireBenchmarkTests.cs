@@ -96,7 +96,7 @@ namespace Service.Timer
         {
             var sw = Stopwatch.StartNew();
             for (int i = 0; i < FIRE_TIMER_COUNT; i++)
-                TimerService.Delay(FIRE_DELAY, s_CountHandler);
+                GameApp.Timer.Delay(FIRE_DELAY, s_CountHandler);
 
             yield return WaitForFire();
 
@@ -109,13 +109,13 @@ namespace Service.Timer
         {
             var sw = Stopwatch.StartNew();
             for (int i = 0; i < FIRE_TIMER_COUNT; i++)
-                TimerService.Delay(FIRE_DELAY, s_CountHandler, true);
+                GameApp.Timer.Delay(FIRE_DELAY, s_CountHandler, true);
 
             yield return WaitForFire();
 
             Assert.GreaterOrEqual(s_CallbackCount, FIRE_TIMER_COUNT, "loop fire did not invoke callbacks");
             // 活跃数走 GetStatistics——GetAllTimers(null) 按契约返回 0，不是计数通道
-            TimerService.GetStatistics(out int stillActive, out _, out _, out _);
+            GameApp.Timer.GetStatistics(out int stillActive, out _, out _, out _);
             Assert.AreEqual(FIRE_TIMER_COUNT, stillActive, "loop fire changed active timer count");
             AddFireCase("Fire Loop Callbacks", sw.Elapsed.TotalMilliseconds, $"callbacks={s_CallbackCount}");
         }
@@ -126,7 +126,7 @@ namespace Service.Timer
             BenchmarkArg arg = new BenchmarkArg();
             var sw = Stopwatch.StartNew();
             for (int i = 0; i < FIRE_TIMER_COUNT; i++)
-                TimerService.Delay(FIRE_DELAY, s_GenericCountHandler, arg);
+                GameApp.Timer.Delay(FIRE_DELAY, s_GenericCountHandler, arg);
 
             yield return WaitForFire();
 
@@ -137,14 +137,14 @@ namespace Service.Timer
         [UnityTest]
         public IEnumerator RemoveDuringCallback_LeavesNoActive()
         {
-            s_RemoveSelfHandle = TimerService.Delay(FIRE_DELAY, s_RemoveSelfHandler, true);
+            s_RemoveSelfHandle = GameApp.Timer.Delay(FIRE_DELAY, s_RemoveSelfHandler, true);
             Assert.AreNotEqual(0UL, s_RemoveSelfHandle, "remove-during-callback add returned invalid handle");
 
             var sw = Stopwatch.StartNew();
             yield return WaitForFire();
 
-            Assert.IsFalse(TimerService.IsRunning(s_RemoveSelfHandle), "self-removed timer is still running");
-            TimerService.GetStatistics(out int active, out _, out _, out _);
+            Assert.IsFalse(GameApp.Timer.IsRunning(s_RemoveSelfHandle), "self-removed timer is still running");
+            GameApp.Timer.GetStatistics(out int active, out _, out _, out _);
             Assert.AreEqual(0, active, "self-removed timer stayed active");
             AddFireCase("Remove During Callback", sw.Elapsed.TotalMilliseconds, "self-removed");
             s_RemoveSelfHandle = 0UL;
@@ -176,11 +176,11 @@ namespace Service.Timer
             {
                 for (int i = 0; i < BURST_FIRE_COUNT; i++)
                 {
-                    ulong handle = TimerService.Delay(delay, s_CountHandler, isLoop, true);
+                    ulong handle = GameApp.Timer.Delay(delay, s_CountHandler, isLoop, true);
                     Assert.AreNotEqual(0UL, handle, "burst add returned invalid handle");
                 }
 
-                TimerService.GetStatistics(out int setupActive, out _, out _, out _);
+                GameApp.Timer.GetStatistics(out int setupActive, out _, out _, out _);
                 Assert.AreEqual(BURST_FIRE_COUNT, setupActive, "burst setup active count mismatch");
 
                 // 跨一帧验证隔离：帧驱动至少运行过一次，冻结时钟下不得有任何提前派发。
@@ -201,13 +201,13 @@ namespace Service.Timer
                 if (isLoop)
                 {
                     Assert.AreEqual(BURST_FIRE_COUNT, s_CallbackCount, "burst loop tick callback count mismatch");
-                    TimerService.GetStatistics(out int activeAfter, out _, out _, out _);
+                    GameApp.Timer.GetStatistics(out int activeAfter, out _, out _, out _);
                     Assert.AreEqual(BURST_FIRE_COUNT, activeAfter, "burst loop tick changed active count");
                 }
                 else
                 {
                     Assert.AreEqual(BURST_FIRE_COUNT, s_CallbackCount, "burst oneshot tick callback count mismatch");
-                    TimerService.GetStatistics(out int activeAfter, out _, out _, out _);
+                    GameApp.Timer.GetStatistics(out int activeAfter, out _, out _, out _);
                     Assert.AreEqual(0, activeAfter, "burst oneshot tick left active timers");
                 }
 
@@ -234,17 +234,17 @@ namespace Service.Timer
 
         private static void ClearAllTimers()
         {
-            if (!TimerService.IsValid)
+            if (!GameApp.IsAvailable<ITimerService>())
                 return;
 
             while (true)
             {
-                int count = TimerService.GetAllTimers(s_InfoBuffer);
+                int count = GameApp.Timer.GetAllTimers(s_InfoBuffer);
                 if (count <= 0)
                     break;
 
                 for (int i = 0; i < count; i++)
-                    TimerService.Cancel(s_InfoBuffer[i].TimerHandle);
+                    GameApp.Timer.Cancel(s_InfoBuffer[i].TimerHandle);
 
                 if (count < s_InfoBuffer.Length)
                     break;
@@ -260,7 +260,7 @@ namespace Service.Timer
 
         private static void OnRemoveSelf()
         {
-            TimerService.Cancel(s_RemoveSelfHandle);
+            GameApp.Timer.Cancel(s_RemoveSelfHandle);
         }
 
         private static void OnGenericCount(BenchmarkArg arg)

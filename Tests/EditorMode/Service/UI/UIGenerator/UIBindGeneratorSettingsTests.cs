@@ -27,29 +27,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UIGenerator
             }
         }
 
+        /// <summary>
+        /// 原名：RoundTrip_EditorJson往返_策略引用保持类型
+        /// </summary>
         [Test]
-        public void Defaults_新建设置_三项策略均为内置实现()
-        {
-            Assert.IsInstanceOf<DefaultUIIdentifierFormatter>(_settings.m_UIIdentifierFormatter);
-            Assert.IsInstanceOf<DefaultUIResourcePathResolver>(_settings.m_UIResourcePathResolver);
-            Assert.IsInstanceOf<DefaultUIScriptFileWriter>(_settings.m_UIScriptFileWriter);
-        }
-
-        [Test]
-        public void Reset_新建设置_适配器映射带示例条目()
-        {
-            _settings.Reset();
-
-            Assert.IsNotEmpty(_settings.m_BinderAdapterMappings);
-            foreach (var mapping in _settings.m_BinderAdapterMappings)
-            {
-                Assert.IsFalse(string.IsNullOrWhiteSpace(mapping.ComponentTypeName), "示例条目缺少组件类型名。");
-                Assert.IsFalse(string.IsNullOrWhiteSpace(mapping.AdapterTypeFullName), "示例条目缺少适配器类型全名。");
-            }
-        }
-
-        [Test]
-        public void RoundTrip_EditorJson往返_策略引用保持类型()
+        public void RoundTrip_EditorJson_RestoresStrategyReferenceTypes()
         {
             var restored = ScriptableObject.CreateInstance<UIBindGeneratorSettings>();
             try

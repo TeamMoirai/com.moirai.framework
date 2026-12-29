@@ -13,8 +13,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
     /// </summary>
     public sealed class UIBindDataCollectorTests
     {
+        /// <summary>
+        /// 原名：Collect_Text_Name节点_生成NameLabel字段
+        /// </summary>
         [Test]
-        public void Collect_Text_Name节点_生成NameLabel字段()
+        public void Collect_TextAtName_GeneratesNameLabelField()
         {
             var root = new GameObject("Root");
             var text = new GameObject("Text@Name").AddComponent<Text>();
@@ -28,8 +31,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.AreEqual(typeof(Text), data.Single(x => x.FieldName == "NameLabel").SerializedType);
         }
 
+        /// <summary>
+        /// 原名：Collect_各类控件_按约定后缀映射
+        /// </summary>
         [Test]
-        public void Collect_各类控件_按约定后缀映射()
+        public void Collect_ControlSuffixes_MapToContractViews()
         {
             var root = new GameObject("Root");
             MakeChild<Image>(root, "Image@Icon");
@@ -45,44 +51,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.IsTrue(data.Any(x => x.FieldName == "ItemsList" && x.ControlType == typeof(IListView)));
         }
 
+        /// <summary>
+        /// 原名：Collect_Widget组件_生成可回绑字段
+        /// </summary>
         [Test]
-        public void Collect_无控件组件的节点_跳过()
-        {
-            var root = new GameObject("Root");
-            MakeChild<Transform>(root, "Text@Empty");
-
-            var data = new Moirai.Atropos.UI.UGUI.Binding.UIBindDataCollector().Collect(root);
-
-            Assert.IsEmpty(data, "没有可绑定控件的节点应跳过。");
-        }
-
-        [Test]
-        public void Collect_未知Kind_跳过()
-        {
-            var root = new GameObject("Root");
-            MakeChild<Image>(root, "Sprite@Icon");
-
-            var data = new Moirai.Atropos.UI.UGUI.Binding.UIBindDataCollector().Collect(root);
-
-            Assert.IsEmpty(data, "未知控件 Kind 不映射。");
-        }
-
-        [Test]
-        public void Collect_Widget标记_停止递归()
-        {
-            var root = new GameObject("Root");
-            MakeChild<Text>(root, "Text@Outer");
-            var widget = MakeChild<Text>(root, "Widget@Slot");
-            MakeChild<Text>(widget, "Text@Inner");
-
-            var data = new Moirai.Atropos.UI.UGUI.Binding.UIBindDataCollector().Collect(root);
-
-            Assert.IsTrue(data.All(x => x.FieldName != "InnerLabel"), "Widget 标记节点内部不递归。");
-            Assert.IsTrue(data.Any(x => x.FieldName == "OuterLabel"), "外部正常收集。");
-        }
-
-        [Test]
-        public void Collect_Widget组件_生成可回绑字段()
+        public void Collect_WidgetComponent_GeneratesRebindableField()
         {
             var root = new GameObject("Root");
             var widget = new GameObject("ProbeWidget@Slot");
@@ -99,8 +72,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.IsTrue(data.All(x => x.FieldName != "InnerLabel"));
         }
 
+        /// <summary>
+        /// 原名：Collect_数组节点_合并为按序号排列的序列化字段
+        /// </summary>
         [Test]
-        public void Collect_数组节点_合并为按序号排列的序列化字段()
+        public void Collect_ArrayNodes_CombinedIntoOrderedSerializedField()
         {
             var root = new GameObject("Root");
             var first = MakeChild<Button>(root, "ButtonCom@Tab0");

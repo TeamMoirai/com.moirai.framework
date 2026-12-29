@@ -6,7 +6,7 @@ namespace Moirai.Atropos.Input
     /// 输入计数锁的作用域句柄：持有期间对应上下文保持压制，<see cref="Dispose"/> 释放一层；重复释放幂等。
     /// </summary>
     /// <remarks>
-    /// 经门面 <c>InputService.AcquirePlayerLock()</c> / <c>AcquireUILock()</c> 取得，配合 <c>using</c> 使用。 <br />
+    /// 经门面 <c>GameApp.Input.AcquirePlayerLock()</c> / <c>AcquireUILock()</c> 取得，配合 <c>using</c> 使用。 <br />
     /// 计数锁只增减自己的那一层，不保存/恢复布尔读数——多个持有者互不覆盖，也不受模态、未启用等派生读数影响。 <br />
     /// 句柄记下取得时的门控世代：会话复位后残留的旧句柄释放为空操作，不会扣减新世代持有者的计数。仅主线程。
     /// </remarks>

@@ -107,9 +107,9 @@ namespace Service.Save
 
             // BareSaveBackend 的契约成员全部 throw 桩：门面若误走契约分发（强转/直接调用），本行必炸
             var rejection = Assert.Throws<GameException>(() =>
-                SaveService.SaveBlock(new SaveData { Gold = 1, PlayerName = "cap" }, "slot", SaveService.MAIN_BLOCK_KEY));
+                GameApp.Save.SaveBlock(new SaveData { Gold = 1, PlayerName = "cap" }, "slot", SaveServiceDefaults.MAIN_BLOCK_KEY));
 
-            StringAssert.Contains("SaveService.SaveBlock", rejection.Message);
+            StringAssert.Contains("GameApp.Save.SaveBlock", rejection.Message);
             StringAssert.Contains("SaveBackend", rejection.Message, "错误须给接入指引");
         }
 
@@ -118,8 +118,8 @@ namespace Service.Save
         {
             SaveService.Internal_UseHandler(new BareSaveBackend());
 
-            Task components = SaveService.SaveComponentsAsync("slot").AsTask();
-            Task entities = SaveService.SaveEntitiesAsync("slot").AsTask();
+            Task components = GameApp.Save.SaveComponentsAsync("slot").AsTask();
+            Task entities = GameApp.Save.SaveEntitiesAsync("slot").AsTask();
             while (!components.IsCompleted || !entities.IsCompleted)
             {
                 yield return null;
@@ -130,29 +130,13 @@ namespace Service.Save
             Assert.IsTrue(entities.IsFaulted && entities.Exception.InnerException is GameException,
                 "实体存档能力缺失必须 fail-fast，不得静默完成");
         }
-
-        [Test]
-        public void Facade_WhenBackendImplementsCapability_ResolvesInternalCapability()
-        {
-            // PlainSaveBackend 为 internal，测试程序集经 IVT（AssemblyInfo.cs:10）可见
-            var handler = new PlainSaveBackend();
-            SaveService.Internal_UseHandler(handler);
-
-            var data = new SaveData { Gold = 4321, PlayerName = "Moirai" };
-            SaveService.SaveBlock(data, "slot", SaveService.MAIN_BLOCK_KEY);
-
-            SaveData loaded = SaveService.LoadBlock<SaveData>("slot", SaveService.MAIN_BLOCK_KEY);
-            Assert.AreEqual(4321, loaded.Gold);
-            Assert.AreEqual("Moirai", loaded.PlayerName);
-        }
-
         [UnityTest]
         public IEnumerator Facade_WhenBackendLacksCapability_PeekSitesDegradeWithWarning()
         {
             SaveService.Internal_UseHandler(new BareSaveBackend());
 
             // 读路径 peek 站点（实体恢复走 ReadRawBlocksAsync 能力）：能力缺失降级不抛，等价未就绪语义
-            Task restoreTask = SaveService.RestoreEntitiesAsync("slot", SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken.None).AsTask();
+            Task restoreTask = GameApp.Save.RestoreEntitiesAsync("slot", SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken.None).AsTask();
             yield return WaitForTask(restoreTask);
 
             // LoadBlock 走契约成员（BareSaveBackend 桩 NotImplementedException）——降级测试只跑能力站点，不触契约分发

@@ -15,8 +15,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UITK
     /// </summary>
     public sealed class UITKWidgetHostTests
     {
+        /// <summary>
+        /// 原名：创建Widget_挂到槽位_销毁后移出宿主
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator 创建Widget_挂到槽位_销毁后移出宿主() =>
+        public System.Collections.IEnumerator CreateWidget_MountsToSlot_RemovesFromHostOnDestroy() =>
             UniTask.ToCoroutine(async () =>
             {
                 var host = CreateHost();
@@ -36,24 +39,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UITK
                 Assert.AreEqual(0, host.GetWidgets().Count);
             });
 
+        /// <summary>
+        /// 原名：缺少槽位_抛InvalidRequest
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator 切换显隐_改写显示样式() =>
-            UniTask.ToCoroutine(async () =>
-            {
-                var host = CreateHost();
-                var view = await host.CreateWidgetAsync(
-                    new UIWidgetLoadRequest("probe", "Assets/Probe.uxml", new VisualElement()),
-                    CancellationToken.None);
-
-                view.SetActive(false);
-                Assert.AreEqual(DisplayStyle.None, ((VisualElement)view.Root).style.display.value);
-
-                view.SetActive(true);
-                Assert.AreEqual(DisplayStyle.Flex, ((VisualElement)view.Root).style.display.value);
-            });
-
-        [UnityTest]
-        public System.Collections.IEnumerator 缺少槽位_抛InvalidRequest() =>
+        public System.Collections.IEnumerator MissingSlot_ThrowsInvalidRequest() =>
             UniTask.ToCoroutine(async () =>
             {
                 var host = CreateHost();

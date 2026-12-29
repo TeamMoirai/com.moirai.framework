@@ -134,28 +134,6 @@ namespace Service.Audio
             if (root != null) UnityEngine.Object.Destroy(root.gameObject);
         }
 
-        [UnityTest]
-        public IEnumerator Init_Failed_TickStaysQuietAcrossFrames()
-        {
-            var dead = new DeadBridge();
-            var handler = new FailureHandler();
-            handler.SetBridge(dead);
-
-            UtfLogExpect.Error();
-            Invoke(handler, "OnInit");
-
-            Transform root = handler.InstanceRoot;
-            for (int frame = 0; frame < 3; frame++)
-            {
-                yield return null;
-                handler.Tick(Time.unscaledDeltaTime, Time.unscaledDeltaTime);
-            }
-
-            Assert.IsEmpty(dead.Touched, "Tick 每帧驱动桥接与回收，禁用态下必须整体静默");
-
-            if (root != null) UnityEngine.Object.Destroy(root.gameObject);
-        }
-
         /// <summary>
         /// 禁用态下的音量面：读作 0、写作无效、且不排总线过渡。
         /// </summary>

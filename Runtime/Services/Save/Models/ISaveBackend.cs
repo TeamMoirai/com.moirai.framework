@@ -61,7 +61,7 @@ namespace Moirai.Atropos.Save
     /// 同步数据块写入能力（internal，可选增强）：后端具备「带完整管线的同步便捷写」时声明。
     /// </summary>
     /// <remarks>
-    /// 能力缺失时 <see cref="SaveService.SaveBlock{T}"/> / <see cref="SaveService.SaveMetadata"/> 等同步写 API
+    /// 能力缺失时 <see cref="GameApp.Save.SaveBlock{T}"/> / <see cref="GameApp.Save.SaveMetadata"/> 等同步写 API
     /// fail-fast 抛 <see cref="GameException"/>（带接入指引），不得静默跳过写入。
     /// </remarks>
     internal interface ISaveBackendSyncBlockWriteCapability
@@ -76,7 +76,7 @@ namespace Moirai.Atropos.Save
     /// 实体恢复能力（internal，可选增强）：后端把读块后的模板加载/实体恢复/写回纳入同一条在途登记管线。
     /// </summary>
     /// <remarks>
-    /// 缺失时 <see cref="SaveService.RestoreEntitiesAsync"/> 退回分段路径（读块经后端登记、恢复段不登记），并按未就绪同款告警。 <br />
+    /// 缺失时 <see cref="GameApp.Save.RestoreEntitiesAsync"/> 退回分段路径（读块经后端登记、恢复段不登记），并按未就绪同款告警。 <br />
     /// 实现约束：返回值须在读块前登记在途、链接服务令牌，全程结束才释放。
     /// </remarks>
     internal interface ISaveBackendEntityRestoreCapability
@@ -91,7 +91,7 @@ namespace Moirai.Atropos.Save
     /// 云同步对账能力（internal，可选增强）：后端具备「推送待同步 + 拉取远端对账」的完整同步管线时声明。
     /// </summary>
     /// <remarks>
-    /// 能力缺失时 <see cref="SaveService.SynchronizeAsync"/> 按未就绪同款降级（会话级告警 + 空完成）——本地文件后端无远端可对账，属正常形态。
+    /// 能力缺失时 <see cref="GameApp.Save.SynchronizeAsync"/> 按未就绪同款降级（会话级告警 + 空完成）——本地文件后端无远端可对账，属正常形态。
     /// </remarks>
     internal interface ISaveBackendCloudSyncCapability
     {

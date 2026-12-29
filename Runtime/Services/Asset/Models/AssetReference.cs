@@ -11,7 +11,7 @@ namespace Moirai.Atropos.Asset
     /// </summary>
     /// <remarks>
     /// 加载机制全部住在本类（租约自持、已加载幂等回放、在途并发并入、释放代偿），派生类只需声明 <see cref="AssetType"/>，无需重复实现； <br />
-    /// GUID 到定位地址的解析走后端清单（YooAsset 收集器须勾选 IncludeAssetGUID），服务未就绪时（编辑器预览与工具面）回退 AssetDatabase； <br />
+    /// GUID 到定位地址的解析走后端清单（YooAsset 收集器须勾选 IncludeAssetGUID），编辑器非播放态经 AssetService 直读； <br />
     /// 运行时态（租约与已加载对象）不序列化，域重载即复位。
     /// </remarks>
     /// <example>
@@ -55,10 +55,8 @@ namespace Moirai.Atropos.Asset
         public bool IsLoaded => _asset != null;
 
 #if UNITY_EDITOR
-        /// <summary>编辑器预览资源：GUID 直读 AssetDatabase，不建运行时记录、不取租约。</summary>
-        public UObject EditorAsset => string.IsNullOrEmpty(m_GUID)
-            ? null
-            : UnityEditor.AssetDatabase.LoadAssetAtPath(UnityEditor.AssetDatabase.GUIDToAssetPath(m_GUID), AssetType);
+        /// <summary>编辑器预览资源：经 AssetService 按 GUID 取资产（不建运行时记录、不取租约）。</summary>
+        public UObject EditorAsset => AssetService.TryLoadAssetByGuid(m_GUID, AssetType, out UObject asset) ? asset : null;
 #endif
 
         /// <summary>
@@ -79,7 +77,7 @@ namespace Moirai.Atropos.Asset
         /// </summary>
         /// <remarks>
         /// 主线程调用；已加载时幂等回放缓存对象，在途时并发调用并入同一次加载，失败或取消返回 <c>null</c> 且允许重试； <br />
-        /// 服务未就绪时（编辑器预览与工具面）回退 AssetDatabase 直读，不建记录也不取租约。
+        /// 编辑器非播放态（含服务未就绪）经 AssetService 直读，不建记录也不取租约。
         /// </remarks>
         /// <param name="cancellationToken">取消令牌；取消后返回 <c>null</c>。</param>
         /// <returns>加载的资源对象；GUID 为空、解析失败或加载失败为 <c>null</c>。</returns>
@@ -177,9 +175,7 @@ namespace Moirai.Atropos.Asset
             }
 
 #if UNITY_EDITOR
-            _asset = string.IsNullOrEmpty(m_GUID)
-                ? null
-                : UnityEditor.AssetDatabase.LoadAssetAtPath(UnityEditor.AssetDatabase.GUIDToAssetPath(m_GUID), AssetType);
+            _asset = AssetService.TryLoadAssetByGuid(m_GUID, AssetType, out UObject editorAsset) ? editorAsset : null;
             return _asset;
 #else
             return null;

@@ -21,24 +21,33 @@ namespace Service.Save
             }
         }
 
+        /// <summary>
+        /// 往返_空载荷_无损
+        /// </summary>
         [Test, TestCaseSource(nameof(ProviderCases))]
-        public void 往返_空载荷_无损(CompressionStrategy provider)
+        public void RoundTrip_EmptyPayload_Lossless(CompressionStrategy provider)
         {
             byte[] roundTripped = Decompress(provider, Compress(provider, new byte[0]));
 
             CollectionAssert.AreEqual(new byte[0], roundTripped, "空载荷必须无损往返");
         }
 
+        /// <summary>
+        /// 往返_Unicode与大载荷_无损
+        /// </summary>
         [Test, TestCaseSource(nameof(ProviderCases))]
-        public void 往返_Unicode与大载荷_无损(CompressionStrategy provider)
+        public void RoundTrip_UnicodeLargePayload_Lossless(CompressionStrategy provider)
         {
             byte[] payload = System.Text.Encoding.UTF8.GetBytes(new string('存', 64 * 1024));
 
             CollectionAssert.AreEqual(payload, Decompress(provider, Compress(provider, payload)), "64KB 重复载荷必须无损往返");
         }
 
+        /// <summary>
+        /// 解压_损坏流_明确异常
+        /// </summary>
         [Test, TestCaseSource(nameof(ProviderCases))]
-        public void 解压_损坏流_明确异常(CompressionStrategy provider)
+        public void Decompress_CorruptedStream_ThrowsExplicitly(CompressionStrategy provider)
         {
             byte[] compressed = Compress(provider, new byte[] { 1, 2, 3 });
             compressed[compressed.Length / 2] ^= 0xFF;
@@ -47,8 +56,11 @@ namespace Service.Save
                 "损坏流必须抛 IO 族明确异常（不得静默返回垃圾数据或 NRE）");
         }
 
+        /// <summary>
+        /// ProviderId_非零_注册表可取回
+        /// </summary>
         [Test, TestCaseSource(nameof(ProviderCases))]
-        public void ProviderId_非零_注册表可取回(CompressionStrategy provider)
+        public void ProviderId_NonZero_ResolvableFromRegistry(CompressionStrategy provider)
         {
             Assert.Greater(provider.ProviderId, 0, "0 为框架保留（未压缩），提供方标识不得为 0");
         }

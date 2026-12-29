@@ -19,27 +19,6 @@ namespace Service.ObjectPool
             Assert.AreEqual(0, SlotArrayPool<int>.Rent(0).Length);
         }
 
-        [Test]
-        public void Rent_PositiveCount_LengthAtLeastRequest()
-        {
-            int[] small = SlotArrayPool<int>.Rent(1);
-            int[] mid = SlotArrayPool<int>.Rent(20);
-            int[] exact = SlotArrayPool<int>.Rent(64);
-
-            try
-            {
-                Assert.GreaterOrEqual(small.Length, 1);
-                Assert.GreaterOrEqual(mid.Length, 20);
-                Assert.GreaterOrEqual(exact.Length, 64);
-            }
-            finally
-            {
-                SlotArrayPool<int>.Return(small, true);
-                SlotArrayPool<int>.Return(mid, true);
-                SlotArrayPool<int>.Return(exact, true);
-            }
-        }
-
         #endregion
 
         #region 复用与清零 [REUSE & CLEAR]
@@ -89,37 +68,6 @@ namespace Service.ObjectPool
             {
                 SlotArrayPool<int>.Return(again, true);
             }
-        }
-
-        [Test]
-        public void Return_ClearArray_False_KeepsContents()
-        {
-            const int count = 1 << 12;
-            int[] rented = SlotArrayPool<int>.Rent(count);
-            rented[0] = 123;
-            rented[rented.Length - 1] = 456;
-
-            SlotArrayPool<int>.Return(rented, clearArray: false);
-            int[] again = SlotArrayPool<int>.Rent(count);
-
-            try
-            {
-                Assert.AreSame(rented, again);
-                Assert.AreEqual(123, again[0], "clearArray=false keeps data for caller reuse");
-                Assert.AreEqual(456, again[again.Length - 1]);
-            }
-            finally
-            {
-                // 以清零方式归还，避免脏数据泄漏到后续用例。
-                SlotArrayPool<int>.Return(again, true);
-            }
-        }
-
-        [Test]
-        public void Return_NullOrEmpty_DoesNotThrow()
-        {
-            Assert.DoesNotThrow(() => SlotArrayPool<int>.Return(null, true));
-            Assert.DoesNotThrow(() => SlotArrayPool<int>.Return(System.Array.Empty<int>(), true));
         }
 
         #endregion

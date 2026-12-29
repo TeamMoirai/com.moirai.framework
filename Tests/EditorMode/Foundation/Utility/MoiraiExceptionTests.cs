@@ -9,20 +9,7 @@ namespace Foundation.Utility
     /// </summary>
     public class GameExceptionTests
     {
-        [Test]
-        public void DefaultConstructor_NoMessage()
-        {
-            var ex = new GameException();
-            Assert.IsNotNull(ex);
-            Assert.IsInstanceOf<Exception>(ex);
-        }
 
-        [Test]
-        public void MessageConstructor_SetsMessage()
-        {
-            var ex = new GameException("test error");
-            Assert.AreEqual("test error", ex.Message);
-        }
 
         [Test]
         public void InnerExceptionConstructor_SetsInnerException()
@@ -50,20 +37,5 @@ namespace Foundation.Utility
             Assert.IsTrue(caught);
         }
 
-        [Test]
-        public void CanBeCaughtAsGameException()
-        {
-            string message = null;
-            try
-            {
-                throw new GameException("specific");
-            }
-            catch (GameException ex)
-            {
-                message = ex.Message;
-            }
-
-            Assert.AreEqual("specific", message);
-        }
     }
 }

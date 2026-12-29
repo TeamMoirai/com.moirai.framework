@@ -15,8 +15,14 @@ namespace Moirai.Atropos.Audio
     /// </remarks>
     internal sealed class AssetClipLeaseSource : IAudioClipLeaseSource
     {
-        /// <summary>资产契约实例：首次取用时经容器解析一次并缓存。</summary>
+        /// <summary>资产契约实例：构造注入持有；未注入时首次取用经容器解析一次并缓存。</summary>
         private IAssetService _assetService;
+
+        /// <summary>注入构造：由音频后端在初始化期传入资源契约。</summary>
+        internal AssetClipLeaseSource(IAssetService assetService = null)
+        {
+            _assetService = assetService;
+        }
 
         /// <inheritdoc />
         public bool TryAcquire(string address, out AudioClipLease lease)

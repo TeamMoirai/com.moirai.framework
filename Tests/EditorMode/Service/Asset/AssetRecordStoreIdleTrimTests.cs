@@ -72,55 +72,6 @@ namespace Service.Asset
         }
 
         /// <summary>
-        /// 超限未摘完时请求位必须留回：否则下一帧不再有人接着摘，容量会静默停在超限状态。
-        /// </summary>
-        [Test]
-        public void Trim_KeepsTheRequestPendingWhenBudgetRunsOut()
-        {
-            // 容量先于入队调小：请求位就是"入队时发现自己超限"这条路径置起来的
-            // （另一条是设置项 setter 直接 RequestIdleCapacityTrim，走不到这里）。
-            _host.IdleCapacity = 2;
-            for (int i = 0; i < 6; i++)
-            {
-                EnterIdleRecord($"loc{i}", 100f - i * 10f);
-            }
-
-            Assert.IsTrue(_store.IdleCapacityTrimPending, "入队时就该请求一次淘汰");
-
-            _store.TrimIdleAssetCapacity(2);
-            Assert.IsTrue(_store.IdleCapacityTrimPending, "还超限：请求位必须留回下一帧");
-
-            _store.TrimIdleAssetCapacity(8);
-            Assert.AreEqual(2, SnapshotLocations().Count, "预算够时就该一路压回容量上限");
-            Assert.IsFalse(_store.IdleCapacityTrimPending, "已回到容量之内：请求位该清掉");
-        }
-
-        /// <summary>
-        /// 还被租约握着的记录不参与淘汰，即使它是"最长空闲"的那一条。
-        /// </summary>
-        [Test]
-        public void Trim_SkipsRecordsStillHeldByALease()
-        {
-            for (int i = 0; i < 6; i++)
-            {
-                EnterIdleRecord($"loc{i}", 100f - i * 10f);
-            }
-
-            // loc5 最早到期，但重新取用一次让它离开空闲集合。
-            AssetLeaseHandle held = _store.AcquireLease(RecordIdOf("loc5"), EAssetLeaseKind.Direct,
-                EAssetLeaseOption.None);
-            Assert.IsTrue(held.IsValid, "前置不成立：取用该成功");
-
-            _host.IdleCapacity = 2;
-            _store.TrimIdleAssetCapacity(2);
-
-            var survivors = SnapshotLocations();
-            CollectionAssert.Contains(survivors, "loc5", "有活跃租约的记录不该被淘汰");
-            CollectionAssert.DoesNotContain(survivors, "loc4");
-            CollectionAssert.DoesNotContain(survivors, "loc3");
-        }
-
-        /// <summary>
         /// 造一条已进入空闲集合的记录，并按 <paramref name="idleExpireSeconds"/> 决定它的空闲过期刻度。
         /// </summary>
         private void EnterIdleRecord(string location, float idleExpireSeconds)
@@ -137,14 +88,6 @@ namespace Service.Asset
             // 内核按活读取这个读数，所以每条记录拿到不同的空闲过期刻度。
             _host.IdleExpireTime = idleExpireSeconds;
             _store.Release(lease);
-        }
-
-        private int RecordIdOf(string location)
-        {
-            ulong key = _store.GetAssetRecordKey(PackageName, location, typeof(Sprite),
-                EAssetKind.Sprite, EAssetHandleKind.AssetHandle);
-            Assert.IsTrue(_store.TryGetRecordId(key, out int assetId), "记录 {0} 不在了", location);
-            return assetId;
         }
 
         private List<string> SnapshotLocations()

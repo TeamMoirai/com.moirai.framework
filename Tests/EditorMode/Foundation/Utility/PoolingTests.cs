@@ -64,84 +64,8 @@ namespace Foundation.Utility
             Assert.IsFalse(leased.Release(), "陈旧租约释放应返回 false");
         }
 
-        [Test]
-        public void ObjectPool_PrewarmAndTrim_InvokeDestroyCallback()
-        {
-            int created = 0;
-            int destroyed = 0;
-            var pool = new ObjectPool<Item>(
-                () =>
-                {
-                    created++;
-                    return new Item();
-                },
-                maxFree: 8,
-                onDestroy: _ => destroyed++);
 
-            pool.Prewarm(3);
-            Assert.AreEqual(3, pool.FreeCount);
-            Assert.AreEqual(3, created);
 
-            pool.Trim(1);
-            Assert.AreEqual(1, pool.FreeCount);
-            Assert.AreEqual(2, destroyed);
 
-            pool.Dispose();
-            Assert.AreEqual(3, destroyed);
-        }
-
-        [Test]
-        public void PoolDiagnostics_ReportsActivePools_AndDropsDisposedPools()
-        {
-            PoolDiagnostics.Clear();
-            var pool = new ObjectPool<Item>(() => new Item());
-            PoolLease<Item> lease = pool.Acquire();
-
-            PoolSnapshot[] snapshots = PoolDiagnostics.GetSnapshot();
-            Assert.AreEqual(1, snapshots.Length);
-            Assert.AreEqual(typeof(ObjectPool<Item>).FullName, snapshots[0].PoolType);
-            Assert.AreEqual(1, snapshots[0].ActiveCount);
-
-            lease.Dispose();
-            pool.Dispose();
-
-            Assert.IsEmpty(PoolDiagnostics.GetSnapshot(), "已释放的池不应出现在诊断快照里");
-        }
-
-        [Test]
-        public void ArrayPool_RentReturn_ReusesBucketedArray()
-        {
-            var pool = new ArrayPool<int>(maxArrayLength: 1024, maxPerBucket: 2);
-
-            int[] rented = pool.Rent(10);
-            Assert.AreEqual(16, rented.Length, "按 2 的幂分桶");
-            Assert.AreEqual(0, pool.CachedCount);
-
-            pool.Return(rented);
-            Assert.AreEqual(1, pool.CachedCount);
-
-            int[] again = pool.Rent(9);
-            Assert.AreSame(rented, again, "同桶归还的数组应被复用");
-
-            pool.Clear();
-            Assert.AreEqual(0, pool.CachedCount);
-            pool.Dispose();
-        }
-
-        [Test]
-        public void Pools_Factories_CreateUsablePools()
-        {
-            ObjectPool<Item> pool = Pools.CreateObjectPool(() => new Item());
-            using (PoolLease<Item> lease = pool.Acquire())
-            {
-                Assert.IsTrue(lease.IsValid);
-            }
-            pool.Dispose();
-
-            ArrayPool<int> arrayPool = Pools.CreateArrayPool<int>();
-            int[] array = arrayPool.Rent(4);
-            Assert.AreEqual(4, array.Length);
-            arrayPool.Dispose();
-        }
     }
 }

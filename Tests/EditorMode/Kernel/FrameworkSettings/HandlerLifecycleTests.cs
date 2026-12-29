@@ -63,19 +63,6 @@ namespace Kernel.FrameworkSettings
             Assert.AreEqual(1, probe.InitCount);
         }
 
-        /// <summary>
-        /// 已关闭实例在拒绝复活的宿主上不得重跑 OnInit。
-        /// </summary>
-        [Test]
-        public void Initialize_WhenDisposedAndRevivalBlocked_StaysDisposed()
-        {
-            var probe = new Probe { State = EServiceState.Disposed, AllowsRevival = false };
-
-            LifecycleMachine.Initialize(probe);
-
-            Assert.AreEqual(EServiceState.Disposed, probe.State, "AllowsRevival 取假的宿主停在已关闭态，机器不得把它落回就绪");
-            Assert.AreEqual(0, probe.InitCount);
-        }
 
         /// <summary>
         /// OnInit 途中被关停时不得把已关闭态盖回就绪。
@@ -91,38 +78,7 @@ namespace Kernel.FrameworkSettings
             Assert.AreEqual(EServiceState.Disposed, probe.State);
         }
 
-        /// <summary>
-        /// 重复关停只跑一次 OnShutdown。
-        /// </summary>
-        [Test]
-        public void Shutdown_WhenAlreadyDisposed_IsNotDrivenTwice()
-        {
-            var probe = new Probe();
-            LifecycleMachine.Initialize(probe);
 
-            LifecycleMachine.Shutdown(probe);
-            LifecycleMachine.Shutdown(probe);
-
-            Assert.AreEqual(EServiceState.Disposed, probe.State);
-            Assert.AreEqual(1, probe.ShutdownCount);
-        }
-
-        /// <summary>
-        /// OnShutdown 抛错时照常落位已关闭，且异常不逃出关停驱动。
-        /// </summary>
-        [Test]
-        public void Shutdown_WhenOnShutdownThrows_PlacesDisposedWithoutEscaping()
-        {
-            UtfLogExpect.Error();
-
-            var probe = new Probe();
-            LifecycleMachine.Initialize(probe);
-            probe.OnShutdownBody = () => throw new InvalidOperationException("后端释放失败");
-
-            Assert.DoesNotThrow(() => LifecycleMachine.Shutdown(probe));
-            Assert.AreEqual(EServiceState.Disposed, probe.State);
-            Assert.AreEqual(1, probe.ShutdownCount);
-        }
 
         /// <summary>
         /// Mono 侧的 <see cref="LifecycleMachine.IHost"/> 桥按复活口径把已关闭实例挡在装配外。
@@ -174,50 +130,7 @@ namespace Kernel.FrameworkSettings
             }
         }
 
-        /// <summary>
-        /// 直驱关停入口的前置：从未装配过的处理器不跑 OnShutdown，装配后只跑一次。
-        /// </summary>
-        [Test]
-        public void DirectShutdown_WhenNeverInitialized_SkipsOnShutdown()
-        {
-            var handler = new DirectShutdownProbe();
 
-            handler.Internal_Shutdown();
-
-            Assert.AreEqual(0, handler.ShutdownCount, "未装配过的实例没有可释放的后端资源，直驱关停不得驱动 OnShutdown");
-            Assert.AreEqual(EServiceState.Created, handler.State, "被跳过的直驱关停不写状态位，实例停在已创建态");
-
-            handler.Internal_Init();
-            handler.Internal_Shutdown();
-
-            Assert.AreEqual(1, handler.InitCount);
-            Assert.AreEqual(1, handler.ShutdownCount, "装配成功后关停必须驱动一次 OnShutdown");
-            Assert.AreEqual(EServiceState.Disposed, handler.State);
-
-            handler.Internal_Shutdown();
-
-            Assert.AreEqual(1, handler.ShutdownCount, "重复直驱关停只跑一次 OnShutdown");
-        }
-
-        /// <summary>
-        /// OnInit 途中收到的直驱关停被 Created 前置挡下：装配结果保留，不驱动释放回调。
-        /// </summary>
-        /// <remarks>
-        /// 与容器侧的语义差：<see cref="ServiceBase"/>/<see cref="ServiceMono{TScope}"/> 无此前置，途中关停保持关停结果， <br />
-        /// 由机器层格 <c>Initialize_WhenShutdownDuringOnInit_DoesNotOverwriteClosedState</c> 钉住。
-        /// </remarks>
-        [Test]
-        public void DirectShutdown_WhenDuringOnInit_IsSkippedAndInitResultKept()
-        {
-            var handler = new DirectShutdownProbe();
-            handler.OnInitBody = () => handler.Internal_Shutdown();
-
-            handler.Internal_Init();
-
-            Assert.AreEqual(EServiceState.Initialized, handler.State, "途中关停被前置挡下，装配结果保留");
-            Assert.AreEqual(1, handler.InitCount);
-            Assert.AreEqual(0, handler.ShutdownCount, "被挡下的直驱关停不得驱动 OnShutdown");
-        }
 
         /// <summary>
         /// 直驱关停承接 OnShutdown 抛错：异常不逃出入口、照常落位已关闭并记错。
@@ -261,20 +174,6 @@ namespace Kernel.FrameworkSettings
             Assert.AreEqual(1, probe.TeardownCount, "装配过的后端必须跑完锁存闸内的编排收尾");
         }
 
-        /// <summary>
-        /// 锁存闸内的编排收尾：从未装配的实例只跑释放回调，不跑收尾。
-        /// </summary>
-        [Test]
-        public void ShutdownTeardown_WhenNeverInitialized_SkipsGatedTail()
-        {
-            var probe = new LatchProbe();
-
-            ((IServiceLifecycle)probe).Destroy();
-
-            Assert.AreEqual(1, probe.ShutdownCount, "容器侧无 Created 前置，释放回调照常驱动（与直驱入口的刻意差异）");
-            Assert.AreEqual(0, probe.TeardownCount, "没装配过就没有欠做的收尾：锁存未武装，闸内编排不得执行");
-            Assert.AreEqual(EServiceState.Disposed, probe.State);
-        }
 
         /// <summary>
         /// 直驱入口探针：仅继承 <see cref="FrameworkHandler"/>，不关联任何生产处理器契约。

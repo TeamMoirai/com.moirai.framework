@@ -2,14 +2,14 @@
 
 > 基于音轨分组与音频代理池的音频系统：可替换后端（Unity / FMOD / Wwise）、句柄生命周期、淡入淡出、混音快照与空间化遮挡。
 
-`Audio` 服务按用途划分为多条音轨（`EAudioTrack`）。Unity 后端每轨对应一个 `AudioCategory`，内部维护 `AudioAgent`（封装 `AudioSource`）；中间件后端（FMOD / Wwise）走统一的 `MiddlewareAudioBackend`。服务通过 `AudioService.Xxx()` 静态外观访问，播放返回 `ulong` 句柄用于后续控制，也支持按用户 ID 批量操作（`StopByID` / `PlayFade` 等）。音量设置经 `SettingUtility` 持久化。
+`Audio` 服务按用途划分为多条音轨（`EAudioTrack`）。Unity 后端每轨对应一个 `AudioCategory`，内部维护 `AudioAgent`（封装 `AudioSource`）；中间件后端（FMOD / Wwise）走统一的 `MiddlewareAudioBackend`。服务通过 `GameApp.Audio.Xxx()` 静态外观访问，播放返回 `ulong` 句柄用于后续控制，也支持按用户 ID 批量操作（`StopByID` / `PlayFade` 等）。音量设置经 `SettingUtility` 持久化。
 
 ## 目录结构
 
 ```text
 Runtime/Services/Audio/
 ├── AudioService.cs                  # 门面核心分部：生命周期钩子、属性、Restart
-├── AudioService.Playback.cs / .Voice.cs / .Mix.cs / .Settings.cs / .Cache.cs / .Middleware.cs
+├── GameApp.Audio.Playback.cs / .Voice.cs / .Mix.cs / .Settings.cs / .Cache.cs / .Middleware.cs
 │                                   # 门面其余分部（按职责拆 partial）：播放与音轨 / 全局控制、句柄级控制与过渡、混音快照、音轨设置、Clip 缓存与预载、中间件接入面
 ├── IAudioService.cs / AudioServiceSettings.cs                 # 契约与设置
 ├── AudioServiceDebuggerWindow.cs                            # 主音量与五条音轨的实时控制
@@ -63,13 +63,13 @@ Runtime/Services/Audio/
 
 #### 声音库与实时参数
 
-`AudioService.LoadBank(path)` / `UnloadBank(path)` / `SetRtpc(name, value[, handle])` 已进后端契约：
+`GameApp.Audio.LoadBank(path)` / `UnloadBank(path)` / `SetRtpc(name, value[, handle])` 已进后端契约：
 
 - Unity 后端无概念，`LoadBank` 返回 `false`、`SetRtpc` 空操作。
 - 中间件后端按**能力接口**探测（`IAudioMiddlewareBankControl` / `IAudioMiddlewareRtpcControl`），桥接没实现该能力时提示一次并安全降级——刻意不做进 `IAudioMiddlewareBridge` 主接口，否则未实现它的真 SDK 桥在定义 `FMOD_INSTALLED` 时会直接编译不过。
 - `SetRtpc` 的 `handle` 传 0 表示工程/全局参数，传播放句柄则作用于该实例。
 - 插件里的 FMOD / Wwise 真 SDK 桥已按这两个接口写好实现，但**在无 SDK 的机器上无法编译核对**：装完插件必须先过编译（G0），再按真 SDK 契约复测（G1）。
-- `LoadBank` 在桥侧是**三态**（`Loaded` / `AlreadyLoaded` / `Failed`）：幂等命中与「插件启动时自行加载的 master/Init 库」都属正常，只有 `Failed` 会让外观层就该库名提示一次；外观 `AudioService.LoadBank` 仍是 `bool`，只在真的完成加载时返回 `true`。
+- `LoadBank` 在桥侧是**三态**（`Loaded` / `AlreadyLoaded` / `Failed`）：幂等命中与「插件启动时自行加载的 master/Init 库」都属正常，只有 `Failed` 会让外观层就该库名提示一次；外观 `GameApp.Audio.LoadBank` 仍是 `bool`，只在真的完成加载时返回 `true`。
 
 ## 核心特性
 
@@ -110,24 +110,24 @@ Runtime/Services/Audio/
 ```csharp
 // 选项工厂（兼容）
 var options = AudioPlayOptions.Create(EAudioTrack.Sfx);
-ulong h = AudioService.Play(clip, options);
+ulong h = GameApp.Audio.Play(clip, options);
 
 // 16B 热请求（推荐）：cold 传 null＝零堆对象，且不写 AudioSource 空间整形
 var req = new AudioPlayRequest(id: 1, volume: 1f, pitch: 1f, EAudioTrack.Sfx, 128,
     EAudioPlayFlags.DoNotAutoRecycle);
-ulong h2 = AudioService.Play(clip, req, cold: null);
+ulong h2 = GameApp.Audio.Play(clip, req, cold: null);
 
 // 分层 BGM：同 ID 替换，异 ID 共存
-AudioService.StopByID(10001, 0.5f);
-AudioService.Play(bgm, musicOptions); // ID = 10001
+GameApp.Audio.StopByID(10001, 0.5f);
+GameApp.Audio.Play(bgm, musicOptions); // ID = 10001
 
 // 混音快照
-AudioService.RequestMixSnapshot(EMixSnapshot.Dialogue, 0.3f);
-AudioService.ResetMixSnapshot(0.5f);
+GameApp.Audio.RequestMixSnapshot(EMixSnapshot.Dialogue, 0.3f);
+GameApp.Audio.ResetMixSnapshot(0.5f);
 
 // 音轨 / 句柄控制
-AudioService.SetTrackVolume(EAudioTrack.Music, 0.8f);
-AudioService.Stop(h2, fadeoutDuration: 0.2f);
+GameApp.Audio.SetTrackVolume(EAudioTrack.Music, 0.8f);
+GameApp.Audio.Stop(h2, fadeoutDuration: 0.2f);
 ```
 
 ## 进阶用法
@@ -167,17 +167,17 @@ AudioService.Stop(h2, fadeoutDuration: 0.2f);
 
 ```csharp
 // 常驻预热（启动期/过场前）：Pin 条目不参与 LRU/TTL
-AudioService.Preload("Audio/BGM/MainTheme");
-AudioService.PreloadAsync("Audio/Voice/Intro", EAudioCachePolicy.Ttl, ok => { /* ... */ });
+GameApp.Audio.Preload("Audio/BGM/MainTheme");
+GameApp.Audio.PreloadAsync("Audio/Voice/Intro", EAudioCachePolicy.Ttl, ok => { /* ... */ });
 
 // 用完即弃（一次性长音频）：引用归零立即释放租约
 var options = AudioPlayOptions.Create(EAudioTrack.Voice);
 options.CachePolicy = EAudioCachePolicy.None;
-AudioService.Play("Audio/Voice/OneShot", options);
+GameApp.Audio.Play("Audio/Voice/OneShot", options);
 
 // 回收：只清不留池的过期项由服务 Tick 自动完成，以下是显式手段
-AudioService.UnloadClipCache("Audio/BGM/MainTheme");        // Pin 条目需 force: true
-AudioService.ClearClipCache(force: true);                   // 连 Pin 一并清
+GameApp.Audio.UnloadClipCache("Audio/BGM/MainTheme");        // Pin 条目需 force: true
+GameApp.Audio.ClearClipCache(force: true);                   // 连 Pin 一并清
 ```
 
 - 驱逐门槛是「无人引用且不在加载中且无等待者」；`force` 只放宽 Pin 与等待者两道，**在播/淡出中的引用一律拒绝释放**（否则 AudioSource 会拿到已卸载的 clip）。
@@ -209,13 +209,13 @@ AudioService.ClearClipCache(force: true);                   // 连 Pin 一并清
 
 ```csharp
 // 游戏侧一般不需要手写；要显式压低混音仍可直接请求
-AudioService.RequestMixSnapshot(EMixSnapshot.Dialogue, 0.25f);
-AudioService.ResetMixSnapshot(0.25f);
+GameApp.Audio.RequestMixSnapshot(EMixSnapshot.Dialogue, 0.25f);
+GameApp.Audio.ResetMixSnapshot(0.25f);
 ```
 
 ### 音量设置的落盘时机
 
-音量滑杆与静音开关只改运行期状态，连配置项都不写。把选择记进配置的是 `AudioService.SetSettings()` 与 `AudioService.RemoveSetting()`：各自主音量与全部音轨写完后**不自动落盘**——面板上预览过又放弃的音量不该已经写进档，`SettingUtility.Save()` 由设置界面在用户确认的那一步统一调一次。键名、默认值与 0..1 的值域钳制都只在 `AudioSettingsPolicy` 里定义一处，后端不再自己拼键。
+音量滑杆与静音开关只改运行期状态，连配置项都不写。把选择记进配置的是 `GameApp.Audio.SetSettings()` 与 `GameApp.Audio.RemoveSetting()`：各自主音量与全部音轨写完后**不自动落盘**——面板上预览过又放弃的音量不该已经写进档，`SettingUtility.Save()` 由设置界面在用户确认的那一步统一调一次。键名、默认值与 0..1 的值域钳制都只在 `AudioSettingsPolicy` 里定义一处，后端不再自己拼键。
 
 ### 遮挡 / HRTF
 

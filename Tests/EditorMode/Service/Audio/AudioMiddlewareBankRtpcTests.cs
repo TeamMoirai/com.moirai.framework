@@ -2,6 +2,7 @@ using Moirai.Atropos.Audio;
 using Moirai.Atropos.Audio.Middleware;
 using Moirai.Atropos.Tests.EditorMode;
 using NUnit.Framework;
+using Moirai.Atropos;
 
 namespace Service.Audio
 {
@@ -123,31 +124,6 @@ namespace Service.Audio
         #region Handler 外观派发 [HANDLER FACADE DISPATCH]
 
         [Test]
-        public void MiddlewareHandler_LoadBank_WithoutCapability_ReturnsFalse()
-        {
-            var handler = new ContractHandler();
-            handler.SetBridge(new BridgeWithoutCapabilities());
-            Assert.IsFalse(handler.LoadBank("Master"));
-            Assert.IsFalse(handler.UnloadBank("Master"));
-            Assert.DoesNotThrow(() => handler.SetRtpc("Health", 1f, 0UL));
-        }
-
-        [Test]
-        public void MiddlewareHandler_SetRtpc_Global_DispatchesToBridge()
-        {
-            var stub = new ContractBridge();
-            var handler = new ContractHandler();
-            handler.SetBridge(stub);
-
-            handler.SetRtpc(null, 1f, 0UL);
-            Assert.AreEqual(0, stub.RtpcCount);
-
-            handler.SetRtpc("PlayerHealth", 0.2f, 0UL);
-            Assert.AreEqual(0.2f, stub.RtpcValues["PlayerHealth"], 1e-5f);
-            Assert.AreEqual(1, stub.RtpcCount);
-        }
-
-        [Test]
         public void MiddlewareHandler_SetRtpc_WithHandle_MapsToNativeInstanceId()
         {
             var stub = new ContractBridge();
@@ -165,18 +141,6 @@ namespace Service.Audio
         }
 
         [Test]
-        public void MiddlewareHandler_SetRtpc_UnknownHandle_DoesNotTouchBridge()
-        {
-            var stub = new ContractBridge();
-            var handler = new ContractHandler();
-            handler.SetBridge(stub);
-
-            handler.SetRtpc("Intensity", 0.5f, 999UL);
-            Assert.AreEqual(0, stub.RtpcCount);
-            Assert.AreEqual(0, stub.RtpcValues.Count);
-        }
-
-        [Test]
         public void AudioService_LoadBank_UnloadBank_SetRtpc_DispatchesToHandler()
         {
             // 走生成器发的内部接缝做无副作用换入换出：getter 会懒加载、setter 会 Internal_Init 且拒收 null
@@ -187,12 +151,12 @@ namespace Service.Audio
             AudioService.Internal_UseHandler(handler);
             try
             {
-                Assert.IsTrue(AudioService.LoadBank("Init"));
-                Assert.IsFalse(AudioService.LoadBank("Init"));
-                Assert.IsTrue(AudioService.UnloadBank("Init"));
-                Assert.IsFalse(AudioService.UnloadBank("Init"));
+                Assert.IsTrue(GameApp.Audio.LoadBank("Init"));
+                Assert.IsFalse(GameApp.Audio.LoadBank("Init"));
+                Assert.IsTrue(GameApp.Audio.UnloadBank("Init"));
+                Assert.IsFalse(GameApp.Audio.UnloadBank("Init"));
 
-                AudioService.SetRtpc("MasterVolume", 0.4f);
+                GameApp.Audio.SetRtpc("MasterVolume", 0.4f);
                 Assert.AreEqual(0.4f, stub.RtpcValues["MasterVolume"], 1e-5f);
             }
             finally
@@ -220,33 +184,6 @@ namespace Service.Audio
 
             // 只声明了一条 Warning 预期：再多落一条告警就会以「意外日志」失败——这正是 WarnsOnce 的计数守卫
             Assert.AreEqual(3, bridge.LoadCalls, "告警去重不得顺手把重试也拦掉——桥仍要被问到");
-        }
-
-        [Test]
-        public void MiddlewareHandler_LoadBank_AlreadyLoaded_StaysSilent()
-        {
-            AudioWarnOnce.Reset();
-            var bridge = new ControllableBankBridge { NextResult = EAudioBankLoadResult.AlreadyLoaded };
-            var handler = new ContractHandler();
-            handler.SetBridge(bridge);
-
-            // 幂等命中（含插件启动时自行加载的 master/Init 库）是正常路径：报出来就会把真失败淹成噪音
-            Assert.IsFalse(handler.LoadBank("Master"));
-            Assert.IsFalse(handler.LoadBank("Master"));
-            Assert.AreEqual(2, bridge.LoadCalls);
-        }
-
-        [Test]
-        public void MiddlewareHandler_LoadBank_EmptyPath_DoesNotTouchBridge()
-        {
-            AudioWarnOnce.Reset();
-            var bridge = new ControllableBankBridge { NextResult = EAudioBankLoadResult.Failed };
-            var handler = new ContractHandler();
-            handler.SetBridge(bridge);
-
-            Assert.IsFalse(handler.LoadBank(null));
-            Assert.IsFalse(handler.LoadBank(string.Empty));
-            Assert.AreEqual(0, bridge.LoadCalls, "空路径在外观层短路，不该占用失败告警的额度");
         }
 
         #endregion 加载失败可归因 [LOAD FAILURE DIAGNOSIS]

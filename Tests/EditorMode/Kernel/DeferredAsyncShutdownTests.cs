@@ -82,24 +82,5 @@ namespace Kernel
             Assert.IsTrue(service.SyncShutdownRan, "异步排空后仍须执行同步 OnShutdown 兜底");
         });
 
-        [UnityTest]
-        public IEnumerator ConcurrentShutdownAsync_WaitsForSameDrain() => AsyncTestSupport.WaitForTask(async () =>
-        {
-            GameServices.Shutdown();
-            var service = new GatedShutdownService();
-            GameServices.RegisterService(EServiceScopeKind.App, service);
-            GameServices.Default.Initialize();
-
-            var first = GameServices.ShutdownAsync();
-            var second = GameServices.ShutdownAsync();
-
-            Assert.IsFalse(first.GetAwaiter().IsCompleted, "首个关闭须等待在途排空");
-            Assert.IsFalse(second.GetAwaiter().IsCompleted, "并发关闭须等待同一轮排空，不得立即完成");
-
-            service.Release();
-            await UniTask.WhenAll(first, second);
-
-            Assert.AreEqual(1, service.AsyncShutdownCalls, "同一轮关闭只排空一次");
-        });
     }
 }

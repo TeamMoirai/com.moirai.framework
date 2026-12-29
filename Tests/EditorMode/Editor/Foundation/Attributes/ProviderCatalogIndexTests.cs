@@ -61,6 +61,12 @@ namespace Foundation.Attributes
             Assert.That(rows[0].Description, Does.Contain("sample"));
             Assert.IsNull(rows[0].Candidate, "未安装的行不得带可选类型");
             Assert.IsFalse(rows[0].Selectable);
+
+            ProviderRow[] withUsable = ProviderCatalogIndex.Build(
+                typeof(FakeBase), new[] { typeof(LiveProvider) }, catalog, Array.Empty<string>());
+            Assert.AreEqual(0, ProviderCatalogIndex.ActivationIndex(withUsable, 0));
+            Assert.AreEqual(-1, ProviderCatalogIndex.ActivationIndex(withUsable, 1));
+            Assert.AreEqual(-1, ProviderCatalogIndex.ActivationIndex(withUsable, 99), "越界不得当成可选");
         }
 
         [Test]
@@ -156,16 +162,5 @@ namespace Foundation.Attributes
             Assert.AreEqual(ProviderRowState.Usable, rows[0].State);
         }
 
-        [Test]
-        public void ActivationIndex_NonSelectableRowReturnsMinusOne()
-        {
-            var catalog = new List<PluginManifest> { Manifest("sample", "样例插件", "Zed.SampleProvider") };
-            ProviderRow[] rows = ProviderCatalogIndex.Build(
-                typeof(FakeBase), new[] { typeof(LiveProvider) }, catalog, Array.Empty<string>());
-
-            Assert.AreEqual(0, ProviderCatalogIndex.ActivationIndex(rows, 0));
-            Assert.AreEqual(-1, ProviderCatalogIndex.ActivationIndex(rows, 1));
-            Assert.AreEqual(-1, ProviderCatalogIndex.ActivationIndex(rows, 99), "越界不得当成可选");
-        }
     }
 }

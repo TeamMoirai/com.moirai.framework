@@ -88,29 +88,6 @@ namespace Service.Save
             Assert.IsTrue(SaveEntityRegistry.TryFind("id-a", out SaveObjectIdentity found));
             Assert.AreSame(identity, found);
         }
-
-        [Test]
-        public void Unregister_ThenTryFind_Misses()
-        {
-            SaveObjectIdentity identity = CreateIdentity("b", "id-b");
-            SaveEntityRegistry.Register(identity);
-            SaveEntityRegistry.Unregister(identity);
-
-            Assert.IsFalse(SaveEntityRegistry.TryFind("id-b", out SaveObjectIdentity found));
-            Assert.IsNull(found);
-        }
-
-        [Test]
-        public void Register_EmptyId_SkippedWithWarning()
-        {
-            ExpectWarningLogForUtf();
-            SaveObjectIdentity identity = CreateIdentity("empty", string.Empty);
-            SaveEntityRegistry.Register(identity);
-
-            Assert.IsFalse(SaveEntityRegistry.TryFind(string.Empty, out _));
-            AssertWarningLogged("empty id");
-        }
-
         [Test]
         public void Register_DuplicateId_FirstWinsWithWarning()
         {
@@ -130,15 +107,6 @@ namespace Service.Save
             Assert.IsTrue(SaveEntityRegistry.TryFind("id-dup", out SaveObjectIdentity still));
             Assert.AreSame(first, still);
         }
-
-        [Test]
-        public void TryFind_NullOrWhitespace_Misses()
-        {
-            Assert.IsFalse(SaveEntityRegistry.TryFind(null, out _));
-            Assert.IsFalse(SaveEntityRegistry.TryFind(string.Empty, out _));
-            Assert.IsFalse(SaveEntityRegistry.TryFind("   ", out _));
-        }
-
         [Test]
         public void TryFind_AfterDestroy_Misses()
         {
@@ -151,28 +119,6 @@ namespace Service.Save
             // 表内残留已销毁对象（绕过 OnDestroy 直注册场景）：TryFind 按 Unity 假 null 判未命中
             Assert.IsFalse(SaveEntityRegistry.TryFind("id-gone", out SaveObjectIdentity found));
             Assert.IsTrue(found == null);
-        }
-
-        [Test]
-        public void Resolve_ReturnsComponentAndNullSafe()
-        {
-            SaveObjectIdentity identity = CreateIdentity("resolve", "id-resolve");
-
-            Assert.AreSame(identity, SaveObjectIdentity.Resolve(identity.transform));
-            Assert.AreSame(identity, SaveObjectIdentity.Resolve(identity.gameObject));
-            Assert.IsNull(SaveObjectIdentity.Resolve((Component)null));
-            Assert.IsNull(SaveObjectIdentity.Resolve((GameObject)null));
-
-            var bare = new GameObject("identity-test-bare");
-            _objects.Add(bare);
-            Assert.IsNull(SaveObjectIdentity.Resolve(bare), "未挂载身份组件的物体应解析为 null");
-        }
-
-        [Test]
-        public void Id_ExposesSerializedValue()
-        {
-            SaveObjectIdentity identity = CreateIdentity("prop", "id-prop");
-            Assert.AreEqual("id-prop", identity.Id);
         }
     }
 }

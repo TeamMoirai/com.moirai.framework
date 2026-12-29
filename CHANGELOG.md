@@ -8,9 +8,19 @@
 
 ### Added
 
+#### Service Access
+
+- ⚠ 新增用户面服务入口 `GameApp` 属性（`Timer` / `Audio` / `Asset` / `UI` / `Scene` / `ObjectPool` / `Procedure` / `Localization` / `Input` / `Save` / `ConfigTable` / `Debugger`）与 `Get<T>` / `TryGet<T>` / `IsAvailable<T>`：直接返回契约接口，缓存按容器绑定版本失效，未就绪抛 `InvalidOperationException`，不做懒装配与逐方法降级。
+- ⚠ 移除服务静态门面的公开调用面与源生成契约转发、`WritePathAttribute`、`ServiceInternalAttribute`、`Internal_LiveHandler` 与 `GameServices.IsFacadeTeardownWindow`；`XxxService` 收敛为 internal 注册描述符（只保留 settings 解析、预热与测试接缝），框架内部服务互调改用 `Context.GetRequiredService<T>()` 字段缓存，用户面统一走 `GameApp.Xxx`。
+
 #### Debugger
 
 - 新增可选能力接口 `IServiceDebuggerPanels`（`RegisterDebuggerPanels` / `UnregisterDebuggerPanels`）：服务后端实现后由调试器按作用域自动登记与注销其调试面板，插件后端同样适用。
+
+#### Asset
+
+- 新增编辑态资源直读安全入口：`TryLoadAssetByGuid<T>`（及按类型、按名子资产重载）、`TryLoadAssetByName<T>` / `TryLoadAssetByNameAsync<T>`、`TryGetAssetPathFromGuid`，调用方无需判断播放或初始化状态，编辑态统一经 GUID/路径直读 `AssetDatabase`。
+- 新增编辑器资源地址索引（`Editor/Services/Asset/EditorAssetAddressIndex`）：按包从 YooAsset 收集器配置构建 location ↔ GUID 缓存，收集器设置变更、撤销重做与 `projectChanged` 时失效。
 
 #### PackageManager
 
@@ -19,12 +29,44 @@
 
 ### Changed
 
+#### Asset
+
+- `TryLoadAsset` / `TryLoadAssetAsync` 编辑态改为优先经 `AssetService` 直读 `AssetDatabase`（地址经编辑器地址索引换算 GUID，完整资产路径直通）；⚠ Play 中服务未初始化时返回 `false` / `null`，与真机行为一致，不再从 `AssetDatabase` 偷读。
+- ⚠ `TryGetLocationFromGuid` 编辑器非播放态改为经收集器地址索引解析（可寻址包返回寻址地址、非可寻址包返回资产路径）；未收录的 GUID 返回 `false`，不再回退资产路径。
+- `AssetReference` / `SpriteReference` / `LocalizerBase` 的编辑器预览加载统一委托 `AssetService`（`SpriteReference.LoadEditorSubSprite` 保留签名改为委托）。
+
+#### ProviderHandlerHost
+
+- 其余服务门面的纯转发成员改为由源生成器产出（逐成员比对契约同名、默认参数与降级值；宿主自定义校验与差异降级保留手写），12 个门面公共静态面保持不变。
+
+#### Timer
+
+- 计时器门面的纯读转发 `IsRunning` / `GetLeftTime` / `GetLeftFrames` / `GetElapsed` / `GetDuration` 改由源生成器产出，未就绪仍返回默认值。
+- ⚠ 写路径 API（`Delay` / `WaitFrame` / `Pause` / `Resume` / `Restart` / `Cancel` 及 `*All`）改为 fail-fast：世界存活但服务未就绪时抛 `GameException`，`GameApp` 已关闭或世界关闭中为空操作（返回默认值）。
+
+#### ObjectPool
+
+- `Spawn` / `SpawnAsync` / `SpawnPooled` 链路、`LoadPrefab*` / `WarmupAsync`、`Despawn` / `Flush*` 改为写路径 fail-fast（关停期空操作/返回默认值）；`TrySpawn` 维持未就绪返回 `false`，非法来源仍按原校验返回默认。
+
+#### Scene
+
+- `LoadScene` / `LoadSceneAsync` / `Unload` / `UnloadAsync` / `ActivateScene` / `UnSuspend` 改为写路径 fail-fast，关停期返回默认结果/空操作。
+
+#### Audio
+
+- 播放、音轨/声部控制、过渡、`SetPitch`、`ReleaseHandle`、`Restart`、`InstanceRoot` 写入、中间件 Bank/RTPC、缓存预载、音量配置与混音快照请求改为写路径 fail-fast（关停期空操作/默认值）；读接口保持降级。
+
+#### Procedure
+
+- `Initialize` / `StartProcedure` / `ChangeState` / `RestartProcedure` 改为写路径 fail-fast，不再吞掉后端 `GameException`；查询类 API 保持降级。
+
 #### Debugger
 
 - 服务调试面板改经 `IServiceDebuggerPanels` 能力接口发现：调试器初始化时扫描各作用域已激活服务，并经生命周期拦截器跟进运行期注册、注销与关停；计时器、对象池、流程、资源、音频、本地化、存档与 UI 后端移除 `IDebuggerService` 依赖，服务门面移除调试器钩子。
 
 #### Input
 
+- `Enabled` / `LockPlayerController` / `PreventInteractionUI` 写入改为写路径 fail-fast（关停期空操作）；读取仍降级，`AcquirePlayerLock` / `AcquireUILock` 与重绑接口保持原有语义。
 - 输入门控收拢为三个后端共享的 `InputBackend` 基座（改为 `public` 契约基座，外部后端可继承复用门控、焦点、会话复位与计数锁）与 `InputGate` 核心：应用焦点、会话重置与关停失效登记只在基座接线一次，输入门面不再持有静态状态。
 - 新增带所有权的计数锁 `InputService.AcquirePlayerLock()` / `AcquireUILock()`（返回 `IDisposable` 作用域），`PreventInputOnEnable` 改为持锁而非回写标志位（首场景早于组合根装配启用时于 `Start` 补取）；`LockPlayerController` / `PreventInteractionUI` 保留读有效值、写裸标志的口径；会话复位后旧计数锁句柄释放为空操作，不扣减新世代持有者的计数。
 - ⚠ 重绑覆写的持久化改为 Input System 原生 JSON 整体存档（单键 `Setting.Input.BindingOverrides`，按绑定 id 还原），不再读取按动作拆分的旧键 `Setting.Input.Rebind.{Group/Name}`。
@@ -35,6 +77,7 @@
 
 #### Localization
 
+- `ChangeLanguage` / `ReloadTexts` / `PreloadAsync` 改为写路径 fail-fast（关停期空操作/默认任务），读与编辑器预览保持降级。
 - `LocalizationBackend` 收敛为薄适配基座：只声明 `LoadLanguageCodes` / `LoadLanguageColumn` / `LoadLanguageColumnAsync` 三个数据源扩展点，装载、切换、重注入与广播由内置引擎承接；引擎是随会话复位的普通对象，不再寄生在 `[SerializeReference]` 实例里。
 - 词条统一按列装载：常驻语言头与当前语言的一列，切换只装目标列，目标列取不到时拒绝切换并保持当前语言。
 - ⚠ 自定义数据源的扩展点全部更换：`SelfReportedLanguageCodes` / `LoadLocalizedData` / `LoadLocalizedTextBatch` / `LoadLocalizedTextBatchAsync` / `SupportsPerLanguageLoad` / `LoadLanguageHeader` / `LoadLanguageColumn(Language)` 移除，派生类按「语言自报 + 按语言码取一列（`null` 表示未就绪）」重写。
@@ -47,6 +90,7 @@
 - 语言偏好检测链收进引擎并在每次语言操作前重走，不再有门面向处理器的偏好交接；`LocalizationBackend` 不再依赖 `IConfigTableService`，该依赖移到默认后端 `ConfigTableLocalizationBackend`。
 - 门面 `LocalizationService` 不再强转具体后端：预览与诊断读数经 `ILocalizationEngineAccess` 协商取引擎；内部门面钩子改名 `Internal_NotifyHandlerInitialized` / `Internal_NotifyHandlerShuttingDown`。
 - 缺译告警只在编辑器与开发构建生效，发布构建不再追踪缺译。
+- 编辑器预览的资源加载统一委托 `AssetService`（按 GUID 直读，不要求后端已初始化或资产已收录）。
 
 #### ConfigTable
 
@@ -55,13 +99,15 @@
 - ⚠ 外观 `ConfigTableService` 移除 `GetAllLocalizedStrings` / `GetLocalizationLanguageCodes` / `SupportsPerLanguageLocalizationLoad` / `GetLocalizedStringsByLanguage` 与编辑器入口 `GetAllLocalizedStringsForEditor`：编辑器直读改用 `GetLocalizationLanguageCodesForEditor` / `GetLocalizedStringsByLanguageForEditor`，运行期取数经容器按能力接口协商。
 - `DefaultConfigTableBackend` 不再实现任何查表方法、不再声明 `IAssetService` 依赖：它不提供任何能力，外观查询返回 `null` 并只提示一次（原每次调用一条 `Generate Config first!` Error），带能力的后端接管后提示闸门复位。
 - 配置表后端不提供窗口地址能力时，UI 开窗回退窗口自身地址并提示一次原因，不再按「窗口不存在」处理。
-- `ConfigTableService` 懒装配改经 `ConfigTableSettingsPolicy` 取设置里配置的后端（原绕过取数口直读设置类型）。
+- `ConfigTableService` 懒装配经 `GetHandlerFromSettings` 直读设置里配置的后端。
 - 转表模板与产物 `LubanHandler` 删除整批多语言形态（`GetAllLocalizedStrings` / `BuildAllLocalizedStrings` / `SupportsPerLanguageLocalizationLoad`），改为实现 `IConfigTableService` 与三个能力接口。
 - 转表模板 `tables.sbn` 生成框架装载入口 `FromByteSource`（把带扩展名的数据文件名交给字节来源取原始字节构造，路线与扩展名封在模板里）：`LubanHandler_Init` 不再按构造器反射建表，读表不再逐张打 Info 日志；多语言表按语言各建一份 `L10nTables`（懒加载，只装用到的表）。
 - ⚠ `--load=eager` / `LAZY_LOAD=false` 改用 `Templates/Client_Eager/<codeTarget>/tables.sbn`（与懒加载版同一装载入口 `FromByteSource`），`gen.sh` 缺加载类型模板时直接失败而不再静默退回内置模板：已有配置工程从 `Templates~/Config/Templates/Client_Eager` 补拷两份模板。
 - 转表模板分两层：新增 `Templates/Shared`（`bean` / `table` / `enum`，按 code target 分目录）接管 Luban 内置模板，`Client_<加载类型>` 只保留 `tables.sbn`；`gen.sh` 把两层都经 `--customTemplateDir` 传入，任一模板缺失即失败：已有配置工程从 `Templates~/Config/Templates/Shared` 补拷后整批重新转表。
 - 生成代码在 `namespace` 下缩进 4 格并去掉首尾多余空行，成员注释按框架注释规范收为单行内联（类型与方法仍为三行式），逻辑与标识符不变；语言常量 `L10nLanguages.cs` 与同批生成码同编码同行尾（UTF-8 无 BOM、行尾取 `code.lineEnding`），重新转表后产物的差异只有空白、注释形状与 BOM。
 - ⚠ Luban 钉到 v5.3.0：表定义 `__tables__.xlsx` 的 `input` 指定 sheet 时须写 `Sheet@目录/File.xlsx`，旧的 `目录/Sheet@File.xlsx` 会被判未找到输入文件；改写后重新转表，数据不变。
+- 编辑态 `ConfigTableService.LoadSpriteByID` 在服务未注册时改走设置配置的后端预览（`PreviewHandler`），可返回图标；⚠ 非播放态不再因服务未初始化直接返回 `null`。
+- 转表模板与产物 `LubanHandler.LoadSpriteByID` 改走 `AssetService.TryLoadAssetByNameAsync<T>`，编辑器预览与运行时同一入口（WebGL 不再走单独租约分支）。
 
 ### Fixed
 

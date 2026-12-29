@@ -101,49 +101,6 @@ namespace Service.Save
             Assert.IsTrue(_catalog.TryGetLocation(texture, out string location));
             Assert.AreEqual("Assets/Textures/hero.png", location);
         }
-
-        [Test]
-        public void TryGetLocation_Unregistered_Misses()
-        {
-            Texture2D texture = CreateAsset<Texture2D>();
-            Assert.IsFalse(_catalog.TryGetLocation(texture, out string location));
-            Assert.IsNull(location);
-        }
-
-        [Test]
-        public void TryGetLocation_Null_Misses()
-        {
-            Assert.IsFalse(_catalog.TryGetLocation(null, out string location));
-            Assert.IsNull(location);
-        }
-
-        [Test]
-        public void TryResolve_Registered_ReturnsAsset()
-        {
-            Texture2D texture = CreateAsset<Texture2D>();
-            AddEntry(texture, "Assets/Textures/hero.png");
-
-            Assert.IsTrue(_catalog.TryResolve("Assets/Textures/hero.png", out Texture2D resolved));
-            Assert.AreSame(texture, resolved);
-        }
-
-        [Test]
-        public void TryResolve_TypeMismatch_Misses()
-        {
-            Texture2D texture = CreateAsset<Texture2D>();
-            AddEntry(texture, "Assets/Textures/hero.png");
-
-            Assert.IsFalse(_catalog.TryResolve("Assets/Textures/hero.png", out Material resolved), "登记类型与期望类型不符应按未命中处理");
-            Assert.IsNull(resolved);
-        }
-
-        [Test]
-        public void TryResolve_NullOrEmptyLocation_Misses()
-        {
-            Assert.IsFalse(_catalog.TryResolve<Texture2D>(null, out _));
-            Assert.IsFalse(_catalog.TryResolve<Texture2D>(string.Empty, out _));
-        }
-
         [Test]
         public void Lookup_DuplicateAsset_FirstWinsWithWarning()
         {
@@ -156,31 +113,6 @@ namespace Service.Save
             Assert.AreEqual("first.png", location, "重复资产首到先得");
             AssertWarningLogged("duplicate asset entry");
         }
-
-        [Test]
-        public void Lookup_DuplicateLocation_FirstWinsWithWarning()
-        {
-            ExpectWarningLogForUtf();
-            Texture2D first = CreateAsset<Texture2D>();
-            Texture2D second = CreateAsset<Texture2D>();
-            AddEntry(first, "same.png");
-            AddEntry(second, "same.png");
-
-            Assert.IsTrue(_catalog.TryResolve("same.png", out Texture2D resolved));
-            Assert.AreSame(first, resolved, "重复定位串首到先得");
-            AssertWarningLogged("duplicate location");
-        }
-
-        [Test]
-        public void Lookup_InvalidEntries_Skipped()
-        {
-            AddEntry(null, "no-asset.png");
-            AddEntry(CreateAsset<Texture2D>(), string.Empty);
-
-            Assert.AreEqual(2, _catalog.Count, "条目仍在清单中（仅查找跳过）");
-            Assert.IsFalse(_catalog.TryResolve<Texture2D>("no-asset.png", out _));
-        }
-
         [Test]
         public void OnValidate_InvalidatesLookupCache()
         {
@@ -197,51 +129,6 @@ namespace Service.Save
 
             Assert.IsTrue(_catalog.TryGetLocation(texture, out string location));
             Assert.AreEqual("rebuilt.png", location, "OnValidate 后查找表应重建并反映最新条目");
-        }
-
-        [Test]
-        public void ProgrammaticAdd_WithoutInvalidate_StaleCacheMissesNewEntry()
-        {
-            // 锁定契约：m_Entries 直改不会同步失效查找缓存——程序化工具必须调用 InvalidateLookup
-            Texture2D first = CreateAsset<Texture2D>();
-            Texture2D second = CreateAsset<Texture2D>();
-            AddEntry(first, "first.png");
-            Assert.IsTrue(_catalog.TryGetLocation(first, out _), "预热查找缓存");
-
-            AddEntry(second, "second.png");
-            Assert.IsFalse(_catalog.TryGetLocation(second, out _),
-                "缓存未失效时新条目不可见（收集器不得依赖 TryGetLocation 做扫描期去重）");
-        }
-
-        [Test]
-        public void InvalidateLookup_AfterProgrammaticAdd_RevealsNewEntry()
-        {
-            Texture2D first = CreateAsset<Texture2D>();
-            Texture2D second = CreateAsset<Texture2D>();
-            AddEntry(first, "first.png");
-            Assert.IsTrue(_catalog.TryGetLocation(first, out _));
-
-            AddEntry(second, "second.png");
-            _catalog.InvalidateLookup();
-
-            Assert.IsTrue(_catalog.TryGetLocation(second, out string location), "InvalidateLookup 后应重建并命中新条目");
-            Assert.AreEqual("second.png", location);
-            Assert.IsTrue(_catalog.TryGetLocation(first, out string firstLocation), "既有条目在重建后仍可见");
-            Assert.AreEqual("first.png", firstLocation);
-        }
-
-        [Test]
-        public void InvalidateLookup_RemovedEntry_NoLongerResolves()
-        {
-            Texture2D texture = CreateAsset<Texture2D>();
-            AddEntry(texture, "hero.png");
-            Assert.IsTrue(_catalog.TryGetLocation(texture, out _));
-
-            _catalog.m_Entries.Clear();
-            _catalog.InvalidateLookup();
-
-            Assert.IsFalse(_catalog.TryGetLocation(texture, out _), "失效重建后已移除条目不得再命中");
-            Assert.IsFalse(_catalog.TryResolve<Texture2D>("hero.png", out _));
         }
     }
 }

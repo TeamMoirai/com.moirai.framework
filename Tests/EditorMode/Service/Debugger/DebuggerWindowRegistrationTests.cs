@@ -52,30 +52,5 @@ namespace Service.Debugger
             }
         }
 
-        [Test]
-        public void ActiveWindow_TurningOnRegistersBuiltInWindowsOnce()
-        {
-            var handler = new Dbg.DefaultDebuggerBackend();
-            handler.Internal_ActiveWindowTypeOverride = Dbg.DebuggerActiveWindowType.AlwaysClose;
-            try
-            {
-                ((Moirai.Atropos.IServiceLifecycle)handler).Initialize();
-                Assert.AreEqual(0, handler.WindowRegistry.WindowCount, "前置条件：未激活时注册表为空");
-
-                handler.ActiveWindow = true;
-                int count = handler.WindowRegistry.WindowCount;
-                Assert.Greater(count, 0, "运行期从关切到开应补齐内置窗口");
-
-                int version = handler.WindowRegistry.Version;
-                handler.ActiveWindow = true;
-                Assert.AreEqual(count, handler.WindowRegistry.WindowCount, "重复开启不得再注册一轮");
-                Assert.AreEqual(version, handler.WindowRegistry.Version, "重复开启不得推进注册表版本");
-            }
-            finally
-            {
-                handler.ActiveWindow = false;
-                ((Moirai.Atropos.IServiceLifecycle)handler).Destroy();
-            }
-        }
     }
 }

@@ -38,6 +38,9 @@ namespace Moirai.Atropos.Audio
         /// </remarks>
         IReadOnlyDictionary<string, object> AssetHandlePool { get; }
 
+        /// <summary>当前混音快照状态。</summary>
+        EMixSnapshot CurrentMixSnapshot => AudioMixController.Current;
+
         #endregion 处理器属性 [HANDLER PROPERTIES]
 
         #region 音轨状态 [TRACK STATUS]
@@ -163,7 +166,7 @@ namespace Moirai.Atropos.Audio
         /// <summary>
         /// 停止指定句柄的音频。
         /// </summary>
-        void Stop(ulong handle, float fadeoutDuration = 0f);
+        void Stop(ulong handle, float fadeoutDuration = AudioAgent.FADEOUT_DEFAULT_DURATION);
 
         /// <summary>
         /// 设置指定句柄声部的基础音高（不含音轨倍率），并按当前音轨倍率重算实际音高。
@@ -240,7 +243,7 @@ namespace Moirai.Atropos.Audio
         /// <summary>
         /// 停止某类音频的播放。
         /// </summary>
-        void StopTrack(EAudioTrack track, float fadeoutDuration = 0f);
+        void StopTrack(EAudioTrack track, float fadeoutDuration = AudioAgent.FADEOUT_DEFAULT_DURATION);
 
         #endregion 音轨控制 [TRACK CONTROLS]
 
@@ -259,22 +262,22 @@ namespace Moirai.Atropos.Audio
         /// <summary>
         /// 停止所有音频。
         /// </summary>
-        void StopAll(float fadeoutDuration = 0f);
+        void StopAll(float fadeoutDuration = AudioAgent.FADEOUT_DEFAULT_DURATION);
 
         /// <summary>
         /// 停止除持久性音频之外的所有音频。
         /// </summary>
-        void StopAllButPersistent(float fadeoutDuration = 0f);
+        void StopAllButPersistent(float fadeoutDuration = AudioAgent.FADEOUT_DEFAULT_DURATION);
 
         /// <summary>
         /// 停止所有循环音频。
         /// </summary>
-        void StopAllLooping(float fadeoutDuration = 0f);
+        void StopAllLooping(float fadeoutDuration = AudioAgent.FADEOUT_DEFAULT_DURATION);
 
         /// <summary>
         /// 停止匹配用户 ID 的全部句柄（零 lambda 分配）。用于分层替换，不影响其它 ID。
         /// </summary>
-        void StopByID(int id, float fadeoutDuration = 0f);
+        void StopByID(int id, float fadeoutDuration = AudioAgent.FADEOUT_DEFAULT_DURATION);
 
         #endregion 所有音频控制 [ALL AUDIO CONTROLS]
 

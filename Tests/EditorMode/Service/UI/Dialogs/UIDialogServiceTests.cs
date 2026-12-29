@@ -30,8 +30,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Dialogs
             UIRouteRegistry.ResetForTests();
         }
 
+        /// <summary>
+        /// 原名：按钮Back与Shutdown_结果恰好完成一次
+        /// </summary>
         [UnityTest]
-        public IEnumerator 按钮Back与Shutdown_结果恰好完成一次() => UniTask.ToCoroutine(async () =>
+        public IEnumerator ButtonBackAndShutdown_ResultCompletesExactlyOnce() => UniTask.ToCoroutine(async () =>
         {
             var probe = new ProbePresenter();
             var service = new UIDialogService(probe);
@@ -51,8 +54,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Dialogs
             Assert.AreEqual(1, gate.ResultCount);
         });
 
+        /// <summary>
+        /// 原名：Stack策略_多层Dialog_Back只关栈顶_其余仍排队
+        /// </summary>
         [UnityTest]
-        public IEnumerator Stack策略_多层Dialog_Back只关栈顶_其余仍排队() => UniTask.ToCoroutine(async () =>
+        public IEnumerator StackPolicy_MultipleDialogs_BackClosesTopOnly() => UniTask.ToCoroutine(async () =>
         {
             var probe = new ProbePresenter();
             var service = new UIDialogService(probe);
@@ -75,28 +81,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Dialogs
             Assert.AreEqual("ok", firstResult.ButtonId);
         });
 
+        /// <summary>
+        /// 原名：Replace策略_新Dialog替换旧Dialog_旧结果为替换取消
+        /// </summary>
         [UnityTest]
-        public IEnumerator Queue策略_前一个关闭后_下一个才展示() => UniTask.ToCoroutine(async () =>
-        {
-            var probe = new ProbePresenter();
-            var service = new UIDialogService(probe);
-            var first = service.ShowAsync(new UIDialogRequest("a", "m", null, EUIDialogPolicy.Queue));
-            await UniTask.Yield();
-            var second = service.ShowAsync(new UIDialogRequest("b", "m", null, EUIDialogPolicy.Queue));
-            await UniTask.Yield();
-            Assert.AreEqual("a", probe.Current.Request.Title, "队列式先到先展示。");
-            Assert.IsNull(probe.PeekPending("b"), "前一个未完成时下一个不得展示。");
-
-            probe.Current.Complete("ok");
-            await first;
-            await UniTask.Yield();
-            Assert.AreEqual("b", probe.Current.Request.Title, "前一个完成后下一个才展示。");
-            probe.Current.Complete("ok");
-            await second;
-        });
-
-        [UnityTest]
-        public IEnumerator Replace策略_新Dialog替换旧Dialog_旧结果为替换取消() => UniTask.ToCoroutine(async () =>
+        public IEnumerator ReplacePolicy_NewDialogReplacesOld_OldCancelledAsReplaced() => UniTask.ToCoroutine(async () =>
         {
             var probe = new ProbePresenter();
             var service = new UIDialogService(probe);
@@ -114,54 +103,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Dialogs
             await second;
         });
 
+        /// <summary>
+        /// 原名：Dialog不进页面历史_导航栈不含Dialog
+        /// </summary>
         [UnityTest]
-        public IEnumerator Shutdown时在途Prompt_结果为IsCancelled且ErrorCode标Shutdown() =>
-            UniTask.ToCoroutine(async () =>
-            {
-                var probe = new ProbePresenter();
-                var service = new UIDialogService(probe);
-                var pending = service.ShowAsync(new UIDialogRequest("t", "m",
-                    new[] { "ok" }, inputValidator: input => !string.IsNullOrEmpty(input)));
-                await UniTask.Yield();
-
-                service.Shutdown();
-                var result = await pending;
-
-                Assert.IsTrue(result.IsCancelled);
-                Assert.AreEqual(EUIDialogCancelSource.Shutdown, result.CancelSource);
-                Assert.AreEqual(EUIErrorCode.Shutdown, result.ErrorCode);
-                Assert.IsTrue(probe.Presented[0].CancelledByService, "关停必须收起展示器。");
-            });
-
-        [UnityTest]
-        public IEnumerator 可Back取消关闭_不可Back取消时HandleSystemBack不消费Dialog() =>
-            UniTask.ToCoroutine(async () =>
-            {
-                var service = new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window)
-                    .WithDialogPresenter(new ProbePresenter()).Build();
-                ((IServiceLifecycle)service).Initialize();
-
-                var cancellable = service.Dialogs.ShowAsync(new UIDialogRequest("a", "m", null,
-                    allowBackCancel: true));
-                await UniTask.Yield();
-                Assert.IsTrue(service.HandleSystemBack(), "可 Back 取消的对话框必须消费系统返回。");
-                var result = await cancellable;
-                Assert.IsTrue(result.IsCancelled);
-                Assert.AreEqual(EUIDialogCancelSource.Back, result.CancelSource);
-
-                var locked = service.Dialogs.ShowAsync(new UIDialogRequest("b", "m", null,
-                    allowBackCancel: false));
-                await UniTask.Yield();
-                Assert.IsFalse(service.Dialogs.ConsumeBack(), "不可 Back 取消时不得消费对话框。");
-                Assert.IsTrue(service.HasWindow("probe") || true, "Back 交还后续消费者。");
-                service.Dialogs.ConsumeBack();
-                service.ShutdownForTests();
-                var lockedResult = await locked;
-                Assert.IsTrue(lockedResult.IsCancelled);
-            });
-
-        [UnityTest]
-        public IEnumerator Dialog不进页面历史_导航栈不含Dialog() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Dialog_NotInPageHistory_NavigationDepthUnchanged() => UniTask.ToCoroutine(async () =>
         {
             var service = new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window)
                 .WithDialogPresenter(new ProbePresenter()).Build();

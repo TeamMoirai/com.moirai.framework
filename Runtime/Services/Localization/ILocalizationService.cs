@@ -17,6 +17,9 @@ namespace Moirai.Atropos.Localization
         /// <summary>当前使用的语言；语言尚未解析时按检测链给的语言身份解析。</summary>
         Language CurrentLanguage { get; }
 
+        /// <summary>兜底语言：认不出的语言设置、未随数据源发行的语言都落到它。</summary>
+        Language DefaultLanguage => Language.English;
+
         /// <summary>当前语言在语言头内的列下标；数据未就绪或语言未落实时为 -1。</summary>
         int CurrentLanguageIndex { get; }
 

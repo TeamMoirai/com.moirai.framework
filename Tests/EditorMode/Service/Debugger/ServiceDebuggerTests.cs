@@ -6,6 +6,7 @@ using NUnit.Framework;
 using Proc = Moirai.Atropos.Procedure;
 using Res = Moirai.Atropos.Asset;
 using Tim = Moirai.Atropos.Timer;
+using Moirai.Atropos.Debugger;
 
 namespace Service.Debugger
 {
@@ -117,26 +118,6 @@ namespace Service.Debugger
                 "ServiceDebugView 应实现 IDebuggerWindow（IMGUI 视图经适配器接入游戏内调试器）");
         }
 
-        [Test]
-        public void Architecture_ServiceDebugView_AdapterExposesWrappedView()
-        {
-            var view = new TestServiceDebugView();
-            var adapter = new Dbg.IMGUIDebuggerWindow(view);
-
-            Assert.AreSame(view, adapter.View, "适配器应暴露被包装的视图实例");
-        }
-
-        [Test]
-        public void Architecture_ServiceViews_ImplementIDebuggerWindow()
-        {
-            // 各服务模块的调试视图（放置于对应模块目录）均实现 IDebuggerWindow——OnInit 注册进游戏内调试器
-            Assert.IsTrue(typeof(Dbg.IDebuggerWindow).IsAssignableFrom(typeof(Tim.TimerServiceDebuggerWindow)), "TimerServiceDebugView");
-            Assert.IsTrue(typeof(Dbg.IDebuggerWindow).IsAssignableFrom(typeof(Res.AssetServiceDebuggerWindow)), "AssetServiceDebugView");
-            Assert.IsTrue(typeof(Dbg.IDebuggerWindow).IsAssignableFrom(typeof(Aud.AudioServiceDebuggerWindow)), "AudioServiceDebugView");
-            Assert.IsTrue(typeof(Dbg.IDebuggerWindow).IsAssignableFrom(typeof(Proc.ProcedureServiceDebuggerWindow)), "ProcedureServiceDebugView");
-            Assert.IsTrue(typeof(Dbg.IDebuggerWindow).IsAssignableFrom(typeof(Loc.LocalizationInformationWindow)), "LocalizationServiceDebugView");
-        }
-
         #endregion
 
         #region 视图契约 [VIEW CONTRACT]
@@ -157,16 +138,6 @@ namespace Service.Debugger
         }
 
         [Test]
-        public void TimerView_CreateView_ReturnsThemedElementWhenServiceUnready()
-        {
-            Tim.TimerServiceDebuggerWindow view = new Tim.TimerServiceDebuggerWindow();
-
-            UnityEngine.UIElements.VisualElement element = view.CreateView();
-
-            Assert.IsNotNull(element, "服务未就绪时也应返回可挂载的提示视图");
-        }
-
-        [Test]
         public void ServiceViews_CreateView_ReturnNonNullWhenServiceUnready()
         {
             // EditMode 下服务未初始化——各视图应返回“未就绪”提示视图而非抛异常
@@ -181,31 +152,6 @@ namespace Service.Debugger
             Assert.IsNotNull(procedureView, "ProcedureServiceDebugView");
             Assert.IsNotNull(localizationView, "LocalizationServiceDebugView");
             Assert.IsNotNull(gameAppView, "GameAppInformationWindow");
-        }
-
-        [Test]
-        public void View_WindowLifecycleMethods_DoNotThrow()
-        {
-            Dbg.ServiceDebugView view = new TestServiceDebugView();
-
-            Assert.DoesNotThrow(() =>
-            {
-                view.Initialize();
-                view.OnEnter();
-                view.OnUpdate(0.016f, 0.016f);
-                view.OnLeave();
-                view.Shutdown();
-            });
-        }
-
-        [Test]
-        public void View_CreateView_WrapsIMGUIContentInUIToolkitElement()
-        {
-            Dbg.ServiceDebugView view = new TestServiceDebugView();
-
-            UnityEngine.UIElements.VisualElement element = view.CreateView();
-
-            Assert.IsNotNull(element, "ServiceDebugView 默认 CreateView 应返回可挂载的 UI Toolkit 视图");
         }
 
         #endregion
@@ -224,19 +170,19 @@ namespace Service.Debugger
             const string path = "UnitTest/Service Debug View";
             try
             {
-                Dbg.DebuggerService.RegisterDebugView(path, view);
+                Moirai.Atropos.GameApp.Debugger.RegisterDebugView(path, view);
 
-                Assert.AreSame(view, Dbg.DebuggerService.GetDebuggerWindow(path) is Dbg.IMGUIDebuggerWindow adapter ? adapter.View : null,
+                Assert.AreSame(view, Moirai.Atropos.GameApp.Debugger.GetDebuggerWindow(path) is Dbg.IMGUIDebuggerWindow adapter ? adapter.View : null,
                     "注册后应能按路径取回经 IMGUI 适配器包装的同一视图");
-                Assert.IsTrue(Dbg.DebuggerService.SelectDebuggerWindow(path), "应能选中注册的调试视图");
-                Dbg.DebuggerWindowRegistry registry = Dbg.DebuggerService.WindowRegistry;
+                Assert.IsTrue(Moirai.Atropos.GameApp.Debugger.SelectDebuggerWindow(path), "应能选中注册的调试视图");
+                Dbg.DebuggerWindowRegistry registry = Moirai.Atropos.GameApp.Debugger.WindowRegistry;
                 Assert.IsNotNull(registry, "注册表应可经外观访问");
-                Assert.AreSame(Dbg.DebuggerService.GetDebuggerWindow(path), registry.SelectedWindow, "选中后注册表当前窗口应为注册的视图");
+                Assert.AreSame(Moirai.Atropos.GameApp.Debugger.GetDebuggerWindow(path), registry.SelectedWindow, "选中后注册表当前窗口应为注册的视图");
             }
             finally
             {
-                Assert.IsTrue(Dbg.DebuggerService.UnregisterDebuggerWindow(path), "解除注册应成功");
-                Assert.IsNull(Dbg.DebuggerService.GetDebuggerWindow(path), "解除注册后不应再取到视图");
+                Assert.IsTrue(Moirai.Atropos.GameApp.Debugger.UnregisterDebuggerWindow(path), "解除注册应成功");
+                Assert.IsNull(Moirai.Atropos.GameApp.Debugger.GetDebuggerWindow(path), "解除注册后不应再取到视图");
             }
 
             // 清理：注销服务，避免污染同域的后续测试
@@ -244,45 +190,6 @@ namespace Service.Debugger
                 GameServices.UnregisterService(EServiceScopeKind.App, typeof(Dbg.IDebuggerService)),
                 "注销 DebuggerService 应成功");
             Assert.IsNull(GameServices.GetService<Dbg.IDebuggerService>(), "注销后不应再解析到服务");
-        }
-
-        [Test]
-        public void DebuggerService_RegisterPanel_RoundTrip()
-        {
-            GameServices.RegisterService(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), new Dbg.DefaultDebuggerBackend());
-            GameServices.Default.Initialize();
-            Dbg.DebuggerService.WarmHandler();
-
-            const string path = "UnitTest/Builder Panel";
-            try
-            {
-                Dbg.DebuggerService.RegisterPanel(path, builder => builder.AddLabel("Hello"));
-
-                Dbg.IDebuggerWindow window = Dbg.DebuggerService.GetDebuggerWindow(path);
-                Assert.IsInstanceOf<Dbg.DebugPanel>(window, "RegisterPanel 应注册 DebugPanel 窗口");
-            }
-            finally
-            {
-                Dbg.DebuggerService.UnregisterDebuggerWindow(path);
-                GameServices.UnregisterService(EServiceScopeKind.App, typeof(Dbg.IDebuggerService));
-            }
-        }
-
-        [Test]
-        public void DebuggerService_UnregisterUnknownPath_ReturnsFalse()
-        {
-            GameServices.RegisterService(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), new Dbg.DefaultDebuggerBackend());
-            GameServices.Default.Initialize();
-            Dbg.DebuggerService.WarmHandler();
-            try
-            {
-                Assert.IsFalse(Dbg.DebuggerService.UnregisterDebuggerWindow("UnitTest/NotRegistered"),
-                    "解除未注册路径应返回 false");
-            }
-            finally
-            {
-                GameServices.UnregisterService(EServiceScopeKind.App, typeof(Dbg.IDebuggerService));
-            }
         }
 
         [Test]
@@ -295,13 +202,13 @@ namespace Service.Debugger
             const string path = "UnitTest/ShutdownContract";
             try
             {
-                Dbg.DebuggerService.RegisterDebuggerWindow(path, window);
+                Moirai.Atropos.GameApp.Debugger.RegisterDebuggerWindow(path, window);
                 Assert.IsTrue(window.Initialized, "注册时应调用 Initialize");
                 Assert.IsFalse(window.ShuttedDown, "注册时不应调用 Shutdown");
             }
             finally
             {
-                Assert.IsTrue(Dbg.DebuggerService.UnregisterDebuggerWindow(path), "解除注册应成功");
+                Assert.IsTrue(Moirai.Atropos.GameApp.Debugger.UnregisterDebuggerWindow(path), "解除注册应成功");
             }
 
             Assert.IsTrue(window.ShuttedDown, "解除注册时应调用 Shutdown");

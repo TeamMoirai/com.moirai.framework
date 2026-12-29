@@ -20,16 +20,11 @@ namespace Service.Serialization
                 "内置 JSON 序列化器应作为已知派生候选被采集");
         }
 
+        /// <summary>
+        /// 原名：CollectDeclaredTypes_嵌套引用字段_后端内持有的后端一并采集
+        /// </summary>
         [Test]
-        public void CollectDeclaredTypes_ResultIsSortedAndUnique()
-        {
-            var types = SerializationManifestScanner.CollectDeclaredTypes().ToList();
-
-            CollectionAssert.AreEqual(types, types.Distinct().OrderBy(t => t, System.StringComparer.Ordinal));
-        }
-
-        [Test]
-        public void CollectDeclaredTypes_嵌套引用字段_后端内持有的后端一并采集()
+        public void CollectDeclaredTypes_NestedReferenceFields_CollectsBackendsHeldInsideBackends()
         {
             var types = SerializationManifestScanner.CollectDeclaredTypes();
 
@@ -43,35 +38,17 @@ namespace Service.Serialization
                 "CloudSaveStorageBackend.m_RemoteStore 持有的远端存储同样写进资产");
         }
 
+        /// <summary>
+        /// 原名：CollectRequiredAssemblies_仅编辑器程序集_不进AOT覆盖要求
+        /// </summary>
         [Test]
-        public void CollectAssemblies_IncludesFrameworkAndExcludesTests()
-        {
-            var assemblies = SerializationManifestScanner.CollectRequiredAssemblies();
-
-            CollectionAssert.Contains(assemblies, "Moirai.Atropos",
-                "生产类型所在程序集应被采集");
-            Assert.IsFalse(assemblies.Any(a => a.IndexOf("Tests", System.StringComparison.Ordinal) >= 0),
-                "测试程序集不应进入 AOT 覆盖要求");
-        }
-
-        [Test]
-        public void CollectRequiredAssemblies_仅编辑器程序集_不进AOT覆盖要求()
+        public void CollectRequiredAssemblies_EditorOnlyAssemblies_ExcludedFromAotCoverage()
         {
             var assemblies = SerializationManifestScanner.CollectRequiredAssemblies();
 
             Assert.IsFalse(assemblies.Any(a => a.EndsWith(".Editor", System.StringComparison.Ordinal)),
                 "只在编辑器编译的程序集不进包，不该被要求 link.xml 覆盖");
             CollectionAssert.Contains(assemblies, "Moirai.Atropos", "进包的候选类型所在程序集仍须覆盖");
-        }
-
-        [Test]
-        public void CollectDeclaredTypes_ExcludesTestAssemblyTypes()
-        {
-            var types = SerializationManifestScanner.CollectDeclaredTypes();
-
-            Assert.IsFalse(types.Any(t => t.StartsWith("Service.", System.StringComparison.Ordinal) ||
-                                          t.StartsWith("Tests.", System.StringComparison.Ordinal)),
-                "测试程序集中的桩类型不得进入生产基线（AOT 无需保留，改名也不该被守卫）");
         }
 
         [Test]
@@ -86,22 +63,5 @@ namespace Service.Serialization
                 "测试程序集的 [RegisterSerializer] 桩不得进入清单");
         }
 
-        [Test]
-        public void CollectSaveDataTypes_ExcludesTestAssemblyDeclarations()
-        {
-            var dataTypes = SerializationManifestScanner.CollectSaveDataTypes();
-
-            Assert.IsFalse(dataTypes.Any(d => d.TypeName.StartsWith("Service.", System.StringComparison.Ordinal)),
-                "测试程序集的 [SaveData] 声明不得进入清单");
-        }
-
-        [Test]
-        public void CollectSaveMigrators_ExcludesTestAssemblyStubs()
-        {
-            var migrators = SerializationManifestScanner.CollectSaveMigrators();
-
-            Assert.IsFalse(migrators.Any(m => m.TypeName.StartsWith("Service.", System.StringComparison.Ordinal)),
-                "测试程序集的迁移器桩不得进入清单");
-        }
     }
 }

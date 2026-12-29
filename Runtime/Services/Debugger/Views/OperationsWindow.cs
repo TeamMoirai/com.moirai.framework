@@ -1,4 +1,3 @@
-using Moirai.Atropos;
 using Moirai.Atropos.ObjectPool;
 using Moirai.Atropos.Asset;
 using UnityEngine;
@@ -18,7 +17,7 @@ namespace Moirai.Atropos.Debugger
         protected override void BuildWindow(VisualElement root)
         {
             VisualElement poolCard = AddSection(root, "Object Pool");
-            poolCard.Add(DebuggerUI.CreateActionButton("GameObject Pool Flush All", () => ObjectPoolService.FlushAll()));
+            poolCard.Add(DebuggerUI.CreateActionButton("GameObject Pool Flush All", () => GameApp.ObjectPool.FlushAll()));
 
             VisualElement resourceCard = AddSection(root, "Resource");
             resourceCard.Add(DebuggerUI.CreateActionButton("Unload Unused Assets", () => UnloadUnusedAssets(false)));

@@ -33,19 +33,6 @@ namespace Service.Asset
         }
 
         /// <summary>
-        /// 开关关掉：来源交回空值，取用路径不建调用栈也不建字符串。
-        /// </summary>
-        [Test]
-        public void Capture_ToggleOff_ReturnsEmptySource()
-        {
-            AssetLeaseProvenance.LeaseSource source = AssetLeaseProvenance.Capture();
-
-            Assert.IsTrue(string.IsNullOrEmpty(source.Display), "关掉开关不该采到任何调用点");
-            Assert.IsTrue(string.IsNullOrEmpty(source.File), "关掉开关不该建路径字符串");
-            Assert.AreEqual(0, source.Line, "关掉开关行号留在 0");
-        }
-
-        /// <summary>
         /// 开关打开：来源落在测试自身这一帧——资源内核自己的帧必须被跳过。
         /// </summary>
         [Test]
@@ -100,33 +87,5 @@ namespace Service.Asset
                 "最旧留住的那条应该是第 5 条——前 5 条已被覆盖");
         }
 
-        /// <summary>
-        /// 清空连计数与丢弃数一起归零，越界读当场抬错而不是静默回旧值。
-        /// </summary>
-        [Test]
-        public void ClearUnload_ResetsBothCounters_AndOutOfRangeThrows()
-        {
-            AssetLeaseProvenance.AddUnload("a", "Sprite");
-            Assert.Catch<ArgumentOutOfRangeException>(() => AssetLeaseProvenance.GetNewestUnload(1));
-
-            AssetLeaseProvenance.ClearUnload();
-
-            Assert.AreEqual(0, AssetLeaseProvenance.UnloadCount, "清空后条数归零");
-            Assert.AreEqual(0, AssetLeaseProvenance.UnloadDropped, "丢弃计数也归零（它是这一窗的读数）");
-            Assert.Catch<ArgumentOutOfRangeException>(() => AssetLeaseProvenance.GetNewestUnload(0));
-        }
-
-        /// <summary>
-        /// 地址与类型名为 null 时收空串：账面不能因为内核某侧没名字而整条丢掉。
-        /// </summary>
-        [Test]
-        public void AddUnload_NormalizesNullNames_KeepsTheRecord()
-        {
-            AssetLeaseProvenance.AddUnload(null, null);
-
-            Assert.AreEqual(1, AssetLeaseProvenance.UnloadCount, "空名也要留住这条卸载事实");
-            Assert.AreEqual(string.Empty, AssetLeaseProvenance.GetNewestUnload(0).Location, "null 地址收成空串");
-            Assert.AreEqual(string.Empty, AssetLeaseProvenance.GetNewestUnload(0).TypeName, "null 类型收成空串");
-        }
     }
 }

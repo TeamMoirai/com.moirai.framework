@@ -99,7 +99,7 @@ namespace Moirai.Atropos.Localization
 
 			// 缺译即露 key：单趟 GetTextFromId——缺失/空白格得到 ID 原文并计缺译（漏翻在界面上可见）。
 			// 文本展示不走 TryGet 的「无则报」：那会把空白格打成不可用、拒注并留下旧文案，与产品取向相悖。
-			var text = LocalizationService.GetTextFromId(textId);
+			var text = GameApp.Localization.GetTextFromId(textId);
 
 			if (_injector == null)
 			{
@@ -119,7 +119,7 @@ namespace Moirai.Atropos.Localization
 		/// <remarks>越界或空元素保持组件原值；字体经 <see cref="LoadIndexedAsync{T}"/> 异步回填，版本号防连切。</remarks>
 		private void ApplyLanguagePresentation()
 		{
-			var languageIndex = LocalizationService.CurrentLanguageIndex;
+			var languageIndex = GameApp.Localization.CurrentLanguageIndex;
 
 #if (TEXT_MESH_PRO_INSTALLED || UNITY_UGUI2_INSTALLED)
 			if (_injector is TMPInjector tmpInjector)
@@ -128,7 +128,7 @@ namespace Moirai.Atropos.Localization
 				if (tmp == null) return;
 
 				// RTL 同步生效；字体软引用异步回填
-				tmp.isRightToLeftText = LocalizationService.IsCurrentLanguageRightToLeft;
+				tmp.isRightToLeftText = GameApp.Localization.IsCurrentLanguageRightToLeft;
 
 				if (m_TmpFontAssets != null && languageIndex >= 0 && languageIndex < m_TmpFontAssets.Length)
 				{

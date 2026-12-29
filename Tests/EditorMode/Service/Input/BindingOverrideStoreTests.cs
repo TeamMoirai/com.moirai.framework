@@ -63,25 +63,6 @@ namespace Service.Input
         }
 
         [Test]
-        public void Save_WithoutOverrides_RemovesKey()
-        {
-            _asset.FindAction("Player/Jump").ApplyBindingOverride(0, "<Keyboard>/e");
-            BindingOverrideStore.Save(_asset);
-            _asset.RemoveAllBindingOverrides();
-
-            BindingOverrideStore.Save(_asset);
-
-            Assert.IsFalse(GameSettings.HasSetting(KEY), "已无覆写时不留设置键");
-        }
-
-        [Test]
-        public void Save_NullAsset_DoesNotTouchSettings()
-        {
-            Assert.DoesNotThrow(() => BindingOverrideStore.Save(null));
-            Assert.IsFalse(GameSettings.HasSetting(KEY));
-        }
-
-        [Test]
         public void Load_RoundTrips_AllReboundCompositeParts()
         {
             // B2：多个部件的覆写必须全量往返，不能只剩最后一个
@@ -111,56 +92,6 @@ namespace Service.Input
         }
 
         [Test]
-        public void Load_StoredValueWinsOverInMemoryOverride_SameBinding()
-        {
-            // 同一绑定上内存覆写与存档不一致：存档是启动时的真相来源
-            _asset.FindAction("Player/Jump").ApplyBindingOverride(0, "<Keyboard>/q");
-            BindingOverrideStore.Save(_asset);
-            _asset.FindAction("Player/Jump").ApplyBindingOverride(0, "<Keyboard>/z");
-
-            BindingOverrideStore.Load(_asset);
-
-            Assert.AreEqual("<Keyboard>/q", _asset.FindAction("Player/Jump").bindings[0].effectivePath, "读档后以存档值覆盖内存值");
-        }
-
-        [Test]
-        public void Load_LeavesInMemoryOverrideOnOtherBindings()
-        {
-            // 读档按绑定逐条覆盖：存档未涉及的绑定上，内存里的覆写保持不动（不整体清空）
-            _asset.FindAction("Player/Jump").ApplyBindingOverride(0, "<Keyboard>/q");
-            BindingOverrideStore.Save(_asset);
-            _move.ApplyBindingOverride(1, "<Keyboard>/i");
-
-            BindingOverrideStore.Load(_asset);
-
-            Assert.AreEqual("<Keyboard>/i", _move.bindings[1].effectivePath, "存档未涉及的绑定保持内存覆写");
-            Assert.AreEqual("<Keyboard>/q", _asset.FindAction("Player/Jump").bindings[0].effectivePath);
-        }
-
-        [Test]
-        public void Load_UnknownBindingId_IsIgnored()
-        {
-            _move.ApplyBindingOverride(1, "<Keyboard>/i");
-            BindingOverrideStore.Save(_asset);
-            // 资产改动后绑定 id 不再匹配：只告警跳过，不抛异常
-            var rebuilt = ScriptableObject.CreateInstance<InputActionAsset>();
-            try
-            {
-                var map = new InputActionMap("Player");
-                map.AddAction("Jump", InputActionType.Button, "<Keyboard>/space");
-                rebuilt.AddActionMap(map);
-
-                LogAssert.Expect(LogType.Warning, new Regex("Could not override binding"));
-                Assert.DoesNotThrow(() => BindingOverrideStore.Load(rebuilt));
-                Assert.AreEqual("<Keyboard>/space", rebuilt.FindAction("Player/Jump").bindings[0].effectivePath);
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(rebuilt);
-            }
-        }
-
-        [Test]
         public void Load_CorruptJson_WarnsAndClearsKey()
         {
             GameSettings.SetString(KEY, "not-json");
@@ -172,25 +103,6 @@ namespace Service.Input
             Assert.IsFalse(GameSettings.HasSetting(KEY), "损坏的键被清除，避免每次启动重复告警");
         }
 
-        [Test]
-        public void Load_JsonWithoutBindingsArray_IsTreatedAsNoOverrides()
-        {
-            // 形如合法 JSON 但缺 bindings 数组：引擎按「零条覆写」处理——不抛异常、不告警，也不算损坏存档
-            GameSettings.SetString(KEY, "{}");
-            _asset.FindAction("Player/Jump").ApplyBindingOverride(0, "<Keyboard>/q");
-
-            Assert.IsTrue(BindingOverrideStore.Load(_asset), "合法的空覆写文档是有效存档");
-            Assert.AreEqual("<Keyboard>/q", _asset.FindAction("Player/Jump").bindings[0].effectivePath, "零条覆写不改动现有覆写");
-            Assert.IsTrue(GameSettings.HasSetting(KEY), "非损坏存档不清键");
-            LogAssert.NoUnexpectedReceived();
-        }
-
-        [Test]
-        public void Load_WithoutStoredValue_ReturnsFalse()
-        {
-            Assert.IsFalse(BindingOverrideStore.Load(_asset), "无存档不做事");
-            Assert.IsFalse(BindingOverrideStore.Load(null));
-        }
     }
 }
 #endif

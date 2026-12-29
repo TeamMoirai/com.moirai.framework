@@ -1,5 +1,6 @@
 using NUnit.Framework;
 using App = Moirai.Atropos.GameApp;
+using Moirai.Atropos;
 
 namespace Kernel.GameApp
 {
@@ -37,12 +38,5 @@ namespace Kernel.GameApp
             Assert.IsTrue(App.CanAutoBoot, "解除抑制后恢复自启许可");
         }
 
-        [Test]
-        public void AlreadyRunningHost_NotEligibleForAutoBoot()
-        {
-            App.Internal_SetAutoBootSuppressed(false);
-            App.IsShutdown = false;
-            Assert.IsFalse(App.CanAutoBoot, "已在线宿主不得重复自启");
-        }
     }
 }

@@ -7,7 +7,7 @@ namespace Moirai.Atropos.Audio
     /// <summary>
     /// BGM 播放列表：顺序/随机 + 跨曲淡切 + 分层 ID。
     /// </summary>
-    /// <remarks>切歌用 <see cref="AudioService.StopByID"/> + Fade 交叉过渡，同层替换不打断其它 Music 分层。</remarks>
+    /// <remarks>切歌用 <see cref="GameApp.Audio.StopByID"/> + Fade 交叉过渡，同层替换不打断其它 Music 分层。</remarks>
     [DisallowMultipleComponent]
     [AddComponentMenu("Moirai/Audio/BGM Playlist")]
     public sealed class BgmPlaylist : MonoBehaviour
@@ -80,7 +80,7 @@ namespace Moirai.Atropos.Audio
         public int CurrentIndex => _index;
 
         /// <summary>是否正在播放。</summary>
-        public bool IsPlaying => _playing && AudioService.IsPlaying(_handle);
+        public bool IsPlaying => _playing && GameApp.TryGet<IAudioService>(out IAudioService audio) && audio.IsPlaying(_handle);
 
         /// <summary>曲目数量。</summary>
         public int TrackCount => m_Tracks.Count;
@@ -159,7 +159,7 @@ namespace Moirai.Atropos.Audio
 
         private void OnDestroy()
         {
-            if (_playing) AudioService.StopByID(_id, 0f);
+            if (_playing && GameApp.TryGet<IAudioService>(out IAudioService audio)) audio.StopByID(_id, 0f);
         }
 
         /// <summary>
@@ -206,7 +206,7 @@ namespace Moirai.Atropos.Audio
         {
             // 冲突/未解析实例不占层；0 是「未指定 ID」的默认音组，误停会波及所有无 ID 播放
             if (_id == 0) return;
-            AudioService.StopByID(_id, m_Crossfade ? m_CrossfadeSeconds : 0f);
+            if (GameApp.TryGet<IAudioService>(out IAudioService audio)) audio.StopByID(_id, m_Crossfade ? m_CrossfadeSeconds : 0f);
             _playing = false;
             _handle = 0UL;
         }
@@ -268,14 +268,16 @@ namespace Moirai.Atropos.Audio
                 return;
             }
 
+            if (!GameApp.TryGet<IAudioService>(out IAudioService audio)) return;
+
             // 同 ID 交叉：先对旧层淡出，再淡入新层
             if (_playing && m_Crossfade && m_CrossfadeSeconds > 0f)
             {
-                AudioService.StopByID(_id, m_CrossfadeSeconds);
+                audio.StopByID(_id, m_CrossfadeSeconds);
             }
             else if (_playing)
             {
-                AudioService.StopByID(_id, 0f);
+                audio.StopByID(_id, 0f);
             }
 
             bool loopSingle = m_LoopMode == ELoopMode.LoopSingle;
@@ -295,7 +297,7 @@ namespace Moirai.Atropos.Audio
                 options.FadeInOnPlay = false;
             }
 
-            _handle = AudioService.Play(clip, options);
+            _handle = audio.Play(clip, options);
             _playing = _handle != 0UL;
 
             if (!_playing)
@@ -311,7 +313,8 @@ namespace Moirai.Atropos.Audio
             if (!_playing || m_LoopMode == ELoopMode.LoopSingle) return;
 
             // 单曲（非 LoopSingle）自然播完 → 进下一首 / 列表收尾
-            if (!AudioService.IsPlaying(_handle))
+            if (!GameApp.TryGet<IAudioService>(out IAudioService audio)) return;
+            if (!audio.IsPlaying(_handle))
             {
                 _playing = false;
                 _handle = 0UL;

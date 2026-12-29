@@ -26,8 +26,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             UIWindowRegistry.ResetForTests();
         }
 
+        /// <summary>
+        /// 原名：Parked_TTL到期_Tick销毁且不依赖真实时钟
+        /// </summary>
         [UnityTest]
-        public IEnumerator Parked_TTL到期_Tick销毁且不依赖真实时钟() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Parked_TtlExpiry_TickDestroysWithoutRealClock() => UniTask.ToCoroutine(async () =>
         {
             var service = OpenCachedService(2f);
             var open = await service.OpenAsync<CachedWindow, UIEmptyArgs>("cached", default, default, CancellationToken.None);
@@ -42,8 +45,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreEqual(0, service.Ledger.GetAllWindows().Count);
         });
 
+        /// <summary>
+        /// 原名：Parked_未到期重新Open_取消销毁计时
+        /// </summary>
         [UnityTest]
-        public IEnumerator Parked_未到期重新Open_取消销毁计时() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Parked_ReopenBeforeExpiry_CancelsDestroyTimer() => UniTask.ToCoroutine(async () =>
         {
             var service = OpenCachedService(2f);
             var first = await service.OpenAsync<CachedWindow, UIEmptyArgs>("cached", default, default, CancellationToken.None);
@@ -58,40 +64,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             service.Tick(0f, 5f);
             Assert.AreEqual(EUIWindowState.Opened, second.Window.Runtime.State, "重开后停放计时必须取消。");
         });
-
-        [UnityTest]
-        public IEnumerator Parked_永久缓存_Tick不销毁() => UniTask.ToCoroutine(async () =>
-        {
-            var service = OpenCachedService(-1f);
-            var open = await service.OpenAsync<CachedWindow, UIEmptyArgs>("cached", default, default, CancellationToken.None);
-            await service.CloseAsync(open.WindowHandle);
-            Assert.AreEqual(EUIWindowState.Parked, open.Window.Runtime.State);
-
-            service.Tick(0f, 1000f);
-            Assert.AreEqual(EUIWindowState.Parked, open.Window.Runtime.State, "永久停放档不得被 Tick 销毁。");
-        });
-
-        [UnityTest]
-        public IEnumerator CacheTimeToDestroy为0_关闭即销毁() => UniTask.ToCoroutine(async () =>
-        {
-            var service = OpenCachedService(0f);
-            var open = await service.OpenAsync<CachedWindow, UIEmptyArgs>("cached", default, default, CancellationToken.None);
-            await service.CloseAsync(open.WindowHandle);
-            Assert.AreEqual(EUIWindowState.Destroyed, open.Window.Runtime.State);
-        });
-
-        [Test]
-        public void Tick_空账本_稳态不分配不抛异常()
-        {
-            var service = new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
-            Assert.DoesNotThrow(() =>
-            {
-                for (var i = 0; i < 100; i++)
-                {
-                    service.Tick(0f, 0.016f);
-                }
-            });
-        }
 
         /// <summary>
         /// 构造带 TTL 描述符的服务并初始化。

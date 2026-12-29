@@ -2,6 +2,7 @@ using System;
 using System.Collections.Generic;
 using System.Threading;
 using Cysharp.Threading.Tasks;
+using Moirai.Atropos.Asset;
 using UnityEngine;
 using UnityEngine.SceneManagement;
 using UObject = UnityEngine.Object;
@@ -13,7 +14,7 @@ namespace Moirai.Atropos.Save
     /// </summary>
     /// <remarks>
     /// 全部入口均触碰场景对象，须在主线程调用。 <br />
-    /// 外观 <c>SaveService.Entity.cs</c> 经本核心实现； <br />
+    /// 外观 <c>GameApp.Save.Entity.cs</c> 经本核心实现； <br />
     /// 测试经可注入的模板加载器（<see cref="s_TemplateLoaderSync"/>/<see cref="s_TemplateLoaderAsync"/>）与 <br />
     /// <see cref="ResetForTests"/> 隔离。 <br />
     /// 块布局：实体表为保留块 <c>__entities</c>（生成记录 + 预置对象销毁 ID）；实体数据为每实体一个 <c>entity:{EntityId}</c> 块（与模板基准差分后的稀疏 KVT， <br />
@@ -873,7 +874,7 @@ namespace Moirai.Atropos.Save
                 return null;
             }
 
-            GameObject instance = Asset.AssetService.LoadGameObject(location, EnsureStaging().transform);
+            GameObject instance = AssetService.LoadGameObject(location, EnsureStaging().transform);
             if (instance == null)
             {
                 LogUtility.Error("[SaveService] AssetService failed to load prefab '{0}' (location '{1}').", prefabKey, location);
@@ -896,7 +897,7 @@ namespace Moirai.Atropos.Save
                 return null;
             }
 
-            GameObject instance = await Asset.AssetService.LoadGameObjectAsync(location, EnsureStaging().transform, cancellationToken);
+            GameObject instance = await AssetService.LoadGameObjectAsync(location, EnsureStaging().transform, cancellationToken);
             if (instance == null)
             {
                 LogUtility.Error("[SaveService] AssetService failed to load prefab '{0}' (location '{1}').", prefabKey, location);

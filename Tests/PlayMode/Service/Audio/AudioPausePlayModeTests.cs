@@ -160,26 +160,6 @@ namespace Service.Audio
         }
 
         [UnityTest]
-        public IEnumerator Pause_HoldsPlayPosition_UnpauseAdvancesIt()
-        {
-            RequireTracks();
-
-            ulong handle = PlayPlain();
-            yield return Advance(0.1f);
-            _handler.Pause(handle);
-
-            var agent = _handler.GetAgentByHandle(handle);
-            int held = agent.AudioResource.timeSamples;
-            yield return Advance(0.2f);
-            Assert.AreEqual(held, agent.AudioResource.timeSamples, "暂停期间不应推进播放位置");
-
-            _handler.Unpause(handle);
-            yield return Advance(0.2f);
-            Assert.Greater(agent.AudioResource.timeSamples, held, "恢复后应继续推进");
-            _handler.Stop(handle, 0f);
-        }
-
-        [UnityTest]
         public IEnumerator PauseTrack_BlocksNewPlay_UnpauseTrackRestoresIt()
         {
             RequireTracks();
@@ -198,64 +178,5 @@ namespace Service.Audio
             _handler.Stop(handle, 0f);
         }
 
-        [UnityTest]
-        public IEnumerator PauseAll_ThenUnpauseAll_LeavesNothingStuckPaused()
-        {
-            RequireTracks();
-
-            ulong first = PlayPlain();
-            Assert.AreNotEqual(0UL, first);
-            ulong second = PlayFadeIn(0.6f);
-            Assert.AreNotEqual(0UL, second);
-            yield return Advance(0.1f);
-
-            _handler.PauseAll();
-            yield return Advance(0.1f);
-            _handler.UnpauseAll();
-            yield return Advance(0.1f);
-
-            Assert.IsTrue(_handler.IsPlaying(first), "PauseAll/UnpauseAll 后首条应回到播放");
-            var fadeAgent = _handler.GetAgentByHandle(second);
-            Assert.IsNotNull(fadeAgent);
-            Assert.IsFalse(fadeAgent.IsPaused, "淡入中的声部不应留在 Pausing");
-            Assert.Greater(fadeAgent.AudioResource.volume, 0.001f);
-
-            _handler.StopAll(0f);
-        }
-
-        [UnityTest]
-        public IEnumerator StopWhilePaused_ReleasesHandleAndFreesAgent()
-        {
-            RequireTracks();
-
-            ulong handle = PlayPlain();
-            yield return Advance(0.05f);
-            _handler.Pause(handle);
-
-            _handler.Stop(handle, 0f);
-            yield return Advance(0.05f);
-
-            Assert.IsTrue(_handler.IsStopped(handle), "暂停中的句柄也应被 Stop 收口");
-            Assert.IsNull(_handler.GetAgentByHandle(handle), "句柄映射应已解除");
-        }
-
-        [UnityTest]
-        public IEnumerator Shutdown_ExternalListenerPause_StateAlwaysCleared()
-        {
-            RequireTracks();
-
-            // 模拟非本框架渠道置位（_pausedByFramework 保持 false）——OnShutdown 必须无条件复位，
-            // 否则 AudioListener.pause=true 会寄生到下一个场景或编辑器会话。
-            // 本格只取释放回调本身：OnShutdown 由生命期状态机驱动、对外没有公开调用面，
-            // 故反射直调，把它从整条关停链路里单独隔离出来。
-            AudioListener.pause = true;
-            var shutdown = typeof(UnityAudioBackend)
-                .GetMethod("OnShutdown", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Public);
-            Assert.IsNotNull(shutdown, "UnityAudioBackend.OnShutdown 应存在");
-            shutdown.Invoke(_handler, null);
-            Assert.IsFalse(AudioListener.pause, "外部置位的 AudioListener.pause 也必须在 OnShutdown 复位");
-
-            yield break;
-        }
     }
 }

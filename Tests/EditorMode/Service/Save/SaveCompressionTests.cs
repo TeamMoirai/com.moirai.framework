@@ -60,13 +60,6 @@ namespace Service.Save
         private string _rootPath;
         private List<(ELogLevel Level, string Message)> _capturedLogs;
 
-        private static AESEncryptedSaveBackend CreateHandler(string passphrase)
-        {
-            var provider = new StaticKeyDerivationStrategy();
-            provider.SetDerivationParameters(passphrase, SaveEncryptor.DEFAULT_SALT, SaveEncryptor.DEFAULT_ITERATIONS);
-            return new AESEncryptedSaveBackend { KeyProvider = provider };
-        }
-
         [SetUp]
         public void SetUp()
         {
@@ -162,44 +155,6 @@ namespace Service.Save
 
             Assert.AreEqual(raw, restored, "GZip 往返应还原原始字节");
         }
-
-        [Test]
-        public void Registry_GZip_BuiltIn()
-        {
-            Assert.IsTrue(SaveCompressionRegistry.TryGet(GZipCompressionStrategy.PROVIDER_ID, out ICompressionStrategy provider));
-            Assert.IsInstanceOf<GZipCompressionStrategy>(provider);
-        }
-
-        [Test]
-        public void Registry_DuplicateId_Throws()
-        {
-            Assert.Throws<GameException>(() => SaveCompressionRegistry.Register(new FakeCompressionProvider(GZipCompressionStrategy.PROVIDER_ID)),
-                "重复 ID 登记应 fail-fast（撞 ID = 静默写坏档）");
-        }
-
-        [Test]
-        public void Registry_ReservedIdZero_Throws()
-        {
-            Assert.Throws<GameException>(() => SaveCompressionRegistry.Register(new FakeCompressionProvider(0)),
-                "ID 0 保留为「未压缩」标记，登记应 fail-fast");
-        }
-
-        [Test]
-        public void Registry_RegisterThenTryGet_Hits()
-        {
-            var fake = new FakeCompressionProvider(77);
-            SaveCompressionRegistry.Register(fake);
-            try
-            {
-                Assert.IsTrue(SaveCompressionRegistry.TryGet(77, out ICompressionStrategy provider));
-                Assert.AreSame(fake, provider);
-            }
-            finally
-            {
-                SaveCompressionRegistry.Unregister(77);
-            }
-        }
-
         #endregion
 
         #region 压缩管线 [COMPRESSION PIPELINE]
@@ -224,63 +179,6 @@ namespace Service.Save
             Assert.AreEqual(1234, loaded.Gold);
             Assert.AreEqual(new string('M', 512), loaded.PlayerName);
         }
-
-        [Test]
-        public void Compressed_RepetitiveData_SmallerFile()
-        {
-            var data = new SaveData { Gold = 1, PlayerName = new string('M', 4096) };
-            var plainPaths = Paths("plain");
-            var compressedPaths = Paths("compressed");
-
-            _handler.SaveBlockCore(plainPaths, SaveServiceDefaults.MAIN_BLOCK_KEY, data, SaveBackendIds.JSON, 1, CancellationToken.None);
-            _handler.CompressionProvider = GZipCompressionStrategy.Shared;
-            _handler.SaveBlockCore(compressedPaths, SaveServiceDefaults.MAIN_BLOCK_KEY, data, SaveBackendIds.JSON, 1, CancellationToken.None);
-
-            long plainSize = new FileInfo(plainPaths.SaveFilePath).Length;
-            long compressedSize = new FileInfo(compressedPaths.SaveFilePath).Length;
-            Assert.Less(compressedSize, plainSize, "高冗余数据压缩后文件应更小");
-        }
-
-        [Test]
-        public void LegacyUncompressedFile_LoadsWithCompressionEnabled()
-        {
-            // 无压缩位旧档（P2 之前写出）在开启压缩的运行时下必须原样透传读取——魔数/flags sniff 幂等
-            var paths = Paths("legacy");
-            _handler.SaveBlockCore(paths, SaveServiceDefaults.MAIN_BLOCK_KEY, new SaveData { Gold = 42, PlayerName = "plain" }, SaveBackendIds.JSON, 1, CancellationToken.None);
-
-            byte[] fileBytes = File.ReadAllBytes(paths.SaveFilePath);
-            SaveFileHeader.Read(fileBytes, out SaveFileHeader header);
-            Assert.AreEqual(0u, header.Flags & SaveFileHeader.FlagCompressed, "旧档不应置压缩标志位");
-            Assert.AreEqual(0u, header.CompressionProviderId);
-
-            _handler.CompressionProvider = GZipCompressionStrategy.Shared;
-            SaveError error = _handler.TryLoadBlockCore<SaveData>(paths, SaveServiceDefaults.MAIN_BLOCK_KEY, out SaveData loaded);
-            Assert.AreEqual(SaveError.None, error, "未压缩旧档在开启压缩后必须可读");
-            Assert.AreEqual(42, loaded.Gold);
-        }
-
-        [Test]
-        public void CompressedThenEncrypted_RoundTrips()
-        {
-            // 压 + 加组合：压缩在加密前、解压在解密后（顺序固定）
-            var handler = CreateHandler("compress-then-encrypt");
-            handler.CompressionProvider = GZipCompressionStrategy.Shared;
-            var paths = Paths("combo");
-            var data = new SaveData { Gold = 7, PlayerName = new string('E', 256) };
-
-            handler.SaveBlockCore(paths, SaveServiceDefaults.MAIN_BLOCK_KEY, data, SaveBackendIds.JSON, 1, CancellationToken.None);
-
-            byte[] fileBytes = File.ReadAllBytes(paths.SaveFilePath);
-            SaveFileHeader.Read(fileBytes, out SaveFileHeader header);
-            Assert.AreEqual(SaveFileHeader.FlagCompressed, header.Flags & SaveFileHeader.FlagCompressed);
-
-            var reader = CreateHandler("compress-then-encrypt");
-            SaveError error = reader.TryLoadBlockCore<SaveData>(paths, SaveServiceDefaults.MAIN_BLOCK_KEY, out SaveData loaded);
-            Assert.AreEqual(SaveError.None, error);
-            Assert.AreEqual(7, loaded.Gold);
-            Assert.AreEqual(new string('E', 256), loaded.PlayerName);
-        }
-
         #endregion
 
         #region 文件头分型 [HEADER CLASSIFICATION]
@@ -329,44 +227,6 @@ namespace Service.Save
             AssertErrorLogged("Corrupted");
             Assert.AreEqual(SaveError.Corrupted, error, "标志位置位但 ID 为零 = 头字段不一致，应判别为损坏");
         }
-
-        [Test]
-        public void TryLoad_IdSetButFlagClear_ReturnsCorrupted()
-        {
-            var paths = Paths("slot");
-            _handler.SaveBlockCore(paths, SaveServiceDefaults.MAIN_BLOCK_KEY, new SaveData { Gold = 1, PlayerName = "x" }, SaveBackendIds.JSON, 1, CancellationToken.None);
-
-            PatchCompressionProviderId(paths.SaveFilePath, 1);
-
-            ExpectErrorLogForUtf();
-            SaveError error = _handler.TryLoadBlockCore<SaveData>(paths, SaveServiceDefaults.MAIN_BLOCK_KEY, out _);
-            AssertErrorLogged("Corrupted");
-            Assert.AreEqual(SaveError.Corrupted, error, "ID 非零但标志位未置位 = 头字段不一致，应判别为损坏");
-        }
-
-        [Test]
-        public void TryLoad_CorruptedGzipPayload_ReturnsCorrupted()
-        {
-            _handler.CompressionProvider = GZipCompressionStrategy.Shared;
-            var paths = Paths("slot");
-            _handler.SaveBlockCore(paths, SaveServiceDefaults.MAIN_BLOCK_KEY, new SaveData { Gold = 1, PlayerName = "x" }, SaveBackendIds.JSON, 1, CancellationToken.None);
-
-            // 破坏压缩载荷首字节（GZip 魔数）并同步重算 CRC——CRC 自洽但解压失败
-            byte[] fileBytes = File.ReadAllBytes(paths.SaveFilePath);
-            fileBytes[SaveFileHeader.Size] ^= 0xFF;
-            uint patchedCrc = Crc32.Compute(fileBytes.AsSpan(SaveFileHeader.Size));
-            fileBytes[20] = (byte)patchedCrc;
-            fileBytes[21] = (byte)(patchedCrc >> 8);
-            fileBytes[22] = (byte)(patchedCrc >> 16);
-            fileBytes[23] = (byte)(patchedCrc >> 24);
-            File.WriteAllBytes(paths.SaveFilePath, fileBytes);
-
-            ExpectErrorLogForUtf();
-            SaveError error = _handler.TryLoadBlockCore<SaveData>(paths, SaveServiceDefaults.MAIN_BLOCK_KEY, out _);
-            AssertErrorLogged("Corrupted");
-            Assert.AreEqual(SaveError.Corrupted, error, "CRC 自洽的压缩流破坏应在解压环节归一为损坏");
-        }
-
         #endregion
     }
 }

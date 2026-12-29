@@ -27,7 +27,7 @@ namespace Moirai.Atropos.Save
         internal const int MaxChainSteps = 1024;
 
         /// <summary>迁移遥测事件的域标识（迁移是域级事件，非单契约）。</summary>
-        private const string MigrationDomain = "SaveService.Migration";
+        private const string MigrationDomain = "GameApp.Save.Migration";
 
         /// <summary>迁移器注册表（写入持锁；读取经 <see cref="SnapshotMigrators"/> 数组快照）。</summary>
         private static readonly List<ISaveMigrator> s_Migrators = new List<ISaveMigrator>();

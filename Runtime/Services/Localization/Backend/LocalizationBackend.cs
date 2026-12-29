@@ -191,15 +191,27 @@ namespace Moirai.Atropos.Localization
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void ChangeLanguage(Language language, bool logSource = false) => Engine.ChangeLanguage(language, logSource);
+        public void ChangeLanguage(Language language, bool logSource = false)
+        {
+            Engine.ChangeLanguage(language, logSource);
+            LocalizationService.PersistAcceptedLanguage();
+        }
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void ChangeLanguage(string language) => Engine.ChangeLanguage(language);
+        public void ChangeLanguage(string language)
+        {
+            Engine.ChangeLanguage(language);
+            LocalizationService.PersistAcceptedLanguage();
+        }
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void ChangeLanguage(int index) => Engine.ChangeLanguage(index);
+        public void ChangeLanguage(int index)
+        {
+            Engine.ChangeLanguage(index);
+            LocalizationService.PersistAcceptedLanguage();
+        }
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

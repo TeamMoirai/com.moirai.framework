@@ -102,7 +102,7 @@ namespace Moirai.Atropos.Localization
 		private async UniTaskVoid ApplyFromResource(string location)
 		{
 			var version = ++_loadVersion;
-			var lease = await AssetService.LoadLeaseAsync<AudioClip>(location);
+			var lease = await GameApp.Asset.LoadLeaseAsync<AudioClip>(location);
 
 			// 加载期间发生了更新的切换或已销毁，丢弃过期结果
 			if (version != _loadVersion)

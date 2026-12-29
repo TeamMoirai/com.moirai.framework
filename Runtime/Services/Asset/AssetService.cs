@@ -18,7 +18,7 @@ namespace Moirai.Atropos.Asset
     /// 例外：<see cref="LoadSceneAsync"/> 未就绪时返回 <c>null</c>，是其消费者的既定契约。
     /// </remarks>
     [ProviderHandlerHost(typeof(IAssetService), typeof(YooAssetBackend))]
-    public static partial class AssetService
+    internal static partial class AssetService
     {
         #region 驱动状态 [DRIVE STATE]
 
@@ -318,13 +318,6 @@ namespace Moirai.Atropos.Asset
         public static void WarmupAssetRecords(int assetCapacity, int leaseCapacity) =>
             RequireHandler().WarmupAssetRecords(assetCapacity, leaseCapacity);
 
-        /// <summary>
-        /// 批量获取资源信息。
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static int GetAssetInfos(AssetInfo[] results, int startIndex, int maxCount) =>
-            Internal_PeekHandler()?.GetAssetInfos(results, startIndex, maxCount) ?? 0;
-
 #if UNITY_EDITOR
         /// <summary>
         /// 在途租约来源快照（仅编辑器）：带来源的租约写进 results，返回写入条数；out 计全部在途与其中带来源的。
@@ -418,14 +411,35 @@ namespace Moirai.Atropos.Asset
         public static UniTask<AssetLease<T>> LoadLeaseAsync<T>(string location, CancellationToken cancellationToken = default, string packageName = "") where T : UObject =>
             RequireHandler().LoadLeaseAsync<T>(location, cancellationToken, packageName);
 
+        #region 编辑器直读 [EDITOR DIRECT READ]
+
+#if UNITY_EDITOR
         /// <summary>
-        /// 按定位地址取资产，不把租约交给调用方：运行期取租约、读出对象后即刻归还；服务未初始化时（编辑器的预览与工具面）直读 <c>AssetDatabase</c>，不建记录也不取租约。
+        /// 编辑态直读是否可用：编辑器且不在 Play（含即将进入 Play）。全门面只此一处判定。
+        /// </summary>
+        internal static bool IsEditorDirectReadAvailable =>
+            !Application.isPlaying && !UnityEditor.EditorApplication.isPlayingOrWillChangePlaymode;
+
+        /// <summary>
+        /// 编辑器侧登记地址索引（域加载时由 <c>EditorAssetAddressIndex</c> 调用）。
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        internal static void Internal_RegisterEditorAddressIndex(IAssetEditorAddressIndex index)
+        {
+            EditorAssetDirectRead.Register(index);
+        }
+#endif
+
+        #endregion
+
+        /// <summary>
+        /// 按定位地址取资产，不把租约交给调用方：运行期取租约、读出对象后即刻归还；编辑器非播放态直读 <c>AssetDatabase</c>（不建记录也不取租约），Play 中与真机走同一路径。
         /// </summary>
         /// <remarks>
         /// 运行期归还时带 <see cref="EAssetLeaseOption.KeepAliveOnRelease"/>，取到的对象在 <see cref="IdleAssetExpireTime"/> 窗口内不会被卸载；
         /// 窗口过后资产可能已被卸载，此时调用方长期存着的裸引用会变成已销毁对象 —— 需要每帧回读本入口取值，不要把结果跨长周期保存。
         /// </remarks>
-        /// <param name="location">资源定位地址。</param>
+        /// <param name="location">资源定位地址；编辑器直读时也接受完整资产路径。</param>
         /// <param name="asset">取到的资产，失败为 <c>null</c>。</param>
         /// <param name="packageName">资源包名称。为空时使用默认资源包。</param>
         /// <returns>地址为空或取不到时为 <c>false</c>。不支持同步取的后端（如 Addressables）在其契约下仍会抛错。</returns>
@@ -437,6 +451,14 @@ namespace Moirai.Atropos.Asset
                 return false;
             }
 
+#if UNITY_EDITOR
+            if (IsEditorDirectReadAvailable)
+            {
+                return EditorAssetDirectRead.ResolveAssetPath(location, packageName, out string assetPath)
+                    && EditorAssetDirectRead.LoadByPath(assetPath, out asset);
+            }
+#endif
+
             if (IsInitialized)
             {
                 using var lease = RequireHandler().LoadLease<T>(location, packageName);
@@ -444,18 +466,55 @@ namespace Moirai.Atropos.Asset
                 asset = lease.Asset;
                 return asset != null;
             }
-#if UNITY_EDITOR
-            asset = UnityEditor.AssetDatabase.LoadAssetAtPath<T>(location);
-            return asset != null;
-#else
+
             return false;
+        }
+
+        /// <summary>
+        /// 按定位地址取指定类型资产（非泛型形态，供持有 <see cref="Type"/> 的编辑器预览使用）。
+        /// </summary>
+        public static bool TryLoadAsset(string location, Type assetType, out UObject asset, string packageName = "")
+        {
+            asset = null;
+            if (string.IsNullOrEmpty(location) || assetType == null)
+            {
+                return false;
+            }
+
+#if UNITY_EDITOR
+            if (IsEditorDirectReadAvailable)
+            {
+                if (!EditorAssetDirectRead.ResolveAssetPath(location, packageName, out string assetPath))
+                {
+                    return false;
+                }
+
+                asset = UnityEditor.AssetDatabase.LoadAssetAtPath(assetPath, assetType);
+                return asset != null;
+            }
 #endif
+
+            if (IsInitialized)
+            {
+                using var lease = RequireHandler().LoadLease<UObject>(location, packageName);
+                RequireHandler().SetLeaseOptions(lease.Handle, EAssetLeaseOption.KeepAliveOnRelease);
+                UObject loaded = lease.Asset;
+                if (loaded == null || !assetType.IsInstanceOfType(loaded))
+                {
+                    return false;
+                }
+
+                asset = loaded;
+                return true;
+            }
+
+            return false;
         }
 
         /// <summary>
         /// <see cref="TryLoadAsset{T}"/> 的异步版。异步方法不能带 <c>out</c> 参数，故以 <c>null</c> 表失败。
         /// </summary>
-        /// <remarks>保活窗口与长期持有约束同 <see cref="TryLoadAsset{T}"/>。</remarks>
+        /// <remarks>保活窗口与长期持有约束同 <see cref="TryLoadAsset{T}"/>；编辑器非播放态直读，Play 中与真机一致。</remarks>
         public static async UniTask<T> TryLoadAssetAsync<T>(string location,
             CancellationToken cancellationToken = default, string packageName = "") where T : UObject
         {
@@ -464,21 +523,252 @@ namespace Moirai.Atropos.Asset
                 return null;
             }
 
+#if UNITY_EDITOR
+            if (IsEditorDirectReadAvailable)
+            {
+                if (!EditorAssetDirectRead.ResolveAssetPath(location, packageName, out string assetPath))
+                {
+                    return null;
+                }
+
+                return UnityEditor.AssetDatabase.LoadAssetAtPath<T>(assetPath);
+            }
+#endif
+
             if (IsInitialized)
             {
                 using var lease = await RequireHandler().LoadLeaseAsync<T>(location, cancellationToken, packageName);
                 RequireHandler().SetLeaseOptions(lease.Handle, EAssetLeaseOption.KeepAliveOnRelease);
                 return lease.Asset;
             }
-#if UNITY_EDITOR
-            return UnityEditor.AssetDatabase.LoadAssetAtPath<T>(location);
-#else
+
             return null;
-#endif
         }
 
         /// <summary>
-        /// 按资源 GUID 解析定位地址：运行期由后端清单解析（须收录资源 GUID）；服务未就绪时（编辑器的预览与工具面）直读 <c>AssetDatabase</c>。
+        /// 按资源 GUID 直接取资产（编辑器预览安全入口；播放/运行时经定位地址走运行时管线）。
+        /// </summary>
+        public static bool TryLoadAssetByGuid<T>(string guid, out T asset, string packageName = "") where T : UObject
+        {
+            asset = null;
+            if (string.IsNullOrEmpty(guid))
+            {
+                return false;
+            }
+
+#if UNITY_EDITOR
+            if (IsEditorDirectReadAvailable)
+            {
+                string assetPath = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
+                return EditorAssetDirectRead.LoadByPath(assetPath, out asset);
+            }
+#endif
+
+            if (IsInitialized && TryGetLocationFromGuid(guid, out string location, packageName))
+            {
+                return TryLoadAsset(location, out asset, packageName);
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 按资源 GUID 直接取指定类型资产（非泛型形态）。
+        /// </summary>
+        public static bool TryLoadAssetByGuid(string guid, Type assetType, out UObject asset, string packageName = "")
+        {
+            asset = null;
+            if (string.IsNullOrEmpty(guid) || assetType == null)
+            {
+                return false;
+            }
+
+#if UNITY_EDITOR
+            if (IsEditorDirectReadAvailable)
+            {
+                string assetPath = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
+                if (string.IsNullOrEmpty(assetPath))
+                {
+                    return false;
+                }
+
+                asset = UnityEditor.AssetDatabase.LoadAssetAtPath(assetPath, assetType);
+                return asset != null;
+            }
+#endif
+
+            if (IsInitialized && TryGetLocationFromGuid(guid, out string location, packageName))
+            {
+                return TryLoadAsset(location, assetType, out asset, packageName);
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 按资源 GUID 取子资产（按名匹配；编辑器 LoadAllAssetsAtPath，运行时经主资产按名解析）。
+        /// </summary>
+        public static bool TryLoadAssetByGuid<T>(string guid, string assetName, out T asset, string packageName = "") where T : UObject
+        {
+            asset = null;
+            if (string.IsNullOrEmpty(guid))
+            {
+                return false;
+            }
+
+            if (string.IsNullOrEmpty(assetName))
+            {
+                return TryLoadAssetByGuid(guid, out asset, packageName);
+            }
+
+#if UNITY_EDITOR
+            if (IsEditorDirectReadAvailable)
+            {
+                string assetPath = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
+                return EditorAssetDirectRead.FindSubAsset(assetPath, assetName, out asset);
+            }
+#endif
+
+            if (IsInitialized && TryGetLocationFromGuid(guid, out string location, packageName))
+            {
+                return TryLoadAssetByName(location, assetName, out asset, packageName);
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// 按定位地址取指定名称的子资产：运行时图集走 <c>SpriteAtlas.GetSprite</c>，编辑器直读走 <c>LoadAllAssetsAtPath</c> 按名匹配。
+        /// </summary>
+        public static bool TryLoadAssetByName<T>(string location, string assetName, out T asset, string packageName = "") where T : UObject
+        {
+            asset = null;
+            if (string.IsNullOrEmpty(location))
+            {
+                return false;
+            }
+
+            if (string.IsNullOrEmpty(assetName))
+            {
+                return TryLoadAsset(location, out asset, packageName);
+            }
+
+#if UNITY_EDITOR
+            if (IsEditorDirectReadAvailable)
+            {
+                if (!EditorAssetDirectRead.ResolveAssetPath(location, packageName, out string assetPath))
+                {
+                    return false;
+                }
+
+                return EditorAssetDirectRead.FindSubAsset(assetPath, assetName, out asset);
+            }
+#endif
+
+            if (IsInitialized)
+            {
+                if (!TryLoadAsset(location, out UObject main, packageName))
+                {
+                    return false;
+                }
+
+                if (main is UnityEngine.U2D.SpriteAtlas atlas && typeof(T) == typeof(Sprite))
+                {
+                    Sprite sprite = atlas.GetSprite(assetName);
+                    if (sprite != null && sprite is T typed)
+                    {
+                        asset = typed;
+                        return true;
+                    }
+                    return false;
+                }
+
+                if (main is T direct && string.Equals(direct.name, assetName, StringComparison.Ordinal))
+                {
+                    asset = direct;
+                    return true;
+                }
+            }
+
+            return false;
+        }
+
+        /// <summary>
+        /// <see cref="TryLoadAssetByName{T}"/> 的异步版。
+        /// </summary>
+        public static async UniTask<T> TryLoadAssetByNameAsync<T>(string location, string assetName,
+            CancellationToken cancellationToken = default, string packageName = "") where T : UObject
+        {
+            if (string.IsNullOrEmpty(location))
+            {
+                return null;
+            }
+
+            if (string.IsNullOrEmpty(assetName))
+            {
+                return await TryLoadAssetAsync<T>(location, cancellationToken, packageName);
+            }
+
+#if UNITY_EDITOR
+            if (IsEditorDirectReadAvailable)
+            {
+                TryLoadAssetByName(location, assetName, out T editorAsset, packageName);
+                return editorAsset;
+            }
+#endif
+
+            if (IsInitialized)
+            {
+                UObject main = await TryLoadAssetAsync<UObject>(location, cancellationToken, packageName);
+                if (main == null)
+                {
+                    return null;
+                }
+
+                if (main is UnityEngine.U2D.SpriteAtlas atlas && typeof(T) == typeof(Sprite))
+                {
+                    return atlas.GetSprite(assetName) as T;
+                }
+
+                if (main is T direct && string.Equals(direct.name, assetName, StringComparison.Ordinal))
+                {
+                    return direct;
+                }
+            }
+
+            return null;
+        }
+
+        /// <summary>
+        /// 按资源 GUID 取资产路径（编辑器预览安全入口）。
+        /// </summary>
+        public static bool TryGetAssetPathFromGuid(string guid, out string assetPath)
+        {
+            assetPath = null;
+            if (string.IsNullOrEmpty(guid))
+            {
+                return false;
+            }
+
+#if UNITY_EDITOR
+            if (IsEditorDirectReadAvailable)
+            {
+                string editorPath = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
+                if (string.IsNullOrEmpty(editorPath))
+                {
+                    return false;
+                }
+
+                assetPath = editorPath;
+                return true;
+            }
+#endif
+
+            return false;
+        }
+
+        /// <summary>
+        /// 按资源 GUID 解析定位地址：运行期由后端清单解析（须收录资源 GUID）；编辑器非播放态经收集器地址索引解析，Play 中与真机走同一路径。
         /// </summary>
         /// <remarks>
         /// 是可序列化弱引用 <see cref="AssetReference"/> 的后端解析入口；YooAsset 后端要求收集器设置勾选 IncludeAssetGUID。
@@ -495,23 +785,19 @@ namespace Moirai.Atropos.Asset
                 return false;
             }
 
+#if UNITY_EDITOR
+            if (IsEditorDirectReadAvailable)
+            {
+                return EditorAssetDirectRead.TryGetLocationByGuid(guid, packageName, out location);
+            }
+#endif
+
             if (IsInitialized)
             {
                 return RequireHandler().TryGetLocationByGuid(guid, out location, packageName);
             }
 
-#if UNITY_EDITOR
-            string assetPath = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
-            if (string.IsNullOrEmpty(assetPath))
-            {
-                return false;
-            }
-
-            location = assetPath;
-            return true;
-#else
             return false;
-#endif
         }
 
         /// <summary>
@@ -562,20 +848,6 @@ namespace Moirai.Atropos.Asset
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static EAssetHasResult HasAsset(string location, string packageName = "") =>
             Internal_PeekHandler()?.HasAsset(location, packageName) ?? EAssetHasResult.NotExist;
-
-        /// <summary>
-        /// 检查资源定位地址是否有效。
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool IsLocationValid(string location, string packageName = "") =>
-            Internal_PeekHandler()?.IsLocationValid(location, packageName) ?? false;
-
-        /// <summary>
-        /// 检查资源是否需要从远端下载。
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static bool IsNeedDownloadFromRemote(string location, string packageName = "") =>
-            Internal_PeekHandler()?.IsNeedDownloadFromRemote(location, packageName) ?? false;
 
         /// <summary>
         /// 获取资源需要从远端下载的字节数。
@@ -686,55 +958,6 @@ namespace Moirai.Atropos.Asset
         #endregion
 
         #region 包管理 [PACKAGE MANAGEMENT]
-
-        /// <summary>
-        /// 获取当前资源包版本。
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static string GetPackageVersion(string customPackageName = "") =>
-            Internal_PeekHandler()?.GetPackageVersion(customPackageName);
-
-        /// <summary>
-        /// 异步更新最新包的版本。
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static AssetPackageVersionResult RequestPackageVersion(bool appendTimeTicks = false, int timeout = 60, string customPackageName = "") =>
-            Internal_PeekHandler()?.RequestPackageVersion(appendTimeTicks, timeout, customPackageName);
-
-        /// <summary>
-        /// 设置远程服务 URL。
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void SetRemoteServicesUrl(string defaultHostServer, string fallbackHostServer) =>
-            Internal_PeekHandler()?.SetRemoteServicesUrl(defaultHostServer, fallbackHostServer);
-
-        /// <summary>
-        /// 向网络端请求并更新清单。
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static IAssetOperation LoadPackageManifestAsync(string packageVersion, int timeout = 60, string customPackageName = "") =>
-            Internal_PeekHandler()?.LoadPackageManifestAsync(packageVersion, timeout, customPackageName);
-
-        /// <summary>
-        /// 创建资源下载器，用于下载当前资源版本所有的资源包文件。
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static IAssetDownloader CreateAssetDownloader(string customPackageName = "") =>
-            Internal_PeekHandler()?.CreateAssetDownloader(customPackageName);
-
-        /// <summary>
-        /// 清理包裹未使用的缓存文件。
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static AssetClearCacheResult StartClearCache(EAssetClearMode clearMode, string customPackageName = "") =>
-            Internal_PeekHandler()?.StartClearCache(clearMode, customPackageName);
-
-        /// <summary>
-        /// 清理沙盒路径。
-        /// </summary>
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void ClearAllBundleFiles(string customPackageName = "") =>
-            Internal_PeekHandler()?.ClearAllBundleFiles(customPackageName);
 
         #endregion
 

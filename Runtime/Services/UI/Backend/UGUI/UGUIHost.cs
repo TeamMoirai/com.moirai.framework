@@ -540,7 +540,12 @@ namespace Moirai.Atropos.UI.UGUI
                 return UniTask.FromResult(prefab != null ? UObject.Instantiate(prefab) : null);
             }
 
-            return AssetService.LoadGameObjectAsync(request.AssetLocation, cancellationToken: ct);
+            if (!GameApp.TryGet<IAssetService>(out IAssetService assetService))
+            {
+                return UniTask.FromResult<GameObject>(null);
+            }
+
+            return assetService.LoadGameObjectAsync(request.AssetLocation, cancellationToken: ct);
         }
 
         /// <summary>

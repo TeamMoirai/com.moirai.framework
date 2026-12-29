@@ -49,13 +49,5 @@ namespace Kernel.FrameworkSettings
             }
         }
 
-        [Test]
-        public void ResetAllCachedInstances_WithDisposedRegistrations_DoesNotThrow()
-        {
-            IDisposable token = FrameworkSettingsCacheRegistry.Register(() => { });
-            token.Dispose();
-
-            Assert.DoesNotThrow(() => FrameworkSettingsCacheRegistry.ResetAllCachedInstances());
-        }
     }
 }

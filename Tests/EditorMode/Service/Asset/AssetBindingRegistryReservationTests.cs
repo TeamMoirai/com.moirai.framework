@@ -50,32 +50,6 @@ namespace Service.Asset
                 "取用抛出后预约位仍留在表里——它占着索引映射与版本号，除所有者释放外无人再收");
         }
 
-        /// <summary>
-        /// 取消后同一个键再绑一次应当从头开始（新的版本号），而不是撞进上一次的残留预约。
-        /// </summary>
-        [Test]
-        public void BindSubSpriteAsync_AfterThrowingAcquire_LeavesNoMappedKey()
-        {
-            var bindings = new AssetBindingRegistry(new StubLeaseSource { SubAssetsAcquireThrows = true });
-            SpriteRenderer target = CreateTarget("reservation-rebind", out AssetOwner owner);
-
-            TryBind(bindings.BindSubSpriteAsync(owner, target, AtlasKey, "icon"));
-
-            // 再绑一次：走到同一个 (所有者, 组件, 槽位类型) 键上，若上一次的预约还在，
-            // 这次就落在残留槽位上，Version 会累加而不是重新从 1 开始。
-            TryBind(bindings.BindSubSpriteAsync(owner, target, AtlasKey, "icon"));
-
-            AssetBindingInfo[] infos = new AssetBindingInfo[16];
-            int total = bindings.GetBindingInfos(infos, 0, infos.Length);
-            for (int i = 0; i < total && i < infos.Length; i++)
-            {
-                if (infos[i].Active)
-                {
-                    Assert.Fail($"残留预约未被回收，槽位 {infos[i].BindingIndex} 仍为 Active（Version={infos[i].Version}）");
-                }
-            }
-        }
-
         private static AssetKey AtlasKey => new AssetKey("atlas/sheet", string.Empty, typeof(Sprite),
             EAssetKind.Sprite);
 

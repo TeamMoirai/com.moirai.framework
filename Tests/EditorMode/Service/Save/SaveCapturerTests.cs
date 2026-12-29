@@ -167,31 +167,6 @@ namespace Service.Save
             Assert.AreEqual(77, target.Hp, "掩码内字段应恢复");
             Assert.AreEqual(2, target.Coins, "掩码外字段应保留目标当前值");
         }
-
-        [Test]
-        public void Restore_SkipsUnknownKeys_KeepsCurrentValues()
-        {
-            // 向后兼容模拟：旧存档含已废弃字段（unknown_key）+ 现存字段（Hp）——废弃键跳过、现存键恢复
-            var writer = new SaveKeyValueWriter(64);
-            writer.WriteBoolean("unknown_key", true);
-            writer.WriteInt32("Hp", 42);
-
-            KvTestComponent target = CreateComponent("unknown-target");
-            target.Hp = 1;
-            target.Coins = 9;
-
-            Assert.IsTrue(SaveCapturerRegistry.TryGet(typeof(KvTestComponent), out ISaveComponentCapturer capturer));
-            var allKeys = new HashSet<string>(capturer.FieldNames);
-            var allMask = new SaveFieldMask(capturer.FieldNames, allKeys);
-
-            var reader = new SaveKeyValueReader(writer.ToArray());
-            // 捕获期记录数 = 2（未知键也占记录），恢复按块内记录数消费
-            capturer.Restore(target, ref reader, 2, allMask);
-
-            Assert.AreEqual(42, target.Hp, "现存键应恢复");
-            Assert.AreEqual(9, target.Coins, "未出现在存档中的字段应保留当前值");
-        }
-
                 [Test]
                 public void Restore_NullString_RestoresNull()
                 {

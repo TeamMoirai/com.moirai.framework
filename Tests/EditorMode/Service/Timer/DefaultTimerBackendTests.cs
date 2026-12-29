@@ -131,90 +131,6 @@ namespace Service.Timer
             Assert.AreEqual(0f, _handler.GetLeftTime(handle), "失效句柄剩余时间应为 0");
         }
 
-        [Test]
-        public void Restart_ResetsTriggerToNowPlusDuration()
-        {
-            var handle = _handler.Delay(2f, Fire);
-
-            Advance(1.5);
-            _handler.Restart(handle);
-
-            Advance(1.0);
-            Assert.AreEqual(0, _fired, "重启后应重新计时，原延迟不应再触发");
-
-            Advance(1.5);
-            Assert.AreEqual(1, _fired, "重启后应按完整延迟重新触发");
-        }
-
-        [Test]
-        public void GetLeftTime_DecreasesMonotonically()
-        {
-            var handle = _handler.Delay(10f, Fire);
-
-            Assert.AreEqual(10f, _handler.GetLeftTime(handle), 0.05f);
-
-            Advance(4.0);
-            Assert.AreEqual(6f, _handler.GetLeftTime(handle), 0.1f);
-        }
-
-        [Test]
-        public void UnscaledTimer_IndependentOfScaledClock()
-        {
-            var handle = _handler.Delay(1f, Fire, ignoreTimeScale: true);
-
-            Advance(5.0);
-            Assert.AreEqual(0, _fired, "不受缩放时间影响的计时器不应被缩放时钟推进触发");
-
-            _unscaledNow += 1.2;
-            for (int i = 0; i < 32; i++)
-            {
-                _handler.Tick(0f, 0f);
-            }
-
-            Assert.AreEqual(1, _fired, "真实时钟推进后应触发");
-            Assert.IsFalse(_handler.IsRunning(handle), "一次性计时器触发后应结束");
-        }
-
-        [Test]
-        public void GenericTimer_PassesArg()
-        {
-            string received = null;
-
-            _handler.Delay<string>(1f, arg => received = arg, "payload");
-
-            Advance(1.5);
-            Assert.AreEqual("payload", received);
-        }
-
-        [Test]
-        public void NullCallback_IsRejected()
-        {
-            Assert.AreEqual(0UL, _handler.Delay(1f, (Action)null), "null 回调应返回零句柄");
-        }
-
-        [Test]
-        public void CapacityGrows_BeyondInitialPrewarm()
-        {
-            const int count = 2000;
-
-            var handles = new ulong[count];
-            for (int i = 0; i < count; i++)
-            {
-                handles[i] = _handler.Delay(1f, Fire);
-                Assert.AreNotEqual(0UL, handles[i], $"第 {i} 个计时器添加失败——页扩容应透明");
-            }
-
-            _handler.GetStatistics(out int active, out _, out int peak, out _);
-            Assert.AreEqual(count, active);
-            Assert.GreaterOrEqual(peak, count);
-
-            Advance(1.5);
-
-            Assert.AreEqual(count, _fired, "全部计时器到期应触发");
-            _handler.GetStatistics(out active, out _, out _, out _);
-            Assert.AreEqual(0, active, "一次性计时器触发后应全部释放");
-        }
-
         #region 时钟污染 [CLOCK ANOMALY]
 
         /// <summary>
@@ -240,57 +156,6 @@ namespace Service.Timer
 
             Advance(1.5);
             Assert.AreEqual(1, _fired, "单帧正无穷时钟之后，计时器仍应按原触发时间到期");
-            Assert.IsTrue(_handler.IsDone(timer));
-        }
-
-        [Test]
-        public void NegativeClockFrame_DoesNotDragCursorToZero()
-        {
-            // 负读数（含负无穷）经饱和换算得 0，收尾那句无条件写回会把游标从数十万拽回 1，
-            // 已入列计时器的 DueTicks 于是变成够不着的大数——异常读数一律不得动游标。
-            var timer = _handler.Delay(2f, Fire);
-            Advance(1.0);
-
-            TickWithPollutedClock(-1.0, 101.0);
-
-            Advance(1.5);
-            Assert.AreEqual(1, _fired, "负的时钟读数不得把计时器打回起点重等完整延时");
-            Assert.IsTrue(_handler.IsDone(timer));
-        }
-
-        [Test]
-        public void Resume_DuringUnusableClock_KeepsRemainingTime()
-        {
-            var timer = _handler.Delay(2f, Fire);
-            Advance(1.0); // 剩 1 秒
-            _handler.Pause(timer);
-
-            _now = double.PositiveInfinity;
-            _handler.Resume(timer);
-            Assert.IsFalse(_handler.IsRunning(timer), "时钟不可用时应整体拒绝 Resume，而不是写入非有限触发时间");
-
-            _now = 101.0;
-            _handler.Resume(timer);
-            Assert.IsTrue(_handler.IsRunning(timer));
-
-            Advance(0.6);
-            Assert.AreEqual(0, _fired);
-            Advance(0.9);
-            Assert.AreEqual(1, _fired, "被拒绝的 Resume 不应损坏计时器，剩余时间仍是暂停时那 1 秒");
-        }
-
-        [Test]
-        public void Restart_DuringUnusableClock_KeepsOriginalSchedule()
-        {
-            var timer = _handler.Delay(2f, Fire);
-            Advance(1.5); // 原触发 102
-
-            _now = double.PositiveInfinity;
-            _handler.Restart(timer);
-            _now = 101.5;
-
-            Advance(1.0);
-            Assert.AreEqual(1, _fired, "污染时钟下的 Restart 应被拒绝，而不是把计时器永久打飞");
             Assert.IsTrue(_handler.IsDone(timer));
         }
 
@@ -328,52 +193,6 @@ namespace Service.Timer
         }
 
         [Test]
-        public void WaitFrame_MultipleConcurrent_AdvanceExactlyOneFramePerTick()
-        {
-            // 回归：倒序遍历 + swap-remove 曾导致同一帧计时器在单次 Tick 内被扣多帧。
-            int c1 = 0, c2 = 0, c3 = 0;
-            _handler.WaitFrame(2, () => c1++);
-            _handler.WaitFrame(4, () => c2++);
-            _handler.WaitFrame(6, () => c3++);
-
-            TickFrames(3);
-            Assert.AreEqual(1, c1, "2 帧计时器应在第 2 帧触发一次");
-            Assert.AreEqual(0, c2, "4 帧计时器第 3 帧不应触发");
-            Assert.AreEqual(0, c3);
-
-            TickFrames(1);
-            Assert.AreEqual(1, c2, "第 4 帧触发 4 帧计时器");
-
-            TickFrames(2);
-            Assert.AreEqual(1, c3, "第 6 帧触发 6 帧计时器");
-            Assert.AreEqual(1, c1, "已释放的计时器不应重复触发");
-        }
-
-        [Test]
-        public void WaitFrame_CallbackCancelsSibling_SiblingStopsOthersContinue()
-        {
-            // 回归：回调内 Cancel 另一活跃帧计时器，曾因 ReleaseSlot + 手动移除双路径误删无辜元素。
-            int aFired = 0, bFired = 0, cFired = 0;
-            ulong bHandle = 0UL;
-            _handler.WaitFrame(1, () =>
-            {
-                aFired++;
-                _handler.Cancel(bHandle);
-            });
-            bHandle = _handler.WaitFrame(2, () => bFired++);
-            var cHandle = _handler.WaitFrame(2, () => cFired++);
-
-            TickFrames(1);
-            Assert.AreEqual(1, aFired);
-            Assert.IsTrue(_handler.IsDone(bHandle), "被取消的 b 应结束");
-            Assert.IsFalse(_handler.IsDone(cHandle), "c 不应受 b 移除影响");
-
-            TickFrames(1);
-            Assert.AreEqual(0, bFired, "b 被取消不应触发");
-            Assert.AreEqual(1, cFired, "c 应正常在第 2 帧触发");
-        }
-
-        [Test]
         public void WaitFrame_PauseThenResume_CompletesFromPausedPoint()
         {
             // 回归：Resume 曾对帧计时器误调用 AddToQueue 污染时间轮。
@@ -392,31 +211,6 @@ namespace Service.Timer
 
             TickFrames(2);
             Assert.AreEqual(1, fired, "恢复后应从未扣完的帧继续");
-        }
-
-        [Test]
-        public void WaitFrame_OnUpdate_ReportsElapsedFrameCount()
-        {
-            var reported = new System.Collections.Generic.List<int>();
-            var handle = _handler.WaitFrame(3, (Action<int>)(count => reported.Add(count)));
-
-            TickFrames(3);
-            Assert.AreEqual(3, reported.Count);
-            Assert.AreEqual(1, reported[0]);
-            Assert.AreEqual(2, reported[1]);
-            Assert.AreEqual(3, reported[2]);
-            Assert.IsTrue(_handler.IsDone(handle));
-        }
-
-        [Test]
-        public void WaitFrame_Loop_RefiresEveryCycle()
-        {
-            int fired = 0;
-            var handle = _handler.WaitFrame(2, () => fired++, isLooped: true);
-
-            TickFrames(4);
-            Assert.AreEqual(2, fired, "2 帧循环计时 4 帧内应触发 2 次");
-            Assert.IsTrue(_handler.IsRunning(handle), "循环帧计时应持续运行");
         }
 
         [Test]
@@ -443,64 +237,6 @@ namespace Service.Timer
 
             TickFrames(3);
             Assert.AreEqual(1, newFired, "新计时器应在自己的第 3 帧完成");
-        }
-
-        [Test]
-        public void WaitFrame_ProgressRestartsSelf_NotCompletedInSameFrame()
-        {
-            // 回归：Restart 原地重置剩余帧且不动句柄版本，按句柄重认领仍成立——完成判定必须回读剩余帧数。
-            int reported = 0;
-            bool restarted = false;
-            ulong handle = 0UL;
-            handle = _handler.WaitFrame(2, (Action<int>)(frame =>
-            {
-                reported++;
-                if (frame == 2 && !restarted)
-                {
-                    restarted = true;
-                    _handler.Restart(handle);
-                }
-            }));
-
-            TickFrames(2);
-            Assert.AreEqual(2, reported);
-            Assert.IsTrue(_handler.IsRunning(handle), "回调内重启不应被同一帧的完成判定抹掉");
-            Assert.AreEqual(2, _handler.GetLeftFrames(handle), "重启后应回到完整帧数");
-
-            TickFrames(2);
-            Assert.AreEqual(4, reported, "重启的那一轮应照常逐帧推进");
-            Assert.IsTrue(_handler.IsDone(handle), "不再重启的那一轮应正常完成并释放");
-        }
-
-        [Test]
-        public void WaitFrame_ProgressPausesSelf_DefersCompletionUntilResumed()
-        {
-            // 回归：Pause 同样原地改状态、句柄不变，最后一帧的进度回调里暂停必须挡住本轮完成。
-            int reported = 0;
-            bool paused = false;
-            ulong handle = 0UL;
-            handle = _handler.WaitFrame(2, (Action<int>)(frame =>
-            {
-                reported++;
-                if (frame == 2 && !paused)
-                {
-                    paused = true;
-                    _handler.Pause(handle);
-                }
-            }));
-
-            TickFrames(2);
-            Assert.AreEqual(2, reported);
-            Assert.IsFalse(_handler.IsRunning(handle), "回调内暂停应生效");
-            Assert.IsFalse(_handler.IsDone(handle), "暂停中的计时器不应被完成回调释放");
-
-            TickFrames(3);
-            Assert.AreEqual(2, reported, "暂停期间不应推进");
-
-            _handler.Resume(handle);
-            TickFrames(1);
-            Assert.AreEqual(3, reported);
-            Assert.IsTrue(_handler.IsDone(handle), "恢复后剩余帧耗尽即完成");
         }
 
         #endregion

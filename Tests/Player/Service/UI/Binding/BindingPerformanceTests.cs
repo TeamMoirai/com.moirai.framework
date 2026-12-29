@@ -15,8 +15,11 @@ namespace Moirai.Atropos.UI.Tests.Player
         /// <summary>采样次数。</summary>
         private const int ITERATIONS = 100000;
 
+        /// <summary>
+        /// 绑定更新相对直接写_P95不超过门禁
+        /// </summary>
         [Test]
-        public void 绑定更新相对直接写_P95不超过门禁()
+        public void BindingUpdateRelativeToDirectWrite_P95WithinGate()
         {
             var property = new ObservableProperty<string>("a");
             var sink = new ValueSink();

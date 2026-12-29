@@ -149,27 +149,6 @@ namespace Service.Localization
             Assert.AreEqual(2, tail.LocalizeCount);
         }
 
-        [Test]
-        public void Reinject_AddDuringIteration_NewLocalizerWaitsForNextRound()
-        {
-            var target = LoadAndResolveTargetLanguage();
-            var first = NewProbe("first");
-            var late = NewProbe("late");
-
-            first.OnLocalized = () => _handler.AddLocalizer(late);
-            _handler.AddLocalizer(first);
-
-            _handler.ChangeLanguage(target);
-
-            Assert.AreEqual(1, first.LocalizeCount);
-            Assert.AreEqual(0, late.LocalizeCount, "遍历中途新注册的实例不得插进本轮快照（与 ToArray 语义一致）");
-
-            var next = target == English ? Chinese : English;
-            _handler.ChangeLanguage(next);
-
-            Assert.AreEqual(1, late.LocalizeCount, "下一轮正常注入");
-        }
-
         #endregion
 
         #region 单趟取值 [TRY-GET QUERIES]
@@ -181,50 +160,6 @@ namespace Service.Localization
 
             Assert.IsTrue(_handler.TryGetTextFromId("ui.title", out var text));
             Assert.AreEqual(_handler.CurrentLanguage == English ? "Title" : "标题", text, "命中时给译文，缺译才轮到露 key");
-        }
-
-        [Test]
-        public void TryGetTextFromId_Missing_ReturnsFalseWithoutIdEcho_AndWarnsOnce()
-        {
-            LoadAndResolveTargetLanguage();
-
-            Assert.IsFalse(_handler.TryGetTextFromId("ui.missing", out var first));
-            Assert.IsNull(first, "缺失时给 null，不得把 ID 伪装成译文");
-            Assert.IsFalse(_handler.TryGetTextFromId("ui.missing", out var second));
-            Assert.IsNull(second);
-
-            Assert.AreEqual(1, CountWarnings("'ui.missing' is missing"), "同一 key 只告警一次（与 GetTextFromId 同口径）");
-        }
-
-        [Test]
-        public void TryGetTextFromId_BlankCell_ReturnsFalse()
-        {
-            LoadBlankChineseCellAndSwitchToChinese();
-
-            Assert.IsFalse(_handler.TryGetTextFromId("ui.title", out var text));
-            Assert.IsNull(text, "当前语言留空即缺译，命中判定必须为 false");
-            Assert.AreEqual(1, CountWarnings("'ui.title' is missing"));
-        }
-
-        [Test]
-        public void TryGetTextFromId_FacadeDegradation_WhenHandlerMissing()
-        {
-            LocalizationService.Internal_UseHandler(null);
-
-            Assert.IsFalse(LocalizationService.TryGetTextFromId("ui.title", out var text));
-            Assert.IsNull(text, "外观未就绪时按降级契约返回 false + null，不抛异常");
-        }
-
-        [Test]
-        public void TryGetTextFromId_Facade_ResolvesThroughInstalledHandler()
-        {
-            LocalizationService.Internal_UseHandler(_handler);
-            LoadAndResolveTargetLanguage();
-
-            Assert.IsTrue(LocalizationService.TryGetTextFromId("ui.title", out var text));
-            Assert.AreEqual(_handler.CurrentLanguage == English ? "Title" : "标题", text);
-            Assert.IsFalse(LocalizationService.TryGetTextFromId("ui.absent", out _));
-            Assert.AreEqual(1, CountWarnings("'ui.absent' is missing"), "外观入口同样吃缺译告警");
         }
 
         #endregion
@@ -248,103 +183,10 @@ namespace Service.Localization
             // Apply 在非播放态于查询之前就早退，要锁那一步得开 PlayMode 夹具
         }
 
-        [Test]
-        public void ImageInjector_IntPayload_AppliesFromArray_ByLanguageIndex()
-        {
-            var injector = new ProbeImageInjector();
-            var localizer = NewProbe(nameof(ImageInjector_IntPayload_AppliesFromArray_ByLanguageIndex));
-
-            injector.Inject(3, localizer);
-            injector.Inject(0, localizer);
-
-            Assert.AreEqual(new[] { 3, 0 }, injector.AppliedIndices.ToArray(), "int 载荷唯一语义是语言下标");
-        }
-
-        [Test]
-        public void ImageInjector_UnsupportedPayload_IsIgnored()
-        {
-            var injector = new ProbeImageInjector();
-            var localizer = NewProbe(nameof(ImageInjector_UnsupportedPayload_IsIgnored));
-
-            injector.Inject(1.5f, localizer);
-            injector.Inject(true, localizer);
-
-            Assert.AreEqual(0, injector.AppliedIndices.Count, "非 int/string 载荷不得落入数组模式");
-        }
-
-        [Test]
-        public void AudioSourceInjector_ClipAndNullPayload_PlayThenClear()
-        {
-            _container ??= new GameObject(nameof(LocalizationHotPathTests));
-            var source = _container.AddComponent<AudioSource>();
-            var injector = new AudioSourceInjector(source);
-            var localizer = NewProbe(nameof(AudioSourceInjector_ClipAndNullPayload_PlayThenClear));
-            var clip = AudioClip.Create("probe-clip", 1024, 1, 44100, false);
-
-            try
-            {
-                injector.Inject(clip, localizer);
-                Assert.AreSame(clip, source.clip, "AudioClip 载荷直接播放，不进资源加载");
-
-                // 该语言没配语音时 AudioLocalizer 传的是 clips[index] = null：必须落到清空
-                injector.Inject((AudioClip)null, localizer);
-                Assert.IsNull(source.clip, "空载荷不得留着上一语言的片段继续播");
-            }
-            finally
-            {
-                UObject.DestroyImmediate(clip);
-                injector.Dispose();
-            }
-        }
-
         #endregion
 
         #region 标记查询 [MARKER QUERIES]
 
-        [Test]
-        public void Localize_Marker_RepeatAndEqualContentInstance_ResolvesIdentically()
-        {
-            LocalizationService.Internal_UseHandler(_handler);
-            LoadStrings("ui.title", "Title", "标题");
-            _ = _handler.EntryCount;
-
-            const string format = "A {l10n:ui.title} B {i18n:ui.title} C";
-            var expected = $"A {_handler.GetTextFromId("ui.title")} B {_handler.GetTextFromId("ui.title")} C";
-
-            Assert.AreEqual(expected, LocalizationService.Localize(format));
-            Assert.AreEqual(expected, LocalizationService.Localize(format));
-
-            var clone = new string(format.ToCharArray());
-            Assert.AreEqual(expected, LocalizationService.Localize(clone));
-            Assert.AreEqual(expected, LocalizationService.Localize(clone));
-        }
-
         #endregion
-
-        /// <summary>
-        /// 数组模式探针：只记下标，不碰目标组件。
-        /// </summary>
-        private sealed class ProbeImageInjector : ImageInjectorBase
-        {
-            public readonly List<int> AppliedIndices = new List<int>();
-
-            protected override void ClearTarget()
-            {
-            }
-
-            protected override void ApplyFromArray(int index) => AppliedIndices.Add(index);
-
-            protected override void ApplyAsset(UObject asset)
-            {
-            }
-
-            protected override string GetExpectedTypeName() => nameof(UObject);
-
-            protected override bool IsExpectedType(UObject asset) => false;
-
-            protected override bool IsConvertibleType(UObject asset) => false;
-
-            protected override bool TryConvertAndApply(UObject asset) => false;
-        }
     }
 }

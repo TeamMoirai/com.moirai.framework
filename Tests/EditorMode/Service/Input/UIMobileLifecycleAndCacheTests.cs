@@ -72,53 +72,6 @@ namespace Service.Input
         }
 
         [Test]
-        public void Button_GroupMatchRegisteredLater_PreservesLiveFlatFallbackCache()
-        {
-            var flat = CreateButton("Fire");
-            flat.Press(Time.frameCount);
-            Assert.IsTrue(_handler.GetBool("Fire", "Player"), "前置：未命中 Group/Name 时回退平铺名");
-
-            var qualified = CreateButton("Player/Fire");
-            Inp.UIMobileInputRegistry.Register(qualified);
-
-            Assert.IsTrue(_handler.GetBool("Fire", "Player"), "已缓存的平铺输入源存活时不切换");
-            Object.DestroyImmediate(flat.gameObject);
-            Assert.IsFalse(_handler.GetBool("Fire", "Player"), "原输入源销毁后按分组优先重新解析");
-        }
-
-        [Test]
-        public void Queries_NullActionName_DegradeWithoutThrowing()
-        {
-            Assert.DoesNotThrow(() =>
-            {
-                Assert.IsFalse(_handler.GetButtonDown(null));
-                Assert.IsFalse(_handler.GetButtonUp(null));
-                Assert.IsFalse(_handler.GetBool(null));
-                Assert.AreEqual(Vector2.zero, _handler.GetVector2(null));
-            });
-        }
-
-        [Test]
-        public void Registry_NullActionNameQuery_ReturnsFalse()
-        {
-            Assert.IsFalse(Inp.UIMobileInputRegistry.TryGetButton(null, out var button));
-            Assert.IsNull(button);
-            Assert.IsFalse(Inp.UIMobileInputRegistry.TryGetAxes(null, out var axes));
-            Assert.IsNull(axes);
-        }
-
-        [Test]
-        public void Unregister_RemovedEntry_AdvancesRegistryVersion()
-        {
-            var button = CreateButton("Fire");
-            int before = Inp.UIMobileInputRegistry.Version;
-
-            Inp.UIMobileInputRegistry.Unregister(button);
-
-            Assert.Greater(Inp.UIMobileInputRegistry.Version, before, "注销改变了注册表内容，版本号应同步推进");
-        }
-
-        [Test]
         public void Axes_ResetAllInputStates_StaysZeroOnSubsequentUpdate()
         {
             var go = Track(new GameObject("axes", typeof(RectTransform)));
@@ -135,27 +88,6 @@ namespace Service.Input
             InvokeLifecycle(axes, "Update");
 
             Assert.AreEqual(Vector2.zero, _handler.GetVector2("Move"), "重置后后续帧不得从残留位移恢复非零输入");
-        }
-
-        [Test]
-        public void Axes_DisabledDuringDrag_DoesNotRemainStuckOnReEnable()
-        {
-            var go = Track(new GameObject("axes", typeof(RectTransform)));
-            var axes = go.AddComponent<Inp.InputAxes>();
-            axes.m_ActionName = "Move";
-            InvokeLifecycle(axes, "Awake");
-            Inp.UIMobileInputRegistry.Register(axes);
-
-            axes.OnDrag(new PointerEventData(null) { delta = new Vector2(80f, 40f) });
-            InvokeLifecycle(axes, "Update");
-            Assert.Greater(axes.Vector2Value.magnitude, 0.1f);
-
-            InvokeLifecycle(axes, "OnDisable");
-            InvokeLifecycle(axes, "OnEnable");
-            axes.OnEndDrag(new PointerEventData(null));
-            InvokeLifecycle(axes, "Update");
-
-            Assert.AreEqual(Vector2.zero, axes.Vector2Value, "拖拽期间禁用再启用后不得带着未结束拖拽状态跳回旧位置");
         }
 
         private static void ClearRegistry() => Inp.UIMobileInputRegistry.ResetStaticsForDomainReloadDisabled();

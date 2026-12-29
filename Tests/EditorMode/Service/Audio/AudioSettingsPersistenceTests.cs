@@ -30,7 +30,7 @@ namespace Service.Audio
             AudioService.Internal_UseHandler(handler);
             try
             {
-                AudioService.SetSettings();
+                GameApp.Audio.SetSettings();
 
                 Assert.IsTrue(recording.TryGetStored(GameConstant.Setting.AUDIO_MASTER_VOLUME, out var rawVolume),
                     "主音量键要写进配置项，等设置界面那一次 flush");
@@ -58,11 +58,11 @@ namespace Service.Audio
             AudioService.Internal_UseHandler(handler);
             try
             {
-                AudioService.SetSettings();
+                GameApp.Audio.SetSettings();
                 Assert.IsTrue(recording.TryGetStored(GameConstant.Setting.AUDIO_MASTER_VOLUME, out _),
                     "先确认写入发生过，下面的清零才是被抹掉的");
 
-                AudioService.RemoveSetting();
+                GameApp.Audio.RemoveSetting();
 
                 Assert.AreEqual(0, recording.SaveCount, "清空设置同样只改配置项，落盘归设置界面");
                 Assert.IsFalse(recording.TryGetStored(GameConstant.Setting.AUDIO_MASTER_VOLUME, out _),

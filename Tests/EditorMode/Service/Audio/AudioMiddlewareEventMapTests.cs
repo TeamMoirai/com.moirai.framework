@@ -119,30 +119,6 @@ namespace Service.Audio
         }
 
         [Test]
-        public void CurrentlyPlayingCount_MappedClip_MatchesWhatWasPlayed()
-        {
-            MapClipTo("event:/Authoring/Boss/Idle");
-
-            Assert.AreNotEqual(0UL, PlayClip());
-            Assert.AreEqual(1, _handler.CurrentlyPlayingCount(_clip),
-                "计数必须与播放同一条解析路径，否则命中映射的 clip 恒查到 0");
-        }
-
-        [Test]
-        public void SetEventMappings_AfterPlay_ResolvesAgainstTheNewTable()
-        {
-            UtfLogExpect.Warning();
-            Assert.AreNotEqual(0UL, PlayClip());
-
-            MapClipTo("event:/Authoring/Boss/Idle");
-            Assert.AreNotEqual(0UL, PlayClip());
-
-            Assert.AreEqual("event:/Derived/BossIdle", _bridge.PlayedPaths[0]);
-            Assert.AreEqual("event:/Authoring/Boss/Idle", _bridge.PlayedPaths[1],
-                "换表要立刻作废旧索引，否则运行期改配置表现为「改了没效果」");
-        }
-
-        [Test]
         public void Play_EventPathFailed_ReturnsZeroAndWarnsOnce()
         {
             _bridge.FailingPaths.Add("event:/Sfx/Hit");

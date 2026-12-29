@@ -361,7 +361,7 @@ namespace Moirai.Atropos.Audio
                 },
             };
 
-            ulong handle = AudioService.Play(clip, options);
+            ulong handle = GameApp.Audio.Play(clip, options);
             if (handle != 0)
             {
                 // 句柄只跟随成功播放——失败（0）保留旧句柄，重播检查语义不被一次失败清空。

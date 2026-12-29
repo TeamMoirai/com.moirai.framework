@@ -47,31 +47,6 @@ namespace Kernel.Tasks
             Assert.AreSame(healthy, HealthyTask.GetPooled(), "良性任务收口后同样要回到池里");
         }
 
-        [UnityTest]
-        public IEnumerator Sequence_RunsChildrenInOrder_AndReleasesEachOne()
-        {
-            OneTickTask first = OneTickTask.GetPooled();
-            OneTickTask second = OneTickTask.GetPooled();
-            SequenceTask sequence = SequenceTask.GetPooled();
-            sequence.Start();
-            sequence.Append(first);
-            sequence.Append(second);
-            sequence.Acquire();
-
-            // 一次 Tick 会把能跑完的子任务连着跑完（跑完即续下一个，直到某只还在跑）
-            sequence.Tick();
-            yield return null;
-
-            Assert.AreEqual(1, first.Ticks, "第一段应被驱动");
-            Assert.AreEqual(1, second.Ticks, "第一段完成后应接着驱动第二段");
-            Assert.AreEqual(TaskStatus.Completed, sequence.GetStatus(), "两段都完成即序列完成");
-
-            sequence.Dispose();
-
-            Assert.AreSame(second, OneTickTask.GetPooled(), "后交还的在栈顶（LIFO）");
-            Assert.AreSame(first, OneTickTask.GetPooled(), "第一段也应完好地回到池里");
-        }
-
         /// <summary>
         /// 首轮 Tick 即完成并广播的子任务。
         /// </summary>

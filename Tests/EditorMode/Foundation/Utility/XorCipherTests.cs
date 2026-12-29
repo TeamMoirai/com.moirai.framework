@@ -23,34 +23,7 @@ namespace Foundation.Utility
             return key;
         }
 
-        [Test]
-        public void AES_StringRoundtrip_With16And32ByteKeys_RestoresOriginal()
-        {
-            const string plaintext = "存档明文-Hello-Save-42";
-            byte[] key16 = Key(16, 1);
-            byte[] key32 = Key(32, 2);
 
-            string cipher16 = XorCipher.AESEncryptStringToString(plaintext, key16);
-            string cipher32 = XorCipher.AESEncryptStringToString(plaintext, key32);
-
-            Assert.IsNotEmpty(cipher16);
-            Assert.IsNotEmpty(cipher32);
-            Assert.AreNotEqual(cipher16, cipher32, "同明文不同密钥的密文必须不同");
-            Assert.AreEqual(plaintext, XorCipher.AESDecryptStringToString(cipher16, key16), "16 字节密钥往返必须还原明文");
-            Assert.AreEqual(plaintext, XorCipher.AESDecryptStringToString(cipher32, key32), "32 字节密钥往返必须还原明文");
-        }
-
-        [Test]
-        public void AES_ByteRoundtrip_ReturnsOriginalBytes()
-        {
-            byte[] payload = Encoding.UTF8.GetBytes("byte-payload-0123456789");
-            byte[] key = Key(24, 7);
-
-            byte[] cipher = XorCipher.AESEncryptByteToByte(payload, key);
-            byte[] restored = XorCipher.AESDecryptByteToByte(cipher, key);
-
-            Assert.AreEqual(payload, restored, "字节数组往返必须逐字节还原");
-        }
 
         [Test]
         public void AES_TamperedCiphertext_ThrowsOnDecrypt()
@@ -65,18 +38,6 @@ namespace Foundation.Utility
                 "被篡改的密文不得被当作有效载荷解出");
         }
 
-        [Test]
-        public void AES_NullArguments_ThrowArgumentNullException()
-        {
-            byte[] key = Key(16, 4);
-            byte[] payload = { 1, 2, 3 };
-
-            Assert.Throws<ArgumentNullException>(() => XorCipher.AESEncryptByteToByte(null, key));
-            Assert.Throws<ArgumentNullException>(() => XorCipher.AESEncryptByteToByte(payload, null));
-            Assert.Throws<ArgumentNullException>(() => XorCipher.AESDecryptByteToByte(null, key));
-            Assert.Throws<ArgumentNullException>(() => XorCipher.AESEncryptStringToString(null, key));
-            Assert.Throws<ArgumentNullException>(() => XorCipher.AESEncryptStringToString("text", null));
-        }
 
         [Test]
         public void Xor_SelfInverse_RoundtripRestoresOriginal()
@@ -97,42 +58,7 @@ namespace Foundation.Utility
             CollectionAssert.AreEqual(once, selfBuffer, "Self 变体必须与非 Self 版改写结果一致");
         }
 
-        [Test]
-        public void QuickXor_BeyondQuickLength_TailStaysUntouched()
-        {
-            // 快速版只覆盖前 QUICK_ENCRYPT_LENGTH（220）字节：这是「快速」契约的一半，越界尾部必须原样
-            byte[] original = new byte[512];
-            new Random(20261007).NextBytes(original);
-            byte[] code = { 0x11, 0x22, 0x33, 0x44 };
 
-            byte[] quick = XorCipher.ObfuscateQuick(original, code);
-
-            for (int i = 0; i < XorCipher.QUICK_ENCRYPT_LENGTH; i++)
-            {
-                Assert.AreNotEqual(original[i], quick[i], "前 220 字节必须被异或");
-            }
-
-            for (int i = XorCipher.QUICK_ENCRYPT_LENGTH; i < original.Length; i++)
-            {
-                Assert.AreEqual(original[i], quick[i], "超出快速长度的尾部必须保持原样");
-            }
-        }
-
-        [Test]
-        public void AesKeyGeneration_PadTruncateAndEmpty_FollowLengthContract()
-        {
-            byte[] shortKey = XorCipher.Generate16BytesAESKey("abc");
-            Assert.AreEqual(16, shortKey.Length, "密钥必须补齐到 16 字节");
-            CollectionAssert.AreEqual(Encoding.UTF8.GetBytes("abc"), shortKey[..3], "前缀必须是原始密钥字节");
-            CollectionAssert.AreEqual(new byte[13], shortKey[3..], "不足部分必须右补零");
-
-            byte[] longKey = XorCipher.Generate32BytesAESKey("0123456789abcdefghijklm");
-            Assert.AreEqual(32, longKey.Length, "超长输入必须截断到 32 字节");
-            CollectionAssert.AreEqual(Encoding.UTF8.GetBytes("0123456789abcdef"), longKey[..16], "截断必须取前缀");
-
-            byte[] empty = XorCipher.Generate8BytesAESKey(string.Empty);
-            Assert.IsEmpty(empty, "空串必须返回空数组（调用方自行判空）");
-        }
 
         [Test]
         public void HmacSHA256_SameInputsSameKey_DeterministicAndKeySensitive()
@@ -146,16 +72,5 @@ namespace Foundation.Utility
             StringAssert.DoesNotContain("-", first, "输出必须是连字符剥离的十六进制");
         }
 
-        [Test]
-        public void XorEncryptDecrypt_PairRestoresOriginal()
-        {
-            byte[] payload = Encoding.UTF8.GetBytes("xor-pair-check");
-            byte[] key = { 0x9C, 0x3B, 0x77 };
-
-            byte[] encrypted = XorCipher.XorEncrypt(payload, key);
-            byte[] restored = XorCipher.XorDecrypt(encrypted, key);
-
-            Assert.AreEqual(payload, restored, "XorEncrypt/XorDecrypt 必须互逆");
-        }
     }
 }

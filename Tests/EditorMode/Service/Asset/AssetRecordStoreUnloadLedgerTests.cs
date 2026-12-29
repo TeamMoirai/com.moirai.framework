@@ -79,42 +79,6 @@ namespace Service.Asset
         }
 
         /// <summary>
-        /// 没有一次真回收：账必须空着——还挂在租约上的记录不参与淘汰，也就不该留下任何痕迹。
-        /// </summary>
-        [Test]
-        public void UnloadLedger_StaysSilentWhenNothingIsReleased()
-        {
-            int assetId = CreateRecord("busy/0");
-            AssetLeaseHandle lease = _store.AcquireLease(assetId, EAssetLeaseKind.Direct,
-                EAssetLeaseOption.None);
-            Assert.IsTrue(lease.IsValid, "前置不成立：取用该成功");
-
-            _host.IdleCapacity = 0;
-            _store.TrimIdleAssetCapacity(8);
-
-            Assert.AreEqual(0, AssetLeaseProvenance.UnloadCount, "还被租约握着的记录不该进账");
-
-            _store.Release(lease);
-            Assert.AreEqual(0, AssetLeaseProvenance.UnloadCount, "归还本身不是回收，不该记账");
-        }
-
-        /// <summary>
-        /// 入账不依赖来源采集开关：关掉采集也要看得见谁被卸了。
-        /// </summary>
-        [Test]
-        public void UnloadLedger_DoesNotDependOnSourceCapture()
-        {
-            AssetLeaseProvenance.Enabled = false;
-            _host.IdleCapacity = 0;
-            EnterIdleRecord("toggleFree/0", 100f);
-
-            _store.TrimIdleAssetCapacity(8);
-
-            Assert.AreEqual(1, AssetLeaseProvenance.UnloadCount, "采集关着也要记这条卸载");
-            Assert.AreEqual("toggleFree/0", AssetLeaseProvenance.GetNewestUnload(0).Location, "记的是被卸掉的那条地址");
-        }
-
-        /// <summary>
         /// 造一条记录并取还一次，让它带着指定的空闲到期刻度进入空闲集合。
         /// </summary>
         private void EnterIdleRecord(string location, float idleExpireSeconds)

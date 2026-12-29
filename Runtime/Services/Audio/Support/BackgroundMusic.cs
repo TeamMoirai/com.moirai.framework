@@ -52,8 +52,10 @@ namespace Moirai.Atropos.Audio
         [Button]
         protected virtual void Play()
         {
+            if (!GameApp.TryGet<IAudioService>(out IAudioService audio)) return;
+
             // 仅替换同 ID 分层；其它 ID 的 Music 保持播放
-            AudioService.StopByID(m_ID, m_Fade ? m_FadeDuration : 0f);
+            audio.StopByID(m_ID, m_Fade ? m_FadeDuration : 0f);
 
             if (m_AudioClip == null)
             {
@@ -61,14 +63,14 @@ namespace Moirai.Atropos.Audio
                 return;
             }
 
-            AudioService.Play(m_AudioClip, BuildOptions());
+            audio.Play(m_AudioClip, BuildOptions());
         }
 
         [Button]
         protected virtual void Stop()
         {
             // 只停本层，保留其它分层
-            AudioService.StopByID(m_ID, 0f);
+            if (GameApp.TryGet<IAudioService>(out IAudioService audio)) audio.StopByID(m_ID, 0f);
         }
 
         protected virtual void OnDestroy()
@@ -77,9 +79,9 @@ namespace Moirai.Atropos.Audio
             if (m_Persistent) return;
 
             // 非持久音在组件销毁时清理本层，避免句柄悬挂
-            if (Application.isPlaying)
+            if (Application.isPlaying && GameApp.TryGet<IAudioService>(out IAudioService audio))
             {
-                AudioService.StopByID(m_ID, 0f);
+                audio.StopByID(m_ID, 0f);
             }
         }
 

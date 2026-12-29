@@ -93,7 +93,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <returns>组件池化租约。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public new static T Spawn(ObjectPoolSource source, Transform parent = null) =>
-            Wrap(ObjectPoolService.Spawn(source, parent));
+            Wrap(GameApp.ObjectPool.Spawn(source, parent));
 
         /// <summary>
         /// 按池化来源在指定姿态同步获取组件租约。
@@ -110,7 +110,7 @@ namespace Moirai.Atropos.ObjectPool
             Quaternion rotation,
             Transform parent = null,
             bool useLocalPosition = false) =>
-            Wrap(ObjectPoolService.Spawn(source, position, rotation, parent, useLocalPosition));
+            Wrap(GameApp.ObjectPool.Spawn(source, position, rotation, parent, useLocalPosition));
 
         /// <summary>
         /// 按池化来源异步获取组件租约。
@@ -121,7 +121,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <returns>组件池化租约。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public new static async UniTask<T> SpawnAsync(ObjectPoolSource source, Transform parent = null, CancellationToken cancellationToken = default) =>
-            Wrap(await ObjectPoolService.SpawnAsync(source, parent, cancellationToken));
+            Wrap(await GameApp.ObjectPool.SpawnAsync(source, parent, cancellationToken));
 
         /// <summary>
         /// 设置包装器池最大容量。
@@ -215,7 +215,7 @@ namespace Moirai.Atropos.ObjectPool
     /// 通用组件池化租约（无自定义逻辑的默认形态）。
     /// </summary>
     /// <remarks>
-    /// <see cref="ObjectPoolService.SpawnPooled{TComponent}"/> 的返回类型。
+    /// <see cref="GameApp.ObjectPool.SpawnPooled{TComponent}"/> 的返回类型。
     /// </remarks>
     /// <typeparam name="TComponent">目标组件类型。</typeparam>
     public sealed class Pooled<TComponent> : PooledComponent<Pooled<TComponent>, TComponent>

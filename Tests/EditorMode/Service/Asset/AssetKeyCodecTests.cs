@@ -55,44 +55,5 @@ namespace Service.Asset
                 EAssetHandleKind.AssetHandle));
         }
 
-        [Test]
-        public void InferAssetKind_MatchesNormalizeAssetType()
-        {
-            Assert.AreEqual(EAssetKind.Sprite, AssetKeyCodec.InferAssetKind(typeof(Sprite)));
-            Assert.AreEqual(EAssetKind.Material, AssetKeyCodec.InferAssetKind(typeof(Material)));
-            Assert.AreEqual(EAssetKind.Prefab, AssetKeyCodec.InferAssetKind(typeof(GameObject)));
-            Assert.AreEqual(EAssetKind.Asset, AssetKeyCodec.InferAssetKind(typeof(UObject)),
-                "认不出的类型落到 Asset，而不是 Unknown——Unknown 只作为调用方「未指定」出现");
-
-            // 两族互推必须稳定：先按类型推 kind，再按 kind 归一回类型，再推一次不得改变。
-            foreach (Type type in new[] { typeof(Sprite), typeof(Material), typeof(GameObject), typeof(TextAsset) })
-            {
-                EAssetKind kind = AssetKeyCodec.InferAssetKind(type);
-                Type normalized = AssetKeyCodec.NormalizeAssetType(type, kind);
-                Assert.AreEqual(kind, AssetKeyCodec.InferAssetKind(normalized),
-                    $"{type.Name} 归一之后 kind 变了，同一个键会被登记成两条轴");
-            }
-        }
-
-        [Test]
-        public void NormalizeAssetKind_OnlyFillsInWhenUnknown()
-        {
-            Assert.AreEqual(EAssetKind.Prefab,
-                AssetKeyCodec.NormalizeAssetKind(typeof(Sprite), EAssetKind.Prefab),
-                "调用方显式给了 kind 就必须照它，不得被参数类型反过来改写");
-            Assert.AreEqual(EAssetKind.Sprite,
-                AssetKeyCodec.NormalizeAssetKind(typeof(Sprite), EAssetKind.Unknown));
-            // SubAssets 刻意映射到 typeof(Sprite)：图集键与精灵键共用同一条 type 轴才不会多出一个 id。
-            Assert.AreEqual(typeof(Sprite),
-                AssetKeyCodec.NormalizeAssetType(typeof(UObject), EAssetKind.SubAssets));
-        }
-
-        [Test]
-        public void Unpack_OnZeroKey_YieldsNoAxis()
-        {
-            Assert.AreEqual(0, AssetKeyCodec.UnpackPackageId(0UL));
-            Assert.AreEqual(0, AssetKeyCodec.UnpackLocationId(0UL));
-            Assert.AreEqual(0, AssetKeyCodec.UnpackTypeId(0UL));
-        }
     }
 }

@@ -7,7 +7,7 @@ using UnityEngine.UIElements;
 namespace Moirai.Atropos.Save
 {
     /// <summary>
-    /// 存档服务调试视图（原生 UI Toolkit，经 <see cref="SaveService.OnInit"/> 注册进游戏内调试器 "Profiler/Save"）。
+    /// 存档服务调试视图（原生 UI Toolkit，由存档后端实现 <see cref="IServiceDebuggerPanels"/> 自动登记进游戏内调试器 "Profiler/Save"）。
     /// </summary>
     /// <remarks>
     /// 展示管线状态（处理器/存储后端/压缩/默认后端/截图开关）、槽位清单与选中槽位详情（块表、元数据、坏块可视化）；文件夹/槽位选择控件区常驻（不随轮询重建），数据区按 1s 节流重建。
@@ -39,7 +39,7 @@ namespace Moirai.Atropos.Save
         /// <inheritdoc />
         protected override void BuildWindow(VisualElement root)
         {
-            if (!SaveService.IsValid)
+            if (!GameApp.IsAvailable<ISaveService>())
             {
                 root.Add(DebuggerUI.CreateSectionTitle("Save Service"));
                 root.Add(DebuggerUI.CreateHintLabel("Save service not ready (enter Play Mode and finish initialization)."));
@@ -125,7 +125,7 @@ namespace Moirai.Atropos.Save
             }
 
             var choices = new List<string> { SaveServiceDefaults.DEFAULT_FOLDER_NAME };
-            string rootDirectory = SaveService.DetermineSavePath(string.Empty);
+            string rootDirectory = GameApp.Save.DetermineSavePath(string.Empty);
             if (!string.IsNullOrEmpty(rootDirectory) && Directory.Exists(rootDirectory))
             {
                 string[] directories = Directory.GetDirectories(rootDirectory);
@@ -155,7 +155,7 @@ namespace Moirai.Atropos.Save
                 return;
             }
 
-            SaveFileInfo[] files = SaveService.GetSaveFiles(SelectedFolder);
+            SaveFileInfo[] files = GameApp.Save.GetSaveFiles(SelectedFolder);
             var choices = new List<string>(files.Length);
             for (int i = 0; i < files.Length; i++)
             {
@@ -192,7 +192,7 @@ namespace Moirai.Atropos.Save
 
             string folderName = SelectedFolder;
 
-            SaveFileInfo[] files = SaveService.GetSaveFiles(folderName);
+            SaveFileInfo[] files = GameApp.Save.GetSaveFiles(folderName);
             for (int i = 0; i < files.Length; i++)
             {
                 if (string.Equals(files[i].FileName, _selectedFileName, StringComparison.Ordinal))
@@ -203,13 +203,13 @@ namespace Moirai.Atropos.Save
                 }
             }
 
-            string directoryPath = SaveService.DetermineSavePath(folderName);
+            string directoryPath = GameApp.Save.DetermineSavePath(folderName);
             string screenshotPath = string.IsNullOrEmpty(directoryPath)
                 ? null
                 : Path.Combine(directoryPath, SaveScreenshotUtility.DetermineScreenshotFileName(_selectedFileName));
             AddRow(_dataRoot, "Screenshot Sidecar", screenshotPath != null && File.Exists(screenshotPath) ? "Yes" : "No");
 
-            SaveResult<SaveMetadata> metadataResult = SaveService.TryLoadMetadata(_selectedFileName, folderName);
+            SaveResult<SaveMetadata> metadataResult = GameApp.Save.TryLoadMetadata(_selectedFileName, folderName);
             if (metadataResult.IsSuccess)
             {
                 SaveMetadata metadata = metadataResult.Data;
@@ -220,7 +220,7 @@ namespace Moirai.Atropos.Save
                 AddRow(_dataRoot, "Migrations", metadata.MigrationHistory != null ? metadata.MigrationHistory.Count.ToString() : "0");
             }
 
-            SaveBlockInfo[] blocks = SaveService.GetBlockInfos(_selectedFileName, folderName);
+            SaveBlockInfo[] blocks = GameApp.Save.GetBlockInfos(_selectedFileName, folderName);
             if (blocks.Length == 0)
             {
                 _dataRoot.Add(DebuggerUI.CreateHintLabel("No data blocks (or the file is corrupt / not ready)."));

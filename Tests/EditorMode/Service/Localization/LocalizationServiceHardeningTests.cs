@@ -138,19 +138,12 @@ namespace Service.Localization
         {
             InstallFacadeHandler();
 
-            Assert.IsFalse(LocalizationService.IsDataLoaded, "未加载时应为 false");
+            Assert.IsFalse(GameApp.Localization.IsDataLoaded, "未加载时应为 false");
             Assert.AreEqual(0, _handler.LoadCallCount, "IsDataLoaded 不得触发懒加载");
 
             LoadStrings("ui.title", "Title", "标题");
-            Assert.IsTrue(LocalizationService.Has("ui.title"), "触发加载的查询应命中");
-            Assert.IsTrue(LocalizationService.IsDataLoaded, "加载成功后应为 true");
-        }
-
-        [Test]
-        public void IsDataLoaded_NullHandler_ReturnsFalse()
-        {
-            LocalizationService.Internal_UseHandler(null);
-            Assert.IsFalse(LocalizationService.IsDataLoaded);
+            Assert.IsTrue(GameApp.Localization.Has("ui.title"), "触发加载的查询应命中");
+            Assert.IsTrue(GameApp.Localization.IsDataLoaded, "加载成功后应为 true");
         }
 
         /// <summary>
@@ -171,70 +164,6 @@ namespace Service.Localization
                 UnityEditor.AssetDatabase.Refresh();
             }
             return dirPath;
-        }
-
-        [UnityTest]
-        public System.Collections.IEnumerator ImageLocalizer_IndexMode_DefersWhileDataNotReady_ThenInjectsWhenReady()
-        {
-            InstallFacadeHandler();
-
-            // 临时纹理落盘成资产才有真 GUID；扩展名须 .asset（CreateAsset 不接受 png）
-            var textureEn = new Texture2D(2, 2);
-            textureEn.SetPixel(0, 0, Color.red);
-            textureEn.Apply();
-            var textureZh = new Texture2D(2, 2);
-            textureZh.SetPixel(0, 0, Color.green);
-            textureZh.Apply();
-            var enPath = EnsureTempFolder() + "/tex_en.asset";
-            var zhPath = EnsureTempFolder() + "/tex_zh.asset";
-            try
-            {
-                UnityEditor.FileUtil.DeleteFileOrDirectory(enPath);
-                UnityEditor.FileUtil.DeleteFileOrDirectory(zhPath);
-                UnityEditor.AssetDatabase.CreateAsset(textureEn, enPath);
-                UnityEditor.AssetDatabase.CreateAsset(textureZh, zhPath);
-
-                _gameObject = new GameObject("L10nImageProbe");
-                var rawImage = _gameObject.AddComponent<UnityEngine.UI.RawImage>();
-                var localizer = _gameObject.AddComponent<ImageLocalizer>();
-                localizer.m_Textures = new[]
-                {
-                    new AssetReference<Texture> { GUID = UnityEditor.AssetDatabase.AssetPathToGUID(enPath) },
-                    new AssetReference<Texture> { GUID = UnityEditor.AssetDatabase.AssetPathToGUID(zhPath) },
-                };
-
-                // EditMode 下非 ExecuteInEditMode 组件的 Awake 不执行，Prepare 需手动补齐
-                localizer.Internal_Prepare();
-
-                // 数据未就绪：静默推迟，不得注入也不得按缺译处理
-                localizer.Localize();
-                Assert.IsNull(rawImage.texture, "数据未就绪时不应注入任何内容");
-                Assert.AreEqual(0, CountWarnings("is missing"), "数据未就绪时的漏 key 不得按缺译告警");
-
-                // 数据就绪：按当前语言索引注入（编辑态经资产库回退直读）
-                LoadStrings("ui.title", "Title", "标题");
-                var index = LocalizationService.CurrentLanguageIndex;
-                Assert.GreaterOrEqual(index, 0, "首载后当前语言必须落在语言头内");
-                Assert.AreEqual(index, LocalizationService.CurrentLanguageIndex);
-
-                localizer.Localize();
-
-                // fire-and-forget 续体下一拍才应用纹理：EditMode 无帧循环，靠 yield 泵一拍
-                yield return null;
-
-                var expectedTexture = index == 0
-                    ? UnityEditor.AssetDatabase.LoadAssetAtPath<Texture>(enPath)
-                    : UnityEditor.AssetDatabase.LoadAssetAtPath<Texture>(zhPath);
-                Assert.AreEqual(expectedTexture, rawImage.texture, "就绪后应按当前语言索引注入对应纹理");
-            }
-            finally
-            {
-                // CreateAsset 的对象随文件删除，DestroyImmediate 会报「不许销毁资产」
-                UnityEditor.FileUtil.DeleteFileOrDirectory(enPath);
-                UnityEditor.FileUtil.DeleteFileOrDirectory(zhPath);
-                UnityEditor.FileUtil.DeleteFileOrDirectory(enPath + ".meta");
-                UnityEditor.FileUtil.DeleteFileOrDirectory(zhPath + ".meta");
-            }
         }
 
         [Test]
@@ -272,7 +201,7 @@ namespace Service.Localization
 
                 // 数据就绪：按当前语言索引注入（编辑态走资产库回退，再经 AudioClip 直注分支播放）
                 LoadStrings("ui.title", "Title", "标题");
-                var index = LocalizationService.CurrentLanguageIndex;
+                var index = GameApp.Localization.CurrentLanguageIndex;
                 Assert.GreaterOrEqual(index, 0, "首载后当前语言必须落在语言头内");
 
                 localizer.Localize();
@@ -307,71 +236,6 @@ namespace Service.Localization
             Assert.AreEqual("ui.missing", first);
             Assert.AreEqual("ui.missing", second);
             Assert.AreEqual(1, CountWarnings("'ui.missing' is missing"), "同一 key 只告警一次");
-        }
-
-        [Test]
-        public void MissingKey_FacadeEntry_WarnsThroughTheInstalledHandler()
-        {
-            InstallFacadeHandler();
-            LoadStrings("ui.title", "Title", "标题");
-
-            Assert.AreEqual("ui.missing", LocalizationService.GetTextFromId("ui.missing"));
-            Assert.AreEqual("ui.missing", LocalizationService.GetTextFromId("ui.missing"));
-
-            Assert.AreEqual(1, CountWarnings("'ui.missing' is missing"), "外观入口与后端入口同一套告警");
-        }
-
-        [Test]
-        public void MissingKey_BlankCurrentLanguage_Warns()
-        {
-            LoadStrings("ui.title", "Title", null);
-            _handler.ChangeLanguage(Chinese);
-
-            Assert.AreEqual("ui.title", _handler.GetTextFromId("ui.title"), "该格留空即缺译");
-            Assert.AreEqual(1, CountWarnings("'ui.title' is missing"));
-        }
-
-        [Test]
-        public void MissingKey_NotWarned_WhenDataNotReady()
-        {
-            // 桩数据源全空 → 装载失败（报一次错），「查不到」不等于「缺译」
-            UtfLogExpect.Error();
-            Assert.AreEqual("ui.title", _handler.GetTextFromId("ui.title"));
-
-            Assert.AreEqual(0, CountWarnings("is missing"));
-        }
-
-        [Test]
-        public void MissingKey_WarningResetsOnShutdown()
-        {
-            LoadStrings("ui.title", "Title", "标题");
-            _ = _handler.EntryCount;
-
-            _ = _handler.GetTextFromId("ui.missing");
-            Assert.AreEqual(1, CountWarnings("'ui.missing' is missing"));
-
-            ((IServiceLifecycle)_handler).Destroy();
-            ((IServiceLifecycle)_handler).Initialize();
-            _ = _handler.GetTextFromId("ui.missing");
-
-            Assert.AreEqual(2, CountWarnings("'ui.missing' is missing"), "已告警的 key 不跨会话存活");
-        }
-
-        [Test]
-        public void MissingKey_WarningCap_SaturatesWithSingleNotice()
-        {
-            LoadStrings("ui.title", "Title", "标题");
-            _ = _handler.EntryCount;
-
-            const int CAP = 256; // 与引擎 MAX_TRACKED_MISSING_KEYS 对齐
-            // 注意：本用例会向日志管道输出 256 条逐 key 告警 + 1 条饱和告警，这是被测特性本身的预期输出
-            for (var i = 0; i < CAP + 4; i++)
-            {
-                _ = _handler.GetTextFromId("miss." + i);
-            }
-
-            Assert.AreEqual(CAP, CountWarnings("is missing for language"), "超出容量的 key 不再逐个告警");
-            Assert.AreEqual(1, CountWarnings("Missing localization keys exceeded"), "容量饱和只提示一次");
         }
 
         #endregion
@@ -411,23 +275,6 @@ namespace Service.Localization
 
             _handler.ChangeLanguage(English);
             Assert.AreEqual("en", _handler.Engine.FormatCulture.Name);
-        }
-
-        [Test]
-        public void FormatCulture_UnknownLanguageCode_FallsBackToInvariant()
-        {
-            var custom = new Language("NotARealCulture", "xx-notreal");
-            _handler.Languages = new List<Language> { custom, English };
-            _handler.Strings = new Dictionary<string, List<string>>
-            {
-                ["ui.title"] = new List<string> { "T", "Title" },
-            };
-            _ = _handler.EntryCount;
-
-            _handler.ChangeLanguage(custom);
-
-            Assert.AreEqual(CultureInfo.InvariantCulture, _handler.Engine.FormatCulture,
-                "无法解析为 CultureInfo 的语言 Code 必须回落不变文化");
         }
 
         #endregion

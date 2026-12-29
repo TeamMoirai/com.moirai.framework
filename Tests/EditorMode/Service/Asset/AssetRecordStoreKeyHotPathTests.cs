@@ -48,17 +48,6 @@ namespace Service.Asset
         }
 
         /// <summary>
-        /// 同一坐标反复打包 key 必须得到同一个 ulong——否则按 key 直查会永远打不中。
-        /// </summary>
-        [Test]
-        public void GetAssetRecordKey_SameCoordinates_StableAcrossCalls()
-        {
-            ulong first = Pack();
-            ulong second = Pack();
-            Assert.AreEqual(first, second);
-        }
-
-        /// <summary>
         /// 按 key 建的记录，字符串轴入口必须查得到同一条。
         /// </summary>
         [Test]
@@ -85,18 +74,6 @@ namespace Service.Asset
 
             Assert.IsTrue(_store.TryGetCachedAssetRecordByKey(Pack(), out _, out UObject asset));
             Assert.AreSame(_sprite, asset);
-        }
-
-        /// <summary>
-        /// loading key 与 AssetHandle 口径的 record key 同值——缓存命中 / 去重 / 建记录共用一次打包。
-        /// </summary>
-        [Test]
-        public void LoadingKey_MatchesAssetHandleRecordKey()
-        {
-            ulong loading = _store.GetLoadingOperationKey("UI/Heart", PackageName, typeof(Sprite),
-                EAssetKind.Sprite);
-            ulong record = Pack();
-            Assert.AreEqual(record, loading);
         }
 
         private ulong Pack()

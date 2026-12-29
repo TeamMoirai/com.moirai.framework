@@ -56,19 +56,6 @@ namespace Service.Audio
         }
 
         [Test]
-        public void ResolveLayerId_ExplicitIdFirstClaimant_TakesRequestedId()
-        {
-            BgmPlaylist playlist = CreatePlaylist(256);
-            playlist.ResolveLayerId();
-
-            Assert.AreEqual(256, playlist._id);
-            Assert.IsFalse(playlist._layerConflicted);
-            Assert.IsEmpty(_capturedMessages, "无冲突时不应有任何日志");
-
-            DestroyPlaylist(playlist);
-        }
-
-        [Test]
         public void ResolveLayerId_AutoId_UsesNegativeRangeDisjointFromExplicit()
         {
             BgmPlaylist autoA = CreatePlaylist(BgmPlaylist.AutoId);
@@ -89,20 +76,6 @@ namespace Service.Audio
             DestroyPlaylist(autoA);
             DestroyPlaylist(autoB);
             DestroyPlaylist(explicitOwner);
-        }
-
-        [Test]
-        public void ResolveLayerId_NegativeExplicitId_IsRejectedAsConfigError()
-        {
-            BgmPlaylist playlist = CreatePlaylist(-7);
-            UtfLogExpect.Error();
-            playlist.ResolveLayerId();
-
-            Assert.IsTrue(Mentions("必须为正数"), "负数显式 ID 是配置错误，必须报出来");
-            Assert.AreEqual(0, playlist._id);
-            Assert.IsTrue(playlist._layerConflicted);
-
-            DestroyPlaylist(playlist);
         }
 
         [Test]

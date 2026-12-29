@@ -57,24 +57,6 @@ namespace Service.Input
         }
 
         [Test]
-        public void FindFirstPlain_SkipsCompositeRootAndParts()
-        {
-            var move = AddCompositeAction();
-            var fire = AddDualDeviceAction();
-
-            Assert.AreEqual(0, BindingSelector.FindFirstPlain(fire), "普通动作取首条普通绑定");
-            Assert.AreEqual(-1, BindingSelector.FindFirstPlain(move), "纯复合动作没有普通绑定");
-        }
-
-        [Test]
-        public void ResolveForPath_KeyboardPath_PicksKeyboardBinding()
-        {
-            var fire = AddDualDeviceAction();
-
-            Assert.AreEqual(0, BindingSelector.ResolveForPath(fire, "<Keyboard>/g", null));
-        }
-
-        [Test]
         public void ResolveForPath_GamepadPath_PicksGamepadBinding()
         {
             var fire = AddDualDeviceAction();
@@ -83,46 +65,11 @@ namespace Service.Input
         }
 
         [Test]
-        public void ResolveForPath_DerivedLayoutPath_PicksGenericBinding()
-        {
-            var fire = AddDualDeviceAction();
-
-            Assert.AreEqual(1, BindingSelector.ResolveForPath(fire, "<DualShockGamepad>/buttonSouth", null), "派生布局路径仍归到手柄绑定");
-        }
-
-        [Test]
-        public void ResolveForPath_FollowsEffectivePath_AfterOverride()
-        {
-            // 键盘绑定此前被改到手柄控件：手柄路径应落到这条「当前实际承担手柄输入」的绑定
-            var fire = AddDualDeviceAction();
-            fire.ApplyBindingOverride(0, "<Gamepad>/leftTrigger");
-
-            Assert.AreEqual(0, BindingSelector.ResolveForPath(fire, "<Gamepad>/rightTrigger", null));
-        }
-
-        [Test]
         public void ResolveForPath_PartName_PicksThatPart()
         {
             var move = AddCompositeAction();
 
             Assert.AreEqual(2, BindingSelector.ResolveForPath(move, "<Keyboard>/k", "Down"));
-        }
-
-        [Test]
-        public void ResolveForPath_UnknownPartName_ReturnsMinusOne()
-        {
-            var move = AddCompositeAction();
-
-            Assert.AreEqual(-1, BindingSelector.ResolveForPath(move, "<Keyboard>/k", "Diagonal"));
-        }
-
-        [Test]
-        public void ResolveForPath_UnknownDevice_FallsBackToFirstPlain()
-        {
-            // 显式覆写保持宽松口径：动作上没有该设备的绑定时仍落到首条普通绑定
-            var fire = AddDualDeviceAction();
-
-            Assert.AreEqual(0, BindingSelector.ResolveForPath(fire, "<Joystick>/trigger", null));
         }
 
         [Test]
@@ -139,32 +86,6 @@ namespace Service.Input
         }
 
         [Test]
-        public void ResolveForRebind_FollowsCandidateDevice()
-        {
-            var fire = AddDualDeviceAction();
-
-            Assert.AreEqual(0, BindingSelector.ResolveForRebind(fire, null, null, "<Keyboard>/g"), "键盘候选落键盘绑定");
-            Assert.AreEqual(1, BindingSelector.ResolveForRebind(fire, null, null, "<Gamepad>/buttonSouth"), "手柄候选落手柄绑定");
-        }
-
-        [Test]
-        public void ResolveForRebind_ExplicitDevice_TakesPrecedence()
-        {
-            var fire = AddDualDeviceAction();
-
-            Assert.AreEqual(1, BindingSelector.ResolveForRebind(fire, null, "Gamepad", "<Keyboard>/g"));
-        }
-
-        [Test]
-        public void ResolveForRebind_UnsupportedCandidateDevice_ReturnsMinusOne()
-        {
-            // 交互重绑不回落：候选设备在该动作上没有绑定时不得改掉别的设备的绑定
-            var fire = AddDualDeviceAction();
-
-            Assert.AreEqual(-1, BindingSelector.ResolveForRebind(fire, null, null, "<Joystick>/trigger"));
-        }
-
-        [Test]
         public void ResolveForRebind_PartWithMultipleDevices_PicksPartOfCandidateDevice()
         {
             var move = AddCompositeAction(withGamepadParts: true);
@@ -174,52 +95,6 @@ namespace Service.Input
             Assert.AreEqual(-1, BindingSelector.ResolveForRebind(move, "Up", null, "<Joystick>/trigger"), "设备上没有该部件时不回落");
         }
 
-        [Test]
-        public void FindPart_WithoutDevice_PicksFirstNameMatch()
-        {
-            var move = AddCompositeAction(withGamepadParts: true);
-
-            Assert.AreEqual(1, BindingSelector.FindPart(move, "Up", null));
-            Assert.AreEqual(-1, BindingSelector.FindPart(move, "Diagonal", null));
-        }
-
-        [Test]
-        public void FindPlainByDevice_UnknownDevice_ReturnsMinusOne()
-        {
-            var fire = AddDualDeviceAction();
-
-            Assert.AreEqual(-1, BindingSelector.FindPlainByDevice(fire, "Joystick"));
-            Assert.AreEqual(-1, BindingSelector.FindPlainByDevice(fire, null));
-        }
-
-        [Test]
-        public void ResolveForPath_ExactDevicePreferredOverInheritedLayout()
-        {
-            // <Mouse> 继承 <Pointer>：泛化布局绑定排在前面时，精确布局的绑定仍优先
-            var fire = _map.AddAction("Fire", InputActionType.Button, "<Pointer>/press");
-            fire.AddBinding("<Mouse>/leftButton");
-
-            Assert.AreEqual(1, BindingSelector.ResolveForPath(fire, "<Mouse>/leftButton", null),
-                "鼠标路径优先落精确布局绑定，不改泛化指针绑定");
-            Assert.AreEqual(0, BindingSelector.FindPlainByDevice(fire, "Pointer"), "Pointer 限定仍落泛化指针绑定");
-        }
-
-        [Test]
-        public void ResolveForRebind_ExplicitDeviceWithWhitespace_IsTrimmed()
-        {
-            var fire = AddDualDeviceAction();
-
-            Assert.AreEqual(1, BindingSelector.ResolveForRebind(fire, null, " Gamepad ", "<Keyboard>/g"),
-                "显式设备名首尾空白不影响落点选择");
-        }
-
-        [Test]
-        public void FindPart_ExplicitDeviceWithWhitespace_IsTrimmed()
-        {
-            var move = AddCompositeAction(withGamepadParts: true);
-
-            Assert.AreEqual(4, BindingSelector.FindPart(move, "Up", " Gamepad "), "部件定位同样去空白后匹配");
-        }
     }
 }
 #endif

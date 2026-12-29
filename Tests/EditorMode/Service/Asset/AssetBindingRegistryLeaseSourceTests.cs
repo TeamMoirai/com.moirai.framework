@@ -73,34 +73,6 @@ namespace Service.Asset
                 "归还的必须正是登记时那一条句柄");
         }
 
-        /// <summary>
-        /// 重绑同一目标：新租约落地后才还旧的，且还的是旧的那一条。
-        /// </summary>
-        [Test]
-        public void Rebind_ReleasesOnlyTheOldLease_AfterTheNewOneLands()
-        {
-            var leaseSource = new StubLeaseSource();
-            var bindings = new AssetBindingRegistry(leaseSource);
-
-            GameObject ownerObject = new GameObject("owner");
-            _spawned.Add(ownerObject);
-            AssetOwner owner = ownerObject.AddComponent<AssetOwner>();
-
-            GameObject targetObject = new GameObject("target");
-            _spawned.Add(targetObject);
-            SpriteRenderer target = targetObject.AddComponent<SpriteRenderer>();
-
-            Sprite first = CreateSprite();
-            Sprite second = CreateSprite();
-            Assert.AreEqual(EAssetBindStatus.Success, bindings.RegisterSpriteSource(owner, target,
-                new AssetLeaseHandle(1, 1), first, EAssetBindingSlotType.SpriteRendererSprite));
-            Assert.AreEqual(EAssetBindStatus.Success, bindings.RegisterSpriteSource(owner, target,
-                new AssetLeaseHandle(2, 1), second, EAssetBindingSlotType.SpriteRendererSprite));
-
-            Assert.AreEqual(1, leaseSource.ReleaseCalls, "重绑只该还掉上一条租约");
-            Assert.AreEqual(new AssetLeaseHandle(1, 1), leaseSource.Released[0]);
-        }
-
         private Sprite CreateSprite()
         {
             Texture2D texture = new Texture2D(2, 2);

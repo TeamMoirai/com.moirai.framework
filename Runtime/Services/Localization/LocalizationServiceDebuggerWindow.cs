@@ -5,7 +5,7 @@ using UnityEngine.UIElements;
 namespace Moirai.Atropos.Localization
 {
     /// <summary>
-    /// 本地化服务调试视图（原生 UI Toolkit，后端初始化时经 <see cref="LocalizationService"/> 注册进调试器 "Profiler/Localization"）。
+    /// 本地化服务调试视图（原生 UI Toolkit，由本地化后端实现 <see cref="IServiceDebuggerPanels"/> 自动登记进调试器 "Profiler/Localization"）。
     /// </summary>
     /// <remarks>
     /// 展示当前语言与常驻词条规模，支持点击切换可用语言，按 1s 节流重建。 <br />
@@ -35,7 +35,7 @@ namespace Moirai.Atropos.Localization
         /// <inheritdoc />
         protected override void BuildWindow(VisualElement root)
         {
-            if (!LocalizationService.IsValid)
+            if (!GameApp.IsAvailable<ILocalizationService>())
             {
                 root.Add(DebuggerUI.CreateSectionTitle("Localization Service"));
                 root.Add(DebuggerUI.CreateHintLabel("Localization service not ready (enter Play Mode and finish initialization)."));
@@ -43,9 +43,9 @@ namespace Moirai.Atropos.Localization
             }
 
             VisualElement card = AddSection(root, "CURRENT LANGUAGE");
-            Language current = LocalizationService.CurrentLanguage;
+            Language current = GameApp.Localization.CurrentLanguage;
             AddRow(card, "Language", current != null ? current.Name : "<Not set>");
-            AddRow(card, "Index", LocalizationService.CurrentLanguageIndex.ToString());
+            AddRow(card, "Index", GameApp.Localization.CurrentLanguageIndex.ToString());
 
             VisualElement dataCard = AddSection(root, "DATA FOOTPRINT");
             AddRow(dataCard, "Entries", LocalizationService.EntryCount.ToString());
@@ -56,7 +56,7 @@ namespace Moirai.Atropos.Localization
 
             VisualElement switchCard = AddSection(root, "SWITCH LANGUAGE");
             _languages.Clear();
-            _languages.AddRange(LocalizationService.LoadedLanguages);
+            _languages.AddRange(GameApp.Localization.LoadedLanguages);
             if (_languages.Count == 0)
             {
                 switchCard.Add(DebuggerUI.CreateHintLabel("No available languages (localization data not loaded)."));
@@ -70,7 +70,7 @@ namespace Moirai.Atropos.Localization
                 bool isActive = current != null && current.Equals(language);
                 row.Add(DebuggerUI.CreateActionButton(language.Name, () =>
                 {
-                    LocalizationService.ChangeLanguage(language);
+                    GameApp.Localization.ChangeLanguage(language);
                     Rebuild();
                 }, isActive ? DebuggerUI.EButtonStyle.Active : DebuggerUI.EButtonStyle.Default));
             }

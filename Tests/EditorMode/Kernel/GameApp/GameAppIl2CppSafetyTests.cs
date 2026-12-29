@@ -1,6 +1,7 @@
 using NUnit.Framework;
 using Unity.IL2CPP.CompilerServices;
 using App = Moirai.Atropos.GameApp;
+using Moirai.Atropos;
 
 namespace Kernel.GameApp
 {

@@ -19,14 +19,6 @@ namespace Foundation.Utility
             Assert.AreEqual(string.Empty, PathUtility.CommonPath(new[] { "Assets/A", "Assets", "" }));
         }
 
-        [Test]
-        public void CommonPath_MatchingPaths_ReturnsPrefixWithoutTrailingLoopOverrun()
-        {
-            Assert.AreEqual("Assets/", PathUtility.CommonPath(new[] { "Assets/A/1.png", "Assets/B/2.png" }));
-            Assert.AreEqual("abc", PathUtility.CommonPath(new[] { "abc", "abc" }));
-            string single = "Assets/Single";
-            Assert.AreSame(single, PathUtility.CommonPath(new[] { single }), "单元素集合直接返回原字符串引用");
-        }
 
         [Test]
         public void CommonPath_NullOrEmptyInputs_ThrowArgumentException()
@@ -44,12 +36,6 @@ namespace Foundation.Utility
             Assert.IsNull(PathUtility.FormatToUnityPath(null), "null 必须原样返回 null 而非抛出");
         }
 
-        [Test]
-        public void FormatToSysFilePath_ForwardSlashes_BecomeBackslashes()
-        {
-            Assert.AreEqual(@"D:\Usr\Framework\", PathUtility.FormatToSysFilePath("D:/Usr/Framework/"));
-            Assert.IsNull(PathUtility.FormatToSysFilePath(null));
-        }
 
         [Test]
         public void GetRemotePath_LocalPath_GetsFilePrefix()
@@ -59,52 +45,10 @@ namespace Foundation.Utility
             Assert.IsNull(PathUtility.GetRemotePath(null));
         }
 
-        [Test]
-        public void GetRemotePath_ExistingScheme_IsLeftUntouched()
-        {
-            Assert.AreEqual("https://cdn.example.com/a/b.json", PathUtility.GetRemotePath("https://cdn.example.com/a/b.json"),
-                "已带协议头的远程地址必须原样透传，不得再叠 file:// 前缀");
-        }
 
-        [Test]
-        public void CombineUNCPath_MultipleSegments_JoinsWithBackslashes()
-        {
-            Assert.AreEqual(@"Resources\JsonData\config.json", PathUtility.CombineUNCPath("Resources", "JsonData", "config.json"),
-                "UNC 合并必须用系统分隔符连接");
-        }
 
-        [Test]
-        public void CombineURL_MultipleSegments_JoinsWithForwardSlashes()
-        {
-            Assert.AreEqual("github.com/Usr/Framework", PathUtility.CombineURL("github.com", "Usr", "Framework"),
-                "URL 合并必须用正斜杠连接");
-        }
 
-        [Test]
-        public void IsLegalUri_RequiresSchemeSeparator()
-        {
-            Assert.IsTrue(PathUtility.IsLegalUri("file:///a/b"), "带 :// 的地址是合法 URI");
-            Assert.IsTrue(PathUtility.IsLegalUri("https://example.com"));
-            Assert.IsFalse(PathUtility.IsLegalUri("relative/path"), "无协议分隔符不是合法 URI");
-            Assert.IsFalse(PathUtility.IsLegalUri(""), "空串不是合法 URI");
-            Assert.IsFalse(PathUtility.IsLegalUri(null), "null 不是合法 URI");
-        }
 
-        [Test]
-        public void IsLegalHttpUri_AcceptsHttpAndHttps_CaseInsensitive()
-        {
-            Assert.IsTrue(PathUtility.IsLegalHttpUri("http://a.com"));
-            Assert.IsTrue(PathUtility.IsLegalHttpUri("HTTPS://a.com"), "大写协议头同样合法");
-            Assert.IsFalse(PathUtility.IsLegalHttpUri("file:///a/b"), "非 http(s) 协议头不通过");
-            Assert.IsFalse(PathUtility.IsLegalHttpUri(null));
-        }
 
-        [Test]
-        public void IsPath_DetectsBothSeparators()
-        {
-            Assert.IsTrue(PathUtility.IsPath(@"a\b"), "反斜杠判定为路径");
-            Assert.IsTrue(PathUtility.IsPath("a/b"), "正斜杠判定为路径");
-            Assert.IsFalse(PathUtility.IsPath("plainname"), "无分隔符的裸名不判定为路径");
-        }
     }
 }

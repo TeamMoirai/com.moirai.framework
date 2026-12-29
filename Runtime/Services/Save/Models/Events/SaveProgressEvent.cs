@@ -3,7 +3,7 @@ namespace Moirai.Atropos.Save
     /// <summary>
     /// 存取进度事件。
     /// </summary>
-    /// <remarks>组件存取管线按固定批次回报（每 <see cref="SaveService.PROGRESS_BATCH_SIZE"/> 个组件一批，最终一批必报）； <br />
+    /// <remarks>组件存取管线按固定批次回报（每 <see cref="GameApp.Save.PROGRESS_BATCH_SIZE"/> 个组件一批，最终一批必报）； <br />
     /// <see cref="Total"/> 为已注册组件快照数，<see cref="Completed"/> 为已处理数。</remarks>
     public readonly struct SaveProgressEvent : IGameEvent
     {

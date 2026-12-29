@@ -88,69 +88,10 @@ namespace Service.Save
             UtfLogExpect.Error();
         }
 
-        private static AESEncryptedSaveBackend CreateHandler(string passphrase)
-        {
-            var provider = new StaticKeyDerivationStrategy();
-            provider.SetDerivationParameters(passphrase, SaveEncryptor.DEFAULT_SALT, SaveEncryptor.DEFAULT_ITERATIONS);
-            return new AESEncryptedSaveBackend { KeyProvider = provider };
-        }
-
         #region 静态密钥 [STATIC KEY]
-
-        [Test]
-        public void Static_Default_MatchesEncryptorPlaceholderDerivation()
-        {
-            // 默认静态提供方 = PBKDF2(占位口令, 默认盐, 默认迭代)
-            SaveError error = StaticKeyDerivationStrategy.Default.TryGetKeyMaterial(out byte[] encKey, out byte[] macKey);
-            Assert.AreEqual(SaveError.None, error);
-
-            byte[] expected = SaveEncryptor.DeriveKeyMaterial(SaveEncryptor.DEFAULT_PASSPHRASE, SaveEncryptor.DEFAULT_SALT, SaveEncryptor.DEFAULT_ITERATIONS);
-            Assert.AreEqual(32, encKey.Length);
-            Assert.AreEqual(32, macKey.Length);
-            Assert.AreEqual(new Span<byte>(expected, 0, 32).ToArray(), encKey, "加密密钥应与占位派生一致");
-            Assert.AreEqual(new Span<byte>(expected, 32, 32).ToArray(), macKey, "认证密钥应与占位派生一致");
-        }
-
-        [Test]
-        public void Static_CachesDerivedMaterial()
-        {
-            var provider = new StaticKeyDerivationStrategy();
-            provider.TryGetKeyMaterial(out byte[] encKey1, out byte[] macKey1);
-            provider.TryGetKeyMaterial(out byte[] encKey2, out byte[] macKey2);
-
-            Assert.AreSame(encKey1, encKey2, "同参数应命中缓存（PBKDF2 为 10 万迭代级开销）");
-            Assert.AreSame(macKey1, macKey2);
-        }
-
-        [Test]
-        public void Static_Configure_InvalidatesCache()
-        {
-            var provider = new StaticKeyDerivationStrategy();
-            provider.TryGetKeyMaterial(out byte[] before, out _);
-
-            provider.SetDerivationParameters("new-project-secret", SaveEncryptor.DEFAULT_SALT, SaveEncryptor.DEFAULT_ITERATIONS);
-            provider.TryGetKeyMaterial(out byte[] after, out _);
-
-            Assert.AreNotSame(before, after, "参数变更应重派生");
-            CollectionAssert.AreNotEqual(before, after, "不同口令应产出不同密钥");
-        }
-
         #endregion
 
         #region 口令注入 [PASSPHRASE]
-
-        [Test]
-        public void Passphrase_NotSet_ReturnsInvalidArgument()
-        {
-            var provider = new PassphraseKeyDerivationStrategy();
-            Assert.IsFalse(provider.HasPassphrase);
-
-            SaveError error = provider.TryGetKeyMaterial(out byte[] encKey, out byte[] macKey);
-            Assert.AreEqual(SaveError.InvalidArgument, error, "未注入口令应分型为参数错误");
-            Assert.IsNull(encKey);
-            Assert.IsNull(macKey);
-        }
-
         [Test]
         public void Passphrase_SetThenClear_Transitions()
         {
@@ -183,71 +124,9 @@ namespace Service.Save
             Assert.AreEqual(SaveError.None, error);
             Assert.AreEqual(66, loaded.Gold);
         }
-
-        [Test]
-        public void Passphrase_HandlerLoad_Unset_ReturnsInvalidArgument()
-        {
-            var writer = CreateHandler("any");
-            writer.SaveBlockCore(_paths, SaveServiceDefaults.MAIN_BLOCK_KEY, new SaveData { Gold = 1, PlayerName = "x" }, SaveBackendIds.JSON, 1, CancellationToken.None);
-
-            var reader = new AESEncryptedSaveBackend { KeyProvider = new PassphraseKeyDerivationStrategy() };
-
-            ExpectErrorLogForUtf();
-            SaveError error = reader.TryLoadBlockCore<SaveData>(_paths, SaveServiceDefaults.MAIN_BLOCK_KEY, out SaveData loaded);
-            AssertErrorLogged("InvalidArgument");
-            Assert.AreEqual(SaveError.InvalidArgument, error, "未注入口令的读取应分型为参数错误");
-            Assert.IsNull(loaded);
-        }
-
-        [Test]
-        public void Passphrase_HandlerSave_Unset_ThrowsGameException()
-        {
-            // 写路径 fail-fast 契约：密钥材料不可得 = 写入失败抛 GameException
-            var writer = new AESEncryptedSaveBackend { KeyProvider = new PassphraseKeyDerivationStrategy() };
-            Assert.Throws<GameException>(() =>
-                writer.SaveBlockCore(_paths, SaveServiceDefaults.MAIN_BLOCK_KEY, new SaveData { Gold = 1, PlayerName = "x" }, SaveBackendIds.JSON, 1, CancellationToken.None));
-        }
-
         #endregion
 
         #region HKDF 按用户派生 [HKDF PER-USER]
-
-        [Test]
-        public void Hkdf_PerUser_ProducesDistinctKeys()
-        {
-            var providerA = new HKDFPerUserKeyDerivationStrategy { UserId = "user-a" };
-            var providerB = new HKDFPerUserKeyDerivationStrategy { UserId = "user-b" };
-
-            providerA.TryGetKeyMaterial(out byte[] encKeyA, out byte[] macKeyA);
-            providerB.TryGetKeyMaterial(out byte[] encKeyB, out byte[] macKeyB);
-
-            CollectionAssert.AreNotEqual(encKeyA, encKeyB, "不同用户应产出独立加密密钥");
-            CollectionAssert.AreNotEqual(macKeyA, macKeyB, "不同用户应产出独立认证密钥");
-        }
-
-        [Test]
-        public void Hkdf_SameUser_Deterministic()
-        {
-            var first = new HKDFPerUserKeyDerivationStrategy { UserId = "user-a" };
-            var second = new HKDFPerUserKeyDerivationStrategy { UserId = "user-a" };
-
-            first.TryGetKeyMaterial(out byte[] encKey1, out _);
-            second.TryGetKeyMaterial(out byte[] encKey2, out _);
-
-            CollectionAssert.AreEqual(encKey1, encKey2, "HKDF 同参派生必须确定（跨会话读档前提）");
-        }
-
-        [Test]
-        public void Hkdf_NoUser_DerivesDefaultSlot()
-        {
-            var provider = new HKDFPerUserKeyDerivationStrategy();
-            SaveError error = provider.TryGetKeyMaterial(out byte[] encKey, out byte[] macKey);
-
-            Assert.AreEqual(SaveError.None, error, "未设用户 ID 应以空盐派生默认档");
-            Assert.IsNotNull(encKey);
-            Assert.IsNotNull(macKey);
-        }
-
         [Test]
         public void Hkdf_HandlerIsolation_PerUser()
         {

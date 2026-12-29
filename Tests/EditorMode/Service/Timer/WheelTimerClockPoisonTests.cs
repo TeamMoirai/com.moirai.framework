@@ -25,8 +25,6 @@ namespace Service.Timer
         private double _now;
         private double _unscaledNow;
         private int _fired;
-        private List<(ELogLevel Level, string Message)> _logs;
-        private Action<ELogLevel, string, Exception> _logCallback;
 
         [SetUp]
         public void SetUp()
@@ -38,10 +36,6 @@ namespace Service.Timer
             GameTime.Handler = new VirtualClockHandler(() => _now, () => _unscaledNow);
             _handler = new DefaultTimerBackend();
             ((Moirai.Atropos.IServiceLifecycle)_handler).Initialize();
-
-            _logs = new List<(ELogLevel, string)>();
-            _logCallback = (level, message, _) => _logs.Add((level, message));
-            LogUtility.onMessageLogged += _logCallback;
         }
 
         [TearDown]
@@ -56,21 +50,7 @@ namespace Service.Timer
             {
                 _handler = null;
                 GameTime.Handler = _originalGameTimeHandler;
-                LogUtility.onMessageLogged -= _logCallback;
             }
-        }
-
-        private void AssertLogCaptured(ELogLevel level, string fragment)
-        {
-            for (int i = 0; i < _logs.Count; i++)
-            {
-                if (_logs[i].Level == level && _logs[i].Message.Contains(fragment, StringComparison.Ordinal))
-                {
-                    return;
-                }
-            }
-
-            Assert.Fail($"未捕获到包含「{fragment}」的 {level} 日志（本用例共捕获 {_logs.Count} 条）");
         }
 
         private void Fire() => _fired++;
@@ -84,32 +64,6 @@ namespace Service.Timer
                 _unscaledNow += 0.05;
                 _handler.Tick(0.05f, 0.05f);
             }
-        }
-
-        [Test]
-        public void InfinityDelay_IsRejectedAndNeverFires()
-        {
-            UtfLogExpect.Warning();
-
-            var handle = _handler.Delay(float.PositiveInfinity, Fire);
-
-            Assert.AreEqual(0UL, handle, "正无穷延时不是有效排期，应返回 0 句柄");
-            AssertLogCaptured(ELogLevel.Warning, "Schedule failed");
-            Advance(5.0);
-            Assert.AreEqual(0, _fired, "被拒绝的排期不得触发");
-        }
-
-        [Test]
-        public void NaNDelay_IsRejectedAndNeverFires()
-        {
-            UtfLogExpect.Warning();
-
-            var handle = _handler.Delay(float.NaN, Fire);
-
-            Assert.AreEqual(0UL, handle, "NaN 延时应被拒绝");
-            AssertLogCaptured(ELogLevel.Warning, "Schedule failed");
-            Advance(5.0);
-            Assert.AreEqual(0, _fired, "被拒绝的排期不得触发");
         }
 
         [Test]

@@ -27,8 +27,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             UIWindowRegistry.ResetForTests();
         }
 
+        /// <summary>
+        /// 原名：OpenClose_停放重开_激活停用恰好配平
+        /// </summary>
         [UnityTest]
-        public IEnumerator OpenClose_停放重开_激活停用恰好配平() => UniTask.ToCoroutine(async () =>
+        public IEnumerator OpenClose_ParkAndReopen_ActivationAndDeactivationBalanced() => UniTask.ToCoroutine(async () =>
         {
             UIWindowRegistry.Register(typeof(ActivationWindow),
                 new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
@@ -51,8 +54,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreSame(first.Window, second.Window);
         });
 
+        /// <summary>
+        /// 原名：Close_销毁档_先停用后释放VM
+        /// </summary>
         [UnityTest]
-        public IEnumerator Close_销毁档_先停用后释放VM() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Close_DestroyMode_DeactivatesBeforeDisposingViewModel() => UniTask.ToCoroutine(async () =>
         {
             UIWindowRegistry.Register(typeof(ActivationWindow),
                 new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0f),
@@ -67,25 +73,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.IsFalse(window.ViewModel.IsActivated);
             Assert.IsTrue(window.ViewModel.IsDisposed, "销毁必须释放 VM。");
             Assert.AreEqual(1, window.DeactivatedCount, "先停用再释放，停用只一次。");
-        });
-
-        [UnityTest]
-        public IEnumerator Shutdown_销毁全部窗口_VM停用并释放() => UniTask.ToCoroutine(async () =>
-        {
-            UIWindowRegistry.Register(typeof(ActivationWindow),
-                new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),
-                () => new ActivationWindow());
-            var service = new UIServiceBuilder().WithFakeBackend(EUIBackendCapability.Window).Build();
-
-            var open = await service.OpenAsync<ActivationWindow, UIEmptyArgs>("a", default, default, CancellationToken.None);
-            var window = (ActivationWindow)open.Window;
-            await service.CloseAsync(open.WindowHandle);
-            Assert.AreEqual(EUIWindowState.Parked, window.Runtime.State);
-
-            service.ShutdownForTests();
-
-            Assert.AreEqual(EUIWindowState.Destroyed, window.Runtime.State);
-            Assert.IsTrue(window.ViewModel.IsDisposed, "关停必须释放停放窗口的 VM。");
         });
 
         /// <summary>

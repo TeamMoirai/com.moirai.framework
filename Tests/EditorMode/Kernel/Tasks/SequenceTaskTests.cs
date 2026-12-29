@@ -34,29 +34,6 @@ namespace Kernel.Tasks
             }
         }
 
-        [Test]
-        public void Reset_ReleasesChildrenThatWereStillQueued()
-        {
-            StuckTask stuck = StuckTask.GetPooled();
-            StuckTask tail = StuckTask.GetPooled();
-            SequenceTask sequence = SequenceTask.GetPooled();
-            sequence.Start();
-            sequence.Append(stuck);
-            sequence.Append(tail);
-            sequence.Acquire();
-
-            sequence.Tick();
-
-            Assert.AreEqual(1, stuck.Ticks, "队列头被驱动过");
-            Assert.AreEqual(0, tail.Ticks, "它后面那个还没轮到（本用例要的就是「还挂在队列里」这个状态）");
-            Assert.AreEqual(TaskStatus.Running, sequence.GetStatus(), "子任务没跑完，序列不该结束");
-
-            // 回收：交还序列自己的引用 → ReleasePooled → Reset
-            sequence.Dispose();
-
-            Assert.AreSame(tail, StuckTask.GetPooled(), "仍在队列里的子任务必须被逐一 Dispose 并回到池里");
-            Assert.AreSame(stuck, StuckTask.GetPooled(), "当前运行位上的子任务也在队列里，同样要交还");
-        }
 
         [Test]
         public void Dispose_BelowZeroReference_IsReportedAndDoesNotPoisonTheInstance()

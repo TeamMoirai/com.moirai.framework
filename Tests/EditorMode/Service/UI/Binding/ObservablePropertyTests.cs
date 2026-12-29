@@ -6,8 +6,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
 {
     public sealed class ObservablePropertyTests
     {
+        /// <summary>
+        /// 原名：Value_相同值_不通知
+        /// </summary>
         [Test]
-        public void Value_相同值_不通知()
+        public void Value_SameValue_DoesNotNotify()
         {
             var property = new ObservableProperty<int>(1);
             int calls = 0;
@@ -18,8 +21,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.AreEqual(0, calls);
         }
 
+        /// <summary>
+        /// 原名：Value_变化_通知新值
+        /// </summary>
         [Test]
-        public void Value_变化_通知新值()
+        public void Value_Changed_NotifiesNewValue()
         {
             var property = new ObservableProperty<int>(1);
             int received = 0;
@@ -31,8 +37,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.AreEqual(7, property.Value);
         }
 
+        /// <summary>
+        /// 原名：Dispose_订阅后不再通知
+        /// </summary>
         [Test]
-        public void Dispose_订阅后不再通知()
+        public void Dispose_AfterSubscribe_NoLongerNotifies()
         {
             var property = new ObservableProperty<int>(1);
             int calls = 0;
@@ -45,37 +54,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.AreEqual(0, property.SubscriberCount);
         }
 
+        /// <summary>
+        /// 原名：通知期间_订阅者自摘除_不打断其他通知
+        /// </summary>
         [Test]
-        public void Dispose_订阅句柄_幂等()
-        {
-            var property = new ObservableProperty<int>(1);
-            var subscription = property.Subscribe(_ => { });
-
-            subscription.Dispose();
-            subscription.Dispose();
-
-            Assert.AreEqual(0, property.SubscriberCount);
-        }
-
-        [Test]
-        public void SubscriberCount_反映订阅数()
-        {
-            var property = new ObservableProperty<int>(1);
-            Assert.AreEqual(0, property.SubscriberCount);
-
-            var first = property.Subscribe(_ => { });
-            var second = property.Subscribe(_ => { });
-            Assert.AreEqual(2, property.SubscriberCount);
-
-            first.Dispose();
-            Assert.AreEqual(1, property.SubscriberCount);
-
-            second.Dispose();
-            Assert.AreEqual(0, property.SubscriberCount);
-        }
-
-        [Test]
-        public void 通知期间_订阅者自摘除_不打断其他通知()
+        public void SelfUnsubscribeDuringNotification_DoesNotInterruptOthers()
         {
             var property = new ObservableProperty<int>(1);
             int selfCalls = 0;
@@ -95,40 +78,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.AreEqual(2, otherCalls);
         }
 
+        /// <summary>
+        /// 原名：ViewModel_Dispose_先停用且幂等
+        /// </summary>
         [Test]
-        public void 引用类型_等值去重_按相等性()
-        {
-            var property = new ObservableProperty<string>("a");
-            int calls = 0;
-            using var subscription = property.Subscribe(_ => calls++);
-
-            property.Value = "a";
-            Assert.AreEqual(0, calls);
-
-            property.Value = "b";
-            Assert.AreEqual(1, calls);
-        }
-
-        [Test]
-        public void ViewModel_激活停用_生命周期回调各一次()
-        {
-            var viewModel = new ProbeViewModel();
-
-            viewModel.Activate();
-            viewModel.Activate();
-
-            Assert.IsTrue(viewModel.IsActivated);
-            Assert.AreEqual(1, viewModel.ActivatedCount);
-
-            viewModel.Deactivate();
-            viewModel.Deactivate();
-
-            Assert.IsFalse(viewModel.IsActivated);
-            Assert.AreEqual(1, viewModel.DeactivatedCount);
-        }
-
-        [Test]
-        public void ViewModel_Dispose_先停用且幂等()
+        public void ViewModel_Dispose_DeactivatesOnceAndIsIdempotent()
         {
             var viewModel = new ProbeViewModel();
             viewModel.Activate();

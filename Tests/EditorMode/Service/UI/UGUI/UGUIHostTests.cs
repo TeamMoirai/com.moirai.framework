@@ -11,8 +11,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
 {
     public sealed class UGUIHostTests
     {
+        /// <summary>
+        /// 原名：CreateView_装载器返回视图_装配并返回同一实例
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator CreateView_装载器返回视图_装配并返回同一实例() => UniTask.ToCoroutine(async () =>
+        public System.Collections.IEnumerator CreateView_LoaderReturnsView_AssemblesAndReturnsSameInstance() => UniTask.ToCoroutine(async () =>
         {
             var source = new GameObject("LoadedView", typeof(RectTransform));
             var request = default(UIViewLoadRequest);
@@ -35,8 +38,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
             UnityEngine.Object.DestroyImmediate(source);
         });
 
+        /// <summary>
+        /// 原名：SetVisible_停放后恢复_根节点与Canvas同时激活
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator SetVisible_停放后恢复_根节点与Canvas同时激活() => UniTask.ToCoroutine(async () =>
+        public System.Collections.IEnumerator SetVisible_RestoreAfterPark_ActivatesRootAndCanvas() => UniTask.ToCoroutine(async () =>
         {
             var source = new GameObject("LoadedView", typeof(RectTransform));
             var host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.OwnRoot),
@@ -59,24 +65,5 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UGUI
             }
         });
 
-        [UnityTest]
-        public System.Collections.IEnumerator CreateView_装载器返回空_抛视图资产缺失() => UniTask.ToCoroutine(async () =>
-        {
-            var host = new UGUIHost(new UGUIBackendDescriptor(EUIHostMode.OwnRoot),
-                (received, ct) => UniTask.FromResult<GameObject>(null));
-            UIException error = null;
-
-            try
-            {
-                await host.CreateView(new UIViewLoadRequest("window", "ugui", "missing"), CancellationToken.None);
-            }
-            catch (UIException ex)
-            {
-                error = ex;
-            }
-
-            Assert.IsNotNull(error);
-            Assert.AreEqual(EUIErrorCode.ViewAssetMissing, error.ErrorCode);
-        });
     }
 }

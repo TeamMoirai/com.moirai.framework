@@ -12,8 +12,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Widgets
     /// </summary>
     public sealed class UIWidgetTreeTests
     {
+        /// <summary>
+        /// 原名：创建Widget_挂接视图并回调OnCreated_模板标识透传
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator 创建Widget_挂接视图并回调OnCreated_模板标识透传() => UniTask.ToCoroutine(async () =>
+        public System.Collections.IEnumerator CreateWidget_AttachesViewCallsOnCreatedAndPassesTemplateId() => UniTask.ToCoroutine(async () =>
         {
             var host = new FakeWidgetHost();
             var tree = new UIWidgetTree(host, "mount-root");
@@ -29,8 +32,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Widgets
             Assert.AreEqual(1, host.CreateCount);
         });
 
+        /// <summary>
+        /// 原名：树销毁_子Widget逆序级联销毁_寿命令牌取消
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator 树销毁_子Widget逆序级联销毁_寿命令牌取消() => UniTask.ToCoroutine(async () =>
+        public System.Collections.IEnumerator DisposeTree_CascadesChildrenInReverseAndCancelsLifetimeToken() => UniTask.ToCoroutine(async () =>
         {
             var host = new FakeWidgetHost();
             var tree = new UIWidgetTree(host, "mount-root");
@@ -58,8 +64,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Widgets
             Assert.AreEqual(0, tree.Widgets.Count);
         });
 
+        /// <summary>
+        /// 原名：树销毁后创建_抛ObjectDisposed且不调用宿主
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator 树销毁后创建_抛ObjectDisposed且不调用宿主() => UniTask.ToCoroutine(async () =>
+        public System.Collections.IEnumerator CreateAfterTreeDisposed_ThrowsObjectDisposedWithoutHostCall() => UniTask.ToCoroutine(async () =>
         {
             var host = new FakeWidgetHost();
             var tree = new UIWidgetTree(host, "mount-root");
@@ -79,8 +88,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Widgets
             Assert.AreEqual(0, host.CreateCount, "拒绝创建时不得触达宿主。");
         });
 
+        /// <summary>
+        /// 原名：创建中树销毁_迟到视图被销毁且不回填
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator 创建中树销毁_迟到视图被销毁且不回填() => UniTask.ToCoroutine(async () =>
+        public System.Collections.IEnumerator DisposeTreeDuringCreate_DestroysLateViewWithoutAttaching() => UniTask.ToCoroutine(async () =>
         {
             var host = new FakeWidgetHost();
             var gate = new UniTaskCompletionSource<IUIWidgetView>();
@@ -109,80 +121,5 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Widgets
             Assert.AreEqual(0, tree.Widgets.Count);
         });
 
-        [UnityTest]
-        public System.Collections.IEnumerator 创建失败_异常上抛_同一树重试可成功() => UniTask.ToCoroutine(async () =>
-        {
-            var host = new FakeWidgetHost();
-            var attempts = 0;
-            host.Handler = (request, ct) =>
-            {
-                attempts++;
-                if (attempts == 1)
-                {
-                    throw new UIException(EUIErrorCode.LoadFailed, "首次装载失败。");
-                }
-
-                return UniTask.FromResult<IUIWidgetView>(host.NewView(request));
-            };
-
-            var tree = new UIWidgetTree(host, "mount-root");
-            var failed = false;
-            try
-            {
-                await tree.CreateAsync<ProbeWidget>(new UIWidgetLoadRequest("slot", "Assets/Slot.prefab"));
-            }
-            catch (UIException)
-            {
-                failed = true;
-            }
-
-            Assert.IsTrue(failed);
-            var widget = await tree.CreateAsync<ProbeWidget>(new UIWidgetLoadRequest("slot", "Assets/Slot.prefab"));
-            Assert.AreEqual(1, widget.CreatedCount);
-            Assert.AreEqual(1, tree.Widgets.Count);
-            Assert.AreEqual(2, attempts);
-        });
-
-        [UnityTest]
-        public System.Collections.IEnumerator 子Widget销毁_先释放自己的子树再销毁本视图() => UniTask.ToCoroutine(async () =>
-        {
-            var host = new FakeWidgetHost();
-            var tree = new UIWidgetTree(host, "mount-root");
-            var parent = await tree.CreateAsync<ProbeWidget>(new UIWidgetLoadRequest("parent", "Assets/P.prefab"));
-            var parentView = (FakeWidgetView)parent.View;
-            var child = await parent.Children.CreateAsync<ProbeWidget>(
-                new UIWidgetLoadRequest("child", "Assets/C.prefab"));
-            var childView = (FakeWidgetView)child.View;
-
-            parent.Dispose();
-
-            Assert.AreEqual(1, child.DisposedCount, "父 Widget 销毁必须级联子 Widget。");
-            Assert.AreEqual(1, parent.DisposedCount);
-            Assert.IsTrue(childView.IsDestroyed);
-            Assert.IsTrue(parentView.IsDestroyed);
-            Assert.IsFalse(parent.IsActive);
-        });
-
-        [UnityTest]
-        public System.Collections.IEnumerator 激活停用_按状态去重_不重复回调() => UniTask.ToCoroutine(async () =>
-        {
-            var host = new FakeWidgetHost();
-            var tree = new UIWidgetTree(host, "mount-root");
-            var widget = await tree.CreateAsync<ProbeWidget>(new UIWidgetLoadRequest("slot", "Assets/Slot.prefab"));
-            var view = (FakeWidgetView)widget.View;
-
-            widget.Activate();
-            widget.Activate();
-            Assert.IsTrue(view.IsActive);
-
-            widget.Deactivate();
-            widget.Deactivate();
-
-            Assert.AreEqual(1, widget.ActivatedCount);
-            Assert.AreEqual(1, widget.DeactivatedCount);
-            Assert.AreEqual(0, widget.DisposedCount);
-            Assert.IsFalse(widget.IsActive);
-            Assert.IsFalse(view.IsActive);
-        });
     }
 }

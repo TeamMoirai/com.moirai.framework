@@ -138,13 +138,8 @@ namespace Moirai.GameProto.Config
 
             // LogUtility.Info("LoadSpriteByID {0} from {1}", id, atlasConfig.Location);
 
-            using var lease =
-#if UNITY_WEBGL
-                await AssetService.LoadLeaseAsync<SpriteAtlas>(atlasConfig.Location, packageName: atlasConfig.PackageName);
-#else
-                AssetService.LoadLease<SpriteAtlas>(atlasConfig.Location, packageName:atlasConfig.PackageName);
-#endif
-            return lease.Asset?.GetSprite(spriteConfig.SpriteName);
+            return await AssetService.TryLoadAssetByNameAsync<Sprite>(
+                atlasConfig.Location, spriteConfig.SpriteName, cancellationToken, atlasConfig.PackageName);
         }
 
         #endregion

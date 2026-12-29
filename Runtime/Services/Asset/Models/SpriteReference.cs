@@ -108,15 +108,10 @@ namespace Moirai.Atropos.Asset
                     return null;
                 }
 
-                string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
-                if (string.IsNullOrEmpty(path))
-                {
-                    return null;
-                }
-
+                string packageName = m_SpriteRef.PackageName;
                 return string.IsNullOrEmpty(m_SpriteName)
-                    ? UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(path)
-                    : LoadEditorSubSprite(guid, m_SpriteName);
+                    ? (AssetService.TryLoadAssetByGuid<Sprite>(guid, out Sprite sprite, packageName) ? sprite : null)
+                    : (AssetService.TryLoadAssetByGuid<Sprite>(guid, m_SpriteName, out Sprite subSprite, packageName) ? subSprite : null);
             }
             set
             {
@@ -306,6 +301,16 @@ namespace Moirai.Atropos.Asset
                     return null;
                 }
 
+#if UNITY_EDITOR
+                // 编辑器非播放态：按 GUID 经 AssetService 直读 AssetDatabase，不要求宿主先初始化或资产已收录
+                if (AssetService.IsEditorDirectReadAvailable)
+                {
+                    return AssetService.TryLoadAssetByGuid<Sprite>(m_SpriteRef.GUID, out Sprite preview, m_SpriteRef.PackageName)
+                        ? preview
+                        : null;
+                }
+#endif
+
                 if (!m_SpriteRef.TryGetLocation(out string location))
                 {
                     LogUtility.Warning("SpriteReference sprite load failed: GUID not resolved: {0}", m_SpriteRef.GUID);
@@ -414,22 +419,9 @@ namespace Moirai.Atropos.Asset
         /// <returns>命中的子精灵；GUID 或名字未命中为 <c>null</c>。</returns>
         public static Sprite LoadEditorSubSprite(string guid, string spriteName)
         {
-            string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
-            if (string.IsNullOrEmpty(path))
-            {
-                return null;
-            }
-
-            UnityEngine.Object[] assets = UnityEditor.AssetDatabase.LoadAllAssetsAtPath(path);
-            for (int i = 0; i < assets.Length; i++)
-            {
-                if (assets[i] is Sprite sprite && sprite.name == spriteName)
-                {
-                    return sprite;
-                }
-            }
-
-            return null;
+            return AssetService.TryLoadAssetByGuid<Sprite>(guid, spriteName, out Sprite sprite)
+                ? sprite
+                : null;
         }
 #endif
 

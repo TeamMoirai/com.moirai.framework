@@ -30,7 +30,7 @@ namespace Moirai.Atropos.Save
 
         /// <summary>截图缩略图文件名（sidecar <c>.screenshot.png</c>，与存档文件同目录；<c>null</c> = 无截图）。</summary>
         /// <remarks>
-        /// 由截图管线（<c>SaveService.CaptureScreenshotAsync</c>）镜像写入，游戏层只读使用。
+        /// 由截图管线（<c>GameApp.Save.CaptureScreenshotAsync</c>）镜像写入，游戏层只读使用。
         /// </remarks>
         public string ThumbnailFileName;
 

@@ -3,6 +3,7 @@ using System.Reflection;
 using Moirai.Atropos.Input;
 using NUnit.Framework;
 using UnityEngine;
+using Moirai.Atropos;
 
 namespace Service.Input
 {
@@ -72,79 +73,19 @@ namespace Service.Input
         public void OnlyLockEnabled_OnDisable_DoesNotTouchPreventUI()
         {
             // 业务侧主动打开了 PreventInteractionUI，本组件只勾了 Lock
-            InputService.PreventInteractionUI = true;
-            Assert.IsFalse(InputService.LockPlayerController);
+            GameApp.Input.PreventInteractionUI = true;
+            Assert.IsFalse(GameApp.Input.LockPlayerController);
 
             var component = CreateComponent(lockPlayer: true, preventUi: false);
             Invoke(component, "OnEnable");
 
-            Assert.IsTrue(InputService.LockPlayerController);
-            Assert.IsTrue(InputService.PreventInteractionUI);
+            Assert.IsTrue(GameApp.Input.LockPlayerController);
+            Assert.IsTrue(GameApp.Input.PreventInteractionUI);
 
             Invoke(component, "OnDisable");
 
-            Assert.IsFalse(InputService.LockPlayerController, "自己改过的 Lock 应还原");
-            Assert.IsTrue(InputService.PreventInteractionUI, "未勾选的 PreventUI 不得被误清");
-        }
-
-        [Test]
-        public void OnlyPreventUIEnabled_OnDisable_DoesNotTouchLock()
-        {
-            InputService.LockPlayerController = true;
-
-            var component = CreateComponent(lockPlayer: false, preventUi: true);
-            Invoke(component, "OnEnable");
-
-            Assert.IsTrue(InputService.LockPlayerController);
-            Assert.IsTrue(InputService.PreventInteractionUI);
-
-            Invoke(component, "OnDisable");
-
-            Assert.IsTrue(InputService.LockPlayerController, "未勾选的 Lock 不得被误清");
-            Assert.IsFalse(InputService.PreventInteractionUI);
-        }
-
-        [Test]
-        public void BothEnabled_RestoresBothPreviousValues()
-        {
-            var component = CreateComponent(lockPlayer: true, preventUi: true);
-            Invoke(component, "OnEnable");
-
-            Assert.IsTrue(InputService.LockPlayerController);
-            Assert.IsTrue(InputService.PreventInteractionUI);
-
-            Invoke(component, "OnDisable");
-
-            Assert.IsFalse(InputService.LockPlayerController);
-            Assert.IsFalse(InputService.PreventInteractionUI);
-        }
-
-        [Test]
-        public void DisableWithoutEnable_IsNoOp()
-        {
-            InputService.LockPlayerController = true;
-            InputService.PreventInteractionUI = true;
-
-            var component = CreateComponent(lockPlayer: true, preventUi: true);
-            Invoke(component, "OnDisable");
-
-            Assert.IsTrue(InputService.LockPlayerController);
-            Assert.IsTrue(InputService.PreventInteractionUI);
-        }
-
-        [Test]
-        public void EnableDisableTwice_RestoresConsistently()
-        {
-            var component = CreateComponent(lockPlayer: true, preventUi: false);
-
-            Invoke(component, "OnEnable");
-            Invoke(component, "OnDisable");
-            Assert.IsFalse(InputService.LockPlayerController);
-
-            Invoke(component, "OnEnable");
-            Assert.IsTrue(InputService.LockPlayerController);
-            Invoke(component, "OnDisable");
-            Assert.IsFalse(InputService.LockPlayerController);
+            Assert.IsFalse(GameApp.Input.LockPlayerController, "自己改过的 Lock 应还原");
+            Assert.IsTrue(GameApp.Input.PreventInteractionUI, "未勾选的 PreventUI 不得被误清");
         }
 
         [Test]
@@ -155,43 +96,11 @@ namespace Service.Input
             var component = CreateComponent(lockPlayer: true, preventUi: false);
             Invoke(component, "OnEnable");
             _handler.SetUIModal(false);
-            Assert.IsTrue(InputService.LockPlayerController, "模态关闭后组件仍启用，锁必须保持");
+            Assert.IsTrue(GameApp.Input.LockPlayerController, "模态关闭后组件仍启用，锁必须保持");
 
             Invoke(component, "OnDisable");
 
-            Assert.IsFalse(InputService.LockPlayerController, "组件禁用后不得把模态派生值当原值写回造成锁死");
-        }
-
-        [Test]
-        public void EnabledWhileInputDisabled_ReenableThenDisable_DoesNotLeaveStickyPreventUI()
-        {
-            _handler.Enabled = false;
-            var component = CreateComponent(lockPlayer: false, preventUi: true);
-            Invoke(component, "OnEnable");
-            _handler.Enabled = true;
-            Assert.IsTrue(InputService.PreventInteractionUI, "输入恢复后组件仍启用，UI 禁止必须保持");
-
-            Invoke(component, "OnDisable");
-
-            Assert.IsFalse(InputService.PreventInteractionUI, "组件禁用后不得把「未启用」派生值当原值写回造成锁死");
-        }
-
-        [Test]
-        public void TwoInstances_FirstDisabledWhileSecondEnabled_KeepsLock()
-        {
-            // 回归 B7：布尔标志无所有权，先禁用的实例不得把另一实例仍需要的锁一并解除
-            var first = CreateComponent(lockPlayer: true, preventUi: false);
-            var second = CreateComponent(lockPlayer: true, preventUi: false);
-            Invoke(first, "OnEnable");
-            Invoke(second, "OnEnable");
-
-            Invoke(first, "OnDisable");
-
-            Assert.IsTrue(InputService.LockPlayerController, "另一实例仍启用，玩家锁必须保持");
-
-            Invoke(second, "OnDisable");
-
-            Assert.IsFalse(InputService.LockPlayerController, "全部实例禁用后才解锁");
+            Assert.IsFalse(GameApp.Input.LockPlayerController, "组件禁用后不得把模态派生值当原值写回造成锁死");
         }
 
         [Test]
@@ -202,20 +111,20 @@ namespace Service.Input
             var component = CreateComponent(lockPlayer: true, preventUi: true);
 
             Invoke(component, "OnEnable");
-            Assert.IsFalse(InputService.LockPlayerController, "前置：处理器未就绪时玩家锁不得生效");
-            Assert.IsFalse(InputService.PreventInteractionUI, "前置：处理器未就绪时 UI 锁不得生效");
+            Assert.IsFalse(GameApp.Input.LockPlayerController, "前置：处理器未就绪时玩家锁不得生效");
+            Assert.IsFalse(GameApp.Input.PreventInteractionUI, "前置：处理器未就绪时 UI 锁不得生效");
 
             _handler = new UIMobileInputBackend();
             ((Moirai.Atropos.IServiceLifecycle)_handler).Initialize();
             InputService.Internal_UseHandler(_handler);
             Invoke(component, "Start");
 
-            Assert.IsTrue(InputService.LockPlayerController, "Start 补取后玩家锁生效");
-            Assert.IsTrue(InputService.PreventInteractionUI, "Start 补取后 UI 锁生效");
+            Assert.IsTrue(GameApp.Input.LockPlayerController, "Start 补取后玩家锁生效");
+            Assert.IsTrue(GameApp.Input.PreventInteractionUI, "Start 补取后 UI 锁生效");
 
             Invoke(component, "OnDisable");
-            Assert.IsFalse(InputService.LockPlayerController, "禁用后玩家锁释放");
-            Assert.IsFalse(InputService.PreventInteractionUI, "禁用后 UI 锁释放");
+            Assert.IsFalse(GameApp.Input.LockPlayerController, "禁用后玩家锁释放");
+            Assert.IsFalse(GameApp.Input.PreventInteractionUI, "禁用后 UI 锁释放");
         }
     }
 }

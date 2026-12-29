@@ -37,8 +37,11 @@ namespace Moirai.Atropos.UI.Tests.Player
                 .Build();
         }
 
+        /// <summary>
+        /// OpenCloseRound_UGUI稳态零分配
+        /// </summary>
         [Test]
-        public void OpenCloseRound_UGUI稳态零分配()
+        public void OpenCloseRound_UGUI_SteadyStateAllocatesZero()
         {
             RequirePlayerDomain();
             AllocationCapture.CalibrateKnownAllocation();

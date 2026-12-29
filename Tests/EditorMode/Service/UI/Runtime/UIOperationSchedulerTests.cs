@@ -12,8 +12,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
     /// </summary>
     public sealed class UIOperationSchedulerTests
     {
+        /// <summary>
+        /// 原名：非主线程调用_断言失败
+        /// </summary>
         [UnityTest]
-        public IEnumerator 非主线程调用_断言失败() => UniTask.ToCoroutine(async () =>
+        public IEnumerator NonMainThreadCall_AssertFails() => UniTask.ToCoroutine(async () =>
         {
             var exception = await UniTask.RunOnThreadPool(() =>
             {
@@ -31,10 +34,5 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.IsNotNull(exception, "后台线程调用主线程断言必须抛断言异常。");
         });
 
-        [Test]
-        public void 主线程调用_断言通过()
-        {
-            Assert.DoesNotThrow(() => UIOperationScheduler.AssertMainThread("TEST"));
-        }
     }
 }

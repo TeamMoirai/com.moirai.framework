@@ -89,7 +89,7 @@ public sealed class PlayerStatsData : SaveDataBlock
 
 ### 启用与版本模型
 
-- 版本号 int 递增：`0` = 版本化前基线存档；游戏层启动期设置 `SaveService.CurrentSaveVersion = N`（默认 `0` = 总线完全旁路，零开销）
+- 版本号 int 递增：`0` = 版本化前基线存档；游戏层启动期设置 `GameApp.Save.CurrentSaveVersion = N`（默认 `0` = 总线完全旁路，零开销）
 - 采纳仪式：启用版本化且存在旧档时，须注册自版本 `0` 起的迁移链（无元数据块的旧档按版本 `0` 处理；形状未变可注册空迁移器桥接 `0→1`）
 - 版本盖章：总线激活后，任何落盘的存档自动在 `__meta` 元数据块写入当前 `SaveVersion`（游戏层无需手动赋值；语义化三段式可按 `主*10000+次*100+修订` 映射为 int，映射规则项目内固化）
 
@@ -115,7 +115,7 @@ public sealed class SaveMigratorV1ToV2 : ISaveMigrator
 }
 ```
 
-- 注册：实现类由 SaveServiceCodegen 生成器 扫描经模块初始化器自注册（AOT 安全；要求具体非抽象类、非私有嵌套、可访问无参构造，否则报 MA3002）；也可 `SaveService.RegisterMigrator(...)` 手动注册。非法版本边（`To <= From`）注册期抛 `ArgumentException`——仅允许升级方向，天然防环
+- 注册：实现类由 SaveServiceCodegen 生成器 扫描经模块初始化器自注册（AOT 安全；要求具体非抽象类、非私有嵌套、可访问无参构造，否则报 MA3002）；也可 `GameApp.Save.RegisterMigrator(...)` 手动注册。非法版本边（`To <= From`）注册期抛 `ArgumentException`——仅允许升级方向，天然防环
 - 执行约束：迁移在加载/写入管线内**同步执行**（串行门持有期，可能在主线程）——`Migrate` 必须同步完成，禁止切线程或返回未完成任务（fail-fast `MigrationFailed`）；禁止触达 Unity 主线程 API
 - 目标块/字段不存在时操作为无操作（返回 `false`，兼容从未写过该块的旧档）；反序列化失败等真异常中止整条链
 - 字段级操作（`RenameField`/`RetypeField`）支持 JSON（需 Newtonsoft.Json）与 KeyValue 块；**二进制后端不支持字段级操作**（命中即记迁移失败并中止整条链——用 `TransformBlock<T>` 保留旧类型整对象迁移，键序纪律见下方分析器）
@@ -126,7 +126,7 @@ public sealed class SaveMigratorV1ToV2 : ISaveMigrator
 - **写入自愈**：任何读-改-写（块写入/组件块 upsert/块删除回写）触达旧版本档时先迁移再合并——任何落盘文件恒为当前版本，杜绝新形态块落入旧档后被迁移链误变换
 - **回写策略**：加载触发迁移成功后按处理器的 `m_MigrationWriteBack`（默认开）惰性回写（避免每次加载重跑迁移链）；关闭时迁移仅作用于内存，同文件同会话不重复迁移（会话级缓存），盘上保持旧版本
 - **审计**：每个迁移步向 `SaveMetadata.MigrationHistory` 追加 `"{起始}->{目标}|{迁移器稳定 ID}|{UTC ticks}|ok"`（随回写持久化，游戏层只读）。稳定 ID 取 `ISaveMigrator.MigratorId`——混淆与热更后类型名会漂移，历史里不存类型全名；未声明时回落 `"{From}>{To}#{Priority}"`，同边同级的多个迁移器会撞名，须显式声明。不符合格式的既有记录按不透明串读取且不回写改写；编解码唯一入口是 `SaveMigrationHistory.FormatEntry` / `TryParseEntry`
-- **显式迁移**：`SaveService.MigrateSave(fileName)` / `MigrateSaveAsync`——启动期批量修复旧档用；迁移成功**强制回写**（不受回写设置约束）；处理器未就绪返回 `HandlerNotReady`
+- **显式迁移**：`GameApp.Save.MigrateSave(fileName)` / `MigrateSaveAsync`——启动期批量修复旧档用；迁移成功**强制回写**（不受回写设置约束）；处理器未就绪返回 `HandlerNotReady`
 - 会话缓存失效：`RestoreBackup` 与删除类操作自动失效对应路径（或全量）的会话缓存
 
 ### 组件模式版本（无代码链）
@@ -159,7 +159,7 @@ public partial class Player : MonoBehaviour
 ```
 
 2. GameObject 挂 **Save Component**：Inspector 里添加目标组件绑定并勾选参与存档的字段（块键空缺时自动派生 `场景命名空间:物体路径`——已保存场景命名空间为场景资产路径（同名 Additive 场景防撞键），未保存/动态场景为场景名；物体路径为场景根到物体的**完整名称链**，同名兄弟/同名场景根自动追加 `[N]` 序号消歧，杜绝跨分支撞键覆盖）。
-3. 运行期 `SaveService.SaveComponentsAsync(fileName)` / `LoadComponentsAsync(fileName)` 触发——编译期生成的强类型捕获器零反射捕获，按勾选掩码过滤；未知键跳过、缺失键保留当前值（字段增删天然向后兼容）。
+3. 运行期 `GameApp.Save.SaveComponentsAsync(fileName)` / `LoadComponentsAsync(fileName)` 触发——编译期生成的强类型捕获器零反射捕获，按勾选掩码过滤；未知键跳过、缺失键保留当前值（字段增删天然向后兼容）。
 
 ### 支持的字段类型（SG v2）
 
@@ -193,12 +193,12 @@ MA3000 字段类型不支持；MA3001 存档键重复；MA3002 迁移器无法�
 
 ```csharp
 // 生成（登记进会话生成表；未激活临时父技巧——先注入稳定 ID/块键，就位后激活，Awake 即见最终状态）
-GameObject goblin = SaveService.InstantiatePersistent("goblin", pos, rot);
+GameObject goblin = GameApp.Save.InstantiatePersistent("goblin", pos, rot);
 // 销毁（动态实体移出生成表→数据块下次保存时清理；场景预置对象记入销毁表→恢复时销毁）
-SaveService.DestroyPersistent(goblin);
+GameApp.Save.DestroyPersistent(goblin);
 // 保存/恢复（恢复 = DestroyUnwanted → SpawnMissing → 父子接线 → RestoreAll → 激活 + SaveEntityRestoredEvent 事件）
-await SaveService.SaveEntitiesAsync("slot1");
-await SaveService.RestoreEntitiesAsync("slot1");
+await GameApp.Save.SaveEntitiesAsync("slot1");
+await GameApp.Save.RestoreEntitiesAsync("slot1");
 ```
 
 - **模板差分**：实体捕获与预制体模板基准（每稳定键会话级缓存一份基准 KVT）逐字段比对，**只写相对模板的变动字段**（嵌套对象递归差分；集合任一变动整条携带，元素级差分为 v2 范围）；恢复 = 实例化（天然模板默认值）+ 应用差分，存档增量最小化。基准不可用（预制体未登记/无根 SaveComponent）时退化为全量写入。
@@ -241,7 +241,7 @@ await SaveService.RestoreEntitiesAsync("slot1");
 - **REST 后端（`RestCloudSaveKvStore`）**：配置端点根地址 / 键前缀（多租户命名空间）/ 认证头 / 超时；认证值经代码注入的动态令牌提供方优先于静态配置（防密钥随设置资产入库）。REST 契约：`GET/HEAD/PUT/DELETE {baseUrl}/{keyPrefix}{key}`（路径段逐段 URL 转义；读 404 = 缺档）+ `GET {baseUrl}?prefix=` 枚举下推（JSON 信封 `[{"key","size","modified","revision"}]`，返回键须含键前缀——本端剥离并二次校验，前缀外键防御性跳过）。修订号双通道（`X-Save-Revision` 首选 / `ETag` 回退，均无 = 0 回退时间戳裁决）；远端时间戳 `Last-Modified` → 响应 `Date` 回退链；超时归一 `TimeoutException`、非约定状态码归一 `IOException`。HttpClient 纯 .NET 传输（任意线程可调；**WebGL 无 raw socket 不可用**，WebGL 项目选 UGS 或 UnityWebRequest 自定义后端）。
 - **UGS 后端（`plugin` 分支的 `unity-cloud-save` 插件，程序集 `Moirai.Plugin.UnityCloudSave`）**：装了 `com.unity.services.cloudsave` 后由该插件 asmdef 的 versionDefines 自动定义 `UNITY_CLOUD_SAVE_INSTALLED`，后端才编得进来、才进 `SaveServiceSettings` 的 Provider 下拉（该包的版本以工程 UPM 面板实际能装到的为准，插件清单未把它写成 `upmDependencies`，需自行安装）。前置 `UnityServices.InitializeAsync()` + 玩家登录（Authentication），未就绪抛异常走离线降级；缺档经 `CloudSaveException.Reason == NotFound` 判 null/false/幂等。Player Files API 承载（配额：每玩家 200 文件 / 1GB）；WriteLock 为 etag 语义字符串（非单调数值）——`WriteAsync` 恒返回 0，裁决走 `FileItem.Modified` 远端权威时间戳通道；SDK 不接收取消令牌（调用前协作式检查，已发出的请求无法中止）。
 - **管线级云同步（推送）**：同步原语在落镜像的同时登记待回传意图（先记意图后落数据——意图追加进待同步日志 `<数据根>/.cloud-sync.pending`，进程在两步之间崩溃只多一条无害记录，重放推送镜像当前内容）；处理器持有的后台泵（`RunTrackedAsync` 在途登记，纳入关停排空）以 1 秒合并窗并趟回传（连续提交并成一趟），远端失败按指数退避重试（上限 60 秒），日志随每项回放成功整写收敛。存档后立刻退出由关停收尾直通回传补上（不带合并窗，受单服务预算约束；超预算取消，记录留待下次启动补传——镜像已提交不丢档）；启动维护段加载日志复原上次会话意图并自动补传。远端失败**不阻断本地提交**——本地提交是唯一事实源，远端回传是幂等的事后步骤。镜像独有回传另有失败冷却（默认 30s，冷却期内读路径不重试，积压由重放兜底）。
-- **管线级云同步（拉取）**：`SaveService.SynchronizeAsync()` 显式对账（宿主在启动或进入存档界面时 `await`，零隐式网络等待）——先推送待同步变更（本机删除先于拉取确认，不被拉取复活），再列远端键、持文件门逐档调读裁决拉取（等门的读方不会读到同步中途的档）；完成后宿主再列档/读档即见远端最新状态。后端无云同步能力（本地文件后端）空完成。
+- **管线级云同步（拉取）**：`GameApp.Save.SynchronizeAsync()` 显式对账（宿主在启动或进入存档界面时 `await`，零隐式网络等待）——先推送待同步变更（本机删除先于拉取确认，不被拉取复活），再列远端键、持文件门逐档调读裁决拉取（等门的读方不会读到同步中途的档）；完成后宿主再列档/读档即见远端最新状态。后端无云同步能力（本地文件后端）空完成。
 - **语义表**：同步门面 `SaveBlock` / `DeleteSave` 与异步门面写入删档 = 镜像提交 + 记意图后立即返回（完成 ≠ 已上传）；远端不可达 = 泵按退避重试，日志保留，本地读写不受影响；离线存档 → 联网 = 下一轮重试把积压全部推出（同键合并为一次）；强退 / 崩溃 = 意图先于数据落盘，下次启动维护段后补传；**清空全部存档（`DeleteAllSaveFiles`）= 记为空前缀删除，传播到远端整个命名空间——与 API「清空全部」的语义一致，属高危操作**；读恒走本地镜像，远端内容经 `SynchronizeAsync` 对账后可见。
 - **枚举下推**：`EnumerateAsync(prefix, ct)` 前缀重载——默认实现全量枚举后客户端过滤；支持服务端前缀过滤的后端覆写即降低流量（槽位枚举与前缀删除均经此通道）。
 - **读裁决**（`ESaveSyncPolicy`）：`Latest` 新者优先 / `LocalWins` 本地权威 / `CloudWins` 云端权威 / `Custom` 逐键委托 `SaveSyncConflictResolver`（未配置回退 Latest 并记告警；裁决条目携带双方尺寸与修订号——枚举路径远端尺寸取清单 SizeBytes，不从空载荷推导）。**裁决去时钟化**：远端提供单调修订号（`CloudKvEntry.Version` > 0）时按版本号裁决——镜像已同步修订号记录于 `{file}.cloudver` sidecar，镜像脏判定用镜像与 sidecar 的本地 mtime 失配（同一本地时钟，客户端与远端时钟偏移不参与）；无版本号后端回退时间戳比较（下载已把远端权威时间戳转写镜像）。单侧存在时自动对齐另一侧（远端独有 → 下载刷新镜像并保留远端时间戳与版本；镜像独有 → 回传补传远端）。`WriteAsync` 返回远端分配的修订号（0 = 后端不提供版本号）。
@@ -300,7 +300,7 @@ await SaveService.RestoreEntitiesAsync("slot1");
 
 写路径（`SaveBlock`/`SaveBlockAsync`/`SaveComponentsAsync`/`SaveEntitiesAsync`/`SaveMetadata`/`SaveMetadataAsync`）**抛 `GameException`**——不静默丢档；读返回 default；`TryLoad*` 返回 `Failure(HandlerNotReady)`；删除/枚举 no-op 或空数组；`TryDelete*` 族返回 `false`。
 
-### 事件（SaveService.Events）
+### 事件（GameApp.Save.Events）
 
 `EventBus` 单通道（`EventBus.Subscribe<T>(in T e)` 订阅），事件类型均为只读 struct（`Models/Events/`，字段内联无 Args 孪生）。全部主线程派发：主线程操作内联直发（零闭包），异步操作工作线程完成后经 `MainThreadDispatcher.Send<TState>` 状态化入队（池化工作项 + 静态 lambda 缓存——稳态零分配）。`OnShutdown` 不清理订阅者——订阅方自行退订防泄漏。
 

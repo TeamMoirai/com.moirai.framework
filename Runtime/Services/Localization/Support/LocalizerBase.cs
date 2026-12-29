@@ -84,10 +84,10 @@ namespace Moirai.Atropos.Localization
 		/// <summary>本地化数据是否就绪。</summary>
 		/// <remarks>未就绪时注入应静默推迟：首次加载成功触发的语言切换会重注入全部已注册本地化器。
 		/// 「未就绪」与「词条真缺失」必须分开——前者不该按缺译刷错误日志。</remarks>
-		protected static bool IsLocalizationDataReady => LocalizationService.IsDataLoaded;
+		protected static bool IsLocalizationDataReady => GameApp.TryGet<ILocalizationService>(out ILocalizationService service) && service.IsDataLoaded;
 
 		/// <summary>
-		/// 按语言索引软引用的异步取值：GUID → location → <see cref="AssetService.TryLoadAssetAsync{T}"/>（保活窗口口径）。
+		/// 按语言索引软引用的异步取值：GUID → location → <see cref="GameApp.Asset.TryLoadAssetAsync{T}"/>（保活窗口口径）。
 		/// </summary>
 		/// <remarks>空引用/空 GUID 返 <c>null</c>，空元素语义由调用方定义；服务未就绪回退资产库直读。</remarks>
 		protected static async UniTask<T> LoadIndexedAsync<T>(AssetReference<T> reference, CancellationToken cancellationToken = default)
@@ -95,13 +95,27 @@ namespace Moirai.Atropos.Localization
 		{
 			if (reference == null || string.IsNullOrEmpty(reference.GUID)) return null;
 
+#if UNITY_EDITOR
+			if (AssetService.IsEditorDirectReadAvailable)
+			{
+				if (AssetService.TryLoadAssetByGuid<T>(reference.GUID, out T editorAsset, reference.PackageName))
+				{
+					return editorAsset;
+				}
+
+				LogUtility.Warning("Localized asset load failed: GUID not resolved in editor preview: {0}", reference.GUID);
+				return null;
+			}
+#endif
+
 			if (!reference.TryGetLocation(out string location))
 			{
 				LogUtility.Warning("Localized asset load failed: GUID not resolved: {0}", reference.GUID);
 				return null;
 			}
 
-			return await AssetService.TryLoadAssetAsync<T>(location, cancellationToken, reference.PackageName);
+			if (!GameApp.TryGet<IAssetService>(out IAssetService assetService)) return null;
+			return await assetService.TryLoadAssetAsync<T>(location, cancellationToken, reference.PackageName);
 		}
 
 #if UNITY_EDITOR
@@ -143,14 +157,14 @@ namespace Moirai.Atropos.Localization
 		/// 预览用的语言：播放态是服务当前语言，编辑态是 Inspector 选的编辑器语言。
 		/// </summary>
 		protected static Language PreviewLanguage() => Application.isPlaying
-			? LocalizationService.CurrentLanguage
+			? (GameApp.TryGet<ILocalizationService>(out ILocalizationService service) ? service.CurrentLanguage : Language.Unspecified)
 			: LocalizationService.EditorPreviewLanguage;
 
 		/// <summary>
 		/// 预览用的语言列下标（两侧都不可用时为 -1）。
 		/// </summary>
 		protected static int PreviewLanguageIndex() => Application.isPlaying
-			? LocalizationService.CurrentLanguageIndex
+			? (GameApp.TryGet<ILocalizationService>(out ILocalizationService service) ? service.CurrentLanguageIndex : -1)
 			: LocalizationService.EditorPreviewLanguageIndex;
 
 		/// <summary>
@@ -248,12 +262,13 @@ namespace Moirai.Atropos.Localization
 			string guid = reference.SpriteRef?.GUID;
 			if (string.IsNullOrEmpty(guid)) return "空引用";
 
-			string path = UnityEditor.AssetDatabase.GUIDToAssetPath(guid);
-			if (string.IsNullOrEmpty(path)) return "GUID 悬空";
+			if (!AssetService.TryGetAssetPathFromGuid(guid, out _)) return "GUID 悬空";
 
-			return string.IsNullOrEmpty(reference.SpriteName)
-				? (UnityEditor.AssetDatabase.LoadAssetAtPath<Sprite>(path)?.name ?? "GUID 悬空")
-				: $"{reference.SpriteName} (子图)";
+			if (!string.IsNullOrEmpty(reference.SpriteName)) return $"{reference.SpriteName} (子图)";
+
+			return AssetService.TryLoadAssetByGuid<Sprite>(guid, out Sprite sprite, reference.SpriteRef.PackageName)
+				? sprite.name
+				: "GUID 悬空";
 #else
 			return guid;
 #endif

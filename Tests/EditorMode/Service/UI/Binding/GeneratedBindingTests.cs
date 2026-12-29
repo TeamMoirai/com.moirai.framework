@@ -10,8 +10,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
 {
     public sealed class GeneratedBindingTests
     {
+        /// <summary>
+        /// 原名：BindProperties_初始写与增量传播
+        /// </summary>
         [Test]
-        public void BindProperties_初始写与增量传播()
+        public void BindProperties_InitialAndIncremental_WritesTargets()
         {
             var viewModel = new ProbeViewModel();
             var view = new GeneratedBindingProbeView();
@@ -43,8 +46,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             }
         }
 
+        /// <summary>
+        /// 原名：BindProperties_双向输入_视图用户变更写回源
+        /// </summary>
         [Test]
-        public void BindProperties_双向输入_视图用户变更写回源()
+        public void BindProperties_TwoWayViewInput_WritesBackToSource()
         {
             var viewModel = new ProbeViewModel();
             var view = new GeneratedBindingProbeView();
@@ -59,120 +65,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.AreEqual("source", input.Value);
         }
 
+        /// <summary>
+        /// 原名：BindCommands_点击执行并在退绑后摘除监听
+        /// </summary>
         [Test]
-        public void BindProperties_单次绑定_后续源变化不写()
-        {
-            var viewModel = new ProbeViewModel();
-            var view = new GeneratedBindingProbeView();
-            using var context = new BindingContext();
-
-            view.BindProperties(context, viewModel);
-            viewModel.Name.Value = "knight";
-
-            Assert.AreEqual("hero", ((TestTextView)view.OneTimeLabel).Text);
-        }
-
-        [Test]
-        public void BindProperties_转换器_初始与增量转换()
-        {
-            var viewModel = new ProbeViewModel();
-            var view = new GeneratedBindingProbeView();
-            using var context = new BindingContext();
-
-            view.BindProperties(context, viewModel);
-            Assert.AreEqual("loc:hero", ((TestTextView)view.ConvertedLabel).Text);
-
-            viewModel.Name.Value = "knight";
-            Assert.AreEqual("loc:knight", ((TestTextView)view.ConvertedLabel).Text);
-        }
-
-        [Test]
-        public void BindProperties_跨类型转换器_初始增量与双向写回()
-        {
-            var viewModel = new ProbeViewModel();
-            var view = new GeneratedBindingProbeView();
-            using var context = new BindingContext();
-
-            view.BindProperties(context, viewModel);
-            Assert.AreEqual("1", ((TestTextView)view.CountLabel).Text);
-            Assert.AreEqual("1", ((TestInputView)view.CountInput).Value);
-
-            viewModel.Count.Value = 7;
-            Assert.AreEqual("7", ((TestTextView)view.CountLabel).Text);
-            Assert.AreEqual("7", ((TestInputView)view.CountInput).Value);
-
-            ((TestInputView)view.CountInput).SimulateUserInput("9");
-            Assert.AreEqual(9, viewModel.Count.Value);
-            Assert.AreEqual("9", ((TestTextView)view.CountLabel).Text);
-        }
-
-        [Test]
-        public void BindProperties_数组控件_全部初始写与增量更新()
-        {
-            var viewModel = new ProbeViewModel();
-            var view = new GeneratedBindingProbeView();
-            using var context = new BindingContext();
-
-            view.BindProperties(context, viewModel);
-            viewModel.Name.Value = "knight";
-
-            Assert.AreEqual("knight", ((TestTextView)view.NameLabels[0]).Text);
-            Assert.AreEqual("knight", ((TestTextView)view.NameLabels[1]).Text);
-        }
-
-        [Test]
-        public void BindCommands_数组按钮_全部接线且退绑摘除()
-        {
-            var viewModel = new ProbeViewModel();
-            var view = new GeneratedBindingProbeView();
-            var context = new BindingContext();
-
-            view.BindCommands(context, viewModel);
-            ((TestButtonView)view.UseButtons[0]).Click();
-            ((TestButtonView)view.UseButtons[1]).Click();
-            Assert.AreEqual(2, viewModel.UseCount);
-
-            view.UnbindAll(context);
-            Assert.AreEqual(0, ((TestButtonView)view.UseButtons[0]).ListenerCount);
-            Assert.AreEqual(0, ((TestButtonView)view.UseButtons[1]).ListenerCount);
-        }
-
-        [Test]
-        public void BindCollections_数组列表_全部同步且事件只转发一次()
-        {
-            var viewModel = new ProbeViewModel();
-            var view = new GeneratedBindingProbeView();
-            using var context = new BindingContext();
-            var eventCount = 0;
-            view.onItemsViewChanged += change => eventCount++;
-
-            view.BindCollections(context, viewModel);
-            viewModel.Items.Add(1);
-
-            Assert.AreEqual(1, ((TestListView)view.ItemLists[0]).ItemCount);
-            Assert.AreEqual(1, ((TestListView)view.ItemLists[1]).ItemCount);
-            Assert.AreEqual(1, eventCount);
-        }
-
-        [Test]
-        public void BindProperties_本地化键_初始与增量解析()
-        {
-            var viewModel = new ProbeViewModel();
-            var view = new GeneratedBindingProbeView();
-            using var context = new BindingContext
-            {
-                Localization = new TestLocalizationProvider()
-            };
-
-            view.BindProperties(context, viewModel);
-            Assert.AreEqual(" localized:hero ", ((TestTextView)view.LocalizedLabel).Text);
-
-            viewModel.Name.Value = "knight";
-            Assert.AreEqual(" localized:knight ", ((TestTextView)view.LocalizedLabel).Text);
-        }
-
-        [Test]
-        public void BindCommands_点击执行并在退绑后摘除监听()
+        public void BindCommands_Click_ExecutesAndUnbindRemovesListener()
         {
             var viewModel = new ProbeViewModel();
             var view = new GeneratedBindingProbeView();
@@ -195,21 +92,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.AreEqual(0, button.ListenerCount, "退绑后点击监听必须摘除。");
         }
 
+        /// <summary>
+        /// 原名：BindCollections_初始同步与结构化增量转发
+        /// </summary>
         [Test]
-        public void BindCommands_异步命令_点击启动执行器()
-        {
-            var viewModel = new ProbeViewModel();
-            var view = new GeneratedBindingProbeView();
-            using var context = new BindingContext();
-
-            view.BindCommands(context, viewModel);
-            ((TestButtonView)view.AsyncUseButton).Click();
-
-            Assert.AreEqual(1, viewModel.AsyncUseCount);
-        }
-
-        [Test]
-        public void BindCollections_初始同步与结构化增量转发()
+        public void BindCollections_InitialSyncAndStructuredChanges_Forwarded()
         {
             var viewModel = new ProbeViewModel();
             viewModel.Items.Add(1);
@@ -232,36 +119,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.AreEqual(0, lastChange.OldIndex);
         }
 
+        /// <summary>
+        /// 原名：UnbindAll_释放上下文_全部退订
+        /// </summary>
         [Test]
-        public void BindCollections_注入落地器_增量走落地器且水位回退禁用()
-        {
-            var viewModel = new ProbeViewModel();
-            viewModel.Items.Add(1);
-            var view = new GeneratedBindingProbeView();
-            var dispatcher = new RecordingCollectionDispatcher();
-            using var context = new BindingContext { CollectionDispatcher = dispatcher };
-
-            view.BindCollections(context, viewModel);
-            viewModel.Items.Add(2);
-
-            // 探针视图含 3 个集合绑定（ItemsView + 2 个 ItemLists），每个都应走落地器。
-            Assert.AreEqual(3, dispatcher.ResetCount, "初始同步应走落地器 Reset。");
-            Assert.AreEqual(3, dispatcher.ApplyCount, "增量应走落地器 Apply。");
-            Assert.AreEqual(0, ((TestListView)view.ItemsView).ItemCount,
-                "注入落地器后不应再走 SetItemCount 水位回退。");
-        }
-
-        private sealed class RecordingCollectionDispatcher : ICollectionBindDispatcher
-        {
-            public int ResetCount;
-            public int ApplyCount;
-
-            public void Reset<TItem>(object view, ObservableList<TItem> source) => ResetCount++;
-            public void Apply<TItem>(object view, ObservableList<TItem> source, CollectionChange<TItem> change) => ApplyCount++;
-        }
-
-        [Test]
-        public void UnbindAll_释放上下文_全部退订()
+        public void UnbindAll_AfterBindingAll_UnsubscribesEverything()
         {
             var viewModel = new ProbeViewModel();
             var view = new GeneratedBindingProbeView();

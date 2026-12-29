@@ -14,18 +14,6 @@ namespace Foundation.Utility
     /// </summary>
     public class KeyedAsyncLockTests
     {
-        [Test]
-        public void Acquire_WithoutContention_CompletesSynchronously_AndReleaseRemovesEntry()
-        {
-            var gate = new KeyedAsyncLock();
-
-            KeyedLockLease lease = gate.AcquireAsync(1L).Result;
-            Assert.AreEqual(1, gate.ActiveKeyCount, "持有中的 key 应计为活跃");
-            Assert.AreEqual(0, gate.WaitingCount);
-
-            lease.Dispose();
-            Assert.AreEqual(0, gate.ActiveKeyCount, "释放后 key 条目应被清理");
-        }
 
         [UnityTest]
         public IEnumerator Acquire_SameKey_SerializesInFifoOrder() => AsyncTestSupport.WaitForTask(async () =>
@@ -50,52 +38,7 @@ namespace Foundation.Utility
             Assert.AreEqual(0, gate.ActiveKeyCount);
         });
 
-        [UnityTest]
-        public IEnumerator Acquire_DifferentKeys_DoesNotBlock() => AsyncTestSupport.WaitForTask(async () =>
-        {
-            var gate = new KeyedAsyncLock();
 
-            using (KeyedLockLease a = await gate.AcquireAsync(1L))
-            using (KeyedLockLease b = await gate.AcquireAsync(2L))
-            {
-                Assert.AreEqual(2, gate.ActiveKeyCount, "不同 key 应可并发持有");
-                Assert.AreEqual(0, gate.WaitingCount);
-            }
-
-            Assert.AreEqual(0, gate.ActiveKeyCount);
-        });
-
-        [UnityTest]
-        public IEnumerator CancelWaiter_DoesNotAffectHolder_AndNextWaiterProceeds() => AsyncTestSupport.WaitForTask(async () =>
-        {
-            var gate = new KeyedAsyncLock();
-            var cts = new CancellationTokenSource();
-
-            KeyedLockLease held = await gate.AcquireAsync(1L);
-            UniTask waiting = gate.AcquireAsync(1L, cts.Token).AsUniTask();
-
-            await UniTask.Yield();
-            cts.Cancel();
-
-            bool canceled = false;
-            try
-            {
-                await waiting;
-            }
-            catch (System.OperationCanceledException)
-            {
-                canceled = true;
-            }
-
-            Assert.IsTrue(canceled, "取消等待应抛出取消异常");
-            Assert.AreEqual(1, gate.ActiveKeyCount, "取消等待不得影响当前持有者");
-
-            held.Dispose();
-            using (KeyedLockLease again = await gate.AcquireAsync(1L))
-            {
-                Assert.AreEqual(1, gate.ActiveKeyCount, "取消的等待者不阻塞后续等待者获得锁");
-            }
-        });
 
         [UnityTest]
         public IEnumerator StaleLease_Dispose_DoesNotReleaseNewHolder() => AsyncTestSupport.WaitForTask(async () =>

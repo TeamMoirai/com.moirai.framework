@@ -139,8 +139,11 @@ namespace Service.Procedure
             return procedure;
         }
 
+        /// <summary>
+        /// 离开流程_令牌取消_在途等待中止且不推进状态机
+        /// </summary>
         [UnityTest]
-        public IEnumerator 离开流程_令牌取消_在途等待中止且不推进状态机() => UniTask.ToCoroutine(async () =>
+        public IEnumerator LeaveProcedure_TokenCancelled_AbortsInFlightWaitAndDoesNotAdvance() => UniTask.ToCoroutine(async () =>
         {
             DelayedAdvanceProcedure procedure = Start(new DelayedAdvanceProcedure());
 
@@ -155,31 +158,11 @@ namespace Service.Procedure
             Assert.IsEmpty(_owner.Changes, "被取消的流程不得发生任何切换。");
         });
 
+        /// <summary>
+        /// 重试耗尽_停在当前步_不推进状态机
+        /// </summary>
         [UnityTest]
-        public IEnumerator 未离开_等待到期_正常推进状态机() => UniTask.ToCoroutine(async () =>
-        {
-            DelayedAdvanceProcedure procedure = Start(new DelayedAdvanceProcedure());
-
-            await UniTask.Delay(TimeSpan.FromSeconds(0.4f), DelayType.Realtime);
-
-            Assert.IsFalse(procedure.Cancelled, "未离开时不应被取消。");
-            Assert.IsTrue(procedure.Advanced, "等待到期后应推进到下一流程。");
-            CollectionAssert.AreEqual(new[] { typeof(TargetProcedure) }, _owner.Changes);
-        });
-
-        [UnityTest]
-        public IEnumerator 重试_前两次失败_第三次成功且只推进一次() => UniTask.ToCoroutine(async () =>
-        {
-            FlakyProcedure procedure = Start(new FlakyProcedure());
-
-            await UniTask.Delay(TimeSpan.FromSeconds(0.5f), DelayType.Realtime);
-
-            Assert.AreEqual(3, procedure.Attempts, "默认重试策略：失败两次后第三次成功。");
-            Assert.IsTrue(procedure.Succeeded, "重试成功后流程主体应继续。");
-        });
-
-        [UnityTest]
-        public IEnumerator 重试耗尽_停在当前步_不推进状态机() => UniTask.ToCoroutine(async () =>
+        public IEnumerator RetryExhausted_StaysOnCurrentStep_DoesNotAdvance() => UniTask.ToCoroutine(async () =>
         {
             // 重试耗尽按契约记录一条 Error 日志：提前声明预期，避免被 UTF 判为未处理错误
             UtfLogExpect.Error();

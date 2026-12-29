@@ -30,6 +30,7 @@ namespace Moirai.Atropos.Audio
     {
         /// <summary>依赖契约实例（OnInit 经上下文解析，Phase 2 注入互调）。</summary>
         [NonSerialized] private ITimerService _timer;
+        [NonSerialized] private IAssetService _assetService;
 
         /// <inheritdoc />
         public override int Priority => ServicePriorityOrder.MID_TIER;
@@ -278,6 +279,7 @@ namespace Moirai.Atropos.Audio
             if (containerDriven)
             {
                 _timer = Context.GetRequiredService<ITimerService>();
+                _assetService = Context.GetService<IAssetService>();
             }
 
             Initialize(null, null, null);
@@ -592,7 +594,7 @@ namespace Moirai.Atropos.Audio
 
             // Clip 缓存：容量/TTL/默认策略来自 Settings，租约来源经窄接缝转发到资源后端
             _clipCache.Configure(
-                new AssetClipLeaseSource(),
+                new AssetClipLeaseSource(_assetService),
                 AudioServiceSettings.ClipCacheCapacity,
                 AudioServiceSettings.ClipCacheTtl,
                 AudioServiceSettings.DefaultClipCachePolicy);
@@ -645,7 +647,7 @@ namespace Moirai.Atropos.Audio
                     continue;
                 }
 
-                var category = new AudioCategory(this, config);
+                var category = new AudioCategory(this, config, _timer);
                 validCategories.Add(category);
                 if (trackIndex >= 0 && trackIndex < enumCount)
                 {

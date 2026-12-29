@@ -76,21 +76,14 @@ namespace Tools.PackageManager
         }
 
         [Test]
-        public void Load_MissingFile_ReturnsDefaultBranch()
+        public void Load_MissingFile_ReturnsDefaultBranch_AndLedgersStayIndependent()
         {
             PackageManagerStateData state = NewState();
             Assert.IsNotNull(state.settings);
             Assert.AreEqual("plugin", state.settings.branch);
             Assert.AreEqual("git", state.settings.gitPath);
             Assert.AreEqual(DEFAULT_REPO_URL, state.settings.repoUrl);
-        }
 
-        /// <summary>
-        /// 两套包源各持一份账本：同一工程里两份管理器并存时不得互相读写对方的已装记录。
-        /// </summary>
-        [Test]
-        public void TwoRegistriesWithDifferentPaths_KeepIndependentLedgers()
-        {
             string otherPath = Path.Combine(Path.GetTempPath(), $"pm-state-{Guid.NewGuid():N}.json");
             string otherCachePath = Path.Combine(Path.GetTempPath(), $"pm-cache-{Guid.NewGuid():N}.json");
 
@@ -113,81 +106,52 @@ namespace Tools.PackageManager
         }
 
         [Test]
-        public void StampFetch_RecordsParseableTime()
-        {
-            PackageManagerCacheData cache = _registry.LoadCache();
-            Assert.IsTrue(string.IsNullOrEmpty(cache.lastFetchAt));
-
-            _registry.StampFetch(cache);
-            _registry.SaveCache(cache);
-
-            PackageManagerCacheData reloaded = _registry.LoadCache();
-            Assert.IsTrue(DateTime.TryParse(reloaded.lastFetchAt, out _), reloaded.lastFetchAt);
-        }
-
-        [Test]
-        public void CachedCatalog_SurvivesSaveAndLoad()
+        public void CachedCatalog_StampFetchAndSourcePath_SurviveSaveAndLoad()
         {
             PackageManagerStateData state = NewState();
             PackageManagerCacheData cache = _registry.LoadCache();
+            Assert.IsTrue(string.IsNullOrEmpty(cache.lastFetchAt));
+
             var catalog = new PluginCatalogResult();
             catalog.AddManifest(Manifest("zlogger", "ZLOGGER_INSTALLED"));
+            PluginManifest hidden = Manifest("pipeline");
+            hidden.m_SourceTreePath = "pipeline~/pipeline.plugin.json";
+            catalog.AddManifest(hidden);
             _registry.CacheCatalog(cache, state.settings, catalog, "abc1234");
+            _registry.StampFetch(cache);
             _registry.SaveCache(cache);
 
             PackageManagerCacheData reloadedCache = _registry.LoadCache();
             PackageManagerStateData reloadedState = _registry.Load();
 
+            Assert.IsTrue(DateTime.TryParse(reloadedCache.lastFetchAt, out _), reloadedCache.lastFetchAt);
             Assert.IsTrue(_registry.TryGetCachedCatalog(reloadedCache, reloadedState.settings,
                 out List<PluginManifest> manifests, out string headCommit));
-            Assert.AreEqual(1, manifests.Count);
+            Assert.AreEqual(2, manifests.Count);
             Assert.AreEqual("zlogger", manifests[0].id);
-            Assert.AreEqual(1, manifests[0].tags.Length);
             Assert.AreEqual("ZLOGGER_INSTALLED", manifests[0].tags[0]);
+            Assert.AreEqual("pipeline~/pipeline.plugin.json", manifests[1].m_SourceTreePath);
+            Assert.AreEqual("pipeline~", manifests[1].SourceFolder, "缓存面铺出的清单也要认得自己的宿主目录");
             Assert.AreEqual("abc1234", headCommit);
-        }
 
-        /// <summary>
-        /// 开窗先用缓存铺列表：宿主目录带 <c>~</c> 的清单，缓存读回来也必须记得自己的来源路径。
-        /// </summary>
-        [Test]
-        public void CachedCatalog_KeepsSourceTreePathAcrossReload()
-        {
-            PackageManagerStateData state = NewState();
-            PackageManagerCacheData cache = _registry.LoadCache();
-            var catalog = new PluginCatalogResult();
-            PluginManifest manifest = Manifest("pipeline");
-            manifest.m_SourceTreePath = "pipeline~/pipeline.plugin.json";
-            catalog.AddManifest(manifest);
-            _registry.CacheCatalog(cache, state.settings, catalog, "abc1234");
-            _registry.SaveCache(cache);
+            // 无缓存 / 分支变了都判 false
+            string freshStatePath = Path.Combine(Path.GetTempPath(), $"pm-state-{Guid.NewGuid():N}.json");
+            string freshCachePath = Path.Combine(Path.GetTempPath(), $"pm-cache-{Guid.NewGuid():N}.json");
+            try
+            {
+                var fresh = new PackageManagerStateRegistry(freshStatePath, freshCachePath, DefaultSettings);
+                Assert.IsFalse(fresh.TryGetCachedCatalog(fresh.LoadCache(), fresh.Load().settings, out _, out _),
+                    "空缓存判 false");
+            }
+            finally
+            {
+                DeleteWithCorruptCopies(freshStatePath);
+                DeleteWithCorruptCopies(freshCachePath);
+            }
 
-            PackageManagerCacheData reloadedCache = _registry.LoadCache();
-
-            Assert.IsTrue(_registry.TryGetCachedCatalog(reloadedCache, state.settings,
-                out List<PluginManifest> manifests, out _));
-            Assert.AreEqual("pipeline~/pipeline.plugin.json", manifests[0].m_SourceTreePath);
-            Assert.AreEqual("pipeline~", manifests[0].SourceFolder, "缓存面铺出的清单也要认得自己的宿主目录");
-        }
-
-        [Test]
-        public void TryGetCachedCatalog_ChangedBranch_ReturnsFalse()
-        {
-            PackageManagerStateData state = NewState();
-            PackageManagerCacheData cache = _registry.LoadCache();
-            var catalog = new PluginCatalogResult();
-            catalog.AddManifest(Manifest("zlogger", "ZLOGGER_INSTALLED"));
-            _registry.CacheCatalog(cache, state.settings, catalog, "abc1234");
-
-            state.settings.branch = "another-branch";
-
-            Assert.IsFalse(_registry.TryGetCachedCatalog(cache, state.settings, out _, out _));
-        }
-
-        [Test]
-        public void TryGetCachedCatalog_NoCache_ReturnsFalse()
-        {
-            Assert.IsFalse(_registry.TryGetCachedCatalog(_registry.LoadCache(), NewState().settings, out _, out _));
+            reloadedState.settings.branch = "another-branch";
+            Assert.IsFalse(_registry.TryGetCachedCatalog(reloadedCache, reloadedState.settings, out _, out _),
+                "分支不同判 false");
         }
 
         /// <summary>
@@ -204,50 +168,8 @@ namespace Tools.PackageManager
                 PackageManagerStateRegistry.ResolveDefaultCachePath("com.moirai.gameplay.plugin"));
         }
 
-        private static PluginManifest Manifest(string id, params string[] tags)
-        {
-            return new PluginManifest
-            {
-                id = id,
-                name = id,
-                version = "0.1.0",
-                minUnityVersion = "2022.3.0",
-                minFrameworkVersion = "1.1.0",
-                tags = tags
-            };
-        }
-
         [Test]
-        public void UpsertInstalled_SameIdTwice_KeepsSingleEntryWithLatestValue()
-        {
-            PackageManagerStateData state = NewState();
-
-            _registry.UpsertInstalled(state, new InstalledPluginData { id = "blackboard", version = "0.1.0" });
-            _registry.UpsertInstalled(state, new InstalledPluginData { id = "blackboard", version = "0.2.0" });
-
-            Assert.AreEqual(1, state.installed.Count, "重复安装不得长重复项");
-            Assert.AreEqual("0.2.0", _registry.FindInstalled(state, "blackboard").version);
-        }
-
-        [Test]
-        public void RemoveInstalled_UnknownId_ReturnsFalse()
-        {
-            PackageManagerStateData state = NewState();
-            Assert.IsFalse(_registry.RemoveInstalled(state, "nope"));
-        }
-
-        [Test]
-        public void RemoveInstalled_KnownId_ReturnsTrueAndDropsEntry()
-        {
-            PackageManagerStateData state = NewState();
-            _registry.UpsertInstalled(state, new InstalledPluginData { id = "blackboard" });
-
-            Assert.IsTrue(_registry.RemoveInstalled(state, "blackboard"));
-            Assert.IsNull(_registry.FindInstalled(state, "blackboard"));
-        }
-
-        [Test]
-        public void RecordUpmOwner_AbsentEverywhere_WritesLineAndMarksOwned()
+        public void RecordUpmOwner_WritesOwnedEntryAndKeepsUserEntry()
         {
             PackageManagerStateData state = NewState();
 
@@ -259,188 +181,112 @@ namespace Tools.PackageManager
             Assert.AreEqual("2.6.0", version);
             Assert.IsFalse(state.upmOwnership[0].preexisting);
             CollectionAssert.AreEqual(new[] { "blackboard" }, state.upmOwnership[0].owners);
+            Assert.AreEqual("blackboard", _registry.FindOwnership(state, "com.cysharp.zstring").owners[0]);
+            Assert.IsNull(_registry.FindOwnership(state, "com.nope"));
+
+            UpmEntryOutcome kept = _registry.RecordUpmOwner(state, MANIFEST_WITH_USER_ENTRY,
+                Upm("com.cysharp.unitask", "9.9.9"), "blackboard", out string keptText);
+
+            Assert.AreEqual(UpmEntryOutcome.KeptUserEntry, kept);
+            Assert.AreEqual(MANIFEST_WITH_USER_ENTRY, keptText, "用户写的行一个字都不许动");
+            Assert.IsTrue(state.upmOwnership[1].preexisting);
+            Assert.AreEqual("2.5.11", state.upmOwnership[1].originalValue);
         }
 
         [Test]
-        public void RecordUpmOwner_UserAlreadyWroteIt_KeepsEntryAndRecordsOriginal()
-        {
-            PackageManagerStateData state = NewState();
-
-            UpmEntryOutcome outcome = _registry.RecordUpmOwner(state, MANIFEST_WITH_USER_ENTRY,
-                Upm("com.cysharp.unitask", "9.9.9"), "blackboard", out string newText);
-
-            Assert.AreEqual(UpmEntryOutcome.KeptUserEntry, outcome);
-            Assert.AreEqual(MANIFEST_WITH_USER_ENTRY, newText, "用户写的行一个字都不许动");
-            Assert.IsTrue(state.upmOwnership[0].preexisting);
-            Assert.AreEqual("2.5.11", state.upmOwnership[0].originalValue);
-        }
-
-        [Test]
-        public void RecordUpmOwner_SecondOwner_CountsBothWithoutSecondWrite()
+        public void RecordUpmOwner_SecondOwnerRetainsAndHigherRequirementRewrites()
         {
             PackageManagerStateData state = NewState();
             _registry.RecordUpmOwner(state, MANIFEST_CLEAN, Upm("com.cysharp.zstring", "2.6.0"),
                 "blackboard", out string afterFirst);
 
-            UpmEntryOutcome outcome = _registry.RecordUpmOwner(state, afterFirst,
+            UpmEntryOutcome second = _registry.RecordUpmOwner(state, afterFirst,
                 Upm("com.cysharp.zstring", "2.6.0"), "skill-tree", out string afterSecond);
-
-            Assert.AreEqual(UpmEntryOutcome.Retained, outcome);
+            Assert.AreEqual(UpmEntryOutcome.Retained, second);
             Assert.AreEqual(afterFirst, afterSecond, "同一依赖的第二个使用者不该再写一遍盘");
             CollectionAssert.AreEqual(new[] { "blackboard", "skill-tree" }, state.upmOwnership[0].owners);
+
+            _registry.RecordUpmOwner(state, afterSecond, Upm("com.cysharp.zstring", "2.6.0"), "blackboard", out string afterDup);
+            Assert.AreEqual(2, state.upmOwnership[0].owners.Count, "重复登记同一使用者不得再加一项");
+            CollectionAssert.AreEqual(new[] { "blackboard", "skill-tree" }, state.upmOwnership[0].owners);
+
+            UpmEntryOutcome lower = _registry.RecordUpmOwner(state, afterDup, Upm("com.cysharp.zstring", "2.5.0"),
+                "skill-tree", out string afterLower);
+            Assert.AreEqual(UpmEntryOutcome.Retained, lower);
+            Assert.IsTrue(ProjectManifestUtility.TryGetDependency(afterLower, "com.cysharp.zstring", out string lowerVersion));
+            Assert.AreEqual("2.6.0", lowerVersion, "低要求不得把已写的高版本降下去");
+
+            PackageManagerStateData upgradeState = NewState();
+            _registry.RecordUpmOwner(upgradeState, MANIFEST_CLEAN, Upm("com.cysharp.zstring", "2.5.0"),
+                "blackboard", out string before);
+            UpmEntryOutcome higher = _registry.RecordUpmOwner(upgradeState, before, Upm("com.cysharp.zstring", "2.6.0"),
+                "skill-tree", out string upgraded);
+            Assert.AreEqual(UpmEntryOutcome.Updated, higher);
+            Assert.IsTrue(ProjectManifestUtility.TryGetDependency(upgraded, "com.cysharp.zstring", out string upgradedVersion));
+            Assert.AreEqual("2.6.0", upgradedVersion, "同键只留版本最高的那条要求");
+            Assert.IsTrue(ProjectManifestUtility.TryGetDependency(upgraded, "com.unity.cinemachine", out _), "邻居条目不能丢");
         }
 
         [Test]
-        public void RecordUpmOwner_SameOwnerTwice_DoesNotDuplicateOwnerList()
+        public void ReleaseUpmOwner_RetainsOtherOwnersAndPreexisting_SkipsUnrelated()
         {
             PackageManagerStateData state = NewState();
+            UpmEntryOutcome unknown = _registry.ReleaseUpmOwner(state, MANIFEST_CLEAN,
+                "com.nope", "blackboard", out string unknownText);
+            Assert.AreEqual(UpmEntryOutcome.NotFound, unknown);
+            Assert.AreEqual(MANIFEST_CLEAN, unknownText);
+
             _registry.RecordUpmOwner(state, MANIFEST_CLEAN, Upm("com.cysharp.zstring", "2.6.0"),
-                "blackboard", out string afterFirst);
-            _registry.RecordUpmOwner(state, afterFirst, Upm("com.cysharp.zstring", "2.6.0"),
-                "blackboard", out _);
+                "blackboard", out string first);
+            _registry.RecordUpmOwner(state, first, Upm("com.cysharp.zstring", "2.6.0"),
+                "skill-tree", out string both);
 
-            Assert.AreEqual(1, state.upmOwnership[0].owners.Count);
-        }
-
-        [Test]
-        public void RecordUpmOwner_LowerRequirement_DoesNotDowngradeWrittenVersion()
-        {
-            PackageManagerStateData state = NewState();
-            _registry.RecordUpmOwner(state, MANIFEST_CLEAN, Upm("com.cysharp.zstring", "2.6.0"),
-                "blackboard", out string afterFirst);
-
-            UpmEntryOutcome outcome = _registry.RecordUpmOwner(state, afterFirst,
-                Upm("com.cysharp.zstring", "2.5.0"), "skill-tree", out string afterSecond);
-
-            Assert.AreEqual(UpmEntryOutcome.Retained, outcome);
-            Assert.IsTrue(ProjectManifestUtility.TryGetDependency(afterSecond, "com.cysharp.zstring", out string version));
-            Assert.AreEqual("2.6.0", version, "低要求不得把已写的高版本降下去");
-        }
-
-        [Test]
-        public void RecordUpmOwner_HigherRequirement_RewritesOwnedLine()
-        {
-            PackageManagerStateData state = NewState();
-            _registry.RecordUpmOwner(state, MANIFEST_CLEAN, Upm("com.cysharp.zstring", "2.5.0"),
-                "blackboard", out string afterFirst);
-
-            UpmEntryOutcome outcome = _registry.RecordUpmOwner(state, afterFirst,
-                Upm("com.cysharp.zstring", "2.6.0"), "skill-tree", out string afterSecond);
-
-            Assert.AreEqual(UpmEntryOutcome.Updated, outcome);
-            Assert.IsTrue(ProjectManifestUtility.TryGetDependency(afterSecond, "com.cysharp.zstring",
-                out string version));
-            Assert.AreEqual("2.6.0", version, "同键只留版本最高的那条要求");
-            Assert.IsTrue(ProjectManifestUtility.TryGetDependency(afterSecond, "com.unity.cinemachine", out _),
-                "邻居条目不能丢");
-        }
-
-        [Test]
-        public void ReleaseUpmOwner_PluginNotRecordedAsOwner_LeavesLedgerAndLine()
-        {
-            PackageManagerStateData state = NewState();
-            _registry.RecordUpmOwner(state, MANIFEST_CLEAN, Upm("com.cysharp.zstring", "2.6.0"),
-                "skill-tree", out string text);
-
-            UpmEntryOutcome outcome = _registry.ReleaseUpmOwner(state, text,
-                "com.cysharp.zstring", "blackboard", out string released);
-
-            Assert.AreEqual(UpmEntryOutcome.NotFound, outcome);
-            Assert.AreEqual(text, released, "无关卸载不该改工程 manifest 的文本");
+            UpmEntryOutcome unrelated = _registry.ReleaseUpmOwner(state, both,
+                "com.cysharp.zstring", "other", out string unrelatedText);
+            Assert.AreEqual(UpmEntryOutcome.NotFound, unrelated);
+            Assert.AreEqual(both, unrelatedText, "无关卸载不该改工程 manifest 的文本");
             Assert.AreEqual(1, state.upmOwnership.Count, "别人的归属记录不该被抹掉");
-            Assert.IsTrue(ProjectManifestUtility.TryGetDependency(released, "com.cysharp.zstring", out _));
-        }
 
-        [Test]
-        public void ReleaseUpmOwner_LedgerWithNoOwners_LeavesLineAlone()
-        {
-            PackageManagerStateData state = NewState();
-            _registry.RecordUpmOwner(state, MANIFEST_CLEAN, Upm("com.cysharp.zstring", "2.6.0"),
-                "skill-tree", out string text);
-            state.upmOwnership[0].owners.Clear();
+            UpmEntryOutcome retained = _registry.ReleaseUpmOwner(state, both,
+                "com.cysharp.zstring", "blackboard", out string retainedText);
+            Assert.AreEqual(UpmEntryOutcome.Retained, retained);
+            Assert.IsTrue(ProjectManifestUtility.TryGetDependency(retainedText, "com.cysharp.zstring", out _), "还有使用者时不能删");
 
-            UpmEntryOutcome outcome = _registry.ReleaseUpmOwner(state, text,
-                "com.cysharp.zstring", "blackboard", out string released);
-
-            Assert.AreEqual(UpmEntryOutcome.NotFound, outcome);
-            Assert.IsTrue(ProjectManifestUtility.TryGetDependency(released, "com.cysharp.zstring", out _),
-                "owners 空也不能替别人删那一行");
-        }
-
-        [Test]
-        public void FindOwnership_ReturnsRecordForPackageIdAndNullOtherwise()
-        {
-            PackageManagerStateData state = NewState();
-            _registry.RecordUpmOwner(state, MANIFEST_CLEAN, Upm("com.cysharp.zstring", "2.6.0"),
-                "blackboard", out _);
-
-            UpmOwnershipData record = _registry.FindOwnership(state, "com.cysharp.zstring");
-            Assert.IsNotNull(record, "窗口标归属要靠这条查询");
-            Assert.AreEqual("blackboard", record.owners[0]);
-            Assert.IsNull(_registry.FindOwnership(state, "com.nope"));
-        }
-
-        [Test]
-        public void ReleaseUpmOwner_OtherOwnerRemains_KeepsEntry()
-        {
-            PackageManagerStateData state = NewState();
-            _registry.RecordUpmOwner(state, MANIFEST_CLEAN, Upm("com.cysharp.zstring", "2.6.0"),
-                "blackboard", out string text);
-            _registry.RecordUpmOwner(state, text, Upm("com.cysharp.zstring", "2.6.0"),
-                "skill-tree", out text);
-
-            UpmEntryOutcome outcome = _registry.ReleaseUpmOwner(state, text,
-                "com.cysharp.zstring", "blackboard", out string newText);
-
-            Assert.AreEqual(UpmEntryOutcome.Retained, outcome);
-            Assert.IsTrue(ProjectManifestUtility.TryGetDependency(newText, "com.cysharp.zstring", out _), "还有使用者时不能删");
-        }
-
-        [Test]
-        public void ReleaseUpmOwner_LastOwnerRemovesOwnedEntry()
-        {
-            PackageManagerStateData state = NewState();
-            _registry.RecordUpmOwner(state, MANIFEST_CLEAN, Upm("com.cysharp.zstring", "2.6.0"),
-                "blackboard", out string text);
-
-            UpmEntryOutcome outcome = _registry.ReleaseUpmOwner(state, text,
-                "com.cysharp.zstring", "blackboard", out string newText);
-
-            Assert.AreEqual(UpmEntryOutcome.Removed, outcome);
-            Assert.IsFalse(ProjectManifestUtility.TryGetDependency(newText, "com.cysharp.zstring", out _));
+            UpmEntryOutcome removed = _registry.ReleaseUpmOwner(state, retainedText,
+                "com.cysharp.zstring", "skill-tree", out string removedText);
+            Assert.AreEqual(UpmEntryOutcome.Removed, removed);
+            Assert.IsFalse(ProjectManifestUtility.TryGetDependency(removedText, "com.cysharp.zstring", out _));
             Assert.IsEmpty(state.upmOwnership);
-        }
 
-        [Test]
-        public void ReleaseUpmOwner_PreexistingEntrySurvivesLastOwner()
-        {
-            PackageManagerStateData state = NewState();
-            _registry.RecordUpmOwner(state, MANIFEST_WITH_USER_ENTRY, Upm("com.cysharp.unitask", "2.5.11"),
-                "blackboard", out string text);
+            PackageManagerStateData userState = NewState();
+            _registry.RecordUpmOwner(userState, MANIFEST_WITH_USER_ENTRY, Upm("com.cysharp.unitask", "2.5.11"),
+                "blackboard", out string userText);
+            UpmEntryOutcome kept = _registry.ReleaseUpmOwner(userState, userText,
+                "com.cysharp.unitask", "blackboard", out string userAfter);
+            Assert.AreEqual(UpmEntryOutcome.KeptUserEntry, kept);
+            Assert.IsTrue(ProjectManifestUtility.TryGetDependency(userAfter, "com.cysharp.unitask", out string userVersion));
+            Assert.AreEqual("2.5.11", userVersion, "用户手写的条目卸载后必须还在，且值不变");
 
-            UpmEntryOutcome outcome = _registry.ReleaseUpmOwner(state, text,
-                "com.cysharp.unitask", "blackboard", out string newText);
-
-            Assert.AreEqual(UpmEntryOutcome.KeptUserEntry, outcome);
-            Assert.IsTrue(ProjectManifestUtility.TryGetDependency(newText, "com.cysharp.unitask", out string version));
-            Assert.AreEqual("2.5.11", version, "用户手写的条目卸载后必须还在，且值不变");
-        }
-
-        [Test]
-        public void ReleaseUpmOwner_UnknownPackage_ReturnsNotFound()
-        {
-            PackageManagerStateData state = NewState();
-            UpmEntryOutcome outcome = _registry.ReleaseUpmOwner(state, MANIFEST_CLEAN,
-                "com.nope", "blackboard", out string newText);
-
-            Assert.AreEqual(UpmEntryOutcome.NotFound, outcome);
-            Assert.AreEqual(MANIFEST_CLEAN, newText);
+            PackageManagerStateData emptyState = NewState();
+            UpmEntryOutcome emptyOutcome = _registry.RecordUpmOwner(emptyState, string.Empty,
+                Upm("com.cysharp.zstring", "2.6.0"), "blackboard", out string emptyText);
+            Assert.AreEqual(UpmEntryOutcome.NotFound, emptyOutcome);
+            Assert.AreEqual(string.Empty, emptyText);
+            Assert.IsEmpty(emptyState.upmOwnership);
         }
 
         [Test]
         public void SaveThenLoad_RoundTripsOwnershipAndPreexistingFlag()
         {
             PackageManagerStateData state = NewState();
+            _registry.UpsertInstalled(state, new InstalledPluginData { id = "blackboard", version = "0.1.0" });
+            _registry.UpsertInstalled(state, new InstalledPluginData { id = "blackboard", version = "0.2.0" });
+            Assert.AreEqual(1, state.installed.Count, "重复安装不得长重复项");
+            Assert.AreEqual("0.2.0", _registry.FindInstalled(state, "blackboard").version);
+            Assert.IsFalse(_registry.RemoveInstalled(state, "nope"));
+            Assert.IsTrue(_registry.RemoveInstalled(state, "blackboard"));
+            Assert.IsNull(_registry.FindInstalled(state, "blackboard"));
+
             _registry.RecordUpmOwner(state, MANIFEST_WITH_USER_ENTRY, Upm("com.cysharp.unitask", "2.5.11"),
                 "blackboard", out string text);
             _registry.RecordUpmOwner(state, text, Upm("com.cysharp.zstring", "2.6.0"),
@@ -488,16 +334,17 @@ namespace Tools.PackageManager
                 "损坏原文必须留副本，不许就地覆写");
         }
 
-        [Test]
-        public void RecordUpmOwner_EmptyManifestText_ReturnsNotFoundWithoutTouchingLedger()
+        private static PluginManifest Manifest(string id, params string[] tags)
         {
-            PackageManagerStateData state = NewState();
-            UpmEntryOutcome outcome = _registry.RecordUpmOwner(state, string.Empty,
-                Upm("com.cysharp.zstring", "2.6.0"), "blackboard", out string newText);
-
-            Assert.AreEqual(UpmEntryOutcome.NotFound, outcome);
-            Assert.AreEqual(string.Empty, newText);
-            Assert.IsEmpty(state.upmOwnership);
+            return new PluginManifest
+            {
+                id = id,
+                name = id,
+                version = "0.1.0",
+                minUnityVersion = "2022.3.0",
+                minFrameworkVersion = "1.1.0",
+                tags = tags
+            };
         }
     }
 }

@@ -2,7 +2,7 @@
 
 > 抽象输入层：以统一的轮询 API 屏蔽 Unity 新旧输入系统与移动端 UI 触控的差异，并内置按键提示（Prompts）系统。
 
-输入服务（`Moirai.Atropos.Input`）通过 `IInputService` 契约抽象三种输入后端，业务代码只需面向 `InputService.Xxx()` 静态门面的动作名（Action）API 编程，切换后端无需改动调用方。三个后端共用一份门控核心（`InputBackend` 基座 + `InputGate`），统一处理启用位、应用焦点、玩家 / UI 压制与 UI 模态；Input System 后端另提供上下文 Map 压制、运行期按键重绑定，以及基于 Input System 的跨设备按键图标提示组件。
+输入服务（`Moirai.Atropos.Input`）通过 `IInputService` 契约抽象三种输入后端，业务代码只需面向 `GameApp.Input.Xxx()` 静态门面的动作名（Action）API 编程，切换后端无需改动调用方。三个后端共用一份门控核心（`InputBackend` 基座 + `InputGate`），统一处理启用位、应用焦点、玩家 / UI 压制与 UI 模态；Input System 后端另提供上下文 Map 压制、运行期按键重绑定，以及基于 Input System 的跨设备按键图标提示组件。
 
 ## 核心特性
 
@@ -21,7 +21,7 @@
 
 | 类/接口 | 说明 |
 |---------|------|
-| `Moirai.Atropos.Input.InputService` | 输入服务静态门面（`[ProviderHandlerHost]`），全部轮询 API 为静态方法，经 `Internal_PeekHandler()` 解析当前后端后转发；门面不持有任何静态状态。降级契约——未注册/未初始化时返回安全默认值（false/0/zero），不抛异常 |
+| `Moirai.Atropos.Input.InputService` | internal 注册描述符（`[ProviderHandlerHost]`），只保留 settings 解析/预热/测试接缝；用户面经 `GameApp.Input` 返回 `IInputService` 契约接口，未绑定抛 `InvalidOperationException`，不做懒装配与逐方法降级 |
 | `Moirai.Atropos.Input.IInputService` | 输入服务契约（`[Serializable]` 实现类经 `[SerializeReference]` 在输入设置中配置），定义门控属性与全部输入查询方法 |
 | `Moirai.Atropos.Input.InputBackend` | 三个后端的共享契约基座（`public abstract`，外部派生后端可继承复用门控、焦点、会话复位与计数锁）：装配 `InputGate`、接线应用焦点与会话重置、关停时向后端宿主登记失效；后端只实现自己的读取与上下文切换 |
 | `Moirai.Atropos.Input.UnityInputSystemBackend` | 基于 Unity Input System 的处理器（`: InputBackend, IInputRebindable`，宏 `ENABLE_INPUT_SYSTEM`） |
@@ -54,7 +54,7 @@
 - **读有效值、写裸标志**：`LockPlayerController` / `PreventInteractionUI` 的 getter 并入硬门控、模态与计数锁，setter 只改调用方自己的那一位——多处调用方各写各的位，互不覆盖。需要"谁上锁谁解锁"的所有权语义时改用计数锁：
 
   ```csharp
-  using (InputService.AcquirePlayerLock())   // 嵌套按计数，作用域 Dispose 释放（幂等）
+  using (GameApp.Input.AcquirePlayerLock())   // 嵌套按计数，作用域 Dispose 释放（幂等）
   {
       // 过场 / Dialogue 期间玩家输入被压制
   }
@@ -70,29 +70,29 @@
 
 ```csharp
 // Input System 后端：分组名/动作名 对应 Action Map/Action
-if (InputService.GetButtonDown("Jump", "Player"))
+if (GameApp.Input.GetButtonDown("Jump", "Player"))
 {
     // 本帧按下跳跃键
 }
 
-float moveX = InputService.GetFloat("Move", "Player");
-Vector2 move = InputService.GetVector2("Move", "Player");
+float moveX = GameApp.Input.GetFloat("Move", "Player");
+Vector2 move = GameApp.Input.GetVector2("Move", "Player");
 
 // actionGroup 传空时 actionName 视为完整路径（"Player/Jump"）
-bool submit = InputService.GetButtonPressed("UI/Submit");
+bool submit = GameApp.Input.GetButtonPressed("UI/Submit");
 
 // 鼠标
-if (InputService.GetMouseButtonDown(EMouseButton.Right)) { }
-Vector2 pos = InputService.GetMousePosition();
-Vector2 scroll = InputService.GetScrollDelta();
+if (GameApp.Input.GetMouseButtonDown(EMouseButton.Right)) { }
+Vector2 pos = GameApp.Input.GetMousePosition();
+Vector2 scroll = GameApp.Input.GetScrollDelta();
 ```
 
 压制 / 恢复输入：
 
 ```csharp
-InputService.LockPlayerController = true;    // 模态弹窗期间锁角色移动
-InputService.PreventInteractionUI = true;    // 过场动画期间禁用 UI 交互
-InputService.Enabled = false;                // 全局禁用（重置所有输入状态）
+GameApp.Input.LockPlayerController = true;    // 模态弹窗期间锁角色移动
+GameApp.Input.PreventInteractionUI = true;    // 过场动画期间禁用 UI 交互
+GameApp.Input.Enabled = false;                // 全局禁用（重置所有输入状态）
 ```
 
 ## 进阶用法
@@ -125,7 +125,7 @@ private BoolAction _jump = new BoolAction();
 
 void Update()
 {
-    _jump.Value = InputService.GetBool("Jump", "Player");
+    _jump.Value = GameApp.Input.GetBool("Jump", "Player");
     _jump.Update(Time.deltaTime);
 
     if (_jump.IsDown) { }             // 本帧按下（等价 Started）
@@ -177,14 +177,14 @@ Input System 后端支持运行期改绑：玩家在设置页按下新按键即�
 
 ```csharp
 // 能力探测：设置页据此显隐重绑入口
-if (InputService.SupportsRebinding)
+if (GameApp.Input.SupportsRebinding)
 {
     var options = InputRebindOptions.Default;          // 屏蔽鼠标触屏 + 冲突即失败 + 不限时
     options.ConflictPolicy = ERebindConflictPolicy.Swap; // 抢占方与被占用动作交换按键
     options.TimeoutSeconds = 10f;                       // 超时按 Cancelled 终结
 
     // 交互式重绑：监听下一个输入，落点跟随玩家实际操作的设备
-    var result = await InputService.RebindAsync("Jump", "Player", options, cancellationToken);
+    var result = await GameApp.Input.RebindAsync("Jump", "Player", options, cancellationToken);
     switch (result.Outcome)
     {
         case ERebindOutcome.Applied:      // 成功，result.BindingPath 为新控件路径；抢占时 result.ConflictedAction 指出被处置的动作
@@ -195,14 +195,14 @@ if (InputService.SupportsRebinding)
     }
 
     // 读档 / 恢复：显式覆写（同样即时持久化）
-    InputService.Rebinding.ApplyBindingOverride("Jump", "Player", new InputBindingData("<Keyboard>/e"));
+    GameApp.Input.Rebinding.ApplyBindingOverride("Jump", "Player", new InputBindingData("<Keyboard>/e"));
 
     // 回到默认：清覆写并同步存档
-    InputService.Rebinding.ResetBinding("Jump", "Player");
-    InputService.Rebinding.ResetAllBindings();
+    GameApp.Input.Rebinding.ResetBinding("Jump", "Player");
+    GameApp.Input.Rebinding.ResetAllBindings();
 
     // 读当前覆写快照（多条绑定都有覆写时取第一条）
-    if (InputService.Rebinding.TryGetBindingOverride("Jump", "Player", out InputBindingData data)) { }
+    if (GameApp.Input.Rebinding.TryGetBindingOverride("Jump", "Player", out InputBindingData data)) { }
 }
 ```
 
@@ -234,7 +234,7 @@ if (InputService.SupportsRebinding)
 - 复合部件重绑的期望控件类型按复合定义推导（如 2DVector 部件期望 `Axis`，同时接受按键与摇杆轴），无法推导时退回 `Button`
 - 覆写读写（`TryGetBindingOverride` / `ApplyBindingOverride` / `ResetBinding` / `ResetAllBindings`）不经压制门控：模态打开或输入被禁用时设置页仍能读取、重置
 - **已知限制**：`TryGetBindingOverride` 不把显式解绑（空覆写）当作快照返回；`ApplyBindingOverride` 传空路径的语义是"移除该动作全部覆写"，因此显式解绑状态无法经这两个接口往返
-- 旧版 Input Manager 与移动端 UI 后端不支持重绑定：访问 `InputService.Rebinding` 抛 `GameException`（带后端名），不静默降级
+- 旧版 Input Manager 与移动端 UI 后端不支持重绑定：访问 `GameApp.Input.Rebinding` 抛 `GameException`（带后端名），不静默降级
 
 ## 注意事项
 

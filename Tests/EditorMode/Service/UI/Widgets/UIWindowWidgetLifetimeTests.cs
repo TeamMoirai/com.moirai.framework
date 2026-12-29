@@ -30,8 +30,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Widgets
             _service = null;
         }
 
+        /// <summary>
+        /// 原名：窗口销毁_寿命令牌取消先于OnDestroyed_Widget级联释放
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator 窗口销毁_寿命令牌取消先于OnDestroyed_Widget级联释放() => UniTask.ToCoroutine(async () =>
+        public System.Collections.IEnumerator WindowDestroyed_LifetimeTokenCancelledBeforeOnDestroyedAndWidgetsCascade() => UniTask.ToCoroutine(async () =>
         {
             UIWindowRegistry.Register(typeof(LifetimeProbeWindow),
                 new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 0f),
@@ -55,8 +58,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Widgets
             Assert.AreEqual(1, widget.DisposedCount);
         });
 
+        /// <summary>
+        /// 原名：停放关窗_寿命令牌不取消_Widget保留待复用
+        /// </summary>
         [UnityTest]
-        public System.Collections.IEnumerator 停放关窗_寿命令牌不取消_Widget保留待复用() => UniTask.ToCoroutine(async () =>
+        public System.Collections.IEnumerator ParkOnClose_LifetimeTokenNotCancelled_WidgetsRetained() => UniTask.ToCoroutine(async () =>
         {
             UIWindowRegistry.Register(typeof(LifetimeProbeWindow),
                 new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, 30f),

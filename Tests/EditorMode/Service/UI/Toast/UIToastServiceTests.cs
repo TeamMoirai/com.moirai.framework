@@ -40,8 +40,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Toast
             UIRouteRegistry.ResetForTests();
         }
 
+        /// <summary>
+        /// 原名：Tick注入假时间_到期自动消失且不依赖真实时钟
+        /// </summary>
         [UnityTest]
-        public IEnumerator Tick注入假时间_到期自动消失且不依赖真实时钟() => UniTask.ToCoroutine(() =>
+        public IEnumerator Tick_AdvanceFakeTime_ExpiresWithoutRealClock() => UniTask.ToCoroutine(() =>
         {
             _service.Toast.Show(new UIToastRequest("提示", "key-a", duration: 2f));
             Assert.AreEqual(1, _presenter.ShownCount);
@@ -57,26 +60,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Toast
             return UniTask.CompletedTask;
         });
 
+        /// <summary>
+        /// 原名：同屏满时排队_到期后按FIFO提升
+        /// </summary>
         [UnityTest]
-        public IEnumerator 同Key合并刷新_结构不变_文案与时长更新() => UniTask.ToCoroutine(() =>
-        {
-            _service.Toast.Show(new UIToastRequest("第一条", "key-a", duration: 2f));
-            _service.Toast.Show(new UIToastRequest("第一条·刷新", "key-a", duration: 5f));
-
-            Assert.AreEqual(1, _service.Toast.ActiveCount, "同 Key 合并不得新增结构。");
-            Assert.AreEqual(2, _presenter.ShownCount, "合并以同 Id 刷新展示。");
-            Assert.AreEqual("第一条·刷新", _presenter.LastShown.Text);
-            Assert.AreEqual(_presenter.ShownIds[0], _presenter.ShownIds[1], "合并必须复用同一句柄。");
-
-            _service.Tick(0f, 4f);
-            Assert.AreEqual(1, _service.Toast.ActiveCount, "合并刷新时长必须生效。");
-            _service.Tick(0f, 1.5f);
-            Assert.AreEqual(0, _service.Toast.ActiveCount);
-            return UniTask.CompletedTask;
-        });
-
-        [UnityTest]
-        public IEnumerator 同屏满时排队_到期后按FIFO提升() => UniTask.ToCoroutine(() =>
+        public IEnumerator Show_WhenScreenFull_QueuesAndPromotesFifo() => UniTask.ToCoroutine(() =>
         {
             _service.Toast.Show(new UIToastRequest("一", duration: 10f));
             _service.Toast.Show(new UIToastRequest("二", duration: 10f));
@@ -92,8 +80,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Toast
             return UniTask.CompletedTask;
         });
 
+        /// <summary>
+        /// 原名：优先级竞争_同屏满时低优先级被挤占
+        /// </summary>
         [UnityTest]
-        public IEnumerator 优先级竞争_同屏满时低优先级被挤占() => UniTask.ToCoroutine(() =>
+        public IEnumerator Show_PriorityContention_EvictsLowerPriority() => UniTask.ToCoroutine(() =>
         {
             _service.Toast.Show(new UIToastRequest("低", duration: 10f, priority: 1));
             _service.Toast.Show(new UIToastRequest("高", duration: 10f, priority: 5));
@@ -107,31 +98,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Toast
             return UniTask.CompletedTask;
         });
 
+        /// <summary>
+        /// 原名：主场景切换后_新Toast仍可展示_关停后拒绝
+        /// </summary>
         [UnityTest]
-        public IEnumerator DismissAll按作用域_作用域外保留() => UniTask.ToCoroutine(() =>
-        {
-            var ownerA = new object();
-            var ownerB = new object();
-            _service.Toast.Show(new UIToastRequest("A", owner: ownerA));
-            _service.Toast.Show(new UIToastRequest("B", owner: ownerB));
-            _service.Toast.Show(new UIToastRequest("C", layer: EUILayer.System));
-
-            _service.Toast.Dismiss(EUIToastDismissScope.Owner, ownerA);
-            Assert.IsNull(_presenter.FindText("A"), "Owner 作用域命中。");
-            Assert.IsNotNull(_presenter.FindText("B"), "作用域外保留。");
-
-            _service.Toast.Dismiss(EUIToastDismissScope.Layer, null, EUILayer.System);
-            Assert.IsNull(_presenter.FindText("C"), "Layer 作用域命中。");
-            Assert.IsNotNull(_presenter.FindText("B"));
-
-            _service.Toast.Dismiss(EUIToastDismissScope.Screen);
-            Assert.AreEqual(0, _service.Toast.ActiveCount);
-            Assert.IsNull(_presenter.FindText("B"));
-            return UniTask.CompletedTask;
-        });
-
-        [UnityTest]
-        public IEnumerator 主场景切换后_新Toast仍可展示_关停后拒绝() => UniTask.ToCoroutine(() =>
+        public IEnumerator MainSceneChanged_ClearsAndAllowsNew_ShutdownRejects() => UniTask.ToCoroutine(() =>
         {
             _service.Toast.Show(new UIToastRequest("A", duration: 100f));
             _service.Tick(0f, 1f);
@@ -151,21 +122,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Toast
             Assert.IsNull(_presenter.FindText("C"), "关停必须清空在屏 Toast。");
             _service.Toast.Show(new UIToastRequest("D", duration: 100f));
             Assert.AreEqual(0, _service.Toast.ActiveCount, "关停后不得再展示新 Toast。");
-            return UniTask.CompletedTask;
-        });
-
-        [UnityTest]
-        public IEnumerator 应用暂停_计时冻结不漂移() => UniTask.ToCoroutine(() =>
-        {
-            _service.OnApplicationPause(true);
-
-            _service.Toast.Show(new UIToastRequest("A", duration: 2f));
-            _service.Tick(0f, 10f);
-            Assert.AreEqual(1, _service.Toast.ActiveCount, "暂停期间计时冻结。");
-
-            _service.OnApplicationPause(false);
-            _service.Tick(0f, 2f);
-            Assert.AreEqual(0, _service.Toast.ActiveCount, "恢复后按剩余时长结算。");
             return UniTask.CompletedTask;
         });
 

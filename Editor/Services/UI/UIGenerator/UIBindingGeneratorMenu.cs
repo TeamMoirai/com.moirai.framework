@@ -5,6 +5,7 @@ using System.Linq;
 using System.Reflection;
 using System.Text;
 using System.Text.RegularExpressions;
+using Moirai.Atropos.Asset;
 using Moirai.Atropos.UI.UGUI;
 using Moirai.Atropos.UI.UGUI.Binding;
 using UnityEditor;
@@ -315,7 +316,7 @@ namespace Moirai.Atropos.UI.Editor.UIGenerator
                        ?? stage.prefabContentsRoot;
             }
 
-            var asset = AssetDatabase.LoadAssetAtPath<GameObject>(assetPath);
+            GameApp.Asset.TryLoadAsset(assetPath, out GameObject asset);
             return asset != null
                 ? ResolveTargetByHierarchyPath(asset.transform)?.gameObject ?? asset
                 : null;

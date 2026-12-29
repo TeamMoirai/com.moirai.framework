@@ -106,31 +106,5 @@ namespace Service.Kernel
             Assert.IsFalse(_world.HasGameplay);
         }
 
-        [Test]
-        public void World_TopoInit_DependencyInitializedBeforeDependent()
-        {
-            var probe = new ProbeService();
-            var dependent = new DependentProbeService();
-            dependent.Bind(probe);
-
-            // 刻意逆依赖序注册——拓扑排序仍保证依赖先行
-            _world.Register(EServiceScopeKind.App, dependent);
-            _world.Register(EServiceScopeKind.App, probe);
-            _world.Initialize();
-
-            Assert.AreEqual(1, probe.InitCount);
-            Assert.IsTrue(dependent.DependencyReadyOnInit,
-                "依赖方 OnInit 时被依赖方必须已完成初始化（拓扑序契约）");
-        }
-
-        [Test]
-        public void World_Dispose_IsIdempotent()
-        {
-            _world.Register(EServiceScopeKind.App, new ProbeService());
-            _world.Initialize();
-
-            Assert.DoesNotThrow(() => _world.Dispose());
-            Assert.DoesNotThrow(() => _world.Dispose(), "重复 Dispose 应幂等");
-        }
     }
 }

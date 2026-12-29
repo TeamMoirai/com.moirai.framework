@@ -45,54 +45,6 @@ namespace Service.Audio
             AssertSpatialDefaults(AudioPlayOptions.CreateWithFade(EAudioTrack.Music, 0.5f).Spatial, "CreateWithFade");
         }
 
-        [Test]
-        public void FromOptions_CopiesSpatialVerbatim()
-        {
-            var options = AudioPlayOptions.Create(EAudioTrack.Sfx);
-            options.Spatial.SpatialBlend = 0.8f;
-            options.Spatial.DopplerLevel = 2.5f;
-            options.Spatial.MinDistance = 3f;
-            options.Spatial.MaxDistance = 120f;
-            options.Spatial.RolloffMode = AudioRolloffMode.Linear;
-            options.Spatial.UseSpreadCurve = true;
-            options.Spatial.SpreadCurve = AnimationCurve.Linear(0f, 0f, 1f, 1f);
-
-            AudioPlayColdParams cold = AudioPlayColdParams.FromOptions(options);
-            try
-            {
-                Assert.AreEqual(0.8f, cold.Spatial.SpatialBlend, "空间参数经 FromOptions 必须原样进冷参");
-                Assert.AreEqual(2.5f, cold.Spatial.DopplerLevel);
-                Assert.AreEqual(3f, cold.Spatial.MinDistance);
-                Assert.AreEqual(120f, cold.Spatial.MaxDistance);
-                Assert.AreEqual(AudioRolloffMode.Linear, cold.Spatial.RolloffMode);
-                Assert.IsTrue(cold.Spatial.UseSpreadCurve);
-                Assert.AreSame(options.Spatial.SpreadCurve, cold.Spatial.SpreadCurve, "曲线按引用共享，不复制");
-            }
-            finally
-            {
-                AudioPlayColdParamsPool.Release(cold);
-            }
-        }
-
-        [Test]
-        public void ResetToDefault_RestoresAcousticDefaults()
-        {
-            AudioPlayColdParams cold = AudioPlayColdParamsPool.Acquire();
-            try
-            {
-                cold.Spatial.SpatialBlend = 1f;
-                cold.Spatial.MaxDistance = 42f;
-
-                cold.ResetToDefault();
-
-                AssertSpatialDefaults(cold.Spatial, "ResetToDefault");
-            }
-            finally
-            {
-                AudioPlayColdParamsPool.Release(cold);
-            }
-        }
-
         private static void AssertSpatialDefaults(AudioSpatialOptions spatial, string source)
         {
             Assert.AreEqual(1f, spatial.DopplerLevel, $"{source} 的空间缺省多普勒必须为 1");

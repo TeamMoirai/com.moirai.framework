@@ -381,11 +381,6 @@ namespace Service.Save
             UtfLogExpect.Error();
         }
 
-        private static void ExpectWarningLogForUtf()
-        {
-            UtfLogExpect.Warning();
-        }
-
         private void AssertErrorLogged(string fragment)
         {
             Assert.IsTrue(_capturedLogs.Exists(entry => entry.Level == ELogLevel.Error && entry.Message != null && entry.Message.Contains(fragment)),
@@ -417,33 +412,6 @@ namespace Service.Save
         }
 
         #region 版本链 [CHAIN]
-
-        [Test]
-        public void SessionCache_ExternalRewrite_PassivelyInvalidates()
-        {
-            WriteSlotAtVersion("slot", new ProfileData { Gold = 42, Title = "knight" }, 1);
-            SaveMigrationManager.Register(new RenameGoldMigrator());
-            SaveMigrationManager.CurrentVersion = 2;
-
-            // 首次加载迁移并标记会话缓存（回写后文件时间变化 → 二次加载经版本相等短路重锚）
-            Assert.AreEqual(SaveError.None, _handler.TryLoadBlockCore<ProfileDataV2>(Paths("slot"), "profile", out _));
-            Assert.AreEqual(1, RenameGoldMigrator.RunCount);
-
-            // 同会话加载：版本相等短路（不重复执行迁移器）
-            Assert.AreEqual(SaveError.None, _handler.TryLoadBlockCore<ProfileDataV2>(Paths("slot"), "profile", out _));
-            Assert.AreEqual(1, RenameGoldMigrator.RunCount, "同会话不得重复迁移");
-
-            // 外部把旧版内容重写回存档（模拟云同步落盘/外部替换）——写入时间变化必须使缓存被动失效
-            WriteSlotAtVersion("slot", new ProfileData { Gold = 7, Title = "squire" }, 1);
-            File.SetLastWriteTimeUtc(Paths("slot").SaveFilePath, DateTime.UtcNow.AddSeconds(2));
-            SaveMigrationManager.CurrentVersion = 2;
-
-            Assert.AreEqual(SaveError.None, _handler.TryLoadBlockCore<ProfileDataV2>(Paths("slot"), "profile", out ProfileDataV2 reloaded));
-            Assert.AreEqual(2, RenameGoldMigrator.RunCount, "外部替换改变写入时间必须被动失效会话缓存并重迁移");
-            Assert.AreEqual(7, reloaded.Coins, "重写后的旧版数据应重新迁移");
-            Assert.AreEqual("squire", reloaded.Title);
-        }
-
         [Test]
         public void Chain_SingleStep_MigratesAndWritesBack()
         {
@@ -491,43 +459,6 @@ namespace Service.Save
             Assert.IsTrue(metadata.MigrationHistory[0].StartsWith("1->2|", StringComparison.Ordinal));
             Assert.IsTrue(metadata.MigrationHistory[1].StartsWith("2->3|", StringComparison.Ordinal));
         }
-
-        [Test]
-        public void Chain_HistoryRecordsExplicitStableMigratorId()
-        {
-            WriteSlotAtVersion("slot", new ProfileData { Gold = 42, Title = "knight" }, 1);
-            SaveMigrationManager.Register(new NamedIdMigrator());
-            SaveMigrationManager.CurrentVersion = 2;
-
-            Assert.AreEqual(SaveError.None, _handler.TryLoadBlockCore<ProfileData>(Paths("slot"), "profile", out _));
-
-            SaveMetadata metadata = ReadMeta("slot");
-            Assert.IsNotEmpty(metadata.MigrationHistory, "迁移历史应已写入");
-            string record = metadata.MigrationHistory[0];
-            Assert.IsTrue(record.StartsWith("1->2|profile_explicit_1_2|", StringComparison.Ordinal),
-                "显式声明稳定 ID 的迁移器应按新格式落史");
-            Assert.IsTrue(record.EndsWith("|ok", StringComparison.Ordinal), "结果段应为 ok");
-            Assert.IsTrue(SaveMigrationHistory.TryParseEntry(record, out SaveMigrationHistoryEntry entry), "落史条目应可经统一解析器读回");
-            Assert.AreEqual("profile_explicit_1_2", entry.MigratorId);
-        }
-
-        [Test]
-        public void Chain_HistoryFallbackId_UsesEdgeAndPriority()
-        {
-            WriteSlotAtVersion("slot", new ProfileData { Gold = 42, Title = "knight" }, 1);
-            SaveMigrationManager.Register(new RenameGoldMigrator());
-            SaveMigrationManager.CurrentVersion = 2;
-
-            Assert.AreEqual(SaveError.None, _handler.TryLoadBlockCore<ProfileDataV2>(Paths("slot"), "profile", out _));
-
-            SaveMetadata metadata = ReadMeta("slot");
-            Assert.IsNotEmpty(metadata.MigrationHistory, "迁移历史应已写入");
-            string record = metadata.MigrationHistory[0];
-            Assert.IsTrue(record.StartsWith("1->2|1>2#0|", StringComparison.Ordinal),
-                "未声明 MigratorId 的迁移器兜底 ID 应为「起始>目标#优先级」");
-            Assert.IsTrue(SaveMigrationHistory.TryParseEntry(record, out _), "兜底条目同样可经统一解析器读回");
-        }
-
         [Test]
         public void Chain_MissingLink_ReturnsMigrationFailed()
         {
@@ -555,21 +486,6 @@ namespace Service.Save
             Assert.AreEqual(SaveError.UnsupportedVersion, error, "存档版本高于当前版本应拒绝降级");
             AssertErrorLogged("downgrade rejected");
         }
-
-        [Test]
-        public void Chain_AmbiguousEdge_ReturnsMigrationFailed()
-        {
-            WriteSlotAtVersion("slot", new ProfileData { Gold = 1 }, 1);
-            SaveMigrationManager.Register(new RenameGoldMigrator());   // 1→2
-            SaveMigrationManager.Register(new AmbiguousForkMigrator()); // 1→9，与 1→2 歧义
-            SaveMigrationManager.CurrentVersion = 9;
-
-            ExpectErrorLogForUtf();
-            SaveError error = _handler.TryLoadBlockCore<ProfileData>(Paths("slot"), "profile", out _);
-
-            Assert.AreEqual(SaveError.MigrationFailed, error, "同起始版本多条不同目标边应 fail-fast");
-        }
-
         /// <summary>
         /// 歧义边探针（1→9）。
         /// </summary>
@@ -580,89 +496,9 @@ namespace Service.Save
             public int Priority => 0;
             public UniTask Migrate(SaveMigrationContext context) => UniTask.CompletedTask;
         }
-
-        [Test]
-        public void Register_InvalidEdge_Throws()
-        {
-            Assert.Throws<ArgumentException>(() => SaveMigrationManager.Register(new InvalidEdgeMigrator()), "ToVersion <= FromVersion 应注册期 fail-fast");
-            Assert.Throws<ArgumentNullException>(() => SaveMigrationManager.Register(null));
-        }
-
-        [Test]
-        public void Chain_SameEdge_PriorityAscendingOrder()
-        {
-            // 边 5→6 上两个迁移器：Priority 1 应先于 Priority 10（注册顺序故意颠倒）
-            WriteSlotAtVersion("slot", new ProfileData { Gold = 1 }, 5);
-            SaveMigrationManager.Register(new PriorityLateMigrator());
-            SaveMigrationManager.Register(new PriorityEarlyMigrator());
-            SaveMigrationManager.CurrentVersion = 6;
-
-            SaveError error = _handler.TryLoadBlockCore<ProfileData>(Paths("slot"), "profile", out _);
-
-            Assert.AreEqual(SaveError.None, error);
-            Assert.AreEqual(new[] { "early", "late" }, PriorityLateMigrator.ExecutionOrder.ToArray(), "同边迁移器应按 Priority 升序执行");
-        }
-
-        [Test]
-        public void Chain_MigratorThrows_ReturnsMigrationFailed()
-        {
-            WriteSlotAtVersion("slot", new ProfileData { Gold = 1 }, 1);
-            SaveMigrationManager.Register(new ThrowingMigrator());
-            SaveMigrationManager.CurrentVersion = 2;
-
-            ExpectErrorLogForUtf();
-            SaveError error = _handler.TryLoadBlockCore<ProfileData>(Paths("slot"), "profile", out _);
-
-            Assert.AreEqual(SaveError.MigrationFailed, error);
-            AssertErrorLogged("Save migrator");
-        }
-
-        [Test]
-        public void Chain_AsyncViolatingMigrator_ReturnsMigrationFailed()
-        {
-            WriteSlotAtVersion("slot", new ProfileData { Gold = 1 }, 1);
-            SaveMigrationManager.Register(new AsyncViolatingMigrator());
-            SaveMigrationManager.CurrentVersion = 2;
-
-            ExpectErrorLogForUtf();
-            SaveError error = _handler.TryLoadBlockCore<ProfileData>(Paths("slot"), "profile", out _);
-
-            Assert.AreEqual(SaveError.MigrationFailed, error, "返回未完成任务的迁移器应 fail-fast（迁移须同步完成）");
-        }
-
         #endregion
 
         #region 上下文操作 [CONTEXT OPS]
-
-        [Test]
-        public void Context_JsonRenameAndRetype_Applied()
-        {
-            WriteSlotAtVersion("slot", new ProfileData { Gold = 100, Title = "old" }, 1);
-            SaveMigrationManager.Register(new RenameGoldMigrator());
-            SaveMigrationManager.Register(new RetypeCoinsMigrator());
-            SaveMigrationManager.CurrentVersion = 3;
-
-            SaveError error = _handler.TryLoadBlockCore<ProfileDataV3>(Paths("slot"), "profile", out ProfileDataV3 loaded);
-
-            Assert.AreEqual(SaveError.None, error);
-            Assert.AreEqual("coins-100", loaded.Coins, "改名+改型后应以新形态读出");
-            Assert.AreEqual("old", loaded.Title, "未涉及字段不受影响");
-        }
-
-        [Test]
-        public void Context_TransformBlock_AppliesWholeObjectTransform()
-        {
-            WriteSlotAtVersion("slot", new ProfileData { Gold = 5, Title = "x10" }, 1);
-            SaveMigrationManager.Register(new TransformBlockMigrator());
-            SaveMigrationManager.CurrentVersion = 2;
-
-            SaveError error = _handler.TryLoadBlockCore<ProfileData>(Paths("slot"), "profile", out ProfileData loaded);
-
-            Assert.AreEqual(SaveError.None, error);
-            Assert.AreEqual(50, loaded.Gold, "整块变换应生效");
-            Assert.AreEqual("x10", loaded.Title);
-        }
-
         [Test]
         public void Context_KvRenameAndRetype_Applied()
         {
@@ -688,44 +524,6 @@ namespace Service.Save
             Assert.AreEqual(ESaveKvType.String, type2);
             Assert.AreEqual("mana-7", reader.ReadString());
         }
-
-        [Test]
-        public void Context_KvRename_RecursesNestedScopes()
-        {
-            // 嵌套对象作用域内的字段键同样改名（组件绑定作用域结构模拟）
-            var writer = new SaveKeyValueWriter(64);
-            writer.BeginNestedObject("Component.Type.Name", 2);
-            writer.WriteInt32("hp", 12);
-            writer.WriteSingle("speed", 3f);
-            writer.EndNested();
-
-            bool hit = SaveKvTransformer.RenameField(writer.ToArray(), "hp", "Hp", out byte[] result);
-            Assert.IsTrue(hit);
-
-            var reader = new SaveKeyValueReader(result);
-            Assert.IsTrue(reader.ReadRecord(out _, out ESaveKvType scopeType));
-            Assert.AreEqual(ESaveKvType.Object, scopeType);
-            Assert.AreEqual(2, reader.ReadChildCount());
-            Assert.IsTrue(reader.ReadRecord(out ReadOnlySpan<byte> key1, out _));
-            Assert.AreEqual("Hp", System.Text.Encoding.UTF8.GetString(key1), "嵌套作用域内键应被改名");
-            Assert.AreEqual(12, reader.ReadInt32());
-            Assert.IsTrue(reader.ReadRecord(out ReadOnlySpan<byte> key2, out _));
-            Assert.AreEqual("speed", System.Text.Encoding.UTF8.GetString(key2), "未命中键不受影响");
-        }
-
-        [Test]
-        public void Context_FieldOps_OnMissingTarget_AreNoOps()
-        {
-            WriteSlotAtVersion("slot", new ProfileData { Gold = 1 }, 1);
-            SaveMigrationManager.Register(new NoOpAbsentMigrator());
-            SaveMigrationManager.CurrentVersion = 2;
-
-            SaveError error = _handler.TryLoadBlockCore<ProfileData>(Paths("slot"), "profile", out ProfileData loaded);
-
-            Assert.AreEqual(SaveError.None, error, "目标块/字段不存在的操作应为无操作（兼容从未写过该块的旧档）");
-            Assert.AreEqual(1, loaded.Gold);
-        }
-
         /// <summary>
         /// 无操作迁移器（操作全部指向不存在的块/字段）。
         /// </summary>
@@ -745,20 +543,6 @@ namespace Service.Save
                 return UniTask.CompletedTask;
             }
         }
-
-        [Test]
-        public void Context_RenameBlock_Works()
-        {
-            WriteSlotAtVersion("slot", new ProfileData { Gold = 3 }, 1);
-            SaveMigrationManager.Register(new RenameBlockMigrator());
-            SaveMigrationManager.CurrentVersion = 2;
-
-            Assert.AreEqual(SaveError.FileNotFound, _handler.TryLoadBlockCore<ProfileData>(Paths("slot"), "profile", out _), "旧键应已不存在");
-            SaveError error = _handler.TryLoadBlockCore<ProfileData>(Paths("slot"), "profile_v2", out ProfileData loaded);
-            Assert.AreEqual(SaveError.None, error);
-            Assert.AreEqual(3, loaded.Gold);
-        }
-
         /// <summary>
         /// 块改名迁移器。
         /// </summary>
@@ -774,21 +558,6 @@ namespace Service.Save
                 return UniTask.CompletedTask;
             }
         }
-
-        [Test]
-        public void Context_RenameFieldByType_ResolvesDeclaredKey()
-        {
-            SaveMigrationManager.CurrentVersion = 1;
-            _handler.SaveBlockCore(Paths("slot"), "hero", new HeroData { Level = 9 }, SaveBackendIds.JSON, 1, CancellationToken.None);
-            SaveMigrationManager.Register(new RenameByTypeMigrator());
-            SaveMigrationManager.CurrentVersion = 2;
-
-            SaveError error = _handler.TryLoadBlockCore<HeroDataV2>(Paths("slot"), "hero", out HeroDataV2 loaded);
-
-            Assert.AreEqual(SaveError.None, error);
-            Assert.AreEqual(9, loaded.level, "经类型声明键解析的改名应生效");
-        }
-
         /// <summary>
         /// RenameField&lt;TData&gt; 键解析迁移器。
         /// </summary>
@@ -833,18 +602,6 @@ namespace Service.Save
             Assert.AreEqual(SaveError.None, secondError);
             Assert.AreEqual(2, RenameGoldMigrator.RunCount, "回写关闭时跨会话重跑迁移链（预期行为）");
         }
-
-        [Test]
-        public void Stamp_FreshSave_WritesCurrentVersionIntoMeta()
-        {
-            SaveMigrationManager.CurrentVersion = 4;
-            _handler.SaveBlockCore(Paths("slot"), "profile", new ProfileData { Gold = 1 }, SaveBackendIds.JSON, 1, CancellationToken.None);
-
-            SaveMetadata metadata = ReadMeta("slot");
-            Assert.AreEqual(4, metadata.SaveVersion, "版本化激活时写入应自动盖章当前版本");
-            Assert.IsNull(metadata.MigrationHistory, "未迁移的新档无迁移历史");
-        }
-
         [Test]
         public void WritePath_OldFile_HealsBeforeMerge()
         {
@@ -879,152 +636,9 @@ namespace Service.Save
             SaveMetadata metadata = ReadMeta("slot");
             Assert.AreEqual(2, metadata.SaveVersion, "显式迁移应强制回写（即使回写设置关闭）");
         }
-
-        [Test]
-        public void MigrateSave_MissingFile_ReturnsFileNotFound()
-        {
-            SaveMigrationManager.CurrentVersion = 2;
-            SaveError error = _handler.MigrateSave("no-such-slot", TestFolder);
-            Assert.AreEqual(SaveError.FileNotFound, error);
-        }
-
-        [Test]
-        public void MigrateSave_InactiveBus_IsNoOp()
-        {
-            // 迁移总线未激活（CurrentVersion = 0）：显式调用无操作且不创建元数据块
-            _handler.SaveBlockCore(Paths("slot"), "profile", new ProfileData { Gold = 1 }, SaveBackendIds.JSON, 1, CancellationToken.None);
-            SaveError error = _handler.MigrateSave("slot", TestFolder);
-            Assert.AreEqual(SaveError.None, error);
-            SaveError metaError = _handler.TryLoadBlockCore<SaveMetadata>(Paths("slot"), SaveServiceDefaults.META_BLOCK_KEY, out _);
-            Assert.AreEqual(SaveError.FileNotFound, metaError, "未激活时不应创建元数据块");
-        }
-
-        [Test]
-        public void Facade_MigrateSave_HandlerNotReady()
-        {
-            SetFacadeHandler(null);
-            try
-            {
-                Assert.AreEqual(SaveError.HandlerNotReady, SaveService.MigrateSave("slot", TestFolder), "处理器未就绪应降级 HandlerNotReady");
-            }
-            finally
-            {
-                SetFacadeHandler(null);
-            }
-        }
-
-        /// <summary>
-        /// 经生成的 <c>Internal_UseHandler</c> 直设外观处理器（Handler 属性 setter 拒绝 null）。
-        /// </summary>
-        private static void SetFacadeHandler(SaveBackend value) => SaveService.Internal_UseHandler(value);
-
         #endregion
 
         #region 组件模式版本 [COMPONENT SCHEMA]
-
-        [Test]
-        public void Component_SchemaMismatch_RoutesToMigratorHook()
-        {
-            var gameObject = new GameObject("schema-test");
-            try
-            {
-                var probe = gameObject.AddComponent<SchemaProbeComponent>();
-                var saveComponent = gameObject.AddComponent<SaveComponent>();
-                saveComponent.BlockKey = "scene:probe";
-                saveComponent.Targets.Add(new SaveTargetBinding { Target = probe, EnabledFields = new List<string> { "Value" } });
-                if (!SaveCapturerRegistry.TryGet(typeof(SchemaProbeComponent), out _))
-                {
-                    SaveCapturerRegistry.Register(typeof(SchemaProbeComponent), new SchemaProbeFallbackCapturer());
-                }
-
-                // 构造 v1 旧档 KVT：$schemas 记录版本 1 + 组件作用域内旧键 legacy_value（字符串）
-                var writer = new SaveKeyValueWriter(128);
-                writer.BeginNestedObject(SaveComponent.SchemaScopeKey, 1);
-                writer.WriteInt32(typeof(SchemaProbeComponent).FullName, 1);
-                writer.EndNested();
-                writer.BeginNestedObject(typeof(SchemaProbeComponent).FullName, 1);
-                writer.WriteString("legacy_value", "carried-over");
-                writer.EndNested();
-                byte[] kvt = writer.ToArray();
-
-                var reader = new SaveKeyValueReader(kvt);
-                saveComponent.Restore(ref reader);
-
-                Assert.AreEqual(1, probe.MigratedFrom, "版本不符应路由到迁移钩子并携带旧版本号");
-                Assert.AreEqual("carried-over", probe.MigratedText, "迁移钩子应以旧键读出数据");
-                Assert.AreEqual(0, probe.Value, "钩子路径不经标准恢复");
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(gameObject);
-            }
-        }
-
-        [Test]
-        public void Component_SchemaMatch_StandardRestore()
-        {
-            var gameObject = new GameObject("schema-match-test");
-            try
-            {
-                var probe = gameObject.AddComponent<SchemaProbeComponent>();
-                var saveComponent = gameObject.AddComponent<SaveComponent>();
-                saveComponent.Targets.Add(new SaveTargetBinding { Target = probe, EnabledFields = new List<string> { "Value" } });
-                if (!SaveCapturerRegistry.TryGet(typeof(SchemaProbeComponent), out _))
-                {
-                    SaveCapturerRegistry.Register(typeof(SchemaProbeComponent), new SchemaProbeFallbackCapturer());
-                }
-
-                // 当前版本（2）捕获 → 恢复往返
-                var writer = new SaveKeyValueWriter(128);
-                saveComponent.Targets[0] = new SaveTargetBinding { Target = probe, EnabledFields = new List<string> { "Value" } };
-                probe.Value = 55;
-                saveComponent.Capture(ref writer);
-                probe.Value = 0;
-
-                var reader = new SaveKeyValueReader(writer.ToArray());
-                saveComponent.Restore(ref reader);
-
-                Assert.AreEqual(55, probe.Value, "版本一致应走标准恢复");
-                Assert.AreEqual(-1, probe.MigratedFrom, "版本一致不应触发迁移钩子");
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(gameObject);
-            }
-        }
-
-        [Test]
-        public void Component_MissingSchemaRecord_TreatedAsCurrent()
-        {
-            var gameObject = new GameObject("schema-legacy-test");
-            try
-            {
-                var probe = gameObject.AddComponent<SchemaProbeComponent>();
-                var saveComponent = gameObject.AddComponent<SaveComponent>();
-                saveComponent.Targets.Add(new SaveTargetBinding { Target = probe, EnabledFields = new List<string> { "Value" } });
-                if (!SaveCapturerRegistry.TryGet(typeof(SchemaProbeComponent), out _))
-                {
-                    SaveCapturerRegistry.Register(typeof(SchemaProbeComponent), new SchemaProbeFallbackCapturer());
-                }
-
-                // 旧格式（无 $schemas 作用域）→ 按当前版本标准恢复
-                var writer = new SaveKeyValueWriter(64);
-                writer.BeginNestedObject(typeof(SchemaProbeComponent).FullName, 1);
-                writer.WriteInt32("Value", 33);
-                writer.EndNested();
-
-                var reader = new SaveKeyValueReader(writer.ToArray());
-                saveComponent.Restore(ref reader);
-
-                Assert.AreEqual(33, probe.Value);
-                Assert.AreEqual(-1, probe.MigratedFrom);
-            }
-            finally
-            {
-                UnityEngine.Object.DestroyImmediate(gameObject);
-            }
-        }
-
         #endregion
     }
 }

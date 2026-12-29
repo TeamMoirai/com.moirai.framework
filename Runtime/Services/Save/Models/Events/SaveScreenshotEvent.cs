@@ -3,7 +3,7 @@ namespace Moirai.Atropos.Save
     /// <summary>
     /// 存档截图完成事件。
     /// </summary>
-    /// <remarks>生产点为 <see cref="SaveService.CaptureScreenshotAsync*"/> 截图管线（sidecar <c>.screenshot.png</c>）。</remarks>
+    /// <remarks>生产点为 <see cref="GameApp.Save.CaptureScreenshotAsync*"/> 截图管线（sidecar <c>.screenshot.png</c>）。</remarks>
     public readonly struct SaveScreenshotEvent : IGameEvent
     {
         /// <summary>存档文件名。</summary>

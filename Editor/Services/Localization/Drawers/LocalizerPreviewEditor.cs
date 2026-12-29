@@ -8,8 +8,8 @@ namespace Moirai.Atropos.Localization
     /// 本地化组件的 Inspector 预览：在 ID 字段下方显示按预览语言解析出的译文、资源地址与该地址指向的资产。
     /// </summary>
     /// <remarks>
-    /// 数据来源分两条：播放态走已注册服务；非播放态走编辑器直读入口（<c>ConfigTableService.GetLocalizedStringsByLanguageForEditor</c>、
-    /// <c>AssetService.TryLoadAsset</c> 的编辑态分支），两条都不要求服务世界启动，无需进 Play。 <br />
+    /// 数据来源分两条：播放态走已注册服务；非播放态走编辑器直读入口（<c>GameApp.ConfigTable.GetLocalizedStringsByLanguageForEditor</c>、
+    /// <c>GameApp.Asset.TryLoadAsset</c> 的编辑态分支），两条都不要求服务世界启动，无需进 Play。 <br />
     /// 预览取不到数据时只标注一行原因，不打断 Inspector 绘制，也不回写目标组件。 <br />
     /// 基类须为 <c>OdinEditor</c>，不可改用 <c>UnityEditor.Editor</c>（会顶掉 Odin 特性驱动的绘制）。
     /// </remarks>
@@ -47,7 +47,7 @@ namespace Moirai.Atropos.Localization
 
             if (!string.IsNullOrEmpty(descriptor)) return descriptor;
             if (Application.isPlaying)
-                return LocalizationService.IsValid ? "(未配置文本 ID)" : "(本地化服务未就绪)";
+                return GameApp.IsAvailable<ILocalizationService>() ? "(未配置文本 ID)" : "(本地化服务未就绪)";
 
             return LocalizationService.IsEditorPreviewAvailable ? "(未配置文本 ID)" : "(表未生成或编辑器语言不在表内)";
         }

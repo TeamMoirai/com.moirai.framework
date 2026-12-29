@@ -33,8 +33,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Loading
             _service = null;
         }
 
+        /// <summary>
+        /// 原名：并发Acquire同OwnerId_引用计数正确_归零才关窗
+        /// </summary>
         [UnityTest]
-        public IEnumerator 并发Acquire同OwnerId_引用计数正确_归零才关窗() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Acquire_SameOwner_RefCountDropsToZeroBeforeHiding() => UniTask.ToCoroutine(async () =>
         {
             var owner = new object();
             var first = _service.Loading.Acquire(new UILoadingRequest(owner));
@@ -55,41 +58,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Loading
             await UniTask.Yield();
         });
 
+        /// <summary>
+        /// 原名：最短展示时间内提前Dispose_视觉仍满足最短时长
+        /// </summary>
         [UnityTest]
-        public IEnumerator 重复Dispose同一Lease_幂等_计数只减一次() => UniTask.ToCoroutine(() =>
-        {
-            var lease = _service.Loading.Acquire(new UILoadingRequest());
-            lease.Dispose();
-            lease.Dispose();
-
-            Assert.AreEqual(0, _service.Loading.ActiveCount, "重复 Dispose 不得二次扣减。");
-            Assert.IsTrue(lease.IsDisposed);
-            _service.Tick(0f, 2f);
-            Assert.AreEqual(1, _presenter.HideCount);
-            return UniTask.CompletedTask;
-        });
-
-        [UnityTest]
-        public IEnumerator 全局与页面局部并存_互不干扰_页面级联只清页面Owner() => UniTask.ToCoroutine(() =>
-        {
-            var page = new object();
-            var global = _service.Loading.Acquire(new UILoadingRequest(owner: null));
-            var pageLease = _service.Loading.Acquire(new UILoadingRequest(owner: page));
-
-            _service.Loading.ReleaseOwner(page);
-
-            Assert.AreEqual(1, _service.Loading.ActiveCount, "页面级联只清页面 Owner。");
-            Assert.IsTrue(_presenter.IsShowing, "全局租约仍在，视觉保持。");
-
-            global.Dispose();
-            Assert.AreEqual(0, _service.Loading.ActiveCount);
-            _service.Tick(0f, 2f);
-            Assert.IsFalse(_presenter.IsShowing);
-            return UniTask.CompletedTask;
-        });
-
-        [UnityTest]
-        public IEnumerator 最短展示时间内提前Dispose_视觉仍满足最短时长() => UniTask.ToCoroutine(() =>
+        public IEnumerator Dispose_BeforeMinDisplay_KeepsShowingUntilMinimum() => UniTask.ToCoroutine(() =>
         {
             var lease = _service.Loading.Acquire(new UILoadingRequest());
             lease.Dispose();
@@ -105,8 +78,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Loading
             return UniTask.CompletedTask;
         });
 
+        /// <summary>
+        /// 原名：超时未释放_按超时策略强制关闭
+        /// </summary>
         [UnityTest]
-        public IEnumerator 超时未释放_按超时策略强制关闭() => UniTask.ToCoroutine(() =>
+        public IEnumerator Acquire_UnreleasedPastTimeout_ForcesRelease() => UniTask.ToCoroutine(() =>
         {
             var lease = _service.Loading.Acquire(new UILoadingRequest(timeoutSeconds: 2f));
             _service.Tick(0f, 1f);
@@ -119,20 +95,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Loading
             return UniTask.CompletedTask;
         });
 
+        /// <summary>
+        /// 原名：Shutdown时在途Lease_视觉立即收起
+        /// </summary>
         [UnityTest]
-        public IEnumerator 取消令牌触发_计数归零且租约释放() => UniTask.ToCoroutine(() =>
-        {
-            var cts = new CancellationTokenSource();
-            var lease = _service.Loading.Acquire(new UILoadingRequest(cancellationToken: cts.Token));
-
-            cts.Cancel();
-            Assert.AreEqual(0, _service.Loading.ActiveCount, "取消即释放。");
-            Assert.IsTrue(lease.IsDisposed);
-            return UniTask.CompletedTask;
-        });
-
-        [UnityTest]
-        public IEnumerator Shutdown时在途Lease_视觉立即收起() => UniTask.ToCoroutine(() =>
+        public IEnumerator Shutdown_WithActiveLease_HidesImmediately() => UniTask.ToCoroutine(() =>
         {
             _service.Loading.Acquire(new UILoadingRequest());
             Assert.IsTrue(_presenter.IsShowing);

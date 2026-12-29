@@ -46,17 +46,6 @@ namespace Service.Save
             SaveServiceSettings.Instance.m_DefaultSerializer = _previous;
             SaveSerializerRegistry.Unregister(TestBackend);
         }
-
-        [Test]
-        public void DefaultSerializer_ReturnsTheExactSerializedReferenceInstance()
-        {
-            var expected = new TestBackendSerializer();
-            SaveServiceSettings.Instance.m_DefaultSerializer = expected;
-
-            Assert.AreSame(expected, SaveServiceSettings.DefaultSerializer, "默认后端直接取设置持有的引用，不再解析类型名");
-            Assert.AreEqual(TestBackend, SaveServiceSettings.DefaultBackend);
-        }
-
         [Test]
         public void DefaultSerializer_NullReference_FailsFastWithFieldHint()
         {

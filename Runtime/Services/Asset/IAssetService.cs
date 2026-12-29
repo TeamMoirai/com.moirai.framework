@@ -22,6 +22,17 @@ namespace Moirai.Atropos.Asset
         /// <summary>本后端是否消费资源包名轴：为假时编辑器侧不接管包名下拉行（只有一张隐式目录、没有包名轴的后端覆写为假）。默认真。</summary>
         bool ConsumesPackageNames => true;
 
+        /// <summary>是否已经初始化（判据同时覆盖服务生命周期与后端自身的就绪口径）。</summary>
+        bool IsInitialized => this is IService service && GameServices.IsReady(service)
+            && this is IAssetServiceBackend backend && backend.IsInitialized;
+
+        /// <summary>资源运行模式。</summary>
+        EAssetPlayMode PlayMode
+        {
+            get => AssetSettingsPolicy.PlayMode;
+            set => AssetSettingsPolicy.PlayMode = value;
+        }
+
         /// <summary>DefaultPackageName。</summary>
         string DefaultPackageName { get; set; }
 

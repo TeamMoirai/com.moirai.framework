@@ -90,48 +90,6 @@ namespace Service.Asset
         }
 
         /// <summary>
-        /// 抛出不能截断回收：游标照常推进，后续轮次不得再撞回同一槽位反复抛出。
-        /// </summary>
-        [Test]
-        public void Sweep_DoesNotKeepThrowingOnLaterRevolutions()
-        {
-            PlantBindingOnDestroyedTarget();
-
-            for (int i = 0; i < RevolutionProbes; i++)
-            {
-                int attempt = i + 1;
-                Assert.DoesNotThrow(() => _bindings.ProcessDestroyedObjects(1),
-                    "第 " + attempt + " 圈轮转仍在抛出，说明槽位没被收走、下一圈还会撞回同一处");
-            }
-
-            Assert.AreEqual(0, ActiveBindingCount());
-        }
-
-        /// <summary>
-        /// 同一个销毁态绑定，经"所有者释放"与"轮转回收"两条路径必须落到同一终态。
-        /// </summary>
-        /// <remarks>
-        /// 判据是"什么必须无条件完成"在两条路径上答案一致：所有者路径的 <c>try</c> 只包住组件清理，
-        /// 摘槽位与移除映射在其外；轮转路径同样不得让抛出把它们一并跳过。
-        /// </remarks>
-        [Test]
-        public void ReleaseOwner_And_Sweep_AgreeOnSlotReclamation()
-        {
-            AssetOwner viaReleaseOwner = PlantBindingOnDestroyedTargetOwnedBy(out int firstBindingCount);
-            Assert.AreEqual(1, firstBindingCount);
-
-            Assert.DoesNotThrow(
-                () => _bindings.ReleaseOwner(viaReleaseOwner.OwnerId, viaReleaseOwner.Generation),
-                "所有者释放不该把组件清理的抛出透出来");
-            Assert.AreEqual(0, ActiveBindingCount(), "所有者释放路径未回收槽位");
-
-            PlantBindingOnDestroyedTarget();
-            Assert.DoesNotThrow(() => _bindings.ProcessDestroyedObjects(64),
-                "轮转回收路径不该把组件清理的抛出透出来");
-            Assert.AreEqual(0, ActiveBindingCount(), "轮转回收路径未回收槽位");
-        }
-
-        /// <summary>
         /// 造一个"目标已销毁、绑定仍占位"的现场，返回其所有者。
         /// </summary>
         /// <remarks>

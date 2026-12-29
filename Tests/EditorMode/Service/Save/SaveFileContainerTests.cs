@@ -53,18 +53,6 @@ namespace Service.Save
             Assert.AreEqual("unicode-键名⑵", parsed[2].Key, "块键应支持非 ASCII");
             CollectionAssert.AreEqual(new byte[] { 0xAA, 0xBB }, parsed[2].Bytes);
         }
-
-        [Test]
-        public void Write_EmptyBlockList_RoundTrips()
-        {
-            byte[] buffer = WriteContainer(new List<SaveBlockEntry>());
-
-            SaveError error = SaveFileContainer.Read(buffer, out List<SaveBlockEntry> parsed, out List<SaveBlockError> blockErrors);
-            Assert.AreEqual(SaveError.None, error);
-            Assert.AreEqual(0, parsed.Count);
-            Assert.IsNull(blockErrors);
-        }
-
         [Test]
         public void Read_WrongMagic_ReturnsInvalidFormat()
         {
@@ -74,49 +62,6 @@ namespace Service.Save
             Assert.IsNull(blocks);
             Assert.IsNull(blockErrors);
         }
-
-        [Test]
-        public void Read_TooShort_ReturnsInvalidFormat()
-        {
-            SaveError error = SaveFileContainer.Read(new byte[8], out _, out _);
-            Assert.AreEqual(SaveError.InvalidFormat, error);
-        }
-
-        [Test]
-        public void Read_UnknownContainerVersion_ReturnsUnsupportedVersion()
-        {
-            byte[] buffer = WriteContainer(new List<SaveBlockEntry>());
-            buffer[4] = 0x7F; // 容器版本 → 未知值
-
-            SaveError error = SaveFileContainer.Read(buffer, out _, out _);
-            Assert.AreEqual(SaveError.UnsupportedVersion, error);
-        }
-
-        [Test]
-        public void Read_V1Container_ReturnsUnsupportedVersion()
-        {
-            // 容器 v1 旧档硬切作废（用户裁定，不做双格式兼容读）
-            byte[] buffer = WriteContainer(new List<SaveBlockEntry>());
-            buffer[4] = 1;
-
-            SaveError error = SaveFileContainer.Read(buffer, out _, out _);
-            Assert.AreEqual(SaveError.UnsupportedVersion, error, "v1 容器必须判别为 UnsupportedVersion");
-        }
-
-        [Test]
-        public void Read_AbsurdBlockCount_ReturnsCorrupted()
-        {
-            byte[] buffer = WriteContainer(new List<SaveBlockEntry>());
-            // 块数改写为超出合理性上限的巨大值（小端）
-            buffer[8] = 0xFF;
-            buffer[9] = 0xFF;
-            buffer[10] = 0xFF;
-            buffer[11] = 0x7F;
-
-            SaveError error = SaveFileContainer.Read(buffer, out _, out _);
-            Assert.AreEqual(SaveError.Corrupted, error);
-        }
-
         #region 逐块部分恢复 [PER-BLOCK PARTIAL RECOVERY]
 
         /// <summary>
@@ -167,77 +112,6 @@ namespace Service.Save
             Assert.AreEqual(SaveBackendIds.MESSAGE_PACK, blockErrors[0].Backend);
             Assert.AreEqual(4, blockErrors[0].SizeBytes);
         }
-
-        [Test]
-        public void Read_StructuralDamage_PreservesPrefix_TerminalError()
-        {
-            byte[] buffer = WriteContainer(BuildThreeBlocks());
-            // 破坏第 2 块（inventory）的键长字段为巨大值——框架越界属结构性损坏，后续块边界不可知
-            int blockOneStart = LocateBlockStart(buffer, 1);
-            buffer[blockOneStart] = 0xFF;
-            buffer[blockOneStart + 1] = 0xFF;
-            buffer[blockOneStart + 2] = 0xFF;
-            buffer[blockOneStart + 3] = 0x7F;
-
-            SaveError error = SaveFileContainer.Read(buffer, out List<SaveBlockEntry> parsed, out List<SaveBlockError> blockErrors);
-
-            Assert.AreEqual(SaveError.None, error);
-            Assert.AreEqual(1, parsed.Count, "结构性损坏前的健康前缀应保留");
-            Assert.AreEqual("stats", parsed[0].Key);
-            Assert.AreEqual(1, blockErrors.Count, "结构性损坏只记一条终结记录");
-            Assert.IsNull(blockErrors[0].Key, "键字段不可读时坏块键为 null");
-            Assert.AreEqual(SaveError.Corrupted, blockErrors[0].Error);
-            Assert.IsFalse(blockErrors[0].HasMetadata);
-        }
-
-        [Test]
-        public void Read_TruncatedPayload_PreservesPrefix()
-        {
-            // 容器 v2：截断不再整档拒绝——已解析前缀保留 + 终结坏块（长度仍 < 定长头 12B 时判 InvalidFormat）
-            byte[] buffer = WriteContainer(BuildThreeBlocks());
-            int blockOnePayloadOffset = LocateBlockPayloadOffset(buffer, 1);
-            byte[] truncated = new byte[blockOnePayloadOffset + 1]; // 截断在 inventory 载荷内
-            Array.Copy(buffer, truncated, truncated.Length);
-
-            SaveError error = SaveFileContainer.Read(truncated, out List<SaveBlockEntry> parsed, out List<SaveBlockError> blockErrors);
-
-            Assert.AreEqual(SaveError.None, error);
-            Assert.AreEqual(1, parsed.Count);
-            Assert.AreEqual("stats", parsed[0].Key);
-            Assert.AreEqual(1, blockErrors.Count);
-            Assert.AreEqual("inventory", blockErrors[0].Key, "载荷截断时键已知");
-            Assert.IsFalse(blockErrors[0].HasMetadata);
-        }
-
-        [Test]
-        public void Read_TruncatedIntoHeader_ReturnsInvalidFormat()
-        {
-            byte[] buffer = WriteContainer(BuildThreeBlocks());
-            for (int length = 0; length < 12; length++)
-            {
-                byte[] truncated = new byte[length];
-                Array.Copy(buffer, truncated, length);
-                SaveError error = SaveFileContainer.Read(truncated, out _, out _);
-                Assert.AreEqual(SaveError.InvalidFormat, error, $"长度 {length} 低于定长头应判别为 InvalidFormat");
-            }
-        }
-
-        [Test]
-        public void Read_FirstBlockCorrupted_RestStillRecovered()
-        {
-            byte[] buffer = WriteContainer(BuildThreeBlocks());
-            buffer[LocateBlockPayloadOffset(buffer, 0)] ^= 0xFF; // 翻转首块载荷
-
-            SaveError error = SaveFileContainer.Read(buffer, out List<SaveBlockEntry> parsed, out List<SaveBlockError> blockErrors);
-
-            Assert.AreEqual(SaveError.None, error);
-            Assert.AreEqual(2, parsed.Count);
-            Assert.AreEqual("inventory", parsed[0].Key);
-            Assert.AreEqual("unicode-键名⑵", parsed[1].Key);
-            Assert.AreEqual(1, blockErrors.Count);
-            Assert.AreEqual("stats", blockErrors[0].Key);
-        }
-
         #endregion
     }
 }

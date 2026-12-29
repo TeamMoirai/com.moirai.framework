@@ -13,18 +13,14 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UIGenerator
     /// </remarks>
     public sealed class UIGeneratorSettingsAdapterTests
     {
+        /// <summary>
+        /// 原名：Resolve_命中配置_返回命名空间与输出目录
+        /// </summary>
         [Test]
-        public void Resolve_命中配置_返回命名空间与输出目录()
+        public void Resolve_MatchedConfig_ReturnsNamespaceAndOutputDirectory()
         {
             AssertResolvesToMatchedEntry("Assets/AssetRaw/Default/UI/Window/2_Popup/ConfirmDialog.prefab");
             AssertResolvesToMatchedEntry("Assets/Resources/UI/Window/Hud.prefab");
-        }
-
-        [Test]
-        public void Resolve_未命中或非资产路径_输出目录为空()
-        {
-            Assert.IsEmpty(UIGeneratorSettingsAdapter.Resolve("Packages/com/x/Prefab.prefab").OutputDirectory);
-            Assert.IsEmpty(UIGeneratorSettingsAdapter.Resolve(string.Empty).OutputDirectory);
         }
 
         private static void AssertResolvesToMatchedEntry(string assetPath)

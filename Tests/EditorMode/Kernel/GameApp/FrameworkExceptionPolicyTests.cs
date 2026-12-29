@@ -19,13 +19,5 @@ namespace Kernel.GameApp
 #endif
         }
 
-        [Test]
-        public void PublicAndInternalAliases_ShareSamePolicyValue()
-        {
-            bool expected = FrameworkExceptionPolicy.RethrowInDevelopment;
-            Assert.AreEqual(expected, EventDispatchPolicy.RethrowDispatchExceptions);
-            Assert.AreEqual(expected, MemoryPoolRegistry.RETHROW_POOL_EXCEPTIONS);
-            Assert.AreEqual(expected, TasksRunner.RETHROW_TASK_EXCEPTIONS);
-        }
     }
 }

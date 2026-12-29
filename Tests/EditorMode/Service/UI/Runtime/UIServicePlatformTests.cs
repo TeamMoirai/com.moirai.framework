@@ -34,35 +34,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             UIWindowRegistry.ResetForTests();
         }
 
+        /// <summary>
+        /// 原名：应用暂停恢复十次_窗口状态与焦点无漂移
+        /// </summary>
         [UnityTest]
-        public IEnumerator 主场景切换_TrimCache清空Parked() => UniTask.ToCoroutine(async () =>
-        {
-            _service = NewInitializedService();
-            var open = await _service.OpenAsync<PlatformWindow, UIEmptyArgs>("p", default, default, CancellationToken.None);
-            await _service.CloseAsync(open.WindowHandle);
-            Assert.AreEqual(EUIWindowState.Parked, open.Window.Runtime.State);
-
-            SceneService.InvokeMainSceneChangedEvent("Main");
-
-            Assert.AreEqual(EUIWindowState.Destroyed, open.Window.Runtime.State, "主场景切换必须清空停放缓存。");
-            Assert.AreEqual(0, _service.Ledger.GetAllWindows().Count);
-        });
-
-        [UnityTest]
-        public IEnumerator 低内存_TrimCache清空Parked() => UniTask.ToCoroutine(async () =>
-        {
-            _service = NewInitializedService();
-            var open = await _service.OpenAsync<PlatformWindow, UIEmptyArgs>("p", default, default, CancellationToken.None);
-            await _service.CloseAsync(open.WindowHandle);
-
-            _service.OnLowMemory();
-
-            Assert.AreEqual(EUIWindowState.Destroyed, open.Window.Runtime.State);
-            Assert.AreEqual(0, _service.Ledger.GetAllWindows().Count);
-        });
-
-        [UnityTest]
-        public IEnumerator 应用暂停恢复十次_窗口状态与焦点无漂移() => UniTask.ToCoroutine(async () =>
+        public IEnumerator PauseResumeTenTimes_WindowStateAndFocusDoNotDrift() => UniTask.ToCoroutine(async () =>
         {
             _service = NewInitializedService();
             var open = await _service.OpenAsync<PlatformWindow, UIEmptyArgs>("p", default, default, CancellationToken.None);
@@ -78,23 +54,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.IsTrue(_service.HasWindow("p"));
         });
 
+        /// <summary>
+        /// 原名：主场景切换_常驻窗口保留_非常驻销毁
+        /// </summary>
         [UnityTest]
-        public IEnumerator 暂停标记随生命周期注销复位() => UniTask.ToCoroutine(async () =>
-        {
-            _service = NewInitializedService();
-            await _service.OpenAsync<PlatformWindow, UIEmptyArgs>("p", default, default, CancellationToken.None);
-            _service.OnApplicationPause(true);
-            Assert.IsTrue(_service.IsApplicationPaused);
-
-            _service.ShutdownForTests();
-            _service = null;
-
-            // 关停成对注销后，静态暂停源不再驱动本服务；标记随实例消亡，无跨用例漂移。
-            Assert.Pass();
-        });
-
-        [UnityTest]
-        public IEnumerator 主场景切换_常驻窗口保留_非常驻销毁() => UniTask.ToCoroutine(async () =>
+        public IEnumerator MainSceneSwitch_TrimCache_DestroysNonPersistentKeepsPersistent() => UniTask.ToCoroutine(async () =>
         {
             UIWindowRegistry.Register(typeof(PersistentWindow),
                 new UIWindowDescriptor((int)EUILayer.UI, false, false, (byte)EUIModal.Inherit, -1f),

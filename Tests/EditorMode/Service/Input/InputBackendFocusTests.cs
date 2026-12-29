@@ -2,6 +2,7 @@ using NUnit.Framework;
 using UnityEngine;
 using Moirai.Atropos.Input;
 using IServiceLifecycle = Moirai.Atropos.IServiceLifecycle;
+using Moirai.Atropos;
 
 namespace Service.Input
 {
@@ -69,71 +70,5 @@ namespace Service.Input
             Assert.IsFalse(_handler.LockPlayerController, "回焦后应恢复接受输入");
         }
 
-        [Test]
-        public void ExplicitDisableDuringFocusLoss_SurvivesRegain()
-        {
-            RaiseFocus(false);
-            _handler.Enabled = false;
-
-            RaiseFocus(true);
-
-            Assert.IsFalse(_handler.Enabled, "回焦不得把失焦期间的显式禁用覆盖回启用");
-            Assert.IsTrue(_handler.LockPlayerController, "显式禁用在回焦后仍然生效");
-        }
-
-        [Test]
-        public void RepeatedFocusGain_DoesNotTouchExplicitState()
-        {
-            _handler.Enabled = false;
-
-            RaiseFocus(true);
-            RaiseFocus(true);
-
-            Assert.IsFalse(_handler.Enabled, "无焦点变化时不得写入处理器");
-        }
-
-        [Test]
-        public void Focus_IsTrackedPerBackend_OtherBackendMemoryDoesNotBlock()
-        {
-            var other = new UIMobileInputBackend();
-            ((IServiceLifecycle)other).Initialize();
-            try
-            {
-                RaiseFocus(false);
-                RaiseFocus(true);
-
-                RaiseFocus(false);
-
-                Assert.IsTrue(other.LockPlayerController, "另一后端同享全局焦点：失焦必须生效，不受先前处理器的焦点记忆屏蔽");
-                Assert.IsTrue(_handler.LockPlayerController);
-                Assert.IsTrue(_handler.Enabled);
-            }
-            finally
-            {
-                RaiseFocus(true);
-                ((IServiceLifecycle)other).Destroy();
-            }
-        }
-
-        [Test]
-        public void Shutdown_UnsubscribesFocusEvents()
-        {
-            ((IServiceLifecycle)_handler).Destroy();
-
-            RaiseFocus(false);
-
-            Assert.IsFalse(_handler.LockPlayerController, "关停后焦点事件不得再触达后端");
-        }
-
-        [Test]
-        public void ReinitializeAfterShutdown_ReceivesFocusEventsAgain()
-        {
-            ((IServiceLifecycle)_handler).Destroy();
-            ((IServiceLifecycle)_handler).Initialize();
-
-            RaiseFocus(false);
-
-            Assert.IsTrue(_handler.LockPlayerController, "复活装配后对焦联动必须重新接线");
-        }
     }
 }

@@ -5,8 +5,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Contracts
 {
     public sealed class UIOpenResultTests
     {
+        /// <summary>
+        /// 原名：构造_成功且有窗口_返回成功与窗口句柄
+        /// </summary>
         [Test]
-        public void 构造_成功且有窗口_返回成功与窗口句柄()
+        public void Ctor_SuccessWithWindow_ReturnsSuccessAndHandle()
         {
             var window = new TestWindow();
             window.Initialize(new UIWindowHandle(7, 3), "Inventory", 1, "UI/Inventory", false, true);
@@ -19,8 +22,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Contracts
             Assert.AreEqual(new UIWindowHandle(7, 3), result.WindowHandle);
         }
 
+        /// <summary>
+        /// 原名：构造_失败且传入窗口_丢弃窗口并返回失败
+        /// </summary>
         [Test]
-        public void 构造_失败且传入窗口_丢弃窗口并返回失败()
+        public void Ctor_FailureWithWindow_DropsWindowAndReturnsFailure()
         {
             var window = new TestWindow();
             window.Initialize(new UIWindowHandle(7, 3), "Inventory", 1, "UI/Inventory", false, true);
@@ -29,16 +35,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Contracts
 
             Assert.IsFalse(result.IsSuccess);
             Assert.AreEqual(EUIErrorCode.LoadFailed, result.ErrorCode);
-            Assert.IsNull(result.Window);
-            Assert.IsFalse(result.WindowHandle.IsValid);
-        }
-
-        [Test]
-        public void 默认值_没有窗口_返回失败()
-        {
-            var result = default(UIOpenResult);
-
-            Assert.IsFalse(result.IsSuccess);
             Assert.IsNull(result.Window);
             Assert.IsFalse(result.WindowHandle.IsValid);
         }

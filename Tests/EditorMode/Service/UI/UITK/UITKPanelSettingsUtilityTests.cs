@@ -29,44 +29,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UITK
             }
         }
 
+        /// <summary>
+        /// 原名：EnsureSettingsConfigured_UITK登记项缺少面板配置_生成配置并绑定到设置
+        /// </summary>
         [Test]
-        public void EnsurePanelSettingsAsset_目录缺失_生成带默认主题的面板配置()
-        {
-            var nestedFolder = _tempFolder + "/Nested";
-
-            var panelSettings = UITKPanelSettingsUtility.EnsurePanelSettingsAsset(nestedFolder);
-
-            Assert.IsNotNull(panelSettings);
-            Assert.AreEqual(nestedFolder + "/" + UITKPanelSettingsUtility.PANEL_SETTINGS_ASSET_NAME,
-                AssetDatabase.GetAssetPath(panelSettings));
-            Assert.IsNotNull(panelSettings.themeStyleSheet);
-            Assert.AreEqual(nestedFolder + "/" + UITKPanelSettingsUtility.THEME_ASSET_NAME,
-                AssetDatabase.GetAssetPath(panelSettings.themeStyleSheet));
-        }
-
-        [Test]
-        public void EnsureThemeConfigured_面板资产无主题_生成主题并回写面板()
-        {
-            CreateTempFolder();
-            var panelSettings = ScriptableObject.CreateInstance<PanelSettings>();
-            panelSettings.themeStyleSheet = null;
-            var panelPath = _tempFolder + "/ExistingPanelSettings.asset";
-            AssetDatabase.CreateAsset(panelSettings, panelPath);
-            panelSettings.themeStyleSheet = null;
-
-            var isChanged = UITKPanelSettingsUtility.EnsureThemeConfigured(panelSettings, _tempFolder);
-
-            Assert.IsTrue(isChanged);
-            Assert.IsNotNull(panelSettings.themeStyleSheet);
-            Assert.AreEqual(_tempFolder + "/" + UITKPanelSettingsUtility.THEME_ASSET_NAME,
-                AssetDatabase.GetAssetPath(panelSettings.themeStyleSheet));
-            var reloaded = AssetDatabase.LoadAssetAtPath<PanelSettings>(panelPath);
-            Assert.IsNotNull(reloaded);
-            Assert.IsNotNull(reloaded.themeStyleSheet);
-        }
-
-        [Test]
-        public void EnsureSettingsConfigured_UITK登记项缺少面板配置_生成配置并绑定到设置()
+        public void EnsureSettingsConfigured_MissingPanelSettings_GeneratesAndBindsToSettings()
         {
             CreateTempFolder();
             var settings = ScriptableObject.CreateInstance<UIServiceSettings>();

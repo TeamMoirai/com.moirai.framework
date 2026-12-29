@@ -2,7 +2,7 @@
 
 > 基于资源系统（AssetService）场景加载管线的主/子场景管理服务，经资源系统适配 YooAsset（内置）与 Addressables（插件）等资源后端，提供异步加载、挂起激活、进度回调与子场景卸载能力。
 
-场景服务（`Moirai.Atropos.Scene`）的默认后端 `DefaultSceneBackend` 通过 `AssetService.LoadSceneAsync` 加载场景，资源系统按当前配置的后端（YooAsset 内置；Addressables 由 `addressables` 插件提供）自动应用对应适配器，产出统一的 `AssetSceneHandle` 句柄。场景服务区分主场景（`LoadSceneMode.Single`，同时只能存在一个）与子场景（`LoadSceneMode.Additive`，可叠加多个）。支持加载到 90% 时挂起、就绪后统一激活的平滑切换模式，并在主场景加载完成后可选触发资源回收。通过 `SceneService` 静态访问器使用。
+场景服务（`Moirai.Atropos.Scene`）的默认后端 `DefaultSceneBackend` 通过 `GameApp.Asset.LoadSceneAsync` 加载场景，资源系统按当前配置的后端（YooAsset 内置；Addressables 由 `addressables` 插件提供）自动应用对应适配器，产出统一的 `AssetSceneHandle` 句柄。场景服务区分主场景（`LoadSceneMode.Single`，同时只能存在一个）与子场景（`LoadSceneMode.Additive`，可叠加多个）。支持加载到 90% 时挂起、就绪后统一激活的平滑切换模式，并在主场景加载完成后可选触发资源回收。通过 `SceneService` 静态访问器使用。
 
 ## 核心特性
 
@@ -23,7 +23,7 @@
 
 | 类/接口 | 说明 |
 |---------|------|
-| `Moirai.Atropos.Scene.SceneService` | 场景服务静态外观（`[ProviderHandlerHost]`）。未注册时外观调用静默降级（查询返回默认值、加载返回无效场景）；`Handler` 属性懒加载从 `SceneServiceSettings` 创建处理器，配置为空时回退默认实现 `DefaultSceneBackend` |
+| `Moirai.Atropos.Scene.SceneService` | 场景服务静态外观（`[ProviderHandlerHost]`）。查询读面未就绪时降级返回默认值；加载/卸载/激活/解除挂起写路径世界存活但未就绪时抛 `GameException`，关停期空操作/返回默认值；`Handler` 属性懒加载从 `SceneServiceSettings` 创建处理器，配置为空时回退默认实现 `DefaultSceneBackend` |
 | `Moirai.Atropos.Scene.ISceneService` | 场景服务契约：后端唯一实现契约（实现类 `: ServiceBase`）；默认实现 `DefaultSceneBackend` 经 `AssetService` 加载并管理主/子场景 |
 | `Moirai.Atropos.Asset.AssetSceneHandle` | 资源系统场景句柄抽象，由资源后端（内置 YooAsset，或插件提供的 Addressables）适配实现，承载加载进度、激活、解除挂起与卸载 |
 
@@ -32,29 +32,29 @@
 ```csharp
 // 异步加载主场景（await 用法）
 UnityEngine.SceneManagement.Scene scene =
-    await SceneService.LoadSceneAsync("GameMain", LoadSceneMode.Single);
+    await GameApp.Scene.LoadSceneAsync("GameMain", LoadSceneMode.Single);
 
 // 异步加载子场景并监听进度
-await SceneService.LoadSceneAsync(
+await GameApp.Scene.LoadSceneAsync(
     "BattleMap", LoadSceneMode.Additive,
     progressCallBack: p => loadingBar.value = p);
 
 // 回调式加载（可指定资源包名）
-SceneService.LoadScene(
+GameApp.Scene.LoadScene(
     "GameMain", packageName: "main-package",
     sceneMode: LoadSceneMode.Single,
     callBack: s => { /* 加载完成，s 为 Scene */ },
     progressCallBack: p => Debug.Log($"进度: {p}"));
 
 // 卸载子场景（失败返回 false 并保留登记，可重试）
-bool ok = await SceneService.UnloadAsync("BattleMap");
-SceneService.Unload("BattleMap", callBack: success => Debug.Log($"卸载结果: {success}"));
+bool ok = await GameApp.Scene.UnloadAsync("BattleMap");
+GameApp.Scene.Unload("BattleMap", callBack: success => Debug.Log($"卸载结果: {success}"));
 
 // 查询
-string main = SceneService.CurrentMainSceneName;
-bool loaded = SceneService.IsContainScene("BattleMap");
-bool isMain = SceneService.IsMainScene("GameMain");
-IReadOnlyCollection<string> subs = SceneService.LoadedSubSceneLocations;
+string main = GameApp.Scene.CurrentMainSceneName;
+bool loaded = GameApp.Scene.IsContainScene("BattleMap");
+bool isMain = GameApp.Scene.IsMainScene("GameMain");
+IReadOnlyCollection<string> subs = GameApp.Scene.LoadedSubSceneLocations;
 ```
 
 ## 进阶用法
@@ -65,11 +65,11 @@ IReadOnlyCollection<string> subs = SceneService.LoadedSubSceneLocations;
 
 ```csharp
 // 发起挂起加载（子场景同理）
-SceneService.LoadSceneAsync("GameMain", suspendLoad: true);
+GameApp.Scene.LoadSceneAsync("GameMain", suspendLoad: true);
 
 // 一切就绪后激活场景
-bool activated = SceneService.ActivateScene("GameMain");   // 激活为当前活动场景
-bool resumed = SceneService.UnSuspend("GameMain");         // 仅解除挂起
+bool activated = GameApp.Scene.ActivateScene("GameMain");   // 激活为当前活动场景
+bool resumed = GameApp.Scene.UnSuspend("GameMain");         // 仅解除挂起
 ```
 
 ### 多子场景叠加
@@ -77,8 +77,8 @@ bool resumed = SceneService.UnSuspend("GameMain");         // 仅解除挂起
 Additive 子场景可同时加载多个（以 `location` 为键），适合大世界分块、独立玩法房间等结构：
 
 ```csharp
-await SceneService.LoadSceneAsync("ChunkA", LoadSceneMode.Additive);
-await SceneService.LoadSceneAsync("ChunkB", LoadSceneMode.Additive);
+await GameApp.Scene.LoadSceneAsync("ChunkA", LoadSceneMode.Additive);
+await GameApp.Scene.LoadSceneAsync("ChunkB", LoadSceneMode.Additive);
 
 // 服务关闭（Shutdown）时会自动卸载全部子场景
 ```
@@ -92,9 +92,9 @@ await SceneService.LoadSceneAsync("ChunkB", LoadSceneMode.Additive);
 主/子场景加载与卸载完成时派发事件，参数为归一化场景短名；事件在主线程同步触发，单个订阅者异常仅记录日志、不影响其余订阅者。服务关闭时静态事件被清空。
 
 ```csharp
-SceneService.onMainSceneChanged += name => Debug.Log($"主场景已切换: {name}");
-SceneService.onSubSceneLoaded += name => Debug.Log($"子场景已加载: {name}");
-SceneService.onSubSceneUnloaded += name => Debug.Log($"子场景已卸载: {name}");
+GameApp.Scene.onMainSceneChanged += name => Debug.Log($"主场景已切换: {name}");
+GameApp.Scene.onSubSceneLoaded += name => Debug.Log($"子场景已加载: {name}");
+GameApp.Scene.onSubSceneUnloaded += name => Debug.Log($"子场景已卸载: {name}");
 ```
 
 ### 取消等待
@@ -104,7 +104,7 @@ SceneService.onSubSceneUnloaded += name => Debug.Log($"子场景已卸载: {name
 ```csharp
 try
 {
-    await SceneService.LoadSceneAsync("BattleMap", LoadSceneMode.Additive,
+    await GameApp.Scene.LoadSceneAsync("BattleMap", LoadSceneMode.Additive,
         cancellationToken: timeoutToken);
 }
 catch (OperationCanceledException)

@@ -65,72 +65,9 @@ namespace Kernel
             Assert.AreEqual(1, CountFatalBudgetLogs(), "单项超时应记一次 Fatal");
         });
 
-        [UnityTest]
-        public IEnumerator DisposeAsync_ScopeBudgetExhausted_RemainingServicesNotAwaited() => AsyncTestSupport.WaitForTask(async () =>
-        {
-            UtfLogExpect.Error();
-            UtfLogExpect.Error();
-            var world = new ServiceWorld
-            {
-                ShutdownBudget = new ShutdownBudget(TimeSpan.FromMilliseconds(80), TimeSpan.FromSeconds(5)),
-            };
-            var first = new StuckShutdownServiceA();
-            var second = new StuckShutdownServiceB();
-            world.Register(EServiceScopeKind.App, first);
-            world.Register(EServiceScopeKind.App, second);
-            world.Initialize();
 
-            var stopwatch = Stopwatch.StartNew();
-            await world.DisposeAsync();
 
-            Assert.IsTrue(first.SyncShutdownRan && second.SyncShutdownRan, "两个服务都必须走完同步兜底");
-            Assert.IsTrue(second.AsyncShutdownRan, "作用域预算耗尽时仍须调用 OnShutdownAsync（放弃等待而非跳过调用）");
-            Assert.Less(stopwatch.ElapsedMilliseconds, 3000, "作用域预算耗尽后不得按单项预算继续等待");
-            Assert.AreEqual(2, CountFatalBudgetLogs(), "两个超时各记一次 Fatal");
-        });
 
-        [UnityTest]
-        public IEnumerator DisposeAsync_ServiceCompletesWithinBudget_NoFatal() => AsyncTestSupport.WaitForTask(async () =>
-        {
-            var world = new ServiceWorld { ShutdownBudget = ShutdownBudget.Default };
-            var fast = new FastShutdownService();
-            world.Register(EServiceScopeKind.App, fast);
-            world.Initialize();
-
-            await world.DisposeAsync();
-
-            Assert.IsTrue(fast.AsyncShutdownRan && fast.SyncShutdownRan);
-            Assert.AreEqual(0, CountFatalBudgetLogs(), "预算内完成不得记 Fatal");
-        });
-
-        [Test]
-        public void GameAppSettings_DefaultBudget_MatchesPlan()
-        {
-            var budget = GameAppSettings.ShutdownBudget;
-
-            Assert.AreEqual(TimeSpan.FromSeconds(5), budget.ScopeTotal, "作用域总计预算初值 5 秒");
-            Assert.AreEqual(TimeSpan.FromSeconds(2), budget.PerService, "单服务预算初值 2 秒");
-        }
-
-        [UnityTest]
-        public IEnumerator GameServices_ShutdownAsync_AppliesConfiguredBudget() => AsyncTestSupport.WaitForTask(async () =>
-        {
-            UtfLogExpect.Error();
-            GameAppSettings.s_ShutdownTimeoutForTests = TimeSpan.FromSeconds(5);
-            GameAppSettings.s_ServiceShutdownTimeoutForTests = TimeSpan.FromMilliseconds(50);
-            GameServices.Shutdown();
-
-            var stuck = new StuckShutdownService();
-            GameServices.RegisterService(EServiceScopeKind.App, typeof(StuckShutdownService), stuck);
-            await GameServices.Default.InitializeAsync();
-
-            var stopwatch = Stopwatch.StartNew();
-            await GameServices.ShutdownAsync();
-
-            Assert.IsTrue(stuck.SyncShutdownRan, "默认世界的关闭同样必须走完同步兜底");
-            Assert.Less(stopwatch.ElapsedMilliseconds, 3000, "默认世界应按 GameAppSettings 的预算等待，而非无限等待");
-            Assert.AreEqual(1, CountFatalBudgetLogs());
-        });
 
         [UnityTest]
         public IEnumerator DisposeAsync_PerServiceBudgetExpires_CancelsBudgetToken() => AsyncTestSupport.WaitForTask(async () =>

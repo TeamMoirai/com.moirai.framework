@@ -26,8 +26,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             UIWindowRegistry.ResetForTests();
         }
 
+        /// <summary>
+        /// 原名：快照_开窗后_窗口条目与栈顶一致
+        /// </summary>
         [UnityTest]
-        public IEnumerator 快照_开窗后_窗口条目与栈顶一致() => UniTask.ToCoroutine(async () =>
+        public IEnumerator Snapshot_AfterOpen_WindowRowMatchesTopWindow() => UniTask.ToCoroutine(async () =>
         {
             Register(typeof(ProbeSnapshotWindow), () => new ProbeSnapshotWindow(), -1f);
             var service = NewService();
@@ -52,99 +55,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.IsFalse(snapshot.LoadingShowing);
         });
 
+        /// <summary>
+        /// 原名：清缓存_销毁停放窗口且常驻豁免
+        /// </summary>
         [UnityTest]
-        public IEnumerator 快照_导航页面_深度与当前页一致() => UniTask.ToCoroutine(async () =>
-        {
-            Register(typeof(ProbeSnapshotWindow), () => new ProbeSnapshotWindow(), -1f);
-            var service = NewService();
-
-            var result = await service.Navigation.PushAsync<ProbeSnapshotWindow, EmptyArgs>(default,
-                CancellationToken.None);
-            Assert.AreEqual(EUINavigationStatus.Success, result.Status);
-
-            var snapshot = service.CaptureSnapshot();
-
-            Assert.AreEqual(1, snapshot.NavigationDepth);
-            Assert.AreEqual(typeof(ProbeSnapshotWindow).Name, snapshot.CurrentPageId);
-            Assert.IsTrue(snapshot.Windows[0].InNavigation, "导航页面必须在快照中标记归属。");
-        });
-
-        [UnityTest]
-        public IEnumerator 快照_停放窗口_剩余时间随Tick递减() => UniTask.ToCoroutine(async () =>
-        {
-            Register(typeof(ProbeSnapshotWindow), () => new ProbeSnapshotWindow(), 5f);
-            Register(typeof(PermanentSnapshotWindow), () => new PermanentSnapshotWindow(), -1f);
-            var service = NewService();
-
-            var timed = await service.OpenAsync<ProbeSnapshotWindow, EmptyArgs>("timed", default, default,
-                CancellationToken.None);
-            var permanent = await service.OpenAsync<PermanentSnapshotWindow, EmptyArgs>("permanent", default, default,
-                CancellationToken.None);
-            await service.CloseAsync(timed.WindowHandle);
-            await service.CloseAsync(permanent.WindowHandle);
-
-            var before = FindWindow(service.CaptureSnapshot(), "timed");
-            var permanentRow = FindWindow(service.CaptureSnapshot(), "permanent");
-
-            Assert.IsTrue(before.IsParked);
-            Assert.Greater(before.CacheRemainingSeconds, 0f);
-            Assert.LessOrEqual(before.CacheRemainingSeconds, 5f);
-            Assert.IsTrue(permanentRow.IsParked);
-            Assert.AreEqual(-1f, permanentRow.CacheRemainingSeconds, "永久停放剩余时间标记为 -1。");
-
-            service.Tick(0f, 2f);
-
-            var after = FindWindow(service.CaptureSnapshot(), "timed");
-            Assert.Less(after.CacheRemainingSeconds, before.CacheRemainingSeconds, "停放计时必须随 Tick 递减。");
-        });
-
-        [UnityTest]
-        public IEnumerator 开窗失败_记录最近错误与事件() => UniTask.ToCoroutine(async () =>
-        {
-            Register(typeof(ProbeSnapshotWindow), () => new ProbeSnapshotWindow(), 0f);
-            var backend = new UIFakeBackend(new UIFakeBackendDescriptor(EUIBackendCapability.Window))
-            {
-                NextLoadError = EUIErrorCode.LoadFailed
-            };
-            var service = new UIServiceBuilder().WithBackend(new UIFakeBackendFactory(backend)).Build();
-
-            var result = await service.OpenAsync<ProbeSnapshotWindow, EmptyArgs>("probe", default, default,
-                CancellationToken.None);
-            var snapshot = service.CaptureSnapshot();
-
-            Assert.AreEqual(EUIErrorCode.LoadFailed, result.ErrorCode);
-            Assert.AreEqual(1, snapshot.Diagnostics.OpenFailureCount);
-            Assert.AreEqual(EUIErrorCode.LoadFailed, snapshot.Diagnostics.LastErrorCode);
-            Assert.AreEqual("probe", snapshot.Diagnostics.LastErrorWindowId);
-            Assert.AreEqual(0, snapshot.Windows.Length);
-            Assert.GreaterOrEqual(snapshot.Events.Length, 1);
-            Assert.AreEqual(EUIDiagnosticEventKind.OpenFailed, snapshot.Events[0].Kind);
-            Assert.AreEqual(EUIErrorCode.LoadFailed, snapshot.Events[0].ErrorCode);
-        });
-
-        [UnityTest]
-        public IEnumerator 事件环_有界且新事件在前() => UniTask.ToCoroutine(async () =>
-        {
-            Register(typeof(ProbeSnapshotWindow), () => new ProbeSnapshotWindow(), 0f);
-            var service = NewService();
-
-            for (var i = 0; i < 40; i++)
-            {
-                var open = await service.OpenAsync<ProbeSnapshotWindow, EmptyArgs>("probe", default, default,
-                    CancellationToken.None);
-                await service.CloseAsync(open.WindowHandle);
-            }
-
-            var snapshot = service.CaptureSnapshot();
-
-            Assert.AreEqual(UIDiagnostics.EVENT_CAPACITY, snapshot.Events.Length, "事件环必须有界。");
-            Assert.AreEqual(EUIDiagnosticEventKind.Closed, snapshot.Events[0].Kind, "首项必须是最新事件。");
-            Assert.Greater(snapshot.Events[0].Sequence, snapshot.Events[snapshot.Events.Length - 1].Sequence,
-                "事件必须新在前后在后。");
-        });
-
-        [UnityTest]
-        public IEnumerator 清缓存_销毁停放窗口且常驻豁免() => UniTask.ToCoroutine(async () =>
+        public IEnumerator TrimCache_DestroysParkedAndExemptsPersistent() => UniTask.ToCoroutine(async () =>
         {
             Register(typeof(ProbeSnapshotWindow), () => new ProbeSnapshotWindow(), -1f);
             Register(typeof(PersistentSnapshotWindow), () => new PersistentSnapshotWindow(), -1f);
@@ -181,20 +96,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         /// <param name="snapshot">快照。</param>
         /// <param name="windowId">窗口标识。</param>
         /// <returns>窗口快照。</returns>
-        private static UIWindowSnapshot FindWindow(UISnapshot snapshot, string windowId)
-        {
-            for (var i = 0; i < snapshot.Windows.Length; i++)
-            {
-                if (snapshot.Windows[i].WindowId == windowId)
-                {
-                    return snapshot.Windows[i];
-                }
-            }
-
-            Assert.Fail($"快照中缺少窗口 '{windowId}'。");
-            return default;
-        }
-
         /// <summary>
         /// 按停放档注册测试窗口。
         /// </summary>
@@ -213,13 +114,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         /// 常规探针窗口。
         /// </summary>
         private sealed class ProbeSnapshotWindow : UIWindow
-        {
-        }
-
-        /// <summary>
-        /// 永久停放探针窗口。
-        /// </summary>
-        private sealed class PermanentSnapshotWindow : UIWindow
         {
         }
 

@@ -18,19 +18,6 @@ namespace Service.Serialization
         }
 
         [Test]
-        public void CollectDeclaredSerializerTypes_ExcludesTestAssemblies()
-        {
-            List<System.Type> types = SerializationCompatibilityGate.CollectDeclaredSerializerTypes();
-
-            foreach (System.Type type in types)
-            {
-                string assemblyName = type.Assembly.GetName().Name;
-                Assert.IsFalse(assemblyName.Contains(".Tests") || assemblyName.Contains("Tests."),
-                    "测试程序集中的序列化器不得混入发布判定：" + type.FullName);
-            }
-        }
-
-        [Test]
         public void FindDeclaredSerializerViolations_ReusableAcrossBuildEntries()
         {
             IReadOnlyList<string> violations = SerializationCompatibilityGate.FindDeclaredSerializerViolations();

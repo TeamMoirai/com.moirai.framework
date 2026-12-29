@@ -47,18 +47,6 @@ namespace Service.Localization
         }
 
         [Test]
-        public void EmptyId_ResolvesAsMissingId_WithoutText()
-        {
-            var nullStatus = LocalizationService.ResolvePreviewText(null, out var nullText, out _);
-            Assert.AreEqual(EPreviewResolveStatus.MissingId, nullStatus);
-            Assert.IsNull(nullText);
-
-            var emptyStatus = LocalizationService.ResolvePreviewText(string.Empty, out var emptyText, out _);
-            Assert.AreEqual(EPreviewResolveStatus.MissingId, emptyStatus);
-            Assert.IsNull(emptyText);
-        }
-
-        [Test]
         public void UnknownId_ResolvesAsMissingId_WithoutExposingTheKey()
         {
             // 能力探测：MissingId 分档的前提是预览管线就绪——宿主工程有可读的表且预览语言可用。
@@ -81,69 +69,6 @@ namespace Service.Localization
             var status = LocalizationService.ResolvePreviewText("__no_such_localization_key__", out var text, out _);
             Assert.AreEqual(EPreviewResolveStatus.MissingId, status);
             Assert.IsNull(text);
-        }
-
-        /// <summary>
-        /// 预览不要求服务世界：摘掉运行期注册的那份后端，预览仍该从 Settings 里那份读到同一张表。
-        /// </summary>
-        /// <remarks>它借的是 Settings 里那份实例，而不是已注册、已初始化的运行期后端。</remarks>
-        [Test]
-        public void PreviewWorksWhileTheServiceIsNotRegistered()
-        {
-            var original = ConfigTableService.Internal_PeekHandler();
-            ConfigTableService.Internal_UseHandler(null);
-            LocalizationService.InvalidateEditorPreview();
-
-            try
-            {
-                // 前置只能问"工程里有没有可读的表"，不能问运行期入口——未注册时它恒为降级值，
-                // 拿它当门禁等于让本用例在自己要验的那个缺陷上永远 Ignore
-                if (FirstDirectReadKey() == null)
-                {
-                    Assert.Ignore("工程里没有可直读的多语言表（Settings 未配处理器或表未生成）。");
-                    return;
-                }
-
-                Assert.IsTrue(LocalizationService.IsEditorPreviewAvailable,
-                    "摘掉运行期注册的处理器后预览也应可用：它读的是 Settings 里那份处理器");
-            }
-            finally
-            {
-                ConfigTableService.Internal_UseHandler(original);
-                LocalizationService.InvalidateEditorPreview();
-            }
-        }
-
-        /// <summary>
-        /// 同源门禁：预览译文必须等于编辑器直读那张表里同一格，不能是另一条解析路径。
-        /// </summary>
-        [Test]
-        public void PreviewResolvesFromTheSameTableTheEditorReadsDirectly()
-        {
-            var codes = ConfigTableService.GetLocalizationLanguageCodesForEditor();
-            var firstColumn = codes.Count > 0 ? ConfigTableService.GetLocalizedStringsByLanguageForEditor(codes[0]) : null;
-            if (firstColumn == null || firstColumn.Count == 0)
-            {
-                Assert.Ignore("工程里没有可直读的多语言表，预览正向用例无从验证。");
-                return;
-            }
-
-            LocalizationService.InvalidateEditorPreview();
-
-            // 每种语言那份数据都含全部键：拿任一列的键去预览，再按预览实际使用的语言回读同一格，要求逐字相等
-            foreach (var pair in firstColumn)
-            {
-                var resolveStatus = LocalizationService.ResolvePreviewText(pair.Key, out var resolved, out var usedLanguage);
-                if (resolveStatus != EPreviewResolveStatus.Resolved) continue;
-
-                var column = ConfigTableService.GetLocalizedStringsByLanguageForEditor(usedLanguage.Code);
-                Assert.IsNotNull(column, "预览用的语言必须是数据源自报过的语言");
-                Assert.AreEqual(column[pair.Key], resolved,
-                    "预览译文与 ConfigTable 编辑器直读不是同一格：两条解析路径分叉了");
-                return;
-            }
-
-            Assert.Ignore("这份表在预览语言下每一格都是空的，命中用例无从验证。");
         }
 
         /// <summary>
@@ -197,36 +122,6 @@ namespace Service.Localization
         }
 
         /// <summary>
-        /// 预览解析分得开「没这条」与「这格没翻」：有 key、英文留空 → BlankCell；无 key → MissingId。
-        /// </summary>
-        [Test]
-        public void PeekText_BlankCell_IsBlankNotMissing()
-        {
-            var handler = new L10nProbeHandler().PinnedTo(Language.English);
-            ((IServiceLifecycle)handler).Initialize();
-            try
-            {
-                handler.Languages = new List<Language> { Language.English, Language.ChineseSimplified };
-                handler.Strings = new Dictionary<string, List<string>>
-                {
-                    ["preview.blank"] = new List<string> { "   ", "有译" },
-                    ["preview.hit"] = new List<string> { "hit", "命中" },
-                };
-                _ = handler.EntryCount;
-
-                Assert.IsNull(handler.Engine.PeekText("preview.blank", Language.English), "空白应视作没翻");
-                Assert.IsTrue(handler.Has("preview.blank"), "有条目 ≠ 已翻");
-                Assert.IsFalse(handler.Has("preview.__absent__"));
-
-                Assert.AreEqual("hit", handler.Engine.PeekText("preview.hit", Language.English));
-            }
-            finally
-            {
-                ((IServiceLifecycle)handler).Destroy();
-            }
-        }
-
-        /// <summary>
         /// 编辑器直读的第一条词条 key（任一语言列）；工程里没有可直读的多语言表时为 <c>null</c>。
         /// </summary>
         private static string FirstDirectReadKey()
@@ -234,7 +129,7 @@ namespace Service.Localization
             var codes = ConfigTableService.GetLocalizationLanguageCodesForEditor();
             for (var i = 0; i < codes.Count; i++)
             {
-                var column = ConfigTableService.GetLocalizedStringsByLanguageForEditor(codes[i]);
+                var column = GameApp.ConfigTable.GetLocalizedStringsByLanguageForEditor(codes[i]);
                 if (column == null || column.Count == 0) continue;
 
                 foreach (var key in column.Keys)

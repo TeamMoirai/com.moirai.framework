@@ -167,8 +167,8 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 using Moirai.Atropos.UI;
 
 // 正常用法：静态门面（读面服务未就绪返回默认值；开窗未就绪 fail-fast；关窗未就绪空操作）
-await UIService.OpenAsync<SettingsWindow, object>("settings", null);
-UIService.Close("settings");
+await GameApp.UI.OpenAsync<SettingsWindow, object>("settings", null);
+GameApp.UI.Close("settings");
 
 // 测试 / Mod 注入：换默认世界 App 绑定（internal 接缝，生产程序集不得调用）
 GameServices.SetAppServiceForTests(typeof(IUIService), customService);   // 测试/MOD 注入
@@ -227,7 +227,7 @@ else
 }
 ```
 
-窗口标识（`windowId`）用于栈内查重与资产地址换算：`fromResources` 档按 `UIServiceSettings.ResourcesFolder` 拼接，其余经 `ConfigTableService.GetUIWindowLocation` 解析（解析为空时回退窗口类型名）。栈内已有同名窗口时只覆盖载荷不重走装载。
+窗口标识（`windowId`）用于栈内查重与资产地址换算：`fromResources` 档按 `UIServiceSettings.ResourcesFolder` 拼接，其余经 `GameApp.ConfigTable.GetUIWindowLocation` 解析（解析为空时回退窗口类型名）。栈内已有同名窗口时只覆盖载荷不重走装载。
 
 开窗只走异步路径：同步方法已下线；已缓存/永久停放窗口经 `OpenAsync` 同步完成（UniTask 同步完成路径不分配状态机）。
 
@@ -283,10 +283,10 @@ await service.OpenAsync(new UIOpenRequest<InventoryArgs>("inventory", null, args
 非 UI 组件统一经静态门面（或注入的 `IUIService`）取入口，服务未就绪时返回安全默认值、不抛异常：
 
 ```csharp
-bool blocked = UIService.IsInteractionBlockedByModal;   // 全局压制位或模态遮挡
-bool canInteract = UIService.IsUIObjectInteractable(gameObject);   // 逐对象交互资格（模态窗自身豁免）
-UIService.CloseAll();                                   // 关闭全部窗口（含停放）
-UIService.Close("settings");                            // 按标识异步关窗
+bool blocked = GameApp.UI.IsInteractionBlockedByModal;   // 全局压制位或模态遮挡
+bool canInteract = GameApp.UI.IsUIObjectInteractable(gameObject);   // 逐对象交互资格（模态窗自身豁免）
+GameApp.UI.CloseAll();                                   // 关闭全部窗口（含停放）
+GameApp.UI.Close("settings");                            // 按标识异步关窗
 Camera uiCam = (ui as UIService)?.UICamera;      // UI 专用相机；后端不提供时为空
 ```
 
@@ -596,7 +596,7 @@ dispatcher.Reset(list, controller.Items);
 
 ## 注意事项
 
-- `[Window]` 窗口类必标，未标注的窗口类不可开；面板地址不进 `[Window]`——由开窗标识换算（`ConfigTableService.GetUIWindowLocation`，`fromResources` 档按 `UIServiceSettings.ResourcesFolder` 拼接）。
+- `[Window]` 窗口类必标，未标注的窗口类不可开；面板地址不进 `[Window]`——由开窗标识换算（`GameApp.ConfigTable.GetUIWindowLocation`，`fromResources` 档按 `UIServiceSettings.ResourcesFolder` 拼接）。
 - 开/关窗只走异步路径（同步方法已下线）：预期失败返回结构化错误码，不抛异常。
 - 停放档延时销毁计时由 `DefaultUIBackend.Tick(realElapseSeconds)` 驱动（`CacheTimeToDestroy > 0` 到期销毁，< 0 永久停放，= 0 关闭即销毁）。
 - 绑定处理器只在集合增量通知同步窗口内读取批量快照（池化 List 复用）。

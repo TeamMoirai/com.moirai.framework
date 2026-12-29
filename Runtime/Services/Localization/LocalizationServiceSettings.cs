@@ -77,7 +77,7 @@ namespace Moirai.Atropos.Localization
                 // 预览缓存以编辑器语言为键，切换即作废
                 LocalizationService.InvalidateEditorPreview();
                 // 切回未选哨兵不等于「选了一门语言」：拿 und 走一遍切换只会白烧该语言的一次性告警闸门
-                if (!LocalizationService.IsEditorLanguageUnspecified(value)) LocalizationService.ChangeLanguage(value);
+                if (!LocalizationService.IsEditorLanguageUnspecified(value) && GameApp.TryGet<ILocalizationService>(out ILocalizationService service)) service.ChangeLanguage(value);
             }
         }
 #endif

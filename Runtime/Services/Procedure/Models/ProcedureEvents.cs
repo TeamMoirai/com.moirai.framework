@@ -1,11 +1,11 @@
-﻿namespace Moirai.Atropos.Procedure
+namespace Moirai.Atropos.Procedure
 {
     /// <summary>
     /// 流程域事件标记：标记归属于游戏流程（启动链、热更、入口切换）上下文的事件类型。
     /// </summary>
     /// <remarks>
     /// 供约定检索与诊断使用；框架不据此过滤分发，仅作为领域契约锚点。 <br />
-    /// 流程状态机自身的切换广播不走该标记，见 <see cref="ProcedureService.onProcedureChanged"/>。
+    /// 流程状态机自身的切换广播不走该标记，见 <see cref="GameApp.Procedure.onProcedureChanged"/>。
     /// </remarks>
     public interface IProcedureEvent { }
 
@@ -28,7 +28,7 @@
     /// 流程切换记录（值类型快照，不可变）。
     /// </summary>
     /// <remarks>
-    /// 既作为 <see cref="ProcedureService.onProcedureChanged"/> 的广播载荷， <br />
+    /// 既作为 <see cref="GameApp.Procedure.onProcedureChanged"/> 的广播载荷， <br />
     /// 也作为 <see cref="ProcedureServiceHandler.TransitionHistory"/> 的历史条目。
     /// </remarks>
     public readonly struct ProcedureTransitionRecord

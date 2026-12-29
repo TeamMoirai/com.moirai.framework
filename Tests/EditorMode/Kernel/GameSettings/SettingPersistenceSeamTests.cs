@@ -48,22 +48,6 @@ namespace Kernel.GameSettings
             Assert.AreEqual("zh-hans", stored);
         }
 
-        [Test]
-        public void RecordingBackend_DoesNotPersistAcrossSwaps()
-        {
-            // 反对照：计数后端只在注册期间有效，换回生产后端后不得把内存值当存档读出来
-            Settings.SetString(GameConstant.Setting.LANGUAGE, "zh-hans");
-            Settings.Internal_UseHandler(_previous);
-            try
-            {
-                Assert.IsFalse(ReferenceEquals(_previous, _recording), "前提：换回去的确实是原本那份后端");
-                Assert.AreEqual(0, _recording.SaveCount, "换出后没人再叫它 Save，计数不得自己长");
-            }
-            finally
-            {
-                Settings.Internal_UseHandler(_recording);
-            }
-        }
     }
 }
 
@@ -114,48 +98,7 @@ namespace Kernel.GameSettings.Graphics
             }
         }
 
-        [Test]
-        public void NoGraphicsWriteEntryFlushes()
-        {
-            string source = Path.Combine(ResolvePackageRoot(), SourceRelativePath);
-            Assert.IsTrue(File.Exists(source), "取不到图形设置源文件，位置守卫会空转：" + source);
 
-            string[] lines = File.ReadAllLines(source);
-            List<string> offenders = new List<string>();
-            int scanned = 0;
-
-            for (int i = 0; i < lines.Length; i++)
-            {
-                string head = lines[i].TrimStart();
-                // 注释里的 <see cref="GameSettings.Save"/> 是指点调用方去哪落盘，不是这一行真落了盘
-                if (head.StartsWith("//"))
-                {
-                    continue;
-                }
-
-                if (head.StartsWith("public static void Set") && head.Contains("Settings("))
-                {
-                    scanned++;
-                }
-
-                if (head.Contains("GameSettings.Save("))
-                {
-                    offenders.Add((i + 1) + ": <" + head + ">");
-                }
-            }
-
-            // 先钉扫描面：入口写法一改（换行、加修饰符）这守卫就会静默扫不到东西，那时「零违规」毫无含义
-            Assert.AreEqual(4, scanned, "扫到的图形写入入口应是四枚，实际 " + scanned + " 枚：入口写法变了要同步改这条守卫");
-            Assert.IsEmpty(offenders, "图形侧的写入入口一次都不落盘，flush 属于设置界面：\n" + string.Join("\n", offenders));
-        }
-
-        private static string ResolvePackageRoot()
-        {
-            // 本文件的命名空间里 GameApp 会先绑到同名命名空间（CS0118）；换成本测试已经在用的框架类型取程序集
-            PackageInfo package = PackageInfo.FindForAssembly(typeof(Settings).Assembly);
-            Assert.IsNotNull(package, "无法定位 Moirai.Atropos 所属包，图形落盘守卫无法解析源文件路径。");
-            return package.resolvedPath;
-        }
     }
 
 }

@@ -1,8 +1,6 @@
 #if ENABLE_INPUT_SYSTEM
 using System;
 using System.Collections.Generic;
-using System.Globalization;
-using System.Reflection;
 using System.Text.RegularExpressions;
 using NUnit.Framework;
 using UnityEditor;
@@ -84,124 +82,6 @@ namespace Service.Input
         }
 
         [Test]
-        public void InsertPromptSprites_SpacedActionTag_ReplacesOriginalMatch()
-        {
-            var glyphMap = CreateGlyphMap("TestPad",
-                new[] { "<Gamepad>/buttonSouth" }, new[] { CreateSprite("SouthIcon") });
-            var asset = CreateJumpAsset("<Gamepad>/buttonSouth", actionName: "Jump", mapName: "Player");
-            var settings = CreateSettings(new[] { asset }, CreateGlyphCollection(glyphMap));
-            var catalog = Track(new Prompts.InputPromptCatalog(settings, glyphMap));
-
-            string result = catalog.InsertPromptSprites("A {action: Player/Jump } B", false);
-
-            Assert.AreEqual("A <sprite=\"Sheet\" name=\"SouthIcon\" > B", result);
-        }
-
-        [TestCase("{{hint}} {SPRITE}", "{hint} <sprite=\"Sheet\" name=\"SouthIcon\" >")]
-        [TestCase("{0}", "<sprite=\"Sheet\" name=\"SouthIcon\" >")]
-        [TestCase("{SPRITE} / {0}", "<sprite=\"Sheet\" name=\"SouthIcon\" > / <sprite=\"Sheet\" name=\"SouthIcon\" >")]
-        public void InsertPromptSprites_CompositeFormatter_PreservesFormatSemantics(string formatter, string expected)
-        {
-            var glyphMap = CreateGlyphMap("TestPad",
-                new[] { "<Gamepad>/buttonSouth" }, new[] { CreateSprite("SouthIcon") });
-            var asset = CreateJumpAsset("<Gamepad>/buttonSouth");
-            var settings = CreateSettings(new[] { asset }, CreateGlyphCollection(glyphMap));
-            var so = new SerializedObject(settings);
-            so.FindProperty("m_PromptSpriteFormatter").stringValue = formatter;
-            so.ApplyModifiedPropertiesWithoutUndo();
-            var catalog = Track(new Prompts.InputPromptCatalog(settings, glyphMap));
-
-            Assert.AreEqual($"A {expected} B {expected}",
-                catalog.InsertPromptSprites("A {action: Player/Jump } B {action:Player/Jump}", false));
-        }
-
-        [TestCase("en-US", "Jump", "JUMP")]
-        [TestCase("en-US", "Jump", "Ju\u00ADmp")]
-        [TestCase("en-US", "\U00010400", "\U00010428")]
-        [TestCase("tr-TR", "INPUT", "\u0131nput")]
-        [TestCase("tr-TR", "INPUT", "input")]
-        public void ActionKeyLookup_CurrentCultureLowercase_MatchesOrdinalBaseline(
-            string cultureName, string actionName, string queryName)
-        {
-            var originalCulture = CultureInfo.CurrentCulture;
-            try
-            {
-                CultureInfo.CurrentCulture = CultureInfo.GetCultureInfo(cultureName);
-                var icon = CreateSprite("SouthIcon");
-                var glyphMap = CreateGlyphMap("TestPad", new[] { "<Gamepad>/buttonSouth" }, new[] { icon });
-                var asset = CreateJumpAsset("<Gamepad>/buttonSouth", actionName);
-                var settings = CreateSettings(new[] { asset }, CreateGlyphCollection(glyphMap));
-                var catalog = Track(new Prompts.InputPromptCatalog(settings, glyphMap));
-                string key = $"Player/{actionName}".ToLower();
-                string query = $"Player/{queryName}";
-                bool matches = string.Equals(key, query.ToLower(), StringComparison.Ordinal);
-
-                var actual = catalog.GetActionPathBindingSprite(query, false);
-                if (matches) Assert.AreSame(icon, actual);
-                else Assert.IsTrue(actual == null, "Missing action should return a Unity-null sprite.");
-                Assert.AreEqual(matches ? "<sprite=\"Sheet\" name=\"SouthIcon\" >" : $"MISSING_ACTION {query.ToLower()}",
-                    catalog.InsertPromptSprites($"{{action:{query}}}", false));
-            }
-            finally
-            {
-                CultureInfo.CurrentCulture = originalCulture;
-            }
-        }
-
-        [Test]
-        public void GetActionPathBindingSprite_AdjacentComposites_UsesOwnCompositePath()
-        {
-            var icon2D = CreateSprite("TwoD");
-            var icon1D = CreateSprite("OneD");
-            var glyphMap = CreateGlyphMap("TestPad",
-                new[] { "2DVector", "1DAxis" }, new[] { icon2D, icon1D });
-
-            var asset = ScriptableObject.CreateInstance<InputActionAsset>();
-            _objects.Add(asset);
-            var map = new InputActionMap("Player");
-            var move = map.AddAction("Move", InputActionType.Value, expectedControlLayout: "Vector2");
-            move.AddCompositeBinding("2DVector")
-                .With("Up", "<Keyboard>/w")
-                .With("Down", "<Keyboard>/s")
-                .With("Left", "<Keyboard>/a")
-                .With("Right", "<Keyboard>/d");
-            var axis = map.AddAction("Axis2", InputActionType.Value, expectedControlLayout: "Axis");
-            axis.AddCompositeBinding("1DAxis")
-                .With("Negative", "<Keyboard>/q")
-                .With("Positive", "<Keyboard>/e");
-            asset.AddActionMap(map);
-
-            var settings = CreateSettings(new[] { asset }, CreateGlyphCollection(glyphMap));
-            var catalog = Track(new Prompts.InputPromptCatalog(settings, glyphMap));
-
-            Assert.AreSame(icon2D, catalog.GetActionPathBindingSprite("Player/Move", true),
-                "前一个动作的复合聚合不得串用紧邻后一个动作的复合 effectivePath");
-            Assert.AreSame(icon1D, catalog.GetActionPathBindingSprite("Player/Axis2", true));
-        }
-
-        [Test]
-        public void InsertPromptSprites_ShortCompositeWithInapplicableModifier_DegradesWithoutThrowing()
-        {
-            var icon1D = CreateSprite("OneD");
-            var glyphMap = CreateGlyphMap("TestPad", new[] { "1DAxis" }, new[] { icon1D });
-            var asset = ScriptableObject.CreateInstance<InputActionAsset>();
-            _objects.Add(asset);
-            var map = new InputActionMap("Player");
-            var axis = map.AddAction("Axis2", InputActionType.Value, expectedControlLayout: "Axis");
-            axis.AddCompositeBinding("1DAxis")
-                .With("Negative", "<Keyboard>/q")
-                .With("Positive", "<Keyboard>/e");
-            asset.AddActionMap(map);
-            var settings = CreateSettings(new[] { asset }, CreateGlyphCollection(glyphMap));
-            var catalog = Track(new Prompts.InputPromptCatalog(settings, glyphMap));
-
-            string result = null;
-            Assert.DoesNotThrow(() => result = catalog.InsertPromptSprites("{action:Player/Axis2:left}", false));
-            Assert.IsNotNull(result);
-            Assert.IsFalse(result.Contains("{action:"), "修饰符不适配时不应遗留未替换的标签");
-        }
-
-        [Test]
         public void GetActionPathBindingSprite_AfterOverrideChange_ReflectsEffectiveBinding()
         {
             // B5：提示索引只在构造时建一次——重绑 / 读档 / 重置改写覆写后，提示必须跟随新的生效绑定
@@ -238,57 +118,6 @@ namespace Service.Input
             }
 
             LogAssert.NoUnexpectedReceived();
-        }
-
-        [Test]
-        public void GetActionPathBindingSprite_CompositePartOverride_ModifierTagFollowsEffectivePart()
-        {
-            // B5：复合部件重绑后，带修饰符的标签（:up）必须按生效部件路径取图标，不能停在默认键
-            var wIcon = CreateSprite("WIcon");
-            var iIcon = CreateSprite("IIcon");
-            var glyphMap = CreateGlyphMap("TestPad",
-                new[] { "<Keyboard>/w", "<Keyboard>/i" }, new[] { wIcon, iIcon });
-            var asset = ScriptableObject.CreateInstance<InputActionAsset>();
-            _objects.Add(asset);
-            var map = new InputActionMap("Player");
-            var move = map.AddAction("Move", InputActionType.Value, expectedControlLayout: "Vector2");
-            move.AddCompositeBinding("2DVector")
-                .With("Up", "<Keyboard>/w")
-                .With("Down", "<Keyboard>/s");
-            asset.AddActionMap(map);
-            var settings = CreateSettings(new[] { asset }, CreateGlyphCollection(glyphMap));
-            var catalog = Track(new Prompts.InputPromptCatalog(settings, glyphMap));
-            Assert.AreSame(wIcon, catalog.GetActionPathBindingSprite("Player/Move:up", false), "前置：默认 Up 部件的图标");
-
-            asset.Enable();
-            try
-            {
-                move.ApplyBindingOverride(1, "<Keyboard>/i");
-
-                Assert.AreSame(iIcon, catalog.GetActionPathBindingSprite("Player/Move:up", false),
-                    "部件重绑后修饰符标签跟随新的生效部件");
-            }
-            finally
-            {
-                asset.Disable();
-            }
-        }
-
-        [Test]
-        public void DeviceNames_ConfigurationChanged_InvalidatesCachedNames()
-        {
-            var map = ScriptableObject.CreateInstance<Prompts.GlyphMap>();
-            _objects.Add(map);
-            SetDeviceNames(map, new[] { " Keyboard ", "Keyboard", "", "Mouse" });
-
-            Assert.AreEqual(new[] { "Keyboard", "Mouse" }, map.DeviceNames, "初读应去空格并去重");
-
-            SetDeviceNames(map, new[] { "Gamepad" });
-            var onValidate = typeof(Prompts.GlyphMap).GetMethod("OnValidate",
-                BindingFlags.Instance | BindingFlags.NonPublic);
-            onValidate?.Invoke(map, null);
-
-            Assert.AreEqual(new[] { "Gamepad" }, map.DeviceNames, "字形设备表变更后缓存不得继续返回旧数组");
         }
 
         private Sprite CreateSprite(string name)

@@ -57,8 +57,11 @@ namespace Service.Kernel
         [TearDown]
         public void TearDown() => GameServices.SetTelemetrySink(null);
 
+        /// <summary>
+        /// 原名：SetTelemetrySink_注册后上报_事件结构化字段完整
+        /// </summary>
         [Test]
-        public void SetTelemetrySink_注册后上报_事件结构化字段完整()
+        public void SetTelemetrySink_AfterRegister_ReportsStructuredFields()
         {
             var sink = new RecordingSink();
             GameServices.SetTelemetrySink(sink);
@@ -75,16 +78,11 @@ namespace Service.Kernel
             Assert.AreEqual(utcTicks, received.UtcTicks);
         }
 
+        /// <summary>
+        /// 原名：ReportTelemetry_sink抛异常_就地隔离且新通道仍可达
+        /// </summary>
         [Test]
-        public void ReportTelemetry_未注册通道_空操作不抛()
-        {
-            Assert.DoesNotThrow(() => GameServices.ReportTelemetry(new TelemetryEvent(
-                ETelemetryEventKind.SaveMigrationResult, "SaveService.Migration", 0, DateTime.UtcNow.Ticks)),
-                "未注册通道时上报必须为空操作（Release 零依赖口径）");
-        }
-
-        [Test]
-        public void ReportTelemetry_sink抛异常_就地隔离且新通道仍可达()
+        public void ReportTelemetry_SinkThrows_IsIsolatedAndNewSinkStillReceives()
         {
             var faulty = new RecordingSink { ThrowOnReport = true };
             GameServices.SetTelemetrySink(faulty);
@@ -102,20 +100,11 @@ namespace Service.Kernel
             Assert.AreEqual(0, faulty.Events.Count, "故障通道的失败调用不应入账");
         }
 
+        /// <summary>
+        /// 原名：ServiceInitFailed_服务初始化抛出_产生结构化事件
+        /// </summary>
         [Test]
-        public void SetTelemetrySink_传null解除_事件不再到达()
-        {
-            var sink = new RecordingSink();
-            GameServices.SetTelemetrySink(sink);
-            GameServices.SetTelemetrySink(null);
-            GameServices.ReportTelemetry(new TelemetryEvent(
-                ETelemetryEventKind.ServiceInitFailed, "Service.Kernel.Probe", 0, DateTime.UtcNow.Ticks));
-
-            Assert.AreEqual(0, sink.Events.Count, "解除通道后事件不再到达");
-        }
-
-        [Test]
-        public void ServiceInitFailed_服务初始化抛出_产生结构化事件()
+        public void ServiceInitFailed_ServiceInitThrows_EmitsStructuredEvent()
         {
             var sink = new RecordingSink();
             GameServices.SetTelemetrySink(sink);
@@ -141,13 +130,5 @@ namespace Service.Kernel
             Assert.AreEqual(typeof(TelemetryProbeFailing).FullName, received.ContractFullName);
         }
 
-        [Test]
-        public void GetDiagnosticsSnapshot_未初始化门面_返回空集合非null()
-        {
-            IReadOnlyList<GameServices.ServiceDiagnostics> snapshot = GameServices.GetDiagnosticsSnapshot();
-
-            Assert.IsNotNull(snapshot, "快照面返回值不得为 null");
-            Assert.AreEqual(0, snapshot.Count, "未初始化世界时快照为空集合");
-        }
     }
 }

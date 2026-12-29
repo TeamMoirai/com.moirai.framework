@@ -33,7 +33,7 @@ namespace Moirai.Atropos.Procedure
         /// <param name="cancellationToken">取消令牌（避免退出播放/应用后让帧续体撞上域拆除）。</param>
         private static async UniTask StartProcedure(CancellationToken cancellationToken = default)
         {
-            if (!ProcedureService.IsValid)
+            if (!GameApp.IsAvailable<IProcedureService>())
             {
                 throw new GameException(
                     "ProcedureService is not registered when StartProcedure is called — " +
@@ -42,13 +42,13 @@ namespace Moirai.Atropos.Procedure
 
             ProcedureBase[] procedures = ProcedureServiceSettings.ResolveBootList(out ProcedureBase entranceProcedure);
 
-            ProcedureService.Initialize(procedures);
+            GameApp.Procedure.Initialize(procedures);
 
             // 让出一帧：流程 OnInit 内按框架约定经 MainThreadDispatcher 排队的场景对象访问在下一帧执行，
             // 须等其落地后再进入首个流程的 OnEnter
             await UniTask.Yield(cancellationToken);
 
-            ProcedureService.StartProcedure(entranceProcedure.GetType());
+            GameApp.Procedure.StartProcedure(entranceProcedure.GetType());
         }
     }
 }

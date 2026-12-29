@@ -27,8 +27,11 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.Runtime
             UIRootBinding.Internal_ResetForTests();
         }
 
+        /// <summary>
+        /// 播放态登记_根物体转入DontDestroyOnLoad
+        /// </summary>
         [UnityTest]
-        public IEnumerator 播放态登记_根物体转入DontDestroyOnLoad()
+        public IEnumerator PlayModeRegistration_MovesRootToDontDestroyOnLoad()
         {
             var root = new GameObject("PersistenceRoot");
             root.AddComponent<UIRootBinding>();
@@ -48,8 +51,11 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.Runtime
             yield return null;
         }
 
+        /// <summary>
+        /// 播放态登记根销毁_解析自愈_落到同名场景根
+        /// </summary>
         [UnityTest]
-        public IEnumerator 播放态登记根销毁_解析自愈_落到同名场景根()
+        public IEnumerator PlayModeRootDestroyed_ResolveHealsToNamedSceneRoot()
         {
             var namedRoot = new GameObject(UIRootBinding.DEFAULT_ROOT_NAME);
             var boundRoot = new GameObject("DyingPlayRoot");

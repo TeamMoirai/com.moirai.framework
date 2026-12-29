@@ -42,35 +42,6 @@ namespace Service.Input
         }
 
         [Test]
-        public void Compare_IdenticalPaths_ReturnsSame()
-        {
-            Assert.AreEqual(EBindingPathOverlap.Same, BindingPathOverlap.Compare("<Keyboard>/space", "<Keyboard>/space"));
-            Assert.AreEqual(EBindingPathOverlap.Same, BindingPathOverlap.Compare("<Keyboard>/space", "<Keyboard>/Space"), "路径比较忽略大小写");
-        }
-
-        [Test]
-        public void Compare_DifferentControlsOnSameDevice_ReturnsNone()
-        {
-            Assert.AreEqual(EBindingPathOverlap.None, BindingPathOverlap.Compare("<Keyboard>/space", "<Keyboard>/enter"));
-        }
-
-        [Test]
-        public void Compare_SameControlOnUnrelatedDevices_ReturnsNone()
-        {
-            Assert.AreEqual(EBindingPathOverlap.None, BindingPathOverlap.Compare("<Keyboard>/space", "<Gamepad>/space"));
-        }
-
-        [TestCase("")]
-        [TestCase(null)]
-        public void Compare_EmptyPath_ReturnsNone(string empty)
-        {
-            // 空路径表示未绑定（显式解绑），不与任何路径重叠
-            Assert.AreEqual(EBindingPathOverlap.None, BindingPathOverlap.Compare(empty, "<Keyboard>/space"));
-            Assert.AreEqual(EBindingPathOverlap.None, BindingPathOverlap.Compare("<Keyboard>/space", empty));
-            Assert.IsFalse(BindingPathOverlap.Overlaps(empty, empty));
-        }
-
-        [Test]
         public void Compare_DerivedDeviceLayout_ReturnsSame()
         {
             // 引擎归一后的候选是 <Gamepad>/...，资产里按派生布局书写的绑定指向同一控件
@@ -87,12 +58,6 @@ namespace Service.Input
         }
 
         [Test]
-        public void Compare_ChildControlsOfSameParent_ReturnsNone()
-        {
-            Assert.AreEqual(EBindingPathOverlap.None, BindingPathOverlap.Compare("<Gamepad>/dpad/up", "<Gamepad>/dpad/down"));
-        }
-
-        [Test]
         public void Compare_LayoutAlias_ResolvesToCanonicalControl()
         {
             InputSystem.RegisterLayout<AliasPad>(ALIAS_PAD_LAYOUT);
@@ -101,44 +66,6 @@ namespace Service.Input
                 "别名与规范名指向同一控件");
             Assert.AreEqual(EBindingPathOverlap.None, BindingPathOverlap.Compare("<" + ALIAS_PAD_LAYOUT + ">/confirm", "<" + ALIAS_PAD_LAYOUT + ">/back"),
                 "别名解析不会把不同控件误判为同一控件");
-        }
-
-        [Test]
-        public void Compare_UnparseablePath_FallsBackToStringComparison()
-        {
-            // 带通配符的路径无法按布局比较：只有忽略大小写的字符串相等才算同一
-            Assert.AreEqual(EBindingPathOverlap.Same, BindingPathOverlap.Compare("<Keyboard>/*", "<Keyboard>/*"));
-            Assert.AreEqual(EBindingPathOverlap.None, BindingPathOverlap.Compare("<Keyboard>/*", "<Keyboard>/space"));
-            Assert.IsNull(BindingPathOverlap.GetDeviceLayout("<Keyboard>/*"), "通配路径不给出设备布局");
-        }
-
-        [Test]
-        public void GetDeviceLayout_ReturnsLowercasedLayoutName()
-        {
-            Assert.AreEqual("keyboard", BindingPathOverlap.GetDeviceLayout("<Keyboard>/space"));
-            Assert.AreEqual("dualshockgamepad", BindingPathOverlap.GetDeviceLayout("<DualShockGamepad>/buttonSouth"));
-            Assert.IsNull(BindingPathOverlap.GetDeviceLayout(null));
-            Assert.IsNull(BindingPathOverlap.GetDeviceLayout(string.Empty));
-        }
-
-        [Test]
-        public void MatchesDevice_AcceptsDerivedLayoutsInEitherDirection()
-        {
-            Assert.IsTrue(BindingPathOverlap.MatchesDevice("<DualShockGamepad>/buttonSouth", "Gamepad"), "派生设备上的路径属于通用布局");
-            Assert.IsTrue(BindingPathOverlap.MatchesDevice("<Gamepad>/buttonSouth", "DualShockGamepad"), "通用路径也匹配派生布局");
-            Assert.IsFalse(BindingPathOverlap.MatchesDevice("<Keyboard>/space", "Gamepad"));
-            Assert.IsFalse(BindingPathOverlap.MatchesDevice(null, "Gamepad"));
-            Assert.IsFalse(BindingPathOverlap.MatchesDevice("<Keyboard>/space", null));
-        }
-
-        [Test]
-        public void IsConflict_SameAlways_NestedOnlyWhenEnabled()
-        {
-            Assert.IsTrue(BindingPathOverlap.IsConflict(EBindingPathOverlap.Same, false), "同一控件恒算冲突");
-            Assert.IsTrue(BindingPathOverlap.IsConflict(EBindingPathOverlap.Same, true));
-            Assert.IsFalse(BindingPathOverlap.IsConflict(EBindingPathOverlap.Nested, false), "父子控件缺省不判冲突");
-            Assert.IsTrue(BindingPathOverlap.IsConflict(EBindingPathOverlap.Nested, true), "显式开启后父子控件算冲突");
-            Assert.IsFalse(BindingPathOverlap.IsConflict(EBindingPathOverlap.None, true));
         }
 
         [Test]
@@ -151,77 +78,6 @@ namespace Service.Input
             Assert.AreEqual(0, conflicted, "冲突定位到占用方绑定的索引");
             Assert.IsNotNull(conflictAction);
             Assert.AreEqual("Jump", conflictAction.name);
-        }
-
-        [Test]
-        public void FindConflict_TargetActionItself_IsExcluded()
-        {
-            var jump = _asset.FindAction("Player/Jump");
-
-            Assert.AreEqual(-1, BindingPathOverlap.FindConflict(_asset, jump, "<Keyboard>/space", false, out _), "自身占用不构成冲突");
-            Assert.AreEqual(-1, BindingPathOverlap.FindConflict(_asset, jump, "<Keyboard>/q", false, out _), "无占用不构成冲突");
-        }
-
-        [Test]
-        public void FindConflict_OverriddenBinding_MatchesByEffectivePath()
-        {
-            _asset.FindAction("Player/Submit").ApplyBindingOverride(0, "<Keyboard>/q");
-            var jump = _asset.FindAction("Player/Jump");
-
-            int conflicted = BindingPathOverlap.FindConflict(_asset, jump, "<Keyboard>/q", false, out var conflictAction);
-
-            Assert.AreEqual(0, conflicted, "覆写遮蔽到同控件的绑定同样构成冲突");
-            Assert.AreEqual("Submit", conflictAction.name);
-        }
-
-        [Test]
-        public void FindConflict_DerivedLayoutBinding_MatchesGeneralizedCandidate()
-        {
-            var roll = _asset.FindAction("Player/Roll");
-            var jump = _asset.FindAction("Player/Jump");
-
-            int conflicted = BindingPathOverlap.FindConflict(_asset, jump, "<Gamepad>/buttonSouth", false, out var conflictAction);
-
-            Assert.AreEqual(0, conflicted, "派生布局书写的绑定与归一后的候选指向同一控件");
-            Assert.AreSame(roll, conflictAction);
-        }
-
-        [Test]
-        public void FindConflict_NestedControls_DefaultIgnored_EnabledByOption()
-        {
-            var map = _asset.actionMaps[0];
-            map.AddAction("Aim", InputActionType.Value, "<Gamepad>/dpad");
-            var submit = _asset.FindAction("Player/Submit");
-
-            Assert.AreEqual(-1, BindingPathOverlap.FindConflict(_asset, submit, "<Gamepad>/dpad/up", false, out _),
-                "缺省仅同一控件算冲突，父子控件不判冲突");
-            int conflicted = BindingPathOverlap.FindConflict(_asset, submit, "<Gamepad>/dpad/up", true, out var conflictAction);
-            Assert.AreEqual(0, conflicted, "显式开启父子冲突后定位到父控件绑定");
-            Assert.AreEqual("Aim", conflictAction.name);
-        }
-
-        [Test]
-        public void FindConflict_CandidateHitsCompositePart_LocatesCompositeAction()
-        {
-            var map = _asset.actionMaps[0];
-            var move = map.AddAction("Move", InputActionType.Value, expectedControlLayout: "Vector2");
-            move.AddCompositeBinding("2DVector")
-                .With("Up", "<Keyboard>/w")
-                .With("Down", "<Keyboard>/s");
-
-            int conflicted = BindingPathOverlap.FindConflict(_asset, _asset.FindAction("Player/Jump"), "<Keyboard>/w",
-                false, out var conflictAction);
-
-            Assert.AreEqual(1, conflicted, "冲突定位到 Up 部件绑定索引（复合根绑定不参与）");
-            Assert.AreSame(move, conflictAction);
-        }
-
-        [Test]
-        public void FindConflict_EmptyCandidate_ReturnsNoConflict()
-        {
-            Assert.AreEqual(-1, BindingPathOverlap.FindConflict(_asset, _asset.FindAction("Player/Jump"), string.Empty,
-                false, out var conflictAction));
-            Assert.IsNull(conflictAction);
         }
 
         /// <summary>

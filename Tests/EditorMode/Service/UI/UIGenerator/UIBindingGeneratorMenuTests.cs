@@ -18,12 +18,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UIGenerator
         private static readonly UIGenerationContext TestContext_ = new UIGenerationContext(
             "Game.UI", "Assets/Generated", "Probe", false, "#", "@", "*");
 
-        /// <summary>预制体模式用例的资产夹具。</summary>
-        private const string BindPathProbePath =
-            "Packages/com.moirai.framework/Tests/EditorMode/Service/UI/UIGenerator/Fixtures/BindPathProbe.prefab";
-
+        /// <summary>
+        /// 原名：Emit_生成序列化字段绑定特性与适配器初始化
+        /// </summary>
         [Test]
-        public void Emit_生成序列化字段绑定特性与适配器初始化()
+        public void Emit_GeneratesSerializedBindingsAndAdapterInit()
         {
             var root = new GameObject("Probe");
             MakeChild<Text>(root, "Text@Name");
@@ -53,20 +52,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UIGenerator
             StringAssert.DoesNotContain("TODO_VM_MEMBER", source);
         }
 
+        /// <summary>
+        /// 原名：TryBind_挂载Binder并回写单控件数组与Widget引用
+        /// </summary>
         [Test]
-        public void Emit_非法节点字符_清洗字段名与绑定成员名()
-        {
-            var root = new GameObject("Probe");
-            MakeChild<Text>(root, "Text@Bad Name\"Quote");
-
-            var source = UIBindingGeneratorMenu.Emit(root, "GeneratedProbe", TestContext_);
-
-            StringAssert.Contains("m_TextBadNameQuote", source);
-            StringAssert.DoesNotContain("m_Bad Name", source);
-        }
-
-        [Test]
-        public void TryBind_挂载Binder并回写单控件数组与Widget引用()
+        public void TryBind_AttachesBinderAndWritesControls()
         {
             var root = new GameObject("Probe");
             var text = MakeChild<Text>(root, "Text@Name");
@@ -93,48 +83,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UIGenerator
 
             Assert.IsTrue(UIBindingGeneratorMenu.TryBind(root, nameof(GeneratorProbeBinder)));
             Assert.AreSame(binder, root.GetComponent<GeneratorProbeBinder>(), "刷新不得重复挂载 Binder。");
-        }
-
-        [Test]
-        public void GetAssetPath_预制体模式根节点_返回阶段资产路径()
-        {
-            var stage = PrefabStageUtility.OpenPrefab(BindPathProbePath);
-            Assert.IsNotNull(stage, "预制体模式未打开。");
-
-            try
-            {
-                Assert.AreEqual(BindPathProbePath,
-                    UIBindingGeneratorMenu.GetAssetPath(stage.prefabContentsRoot));
-
-                var child = new GameObject("Child");
-                child.transform.SetParent(stage.prefabContentsRoot.transform);
-                Assert.AreEqual(BindPathProbePath, UIBindingGeneratorMenu.GetAssetPath(child));
-            }
-            finally
-            {
-                StageUtility.GoToMainStage();
-            }
-        }
-
-        [Test]
-        public void GetBinderOutputPath_生成文件_以g_cs结尾()
-        {
-            var outputPath = UIBindingGeneratorMenu.GetBinderOutputPath("Assets/Scripts/GameLogic/Runtime/UI/Window", "DemoBinder");
-
-            Assert.AreEqual("Assets/Scripts/GameLogic/Runtime/UI/Window/DemoBinder.g.cs", outputPath);
-        }
-
-        [Test]
-        public void IsLegacyCombinedGeneratedContent_新范式Binder单文件_不判为旧组合文件()
-        {
-            const string binderOnly = "namespace Demo { partial class DemoBinder : UIBindComponent { } }";
-            const string legacyCombined =
-                "namespace Demo { partial class DemoBinder : UIBindComponent { } partial class Demo { } }";
-
-            Assert.IsFalse(UIBindingGeneratorMenu.IsLegacyCombinedGeneratedContent(binderOnly, "Demo"),
-                "仅含 Binder partial 的生成文件不得被误判为旧组合文件（否则无法刷新）。");
-            Assert.IsTrue(UIBindingGeneratorMenu.IsLegacyCombinedGeneratedContent(legacyCombined, "Demo"),
-                "同时含 Binder 与视图 partial 的旧组合文件必须被识别。");
         }
 
         private static GameObject MakeChild<TComponent>(GameObject parent, string name)

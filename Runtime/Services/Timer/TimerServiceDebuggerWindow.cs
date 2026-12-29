@@ -43,7 +43,7 @@ namespace Moirai.Atropos.Timer
         /// <inheritdoc />
         protected override void BuildWindow(VisualElement root)
         {
-            if (!TimerService.IsValid)
+            if (!GameApp.IsAvailable<ITimerService>())
             {
                 root.Add(DebuggerUI.CreateSectionTitle("Timer Service"));
                 root.Add(DebuggerUI.CreateHintLabel("Timer service not ready (enter Play Mode and finish initialization)."));
@@ -114,7 +114,7 @@ namespace Moirai.Atropos.Timer
         {
             VisualElement card = AddSection(root, "RUNTIME STATISTICS");
 
-            TimerService.GetStatistics(out int activeCount, out int poolCapacity, out int peakActiveCount, out int freeCount);
+            GameApp.Timer.GetStatistics(out int activeCount, out int poolCapacity, out int peakActiveCount, out int freeCount);
 
             AddRow(card, "Active", activeCount.ToString());
             AddRow(card, "Pool Capacity", poolCapacity.ToString());
@@ -131,14 +131,14 @@ namespace Moirai.Atropos.Timer
         {
             VisualElement card = AddSection(root, "ACTIVE TIMER SAMPLE");
 
-            TimerService.GetStatistics(out int activeCount, out _, out _, out _);
+            GameApp.Timer.GetStatistics(out int activeCount, out _, out _, out _);
             if (activeCount <= 0)
             {
                 card.Add(DebuggerUI.CreateHintLabel("No active timers."));
                 return;
             }
 
-            int timerCount = TimerService.GetAllTimers(_timerBuffer);
+            int timerCount = GameApp.Timer.GetAllTimers(_timerBuffer);
             if (activeCount > DISPLAY_COUNT)
             {
                 card.Add(DebuggerUI.CreateHintLabel(StringUtility.Format("Showing first {0} of {1}.", timerCount, activeCount)));
@@ -153,7 +153,7 @@ namespace Moirai.Atropos.Timer
 #if UNITY_EDITOR
         private void BuildStaleOneShotTimers(VisualElement root)
         {
-            int staleCount = TimerService.GetStaleOneShotTimers(_staleBuffer);
+            int staleCount = GameApp.Timer.GetStaleOneShotTimers(_staleBuffer);
             if (staleCount <= 0)
             {
                 return;

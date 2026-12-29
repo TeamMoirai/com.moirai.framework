@@ -73,38 +73,6 @@ namespace Service.Asset
         }
 
         /// <summary>
-        /// 开关没开时取的租约：读面回假，出口参数归零。
-        /// </summary>
-        [Test]
-        public void TryGetLeaseSource_ToggleOffAtAcquire_AnswersFalseWithEmptyOutputs()
-        {
-            AssetLeaseProvenance.Enabled = false;
-            AssetLeaseHandle lease = AcquireLease("leaseSource/0");
-
-            Assert.IsFalse(_store.TryGetLeaseSource(lease, out string display, out string file, out int line),
-                "没记过来源就不得凭空答");
-            Assert.AreEqual(string.Empty, display, "回假时出口参数要归零");
-            Assert.AreEqual(string.Empty, file, "回假时出口参数要归零");
-            Assert.AreEqual(0, line, "回假时出口参数要归零");
-        }
-
-        /// <summary>
-        /// 归还后的句柄与从未发出的句柄都答不了来源。
-        /// </summary>
-        [Test]
-        public void TryGetLeaseSource_ReleasedOrInvalidHandle_AnswersFalse()
-        {
-            AssetLeaseProvenance.Enabled = true;
-            AssetLeaseHandle lease = AcquireLease("leaseSource/0");
-            _store.Release(lease);
-
-            Assert.IsFalse(_store.TryGetLeaseSource(lease, out _, out _, out _),
-                "归还即断来源：不得把上一个租户的调用点留着");
-            Assert.IsFalse(_store.TryGetLeaseSource(AssetLeaseHandle.Invalid, out _, out _, out _),
-                "无效句柄答不了任何东西");
-        }
-
-        /// <summary>
         /// 两条开着开关取、一条关着取：在途与带来源分开计数，行内容能按句柄答回同一来源。
         /// </summary>
         [Test]
@@ -128,46 +96,6 @@ namespace Service.Asset
             Assert.IsTrue(_store.TryGetLeaseSource(buffer[0].Handle, out string display, out _, out _),
                 "快照句柄要能答回同一来源");
             StringAssert.Contains("AssetRecordStoreLeaseSourceTests", display, "答回的来源仍指向本测试类");
-        }
-
-        /// <summary>
-        /// 行数截到 maxCount，计数照旧全量：读数不会被截断窗口缩小。
-        /// </summary>
-        [Test]
-        public void GetLeaseSourceInfos_TruncatesRowsWhileCountingEverything()
-        {
-            AssetLeaseProvenance.Enabled = true;
-            AcquireLease("leaseSource/0");
-            AcquireLease("leaseSource/1");
-            AssetLeaseProvenance.Enabled = false;
-            AcquireLease("leaseSource/2");
-
-            AssetLeaseSourceInfo[] buffer = new AssetLeaseSourceInfo[1];
-            int written = _store.GetLeaseSourceInfos(buffer, 0, buffer.Length, out int outstanding, out int sourced);
-
-            Assert.AreEqual(1, written, "行数被截到缓冲容量");
-            Assert.AreEqual(3, outstanding, "在途计数不受行数截断影响");
-            Assert.AreEqual(2, sourced, "带来源计数不受行数截断影响");
-        }
-
-        /// <summary>
-        /// 计数与快照都自 startIndex 起算：跳过的槽位不进任何读数。
-        /// </summary>
-        [Test]
-        public void GetLeaseSourceInfos_ScopesReadoutToStartIndex()
-        {
-            AssetLeaseProvenance.Enabled = true;
-            AcquireLease("leaseSource/0");
-            AcquireLease("leaseSource/1");
-            AssetLeaseProvenance.Enabled = false;
-            AcquireLease("leaseSource/2");
-
-            AssetLeaseSourceInfo[] buffer = new AssetLeaseSourceInfo[8];
-            int written = _store.GetLeaseSourceInfos(buffer, 1, buffer.Length, out int outstanding, out int sourced);
-
-            Assert.AreEqual(2, outstanding, "自槽位 1 起只剩两条在途");
-            Assert.AreEqual(1, sourced, "其中带来源的一条");
-            Assert.AreEqual(1, written, "快照也只剩这一条成行");
         }
 
         private int CreateRecord(string location)

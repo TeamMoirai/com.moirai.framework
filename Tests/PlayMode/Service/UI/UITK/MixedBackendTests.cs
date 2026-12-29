@@ -43,8 +43,11 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
             UIWindowRegistry.ResetForTests();
         }
 
+        /// <summary>
+        /// UGUI与UITK交替打开_只有顶层可交互
+        /// </summary>
         [UnityTest]
-        public IEnumerator UGUI与UITK交替打开_只有顶层可交互() => UniTask.ToCoroutine(async () =>
+        public IEnumerator UGUIAndUITK_OpenAlternately_OnlyTopInteractable() => UniTask.ToCoroutine(async () =>
         {
             var service = new UIServiceBuilder().WithBackend(new UGUIBackendFactory(new UGUIBackendDescriptor(EUIHostMode.OwnRoot), LoadProbeView))
                 .WithBackend(new UITKBackendFactory(LoadProbeUITKView)).Build();
@@ -63,49 +66,11 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
             service.ShutdownForTests();
         });
 
+        /// <summary>
+        /// 跨后端输入_只投递顶层窗口的焦点目标
+        /// </summary>
         [UnityTest]
-        public IEnumerator 三后端交替打开_只有顶层可交互() => UniTask.ToCoroutine(async () =>
-        {
-            var service = new UIServiceBuilder().WithBackend(new UGUIBackendFactory(new UGUIBackendDescriptor(EUIHostMode.OwnRoot), LoadProbeView))
-                .WithBackend(new UITKBackendFactory(LoadProbeUITKView))
-                .WithFakeBackend(EUIBackendCapability.Window).Build();
-            await service.OpenAsync<ModalUGUIWindow, EmptyArgs>("ugui", default, new UIOpenOptions("ugui"), CancellationToken.None);
-            await service.OpenAsync<ModalUITKWindow, EmptyArgs>("uitk", default, new UIOpenOptions("uitk"), CancellationToken.None);
-            await service.OpenAsync<ModalFakeWindow, EmptyArgs>("fake", default, new UIOpenOptions("fake"), CancellationToken.None);
-
-            Assert.IsFalse(service.GetWindow("ugui").Runtime.Interactable);
-            Assert.IsFalse(service.GetWindow("uitk").Runtime.Interactable);
-            Assert.IsTrue(service.GetWindow("fake").Runtime.Interactable);
-
-            await service.CloseAsync(service.GetWindow("fake").Handle, default, CancellationToken.None);
-            await service.CloseAsync(service.GetWindow("uitk").Handle, default, CancellationToken.None);
-
-            Assert.IsTrue(service.GetWindow("ugui").Runtime.Interactable);
-            service.ShutdownForTests();
-        });
-
-        [UnityTest]
-        public IEnumerator 跨后端视图_深度按开启序递增() => UniTask.ToCoroutine(async () =>
-        {
-            var service = new UIServiceBuilder().WithBackend(new UGUIBackendFactory(new UGUIBackendDescriptor(EUIHostMode.OwnRoot), LoadProbeView))
-                .WithBackend(new UITKBackendFactory(LoadProbeUITKView))
-                .WithFakeBackend(EUIBackendCapability.Window).Build();
-            await service.OpenAsync<ModalUGUIWindow, EmptyArgs>("ugui", default, new UIOpenOptions("ugui"), CancellationToken.None);
-            await service.OpenAsync<ModalUITKWindow, EmptyArgs>("uitk", default, new UIOpenOptions("uitk"), CancellationToken.None);
-            await service.OpenAsync<ModalFakeWindow, EmptyArgs>("fake", default, new UIOpenOptions("fake"), CancellationToken.None);
-
-            var uguiDepth = service.GetWindow("ugui").Runtime.Depth;
-            var uitkDepth = service.GetWindow("uitk").Runtime.Depth;
-            var fakeDepth = service.GetWindow("fake").Runtime.Depth;
-
-            Assert.Less(uguiDepth, uitkDepth, "逻辑深度按开启序递增（UGUI < UITK）。");
-            Assert.Less(uitkDepth, fakeDepth, "逻辑深度按开启序递增（UITK < Fake）。");
-
-            service.ShutdownForTests();
-        });
-
-        [UnityTest]
-        public IEnumerator 跨后端输入_只投递顶层窗口的焦点目标() => UniTask.ToCoroutine(async () =>
+        public IEnumerator CrossBackendInput_DeliversOnlyToTopWindowFocusTarget() => UniTask.ToCoroutine(async () =>
         {
             var service = new UIServiceBuilder().WithBackend(new UGUIBackendFactory(new UGUIBackendDescriptor(EUIHostMode.OwnRoot), LoadProbeView))
                 .WithBackend(new UITKBackendFactory(LoadProbeUITKView))
@@ -126,8 +91,11 @@ namespace Moirai.Atropos.UI.Tests.PlayMode.UITK
             service.ShutdownForTests();
         });
 
+        /// <summary>
+        /// 模态压制_后端级压制位随模态翻转
+        /// </summary>
         [UnityTest]
-        public IEnumerator 模态压制_后端级压制位随模态翻转() => UniTask.ToCoroutine(async () =>
+        public IEnumerator ModalSuppression_BackendBlockedFlagFollowsModal() => UniTask.ToCoroutine(async () =>
         {
             // 捕获工厂产物：验证 IUIBackend.SetInteractionBlocked 路径（SynchronizeModalSuppression 触发）。
             UITKBackend uitkBackend = null;

@@ -170,7 +170,7 @@ namespace Moirai.Atropos.Input
     /// 输入重绑定能力接口：仅支持运行期改绑的后端实现（当前为 Input System 后端）。
     /// </summary>
     /// <remarks>
-    /// 能力面按窄接口探测（<c>InputService.Rebinding</c>），不并入 <see cref="IInputService"/> 主契约—— <br />
+    /// 能力面按窄接口探测（<c>GameApp.Input.Rebinding</c>），不并入 <see cref="IInputService"/> 主契约—— <br />
     /// 旧 InputManager 与移动端 UI 后端无运行期改绑概念，不被迫空实现。 <br />
     /// 覆写按动作名寻址，落绑与恢复均即时生效；持久化由后端整体承载（单个设置键存资产全部覆写的原生 JSON，启动时还原）。
     /// </remarks>

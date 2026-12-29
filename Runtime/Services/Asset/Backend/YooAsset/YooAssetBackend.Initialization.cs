@@ -151,7 +151,7 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 关闭处理器：释放所有资源记录与在途加载操作。
         /// </summary>
-        /// <remarks>由 <see cref="AssetService.OnShutdown"/> 在容器关闭期调用。</remarks>
+        /// <remarks>由 <see cref="GameApp.Asset.OnShutdown"/> 在容器关闭期调用。</remarks>
         protected override void OnShutdown()
         {
             base.OnShutdown();
@@ -294,7 +294,7 @@ namespace Moirai.Atropos.Asset
             // HostPlay/WebPlay 必须已有资源服务器地址：参数未传时回退到预先配置的 HostServerURL（Moirai 的配置源是属性）。
             if (AssetServiceSettings.PlayMode is EAssetPlayMode.HostPlay or EAssetPlayMode.WebGLPlay && string.IsNullOrEmpty(HostServerURL))
             {
-                throw new GameException("Host server URL is invalid. Specify hostServerURL or set AssetService.HostServerURL before initializing in HostPlay/WebPlay mode.");
+                throw new GameException("Host server URL is invalid. Specify hostServerURL or set GameApp.Asset.HostServerURL before initializing in HostPlay/WebPlay mode.");
             }
 
             AssetPackageInitResult result = await InitializePackageAsync(packageName);

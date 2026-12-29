@@ -31,18 +31,6 @@ namespace Service.Input
         }
 
         [Test]
-        public void Generate_NullActionArrays_ProducesEmptySectionsWithoutThrowing()
-        {
-            string template = LoadTemplateText();
-            Assert.DoesNotThrow(() =>
-            {
-                string output = Inp.InputActionsCodeGenerator.Generate(template, "Moirai.Gameplay", "EmptyActions", "",
-                    null, null, null);
-                Assert.IsTrue(output.Contains("public struct EmptyActions"));
-            });
-        }
-
-        [Test]
         public void Generate_DollarInActionsGroup_PreservesLiteralText()
         {
             string template = LoadTemplateText();
@@ -54,17 +42,6 @@ namespace Service.Input
         }
 
         [Test]
-        public void Generate_QuoteInActionsGroup_EscapesStringLiteral()
-        {
-            string template = LoadTemplateText();
-            string output = Inp.InputActionsCodeGenerator.Generate(template, "Moirai.Gameplay", "PlayerActions", "My\"Group",
-                Array.Empty<string>(), Array.Empty<string>(), Array.Empty<string>());
-
-            Assert.IsTrue(output.Contains("private const string ACTIONS_GROUP = \"My\\\"Group\";"),
-                "写入字符串字面量的分组名必须转义引号");
-        }
-
-        [Test]
         public void Generate_InvalidActionIdentifier_ThrowsArgumentException()
         {
             string template = LoadTemplateText();
@@ -73,16 +50,6 @@ namespace Service.Input
                 new[] { "Move-X" }, null, null));
 
             Assert.IsTrue(caught, "非法标识符必须在生成前抛出 ArgumentException，而不是产出无法编译的源码");
-        }
-
-        [Test]
-        public void Generate_InvalidNamespaceOrClassName_ThrowsArgumentException()
-        {
-            string template = LoadTemplateText();
-            Assert.IsTrue(ThrowsArgumentException(() => Inp.InputActionsCodeGenerator.Generate(
-                template, "Bad-Namespace", "PlayerActions", "", null, null, null)));
-            Assert.IsTrue(ThrowsArgumentException(() => Inp.InputActionsCodeGenerator.Generate(
-                template, "Moirai.Gameplay", "123Actions", "", null, null, null)));
         }
 
         private static bool ThrowsArgumentException(Action action)

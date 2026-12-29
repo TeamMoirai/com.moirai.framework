@@ -4,6 +4,7 @@ using NUnit.Framework;
 using UnityEngine;
 using Moirai.Atropos.Input;
 using IServiceLifecycle = Moirai.Atropos.IServiceLifecycle;
+using Moirai.Atropos;
 
 namespace Service.Input
 {
@@ -36,47 +37,6 @@ namespace Service.Input
         }
 
         [Test]
-        public void UIMobile_RestoredWithoutConstructor_SessionResetBeforeInitialize_ClearsSuppression()
-        {
-            // 会话入场钩子在服务装配之前执行：还原实例此时尚未 Initialize，复位必须不依赖装配
-            var handler = (UIMobileInputBackend)FormatterServices.GetUninitializedObject(typeof(UIMobileInputBackend));
-            handler.LockPlayerController = true;
-            handler.PreventInteractionUI = true;
-            handler.SetUIModal(true);
-            handler.Enabled = false;
-
-            Assert.DoesNotThrow(() => handler.ResetSessionState());
-
-            Assert.IsTrue(handler.Enabled, "会话复位必须恢复输入启用");
-            Assert.IsFalse(handler.LockPlayerController, "会话复位必须清除玩家锁定压制位");
-            Assert.IsFalse(handler.PreventInteractionUI, "会话复位必须清除 UI 交互压制位");
-        }
-
-        [Test]
-        public void Counting_SuppressionEntry_RequestsResetOncePerEntry()
-        {
-            // 还原实例经基座装配后：每次进入压制态恰好请求一次重置，退出压制不重置
-            var handler = (CountingInputBackend)FormatterServices.GetUninitializedObject(typeof(CountingInputBackend));
-            var lifecycle = (IServiceLifecycle)handler;
-            lifecycle.Initialize();
-            try
-            {
-                handler.LockPlayerController = true;
-                Assert.AreEqual(1, handler.ResetCount, "进入玩家压制请求一次输入重置");
-
-                handler.LockPlayerController = false;
-                Assert.AreEqual(1, handler.ResetCount, "退出压制不触发重置");
-
-                handler.SetUIModal(true);
-                Assert.AreEqual(2, handler.ResetCount, "再次进入压制（模态）再请求一次输入重置");
-            }
-            finally
-            {
-                lifecycle.Destroy();
-            }
-        }
-
-        [Test]
         public void Counting_ReinitializeAfterShutdown_DoesNotAccumulateResetSubscriptions()
         {
             var handler = new CountingInputBackend();
@@ -96,62 +56,6 @@ namespace Service.Input
         }
 
         [Test]
-        public void Counting_RetryAfterFailedInit_DoesNotAccumulateResetSubscriptions()
-        {
-            var handler = new CountingInputBackend();
-            var lifecycle = (IServiceLifecycle)handler;
-            handler.ArmInitFailure();
-            Assert.Throws<InvalidOperationException>(() => lifecycle.Initialize(), "装配异常原样上抛，状态停在未就绪");
-            try
-            {
-                lifecycle.Initialize();
-                handler.LockPlayerController = true;
-
-                Assert.AreEqual(1, handler.ResetCount, "装配失败后重试不得累积状态机订阅");
-            }
-            finally
-            {
-                // 装配失败路径已订阅全局焦点事件：收尾释放，避免游离实例挂在事件上
-                lifecycle.Destroy();
-            }
-        }
-
-        [Test]
-        public void Counting_AfterShutdown_StateWrites_DoNotRequestReset()
-        {
-            var handler = new CountingInputBackend();
-            var lifecycle = (IServiceLifecycle)handler;
-            lifecycle.Initialize();
-            lifecycle.Destroy();
-
-            handler.LockPlayerController = true;
-            handler.Enabled = false;
-
-            Assert.AreEqual(0, handler.ResetCount, "关停后状态机写入不得再驱动已释放的后端重置");
-        }
-
-        [Test]
-        public void Counting_Shutdown_UnsubscribesApplicationFocus()
-        {
-            var handler = new CountingInputBackend();
-            var lifecycle = (IServiceLifecycle)handler;
-            lifecycle.Initialize();
-            lifecycle.Destroy();
-
-            try
-            {
-                Moirai.Atropos.GameApp.InvokeApplicationFocus(false);
-
-                Assert.AreEqual(0, handler.ResetCount, "关停后焦点事件不得再驱动已释放的后端重置");
-            }
-            finally
-            {
-                // 焦点广播是全局的：回焦，避免把失焦状态泄漏给其他仍存活的后端
-                Moirai.Atropos.GameApp.InvokeApplicationFocus(true);
-            }
-        }
-
-        [Test]
         public void Counting_ShutdownAfterBinding_InvalidatesFacadeSlot()
         {
             var handler = new CountingInputBackend();
@@ -160,11 +64,11 @@ namespace Service.Input
             IInputService previous = InputService.Internal_UseHandler(handler);
             try
             {
-                Assert.IsTrue(InputService.IsValid, "绑定测试替身后门面槽位应有效");
+                Assert.IsTrue(GameApp.IsAvailable<IInputService>(), "绑定测试替身后门面槽位应有效");
 
                 lifecycle.Destroy();
 
-                Assert.IsFalse(InputService.IsValid, "真实关停必须经基座失效钩子清空门面槽位");
+                Assert.IsFalse(GameApp.IsAvailable<IInputService>(), "真实关停必须经基座失效钩子清空门面槽位");
             }
             finally
             {

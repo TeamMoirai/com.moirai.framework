@@ -159,7 +159,7 @@ void SetResolutionIndex(int index);
 /// <summary>按分类播放音频并返回代理句柄。</summary>
 /// <example>
 /// <code lang="csharp">
-/// var agent = AudioService.Play(EAudioTrack.Bgm, "bgm_main", options);
+/// var agent = GameApp.Audio.Play(EAudioTrack.Bgm, "bgm_main", options);
 /// agent.SetVolume(0.6f);
 /// </code>
 /// </example>

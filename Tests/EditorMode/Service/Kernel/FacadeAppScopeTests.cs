@@ -48,31 +48,6 @@ namespace Service.Kernel
                 "门面 Handler 与缓存一致返回 App 实例");
         }
 
-        [Test]
-        public void Facade_ResolvesInterfaceContract_NotConcreteHandler()
-        {
-            var app = new StubConfigTableHandler();
-            GameServices.RegisterService(EServiceScopeKind.App, typeof(IConfigTableService), app);
-
-            Assert.AreSame(app, GameServices.GetService<IConfigTableService>(),
-                "门面/容器按接口契约解析");
-            Assert.IsNull(GameServices.GetService<StubConfigTableHandler>(),
-                "契约键是接口；具体实现类型不是注册键，按它解析不得命中");
-        }
-
-        [Test]
-        public void UiLazyAssembly_RegistersBothContracts()
-        {
-            // 门面宿主：WarmHandler 触发按配置装配并注册接口契约，
-            // 不经门面取用（OnInit 会拉起 UI 后端，EditMode 需组合根免闸入口）
-            UIService.WarmHandler();
-
-            Assert.IsNotNull(GameServices.GetService<IUIService>(),
-                "IUIService 消费契约已注册");
-            Assert.IsNull(GameServices.GetService<DefaultUIBackend>(),
-                "契约键是接口；具体实现类型不是注册键（无双契约）");
-        }
-
         /// <summary>
         /// 关停体内取用门面（走懒链）的探针：记下被拒的异常，不让它打断关闭。
         /// </summary>
@@ -101,31 +76,6 @@ namespace Service.Kernel
             GameServices.Shutdown();
 
             AssertLateAssemblyRejected(probe);
-        }
-
-        [UnityTest]
-        public IEnumerator ShutdownAsync_LazyAssemblyFromOnShutdown_IsRejected() => AsyncTestSupport.WaitForTask(async () =>
-        {
-            var probe = RegisterShutdownProbe();
-
-            await GameServices.ShutdownAsync();
-
-            AssertLateAssemblyRejected(probe);
-        });
-
-        [Test]
-        public void ShutdownSceneScope_WorldStaysAlive_LazyAssemblyAllowed()
-        {
-            var app = new StubConfigTableHandler();
-            GameServices.RegisterService(EServiceScopeKind.App, typeof(IConfigTableService), app);
-            GameServices.Default.Initialize();
-
-            // 模拟场景卸载：只关 Gameplay/Scene，App 世界仍在
-            GameServices.ShutdownContainer(EServiceScopeKind.Gameplay);
-            GameServices.ShutdownContainer(EServiceScopeKind.Scene);
-
-            Assert.IsFalse(GameServices.Default.IsShuttingDown,
-                "关闭 Scene/Gameplay 作用域后世界仍在，IsShuttingDown 必须为 false");
         }
 
         [Test]

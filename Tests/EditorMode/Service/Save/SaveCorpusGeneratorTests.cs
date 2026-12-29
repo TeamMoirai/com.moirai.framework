@@ -34,9 +34,12 @@ namespace Service.Save
             }
         }
 
+        /// <summary>
+        /// Emit_按当前写出管线重建语料
+        /// </summary>
         [Explicit("语料是历史样本：重建等于改写历史，仅在确认线格式未变且有意识换代时手动执行")]
         [Test]
-        public void Emit_按当前写出管线重建语料()
+        public void Emit_RebuildsCorpusFromCurrentPipeline()
         {
             string directory = SaveCorpusData.CorpusDirectory;
             Directory.CreateDirectory(directory);

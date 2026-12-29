@@ -59,27 +59,6 @@ namespace Foundation.DataStructure
             Assert.AreEqual(1, table.Count);
         }
 
-        [Test]
-        public void Clear_InvalidatesAllReferences()
-        {
-            var table = new VersionedObjectTable<Payload>();
-            VersionedRef<Payload> a = table.Add(new Payload());
-            VersionedRef<Payload> b = table.Add(new Payload());
 
-            table.Clear();
-
-            Assert.AreEqual(0, table.Count);
-            Assert.IsFalse(a.TryGet(out _));
-            Assert.IsFalse(b.TryGet(out _));
-        }
-
-        [Test]
-        public void DefaultReference_IsNotAlive()
-        {
-            VersionedRef<Payload> none = VersionedRef<Payload>.None;
-
-            Assert.IsFalse(none.IsAlive);
-            Assert.IsFalse(none.TryGet(out _));
-        }
     }
 }

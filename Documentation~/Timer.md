@@ -2,7 +2,7 @@
 
 > 基于四级时间轮的高性能计时器服务，无全量扫描，适合技能 CD、心跳包、延时任务等大规模定时场景。
 
-`Timer` 服务提供延时、按帧等待、暂停、恢复、重启、取消计时器的能力。默认实现 `DefaultTimerBackend` 是**两套独立引擎的复合外观（Composite）**：时间轮引擎 `WheelTimerEngine`（`Delay`，四级时间轮，每级 256 槽、1 毫秒精度、每帧最多推进 64 个 tick）与帧计时引擎 `FrameTimerEngine`（`WaitFrame`，按帧递减），各占一条泳道、自持独立的分页槽位池与句柄命名空间，互不知晓、互不糅合；`DefaultTimerBackend` 只做「创建落到对应引擎、句柄按内嵌泳道号路由、阶段推进与统计跨引擎扇出/聚合」。时间轮引擎同时维护缩放（受 `Time.timeScale` 影响）与非缩放两条轮。对外经 `TimerService.Xxx()` 静态门面访问（ProviderHandlerHost 模式：`TimerService` 静态门面 + `ITimerService` 契约 + `DefaultTimerBackend` 复合后端（`: ServiceBase, IServiceTickable...`）+ `TimerServiceSettings` 配置）。
+`Timer` 服务提供延时、按帧等待、暂停、恢复、重启、取消计时器的能力。默认实现 `DefaultTimerBackend` 是**两套独立引擎的复合外观（Composite）**：时间轮引擎 `WheelTimerEngine`（`Delay`，四级时间轮，每级 256 槽、1 毫秒精度、每帧最多推进 64 个 tick）与帧计时引擎 `FrameTimerEngine`（`WaitFrame`，按帧递减），各占一条泳道、自持独立的分页槽位池与句柄命名空间，互不知晓、互不糅合；`DefaultTimerBackend` 只做「创建落到对应引擎、句柄按内嵌泳道号路由、阶段推进与统计跨引擎扇出/聚合」。时间轮引擎同时维护缩放（受 `Time.timeScale` 影响）与非缩放两条轮。对外经 `GameApp.Timer.Xxx()` 静态门面访问（ProviderHandlerHost 模式：`TimerService` 静态门面 + `ITimerService` 契约 + `DefaultTimerBackend` 复合后端（`: ServiceBase, IServiceTickable...`）+ `TimerServiceSettings` 配置）。
 
 公开 API 以 `ulong` 句柄驱动：`Delay` / `WaitFrame` / `Cancel` / `Pause` / `Resume` / `IsDone`。句柄可直接调用 `TimerHandleExtensions` 上的扩展方法（`handle.Cancel()` / `handle.Pause()` / `handle.Resume()` / `handle.IsDone()`），无需额外句柄类型。
 
@@ -26,7 +26,7 @@
 
 | 类/接口 | 说明 |
 |---------|------|
-| `TimerService` | 静态外观（`[ProviderHandlerHost]`）：`Delay`（四个重载）、`DelayUnsafe`、`WaitFrame`（两个重载）、`WaitFrameUnsafe`、`Pause` / `Resume` / `PauseAll` / `ResumeAll` / `Restart` / `Cancel` / `CancelAll`、`IsRunning` / `IsDone` / `GetLeftTime` / `GetLeftFrames` / `GetElapsed` / `GetDuration`、`WaitAsync`；调试 API（`GetStatistics` / `GetAllTimers` / `GetStaleOneShotTimers`）位于 partial `TimerService.Debug` |
+| `TimerService` | 静态外观（`[ProviderHandlerHost]`）：`Delay`（四个重载）、`DelayUnsafe`、`WaitFrame`（两个重载）、`WaitFrameUnsafe`、`Pause` / `Resume` / `PauseAll` / `ResumeAll` / `Restart` / `Cancel` / `CancelAll`、`IsRunning` / `IsDone` / `GetLeftTime` / `GetLeftFrames` / `GetElapsed` / `GetDuration`、`WaitAsync`；调试 API（`GetStatistics` / `GetAllTimers` / `GetStaleOneShotTimers`）位于 partial `GameApp.Timer.Debug` |
 | `ITimerService` | 计时器服务契约：外观调用的后端契约（契约成员为 `internal`），实现类 `: ServiceBase` |
 | `DefaultTimerBackend` | 默认实现——双泳道复合外观（`Backend/` 目录）：`WheelTimerEngine`（四级时间轮 + 进度 + Fixed/Late 延后）与 `FrameTimerEngine`（按帧递减），各持独立槽位池与泳道化句柄命名空间；两泳道初始预热容量分别由序列化字段 `m_WheelInitialCapacity`（默认 1024）/ `m_FrameInitialCapacity`（默认 256）配置 |
 | `TimerServiceSettings` | 框架设置，`[ProviderDropdown]` 选择计时器后端实现 |
@@ -35,34 +35,34 @@
 | `TimerHandleExtensions` | `ulong` 句柄扩展：`Cancel` / `Pause` / `Resume` / `IsDone` / `WaitAsync`（UniTask） |
 | `TimerDebugInfo` | 调试信息结构体：`TimerHandle`、`LeftTime`、`Duration`、`Age`、`Flags` |
 | `TimerDebugFlags` | 调试标志位常量：`RUNNING`、`LOOP`、`UNSCALED` |
-| `TimerServiceDebuggerWindow` | 计时器调试视图（原生 UI Toolkit，继承 `PollingDebuggerWindowBase`）：承载调试内容（统计、采样列表、僵尸检测）；经 `TimerService.OnInit` 自动注册进游戏内调试器 "Profiler/Timer" |
+| `TimerServiceDebuggerWindow` | 计时器调试视图（原生 UI Toolkit，继承 `PollingDebuggerWindowBase`）：承载调试内容（统计、采样列表、僵尸检测）；由后端实现 `IServiceDebuggerPanels` 自动登记进游戏内调试器 "Profiler/Timer" |
 
 ## 快速上手
 
 ```csharp
 // 1. 延时执行（无参 Action）——3 秒后触发
-ulong id1 = TimerService.Delay(3f, () => Debug.Log("3 秒后执行"));
+ulong id1 = GameApp.Timer.Delay(3f, () => Debug.Log("3 秒后执行"));
 
 // 2. 循环计时器（受 timeScale 影响）
-ulong id2 = TimerService.Delay(1f, OnHeartbeat, isLooped: true);
+ulong id2 = GameApp.Timer.Delay(1f, OnHeartbeat, isLooped: true);
 
 // 3. 泛型单参回调，避免闭包分配（T 约束为 class；热路径请使用缓存方法组）
-ulong id3 = TimerService.Delay<Entity>(5f, OnSkillCdEnd, target);
+ulong id3 = GameApp.Timer.Delay<Entity>(5f, OnSkillCdEnd, target);
 
 // 4. 帧计时器——等待 30 帧后回调
-ulong id4 = TimerService.WaitFrame(30, OnAfterFrames);
+ulong id4 = GameApp.Timer.WaitFrame(30, OnAfterFrames);
 
-// 暂停 / 恢复 / 重启 / 取消（经句柄扩展，或直接 TimerService.Pause(id) ...）
+// 暂停 / 恢复 / 重启 / 取消（经句柄扩展，或直接 GameApp.Timer.Pause(id) ...）
 id2.Pause();      // 暂停并记录剩余时间
 id2.Resume();     // 从剩余时间继续
-id2.Cancel();     // 取消并回收槽位（等价 TimerService.Cancel(id2)）
-TimerService.Restart(id2);  // 重置为完整时长重新计时
+id2.Cancel();     // 取消并回收槽位（等价 GameApp.Timer.Cancel(id2)）
+GameApp.Timer.Restart(id2);  // 重置为完整时长重新计时
 
 // 句柄查询
-bool running = TimerService.IsRunning(id2);
+bool running = GameApp.Timer.IsRunning(id2);
 bool done    = id2.IsDone();          // 完成 / 取消 / 失效均为 true
-float left   = TimerService.GetLeftTime(id2);   // 剩余秒数（帧计时器返回 0）
-float elapsed = TimerService.GetElapsed(id2);   // 时间计时器为秒，帧计时器为帧
+float left   = GameApp.Timer.GetLeftTime(id2);   // 剩余秒数（帧计时器返回 0）
+float elapsed = GameApp.Timer.GetElapsed(id2);   // 时间计时器为秒，帧计时器为帧
 ```
 
 ## 进阶用法
@@ -71,7 +71,7 @@ float elapsed = TimerService.GetElapsed(id2);   // 时间计时器为秒，帧�
 
 ```csharp
 // ignoreTimeScale: true 时不受 Time.timeScale 影响（暂停菜单、UI 倒计时等场景）
-ulong id = TimerService.Delay(1f, OnCountdown, isLooped: true, ignoreTimeScale: true);
+ulong id = GameApp.Timer.Delay(1f, OnCountdown, isLooped: true, ignoreTimeScale: true);
 ```
 
 ### 零分配函数指针绑定（热路径）
@@ -79,8 +79,8 @@ ulong id = TimerService.Delay(1f, OnCountdown, isLooped: true, ignoreTimeScale: 
 ```csharp
 unsafe {
     // delegate* 绑定，注册与触发全程零分配
-    ulong id = TimerService.DelayUnsafe(1f, new TimerUnsafeBinding(target, &OnCdEnd));
-    ulong frame = TimerService.WaitFrameUnsafe(10, new TimerUnsafeBinding(&OnFrames));
+    ulong id = GameApp.Timer.DelayUnsafe(1f, new TimerUnsafeBinding(target, &OnCdEnd));
+    ulong frame = GameApp.Timer.WaitFrameUnsafe(10, new TimerUnsafeBinding(&OnFrames));
 }
 // 也可直接传缓存的 Action（隐式转换）
 TimerUnsafeBinding binding = someCachedAction;
@@ -90,23 +90,23 @@ TimerUnsafeBinding binding = someCachedAction;
 
 ```csharp
 // 时间计时器：到期前每帧上报 0..1（onComplete 可为 null）
-ulong id = TimerService.Delay(2f, OnDone, progress => bar.value = progress);
+ulong id = GameApp.Timer.Delay(2f, OnDone, progress => bar.value = progress);
 // 帧计时器：每帧回调累计帧数（1 起）
-ulong frame = TimerService.WaitFrame(60, frameCount => text.text = $"{frameCount}/60");
+ulong frame = GameApp.Timer.WaitFrame(60, frameCount => text.text = $"{frameCount}/60");
 ```
 
 ### 触发阶段
 
 ```csharp
 // 在 FixedUpdate / LateUpdate 阶段派发；时间计时器到期落到对应 Tick 延后触发
-ulong id = TimerService.Delay(1f, OnLogic, phase: TimerPhase.FixedUpdate);
+ulong id = GameApp.Timer.Delay(1f, OnLogic, phase: TimerPhase.FixedUpdate);
 ```
 
 ### 在协程 / async 中等待
 
 ```csharp
 // UniTask：等待计时器完成（默认后端按槽位完成信号驱动，同句柄首个 await 走信号、其余退回轮询），可传 CancellationToken
-await TimerService.Delay(3f, OnDone).WaitAsync(cancellationToken);
+await GameApp.Timer.Delay(3f, OnDone).WaitAsync(cancellationToken);
 ```
 
 ### 循环计时器的排程规则
@@ -120,12 +120,12 @@ await TimerService.Delay(3f, OnDone).WaitAsync(cancellationToken);
 ```csharp
 // 运行时统计：活跃数、池容量、峰值活跃数、空闲数
 // peakActiveCount 为跨两泳道的真实并发峰值（复合层每次创建后采样活跃和），非两引擎峰值之和
-TimerService.GetStatistics(out int activeCount, out int poolCapacity,
+GameApp.Timer.GetStatistics(out int activeCount, out int poolCapacity,
                            out int peakActiveCount, out int freeCount);
 
 // 调试快照：填充调用方提供的数组，返回实际写入数量
 var results = new TimerDebugInfo[activeCount];
-int count = TimerService.GetAllTimers(results);
+int count = GameApp.Timer.GetAllTimers(results);
 for (int i = 0; i < count; i++)
 {
     bool isRunning = (results[i].Flags & TimerDebugFlags.RUNNING) != 0;
@@ -135,13 +135,13 @@ for (int i = 0; i < count; i++)
 #if UNITY_EDITOR
 // 僵尸计时器检测：存活超过 300 秒的一次性计时器（可能因逻辑错误未释放）
 var staleResults = new TimerDebugInfo[32];
-int staleCount = TimerService.GetStaleOneShotTimers(staleResults);
+int staleCount = GameApp.Timer.GetStaleOneShotTimers(staleResults);
 #endif
 ```
 
 ### 调试面板（游戏内调试器）
 
-计时器服务的调试信息整合于游戏内调试器的 **Profiler/Timer** 面板——由 `TimerService.OnInit` 自动注册（原生 UI Toolkit 实现，随框架主题渲染），无需在场景中挂载任何组件。双击悬浮 FPS 入口展开调试器后在侧边栏选择即可查看：
+计时器服务的调试信息整合于游戏内调试器的 **Profiler/Timer** 面板——由 `DefaultTimerBackend` 实现 `IServiceDebuggerPanels`，随服务容器生命周期自动登记（原生 UI Toolkit 实现，随框架主题渲染），无需在场景中挂载任何组件。双击悬浮 FPS 入口展开调试器后在侧边栏选择即可查看：
 
 - **运行时统计 [RUNTIME STATISTICS]**：活跃数 / 池容量 / 峰值活跃 / 空闲槽位统计与占用率进度条（点击取值可复制）。
 - **活跃计时器采样 [ACTIVE TIMER SAMPLE]**：前 32 个计时器的句柄、形态（循环/单次）、缩放模式、运行状态、剩余与周期时长。
@@ -161,9 +161,9 @@ int staleCount = TimerService.GetStaleOneShotTimers(staleResults);
 
 ## 注意事项
 
-- 外观方法一律经生成的 `Internal_PeekHandler()` 读取门面缓存（`AppServiceCache`），不触发 `Handler` 属性的懒装配：服务未注册 / 未初始化 / `OnShutdown` 已回收处理器时，全部 API 静默降级为安全默认值——调度类（`Delay` / `WaitFrame` / `DelayUnsafe` / `WaitFrameUnsafe`）返回 `0UL`，查询类按语义返回（`IsRunning` / `IsPaused` → `false`，`IsDone` → `true`，`GetLeftTime` / `GetElapsed` / `GetDuration` → `0f`，统计类 → 全零 / 空），控制类（`Pause` / `Resume` / `Restart` / `Cancel` 等）为空操作。降级路径不产生任何日志。这一契约与全框架统一（ObjectPool / Procedure / Debugger 等外观同样走 `Internal_PeekHandler()?.`）；服务门面的未就绪读不告警，一次性告警闩随静态槽一并移除，仅工具处理器宿主保留。
-- `Handler` 属性缓存落空时走懒装配（`GetHandlerFromSettings() ?? CreateDefaultHandler()`，构建后注册进容器；两厂皆返回 null 时抛 `InvalidOperationException`——装配期 fail-fast，不影响外观降级契约；世界未就绪或关闭中抛 `GameException`）。调用方若需要"未就绪即失败"的写路径语义，请显式访问 `Handler`（触发懒装配）或先判 `TimerService.IsValid`；`OnShutdown` 后需重新注册并初始化服务才会再次装配。
-- `Delay` / `WaitFrame` 等返回 `0UL` 表示未登记成功：服务未就绪（见上，静默）、入参非法（回调为 null、`frames <= 0`、`delaySeconds` 为 `NaN` / `±∞`、Unsafe 绑定无效）或槽位耗尽（后两类由两引擎统一记录 `LogUtility.Warning`，仅编辑器输出——`[Conditional("UNITY_EDITOR")]` 使调用与实参求值在发布构建一并摘除）。有效句柄不会为 0。
+- 服务访问语义：`GameApp.Timer` 返回 `ITimerService` 契约接口，由 `AppServiceCache<T>` 按容器绑定版本缓存；服务由组合根启动期装配，未绑定/未初始化/关闭中抛 `InvalidOperationException`，不触发懒装配、不做逐方法降级；需要容错读取用 `GameApp.TryGet<ITimerService>` / `GameApp.IsAvailable<ITimerService>()`。
+- `Handler` 属性缓存落空时走懒装配（`GetHandlerFromSettings() ?? CreateDefaultHandler()`，构建后注册进容器；两厂皆返回 null 时抛 `InvalidOperationException`——装配期 fail-fast；世界未就绪或关闭中抛 `GameException`）。写路径无需调用方先判 `IsValid`；`OnShutdown` 后需重新注册并初始化服务才会再次装配。
+- `Delay` / `WaitFrame` 等返回 `0UL` 表示未登记成功：关停期空操作、入参非法（回调为 null、`frames <= 0`、`delaySeconds` 为 `NaN` / `±∞`、Unsafe 绑定无效）或槽位耗尽（后两类由两引擎统一记录 `LogUtility.Warning`，仅编辑器输出——`[Conditional("UNITY_EDITOR")]` 使调用与实参求值在发布构建一并摘除）；世界存活但服务未就绪时抛 `GameException` 而非返回 `0UL`。有效句柄不会为 0。
 - **被污染的时间输入不会破坏轮结构**：tick 换算一律饱和到 `[0, MAX_TICK]`。有限但足以溢出 `double → long` 的延时代谢（如 `1e30f`）按"极远将来"处理——句柄有效、事实上不会触发，也不连累其它计时器；`GameTime.ScaledNow` / `UnscaledNow` 的读数为 `NaN` / `±∞` / 负值，或大到换算触顶时，该帧整体不推进（游标原地保持），下一帧恢复正常即刻续跑；`Resume` / `Restart` / 循环重排在同一判据下直接拒绝并保持计时器原状态（编辑器记 `LogUtility.Warning`）。时钟合法地把基准换小（换时钟后端、回放）时游标仍跟着落回：已入列计时器的绝对 `DueTicks` 本就无从修复，而把游标钉在原处会让队列永不排空、整轮连同新排的计时器一起报废。
 - 槽位复用带版本号：对已失效句柄调用 `Cancel` / `Pause` / `IsRunning` 等均为安全的空操作或返回默认值。
 - `Cancel` 与一次性的自然到期等价，均会回收槽位；循环计时器必须手动取消，否则持续触发。

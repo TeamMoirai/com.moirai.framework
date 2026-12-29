@@ -71,7 +71,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <returns>预制体。</returns>
         public GameObject LoadPrefab(string location)
         {
-            AssetLease<GameObject> lease = AssetService.LoadLease<GameObject>(location);
+            AssetLease<GameObject> lease = GameApp.Asset.LoadLease<GameObject>(location);
             return RetainLease(lease);
         }
 
@@ -83,7 +83,7 @@ namespace Moirai.Atropos.ObjectPool
         /// <returns>预制体。</returns>
         public async UniTask<GameObject> LoadPrefabAsync(string location, CancellationToken cancellationToken = default)
         {
-            AssetLease<GameObject> lease = await AssetService.LoadLeaseAsync<GameObject>(location, cancellationToken);
+            AssetLease<GameObject> lease = await GameApp.Asset.LoadLeaseAsync<GameObject>(location, cancellationToken);
             return RetainLease(lease);
         }
 

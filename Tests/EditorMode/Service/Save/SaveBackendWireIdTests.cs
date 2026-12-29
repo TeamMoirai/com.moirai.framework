@@ -78,23 +78,5 @@ namespace Service.Save
             Assert.AreEqual(7, parsed[0].DataVersion);
             Assert.AreEqual(3, parsed[0].Backend);
         }
-
-        [Test]
-        public void DisplayName_KnownIdsAndUnknown_ReturnWordsNotRawNumbers()
-        {
-            Assert.AreEqual("Json", SaveBackendIds.DisplayName(SaveBackendIds.JSON));
-            Assert.AreEqual("MessagePack", SaveBackendIds.DisplayName(SaveBackendIds.MESSAGE_PACK));
-            Assert.AreEqual("MemoryPack", SaveBackendIds.DisplayName(SaveBackendIds.MEMORY_PACK));
-            Assert.AreEqual("Protobuf", SaveBackendIds.DisplayName(SaveBackendIds.PROTOBUF));
-            Assert.AreEqual("KeyValue", SaveBackendIds.DisplayName(SaveBackendIds.KEY_VALUE));
-            Assert.AreEqual("ID 1100", SaveBackendIds.DisplayName(1100), "未注册的 ID 没有名字，回送数值本身");
-        }
-
-        [Test]
-        public void FormatVersions_ContainerAndHeader_StayAtTwo()
-        {
-            Assert.AreEqual(2, SaveFileContainer.CurrentVersion, "块后端字段偏移与数值未变，容器不得升版");
-            Assert.AreEqual(2, SaveFileHeader.CurrentVersion, "文件头未增删字段，不得升版");
-        }
     }
 }

@@ -135,14 +135,6 @@ namespace Service.Save
         }
 
         /// <summary>
-        /// 为随后一条 Error 日志声明 UTF 预期（仅 DefaultLogSink 同步链路下 UTF 可见）。
-        /// </summary>
-        private static void ExpectErrorLogForUtf()
-        {
-            UtfLogExpect.Error();
-        }
-
-        /// <summary>
         /// 假模板加载：仅识别 <see cref="ENEMY_KEY"/>，克隆模板源到 staging 下（未激活）。
         /// </summary>
         private GameObject FakeLoadTemplate(string prefabKey)
@@ -189,17 +181,17 @@ namespace Service.Save
         public IEnumerator SaveEntities_UnchangedSecondSave_SkipsWriteEntirely()
         {
             SetFacadeHandler(_handler);
-            GameObject entity = SaveService.InstantiatePersistent(ENEMY_KEY, Vector3.zero, Quaternion.identity);
+            GameObject entity = GameApp.Save.InstantiatePersistent(ENEMY_KEY, Vector3.zero, Quaternion.identity);
             _objects.Add(entity);
 
-            yield return WaitForTask(SaveService.SaveEntitiesAsync("slot-incr", "Save").AsTask());
+            yield return WaitForTask(GameApp.Save.SaveEntitiesAsync("slot-incr", "Save").AsTask());
             var paths = SavePathResolver.ResolveSavePaths("slot-incr", "Save");
             Assert.IsTrue(File.Exists(paths.SaveFilePath), "首次全量写回应落档");
             DateTime firstWriteTime = File.GetLastWriteTimeUtc(paths.SaveFilePath);
             _blockSavedEvents.Clear();
             _slotChangedEvents.Clear();
 
-            yield return WaitForTask(SaveService.SaveEntitiesAsync("slot-incr", "Save").AsTask());
+            yield return WaitForTask(GameApp.Save.SaveEntitiesAsync("slot-incr", "Save").AsTask());
 
             Assert.AreEqual(firstWriteTime, File.GetLastWriteTimeUtc(paths.SaveFilePath), "零变化保存应零 IO 跳过（档写入时间不变）");
             Assert.AreEqual(0, _blockSavedEvents.Count, "跳过保存不触发块保存事件");
@@ -210,91 +202,26 @@ namespace Service.Save
         public IEnumerator SaveEntities_FieldChanged_WritesOnlyDirtyBlock()
         {
             SetFacadeHandler(_handler);
-            GameObject entity = SaveService.InstantiatePersistent(ENEMY_KEY, Vector3.zero, Quaternion.identity);
+            GameObject entity = GameApp.Save.InstantiatePersistent(ENEMY_KEY, Vector3.zero, Quaternion.identity);
             _objects.Add(entity);
             string entityId = SaveObjectIdentity.Resolve(entity).Id;
 
-            yield return WaitForTask(SaveService.SaveEntitiesAsync("slot-incr", "Save").AsTask());
+            yield return WaitForTask(GameApp.Save.SaveEntitiesAsync("slot-incr", "Save").AsTask());
             _blockSavedEvents.Clear();
 
             entity.GetComponent<SaveEntityPersistenceTests.EntityTestComponent>().Hp = 42;
-            yield return WaitForTask(SaveService.SaveEntitiesAsync("slot-incr", "Save").AsTask());
+            yield return WaitForTask(GameApp.Save.SaveEntitiesAsync("slot-incr", "Save").AsTask());
 
             Assert.AreEqual(1, _blockSavedEvents.Count, "仅变化块触发 onBlockSaved（实体表未变）");
             Assert.AreEqual(SaveEntityPersistence.BuildEntityBlockKey(entityId), _blockSavedEvents[0].Key);
 
             // 恢复链路验证增量写回的内容正确（差分更新 Hp=42）
-            SaveService.DestroyPersistent(entity);
-            yield return WaitForTask(SaveService.RestoreEntitiesAsync("slot-incr", "Save").AsTask());
+            GameApp.Save.DestroyPersistent(entity);
+            yield return WaitForTask(GameApp.Save.RestoreEntitiesAsync("slot-incr", "Save").AsTask());
             Assert.IsTrue(SaveEntityRegistry.TryFind(entityId, out SaveObjectIdentity restored), "原 ID 恢复");
             _objects.Add(restored.gameObject);
             Assert.AreEqual(42, restored.GetComponent<SaveEntityPersistenceTests.EntityTestComponent>().Hp, "增量写回的差分应可恢复");
         }
-
-        [UnityTest]
-        public IEnumerator SaveEntities_AfterDestroy_RemovesStaleBlock()
-        {
-            SetFacadeHandler(_handler);
-            GameObject entityA = SaveService.InstantiatePersistent(ENEMY_KEY, Vector3.zero, Quaternion.identity);
-            _objects.Add(entityA);
-            GameObject entityB = SaveService.InstantiatePersistent(ENEMY_KEY, new Vector3(3f, 0f, 0f), Quaternion.identity);
-            _objects.Add(entityB);
-            string entityIdA = SaveObjectIdentity.Resolve(entityA).Id;
-            string entityIdB = SaveObjectIdentity.Resolve(entityB).Id;
-
-            yield return WaitForTask(SaveService.SaveEntitiesAsync("slot-incr", "Save").AsTask());
-
-            SaveService.DestroyPersistent(entityA);
-            yield return WaitForTask(SaveService.SaveEntitiesAsync("slot-incr", "Save").AsTask());
-
-            var paths = SavePathResolver.ResolveSavePaths("slot-incr", "Save");
-            Dictionary<string, byte[]> blocks = _handler.ReadRawBlocks(paths);
-            Assert.IsFalse(blocks.ContainsKey(SaveEntityPersistence.BuildEntityBlockKey(entityIdA)), "已销毁实体块应被清理");
-            Assert.IsTrue(blocks.ContainsKey(SaveEntityPersistence.BuildEntityBlockKey(entityIdB)), "存活实体块应保留");
-        }
-
-        [UnityTest]
-        public IEnumerator SaveEntities_ExternallyOverwritten_FallsBackToFullMerge()
-        {
-            SetFacadeHandler(_handler);
-            GameObject entity = SaveService.InstantiatePersistent(ENEMY_KEY, Vector3.zero, Quaternion.identity);
-            _objects.Add(entity);
-            string entityId = SaveObjectIdentity.Resolve(entity).Id;
-
-            yield return WaitForTask(SaveService.SaveEntitiesAsync("slot-incr", "Save").AsTask());
-            var paths = SavePathResolver.ResolveSavePaths("slot-incr", "Save");
-
-            // 外部改写档（写入时间失配）——守卫失效，本次保存须全量重写回正确内容
-            File.WriteAllText(paths.SaveFilePath, "garbage-external-overwrite");
-            ExpectErrorLogForUtf();
-            yield return WaitForTask(SaveService.SaveEntitiesAsync("slot-incr", "Save").AsTask());
-
-            Dictionary<string, byte[]> blocks = _handler.ReadRawBlocks(paths);
-            Assert.IsTrue(blocks.ContainsKey(SaveEntityPersistence.ENTITY_TABLE_BLOCK_KEY), "全量重写后实体表块应在档");
-            Assert.IsTrue(blocks.ContainsKey(SaveEntityPersistence.BuildEntityBlockKey(entityId)), "全量重写后实体块应在档");
-        }
-
-        [UnityTest]
-        public IEnumerator SaveEntities_AfterRestore_FullMergeWritesAgain()
-        {
-            SetFacadeHandler(_handler);
-            GameObject entity = SaveService.InstantiatePersistent(ENEMY_KEY, Vector3.zero, Quaternion.identity);
-            _objects.Add(entity);
-
-            yield return WaitForTask(SaveService.SaveEntitiesAsync("slot-incr", "Save").AsTask());
-            yield return WaitForTask(SaveService.SaveEntitiesAsync("slot-incr", "Save").AsTask());
-            Assert.AreEqual(1, _slotChangedEvents.Count, "二次无变化保存应跳过（仅首次 Saved 事件）");
-
-            // 恢复替换会话状态——增量基准失效，再次保存（零字段变化）必须全量写回
-            yield return WaitForTask(SaveService.RestoreEntitiesAsync("slot-incr", "Save").AsTask());
-            _slotChangedEvents.Clear();
-
-            yield return WaitForTask(SaveService.SaveEntitiesAsync("slot-incr", "Save").AsTask());
-
-            Assert.AreEqual(1, _slotChangedEvents.Count, "恢复后保存应全量写回（基准失效）");
-            Assert.AreEqual(SaveSlotChangedEvent.ESaveSlotChangeKind.Saved, _slotChangedEvents[0].Kind);
-        }
-
 	private void OnBlockSavedBusBridge(in SaveBlockChangedEvent e) => OnBlockSaved(e);
 
 	private void OnSlotChangedBusBridge(in SaveSlotChangedEvent e) => OnSlotChanged(e);

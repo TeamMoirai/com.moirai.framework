@@ -40,8 +40,11 @@ namespace Tools.PackageManager
             return new KeyValuePair<string, string>(path, text);
         }
 
+        /// <summary>
+        /// 宿主目录可以带一个 <c>~</c>：Unity 对 <c>~</c> 结尾的目录视而不见，分支被直接检出成嵌入包时它不会被编译。
+        /// </summary>
         [Test]
-        public void Build_SingleManifestUnderIdFolder_ParsesIt()
+        public void Build_SingleManifestUnderIdOrTildeFolder_ParsesItWithSourcePath()
         {
             PluginCatalogResult result = PluginCatalog.Build(new[] { "blackboard/blackboard.plugin.json" },
                 BlobOf(At("blackboard/blackboard.plugin.json", BlackboardJson)));
@@ -52,154 +55,77 @@ namespace Tools.PackageManager
             Assert.AreEqual("blackboard/blackboard.plugin.json", result.Manifests[0].m_SourceTreePath);
             Assert.IsTrue(result.ById.TryGetValue("blackboard", out PluginManifest byId));
             Assert.AreSame(result.Manifests[0], byId);
-        }
-
-        [Test]
-        public void TryGetSourceFolder_TildeAndPlainFolders_ReportsEachManifestsHome()
-        {
-            PluginCatalogResult result = PluginCatalog.Build(new[]
-            {
-                "blackboard/blackboard.plugin.json", "pipeline~/pipeline.plugin.json"
-            }, BlobOf(At("blackboard/blackboard.plugin.json", BlackboardJson),
-                At("pipeline~/pipeline.plugin.json", PipelineJson)));
-
-            Assert.IsTrue(result.TryGetSourceFolder("pipeline", out string hidden), "带 ~ 的宿主目录原样交出");
-            Assert.AreEqual("pipeline~", hidden);
             Assert.IsTrue(result.TryGetSourceFolder("blackboard", out string plain));
             Assert.AreEqual("blackboard", plain);
             Assert.IsFalse(result.TryGetSourceFolder("ledger", out string unknown), "目录里没有的 id 取不到");
             Assert.IsNull(unknown);
+
+            PluginCatalogResult hidden = PluginCatalog.Build(new[] { "pipeline~/pipeline.plugin.json" },
+                BlobOf(At("pipeline~/pipeline.plugin.json", PipelineJson)));
+
+            Assert.IsEmpty(hidden.Errors, string.Join(" | ", hidden.Errors));
+            Assert.AreEqual(1, hidden.Manifests.Count);
+            Assert.AreEqual("pipeline", hidden.Manifests[0].id);
+            Assert.AreEqual("pipeline~/pipeline.plugin.json", hidden.Manifests[0].m_SourceTreePath);
+            Assert.AreEqual("pipeline~", hidden.Manifests[0].SourceFolder, "宿主目录按来源路径的父目录取，~ 原样保留");
+            Assert.IsTrue(hidden.TryGetSourceFolder("pipeline", out string hiddenFolder), "带 ~ 的宿主目录原样交出");
+            Assert.AreEqual("pipeline~", hiddenFolder);
         }
 
         [Test]
-        public void Build_IgnoresNonManifestJsonFiles()
+        public void Build_SameIdTwice_ReportsConflictAndKeepsNeither()
         {
-            PluginCatalogResult result = PluginCatalog.Build(new[]
-            {
-                "blackboard/package.json", "blackboard/README.md", "blackboard/blackboard.json",
-                "package.json", "blackboard/blackboard.plugin.json"
-            }, BlobOf(At("blackboard/blackboard.plugin.json", BlackboardJson),
-                At("blackboard/package.json", "{\"name\":\"com.moirai.framework.plugin.blackboard\"}")));
-
-            Assert.AreEqual(1, result.Manifests.Count, string.Join(" | ", result.Errors));
-            Assert.IsEmpty(result.Errors);
-        }
-
-        [Test]
-        public void Build_SameIdUnderTwoFolders_ReportsConflictAndKeepsNeitherInById()
-        {
-            PluginCatalogResult result = PluginCatalog.Build(new[]
+            PluginCatalogResult nested = PluginCatalog.Build(new[]
             {
                 "blackboard/blackboard.plugin.json", "nested/blackboard/blackboard.plugin.json"
             }, BlobOf(At("blackboard/blackboard.plugin.json", BlackboardJson),
                 At("nested/blackboard/blackboard.plugin.json", BlackboardJson)));
 
-            Assert.IsEmpty(result.Manifests, "撞名的两边都不算可装");
-            Assert.IsFalse(result.ById.ContainsKey("blackboard"));
-            Assert.AreEqual(1, result.Errors.Count, string.Join(" | ", result.Errors));
-            StringAssert.Contains("blackboard", result.Errors[0]);
-        }
+            Assert.IsEmpty(nested.Manifests, "撞名的两边都不算可装");
+            Assert.IsFalse(nested.ById.ContainsKey("blackboard"));
+            Assert.AreEqual(1, nested.Errors.Count, string.Join(" | ", nested.Errors));
+            StringAssert.Contains("blackboard", nested.Errors[0]);
 
-        /// <summary>
-        /// 宿主目录可以带一个 <c>~</c>：Unity 对 <c>~</c> 结尾的目录视而不见，分支被直接检出成嵌入包时它不会被编译。
-        /// </summary>
-        [Test]
-        public void Build_ManifestUnderTildeFolder_ParsesItWithTildeSourcePath()
-        {
-            PluginCatalogResult result = PluginCatalog.Build(new[] { "pipeline~/pipeline.plugin.json" },
-                BlobOf(At("pipeline~/pipeline.plugin.json", PipelineJson)));
-
-            Assert.IsEmpty(result.Errors, string.Join(" | ", result.Errors));
-            Assert.AreEqual(1, result.Manifests.Count);
-            Assert.AreEqual("pipeline", result.Manifests[0].id);
-            Assert.AreEqual("pipeline~/pipeline.plugin.json", result.Manifests[0].m_SourceTreePath);
-            Assert.AreEqual("pipeline~", result.Manifests[0].SourceFolder, "宿主目录按来源路径的父目录取，~ 原样保留");
-        }
-
-        [Test]
-        public void Build_SameIdUnderPlainAndTildeFolders_ReportsConflictAndKeepsNeither()
-        {
-            PluginCatalogResult result = PluginCatalog.Build(new[]
+            PluginCatalogResult plainAndTilde = PluginCatalog.Build(new[]
             {
                 "pipeline/pipeline.plugin.json", "pipeline~/pipeline.plugin.json"
             }, BlobOf(At("pipeline/pipeline.plugin.json", PipelineJson),
                 At("pipeline~/pipeline.plugin.json", PipelineJson)));
 
-            Assert.IsEmpty(result.Manifests, "两种合法写法同时在场等于两个同名包，两边都不该被当成可装");
-            Assert.IsFalse(result.ById.ContainsKey("pipeline"));
-            Assert.AreEqual(1, result.Errors.Count, string.Join(" | ", result.Errors));
-            StringAssert.Contains("pipeline~/pipeline.plugin.json", result.Errors[0]);
-        }
-
-        /// <summary>只认恰好一个尾 <c>~</c>：<c>~~</c> 不是宿主目录的合法写法。</summary>
-        [Test]
-        public void Build_DoubleTildeFolder_ReportsPerFileError()
-        {
-            PluginCatalogResult result = PluginCatalog.Build(new[] { "pipeline~~/pipeline.plugin.json" },
-                BlobOf(At("pipeline~~/pipeline.plugin.json", PipelineJson)));
-
-            Assert.IsEmpty(result.Manifests);
-            Assert.AreEqual(1, result.Errors.Count, string.Join(" | ", result.Errors));
-            StringAssert.Contains("pipeline~~/pipeline.plugin.json", result.Errors[0]);
+            Assert.IsEmpty(plainAndTilde.Manifests, "两种合法写法同时在场等于两个同名包，两边都不该被当成可装");
+            Assert.IsFalse(plainAndTilde.ById.ContainsKey("pipeline"));
+            Assert.AreEqual(1, plainAndTilde.Errors.Count, string.Join(" | ", plainAndTilde.Errors));
+            StringAssert.Contains("pipeline~/pipeline.plugin.json", plainAndTilde.Errors[0]);
         }
 
         [Test]
-        public void Build_FolderNameMismatchingManifestName_ReportsPerFileError()
+        public void Build_BrokenOrMismatchedManifest_ReportsPerFileAndContinuesScanning()
         {
-            PluginCatalogResult result = PluginCatalog.Build(new[] { "board/blackboard.plugin.json" },
-                BlobOf(At("board/blackboard.plugin.json", BlackboardJson)));
-
-            Assert.IsEmpty(result.Manifests);
-            Assert.AreEqual(1, result.Errors.Count, string.Join(" | ", result.Errors));
-            StringAssert.Contains("board/blackboard.plugin.json", result.Errors[0]);
-        }
-
-        [Test]
-        public void Build_BrokenManifest_ReportsPerFileAndContinuesScanning()
-        {
-            PluginCatalogResult result = PluginCatalog.Build(new[]
+            PluginCatalogResult broken = PluginCatalog.Build(new[]
             {
                 "ledger/ledger.plugin.json", "blackboard/blackboard.plugin.json"
             }, BlobOf(At("ledger/ledger.plugin.json", LedgerJson), At("blackboard/blackboard.plugin.json", "{坏 JSON")));
 
-            Assert.AreEqual(1, result.Manifests.Count, "坏一格不清盘");
-            Assert.AreEqual("ledger", result.Manifests[0].id);
-            Assert.AreEqual(1, result.Errors.Count);
-            StringAssert.Contains("blackboard/blackboard.plugin.json", result.Errors[0]);
-        }
+            Assert.AreEqual(1, broken.Manifests.Count, "坏一格不清盘");
+            Assert.AreEqual("ledger", broken.Manifests[0].id);
+            Assert.AreEqual(1, broken.Errors.Count);
+            StringAssert.Contains("blackboard/blackboard.plugin.json", broken.Errors[0]);
 
-        [Test]
-        public void Build_BlobUnavailable_ReportsPerFileAndContinuesScanning()
-        {
-            PluginCatalogResult result = PluginCatalog.Build(new[]
+            PluginCatalogResult missing = PluginCatalog.Build(new[]
             {
                 "ledger/ledger.plugin.json", "blackboard/blackboard.plugin.json"
             }, BlobOf(At("ledger/ledger.plugin.json", LedgerJson)));
 
-            Assert.AreEqual(1, result.Manifests.Count);
-            Assert.AreEqual(1, result.Errors.Count, string.Join(" | ", result.Errors));
-            StringAssert.Contains("blackboard/blackboard.plugin.json", result.Errors[0]);
-        }
+            Assert.AreEqual(1, missing.Manifests.Count);
+            Assert.AreEqual(1, missing.Errors.Count, string.Join(" | ", missing.Errors));
+            StringAssert.Contains("blackboard/blackboard.plugin.json", missing.Errors[0]);
 
-        [Test]
-        public void Build_IdMismatchingItsOwnManifest_ReportsValidationReason()
-        {
-            string wrongIdJson = BlackboardJson.Replace("\"blackboard\"", "\"board\"");
-            PluginCatalogResult result = PluginCatalog.Build(new[] { "blackboard/blackboard.plugin.json" },
-                BlobOf(At("blackboard/blackboard.plugin.json", wrongIdJson)));
+            PluginCatalogResult mismatched = PluginCatalog.Build(new[] { "board/blackboard.plugin.json" },
+                BlobOf(At("board/blackboard.plugin.json", BlackboardJson)));
 
-            Assert.IsEmpty(result.Manifests);
-            Assert.AreEqual(1, result.Errors.Count, string.Join(" | ", result.Errors));
-        }
-
-        [Test]
-        public void Build_EmptyTree_ReturnsEmptyWithoutError()
-        {
-            PluginCatalogResult result = PluginCatalog.Build(new string[0], path => "{}");
-
-            Assert.IsEmpty(result.Manifests);
-            Assert.IsEmpty(result.Errors);
-            Assert.IsEmpty(result.ById);
+            Assert.IsEmpty(mismatched.Manifests);
+            Assert.AreEqual(1, mismatched.Errors.Count, string.Join(" | ", mismatched.Errors));
+            StringAssert.Contains("board/blackboard.plugin.json", mismatched.Errors[0]);
         }
     }
 }

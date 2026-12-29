@@ -17,8 +17,8 @@ namespace Moirai.Atropos
         
         public override string InternalGameVersion => string.Empty;
 
-        public override string ResourceVersion => "ResVer." + AssetService.GetPackageVersion();
+        public override string ResourceVersion => "ResVer." + (GameApp.TryGet<IAssetService>(out IAssetService asset) ? asset.GetPackageVersion() : string.Empty);
 
-        public override string InternalResourceVersion => "InternalResVer." + AssetService.InternalResourceVersion.ToString();
+        public override string InternalResourceVersion => "InternalResVer." + (GameApp.TryGet<IAssetService>(out IAssetService asset) ? asset.InternalResourceVersion : 0).ToString();
     }
 }

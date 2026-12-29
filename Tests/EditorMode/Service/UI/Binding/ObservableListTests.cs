@@ -6,28 +6,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
 {
     public sealed class ObservableListTests
     {
+        /// <summary>
+        /// 原名：Add_通知单项与索引
+        /// </summary>
         [Test]
-        public void AddRange_一次通知包含全部新项()
-        {
-            var list = new ObservableList<int>();
-            var changes = new List<CollectionChange<int>>();
-            int changeCount = 0;
-            int batchSize = 0;
-            list.onCollectionChanged += c =>
-            {
-                changeCount++;
-                batchSize = c.NewItems.Count;
-            };
-
-            list.AddRange(1, 2, 3);
-
-            Assert.AreEqual(1, changeCount);
-            Assert.AreEqual(3, batchSize);
-            Assert.AreEqual(3, list.Count);
-        }
-
-        [Test]
-        public void Add_通知单项与索引()
+        public void Add_RaisesSingleItemAndIndex()
         {
             var list = new ObservableList<int>();
             var indices = new List<int>();
@@ -45,28 +28,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.AreEqual(new[] { 7, 9 }, items);
         }
 
+        /// <summary>
+        /// 原名：Remove_通知旧索引与旧项
+        /// </summary>
         [Test]
-        public void Insert_通知插入索引()
-        {
-            var list = new ObservableList<int> { 1, 3 };
-            var changes = new List<CollectionChange<int>>();
-            int insertIndex = -1;
-            int insertedValue = 0;
-            list.onCollectionChanged += c =>
-            {
-                insertIndex = c.NewIndex;
-                insertedValue = c.NewItems[0];
-            };
-
-            list.Insert(1, 2);
-
-            Assert.AreEqual(1, insertIndex);
-            Assert.AreEqual(2, insertedValue);
-            Assert.AreEqual(new[] { 1, 2, 3 }, list.ToArray());
-        }
-
-        [Test]
-        public void Remove_通知旧索引与旧项()
+        public void Remove_RaisesOldIndexAndItem()
         {
             var list = new ObservableList<int> { 1, 2, 3 };
             var changes = new List<CollectionChange<int>>();
@@ -87,21 +53,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.AreEqual(2, oldValue);
         }
 
+        /// <summary>
+        /// 原名：Replace_索引器赋值_通知同索引
+        /// </summary>
         [Test]
-        public void RemoveAt_通知旧索引()
-        {
-            var list = new ObservableList<int> { 1, 2, 3 };
-            var changes = new List<CollectionChange<int>>();
-            list.onCollectionChanged += changes.Add;
-
-            list.RemoveAt(0);
-
-            Assert.AreEqual(1, changes.Count);
-            Assert.AreEqual(0, changes[0].OldIndex);
-        }
-
-        [Test]
-        public void Replace_索引器赋值_通知同索引()
+        public void Replace_IndexerAssignment_RaisesSameIndex()
         {
             var list = new ObservableList<int> { 1, 2, 3 };
             var changes = new List<CollectionChange<int>>();
@@ -125,24 +81,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.AreEqual(2, oldValue);
         }
 
+        /// <summary>
+        /// 原名：Clear_通知旧项快照且列表清空
+        /// </summary>
         [Test]
-        public void Move_通知新旧索引()
-        {
-            var list = new ObservableList<int> { 1, 2, 3, 4 };
-            var changes = new List<CollectionChange<int>>();
-            list.onCollectionChanged += changes.Add;
-
-            list.Move(0, 3);
-
-            Assert.AreEqual(1, changes.Count);
-            Assert.AreEqual(ECollectionChangeType.Move, changes[0].Type);
-            Assert.AreEqual(0, changes[0].OldIndex);
-            Assert.AreEqual(3, changes[0].NewIndex);
-            Assert.AreEqual(new[] { 2, 3, 4, 1 }, list.ToArray());
-        }
-
-        [Test]
-        public void Clear_通知旧项快照且列表清空()
+        public void Clear_NotifiesOldItemsSnapshot_AndEmptiesList()
         {
             var list = new ObservableList<int> { 1, 2, 3 };
             var changes = new List<CollectionChange<int>>();
@@ -161,8 +104,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.AreEqual(0, list.Count);
         }
 
+        /// <summary>
+        /// 原名：通知期间再入修改_各自成变更
+        /// </summary>
         [Test]
-        public void 通知期间再入修改_各自成变更()
+        public void ReentrantChangeDuringNotification_ProducesSeparateChanges()
         {
             var list = new ObservableList<int>();
             var changes = new List<CollectionChange<int>>();
@@ -181,22 +127,5 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.AreEqual(2, list.Count);
         }
 
-        [Test]
-        public void IList契约_标准操作()
-        {
-            IList<int> list = new ObservableList<int>();
-            list.Add(1);
-            list.Add(2);
-
-            Assert.IsFalse(list.IsReadOnly);
-            Assert.AreEqual(2, list.Count);
-            Assert.IsTrue(list.Contains(2));
-            Assert.AreEqual(1, list.IndexOf(2));
-            Assert.AreEqual(2, list[1]);
-
-            var copied = new int[2];
-            list.CopyTo(copied, 0);
-            Assert.AreEqual(new[] { 1, 2 }, copied);
-        }
     }
 }

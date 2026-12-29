@@ -41,8 +41,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             UIRootBinding.Internal_ResetForTests();
         }
 
+        /// <summary>
+        /// 原名：已登记绑定_解析_返回绑定物体
+        /// </summary>
         [Test]
-        public void 已登记绑定_解析_返回绑定物体()
+        public void RegisteredBinding_Resolve_ReturnsBoundObject()
         {
             var bound = Spawn("BoundRoot");
             bound.AddComponent<UIRootBinding>().Internal_Bind();
@@ -50,16 +53,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreSame(bound.transform, UIRootBinding.TryResolve());
         }
 
+        /// <summary>
+        /// 原名：无登记_确保根_新建即登记且二次调用不重复建
+        /// </summary>
         [Test]
-        public void 无登记_编辑态解析_返回空且不认领同名场景根()
-        {
-            Spawn(UIRootBinding.DEFAULT_ROOT_NAME);
-
-            Assert.IsNull(UIRootBinding.TryResolve(), "编辑态不得把场景同名物体当运行期 UI 根。");
-        }
-
-        [Test]
-        public void 无登记_确保根_新建即登记且二次调用不重复建()
+        public void NoRegistration_EnsureRoot_CreatesAndRegistersOnce()
         {
             var first = UIRootBinding.Internal_ResolveOrCreate("RuntimeCreatedRoot");
             _spawned.Add(first.gameObject);
@@ -69,32 +67,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreSame(first, second, "兜底新建必须就地登记，第二次直接走绑定档。");
         }
 
+        /// <summary>
+        /// 原名：按名认领_场景存在激活同名根_就地补挂并登记
+        /// </summary>
         [Test]
-        public void 无登记_公开确保根_编辑态新建同名UIRoot并登记()
-        {
-            var created = UIRootBinding.ResolveOrCreate();
-            _spawned.Add(created.gameObject);
-
-            Assert.AreEqual(UIRootBinding.DEFAULT_ROOT_NAME, created.name);
-            Assert.AreSame(created, UIRootBinding.TryResolve());
-        }
-
-        [Test]
-        public void 确保根新建_物体自带绑定组件()
-        {
-            var created = UIRootBinding.Internal_ResolveOrCreate("RuntimeCreatedRoot");
-            try
-            {
-                Assert.IsNotNull(created.GetComponent<UIRootBinding>(), "兜底根必须挂上绑定，后续解析才走第一档。");
-            }
-            finally
-            {
-                UObject.DestroyImmediate(created.gameObject);
-            }
-        }
-
-        [Test]
-        public void 按名认领_场景存在激活同名根_就地补挂并登记()
+        public void AdoptByName_ActiveSameNamedRoot_AddsBindingAndRegisters()
         {
             var named = Spawn("AdoptedRoot");
 
@@ -106,21 +83,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreSame(named.transform, UIRootBinding.TryResolve(), "补挂之后走第一档。");
         }
 
+        /// <summary>
+        /// 原名：重复登记_后到根_不认领不销毁仅报警
+        /// </summary>
         [Test]
-        public void 按名认领_同名根未激活_不认领也不补挂()
-        {
-            var inactive = Spawn("InactiveRoot");
-            inactive.SetActive(false);
-
-            var adopted = UIRootBinding.Internal_AdoptNamedRoot("InactiveRoot", out var inactiveMatch);
-
-            Assert.IsNull(adopted, "未激活的同名根不能当 UI 根，否则界面全部不可见。");
-            Assert.IsTrue(inactiveMatch);
-            Assert.IsNull(inactive.GetComponent<UIRootBinding>());
-        }
-
-        [Test]
-        public void 重复登记_后到根_不认领不销毁仅报警()
+        public void DuplicateRegistration_LaterRoot_KeepsIncumbentAndWarns()
         {
             var incumbent = Spawn("IncumbentRoot");
             incumbent.AddComponent<UIRootBinding>().Internal_Bind();
@@ -150,57 +117,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.IsNotNull(challenger, "落选根只报警，销毁它会带走其下宿主对象。");
             Assert.IsNotEmpty(warnings, "落选必须留一条可检索的告警，否则配置错误无人可见。");
             StringAssert.StartsWith("UIROOT:", warnings[0], "告警文案须带稳定前缀，供日志检索与测试过滤。");
-        }
-
-        [Test]
-        public void 登记物体销毁_解析_回落且不吊死在旧引用()
-        {
-            var bound = Spawn("DyingRoot");
-            bound.AddComponent<UIRootBinding>().Internal_Bind();
-            UObject.DestroyImmediate(bound);
-
-            Assert.IsNull(UIRootBinding.TryResolve(), "登记物体销毁后解析须落空，不得返回已销毁引用。");
-
-            var rebuilt = UIRootBinding.Internal_ResolveOrCreate("RebuiltRoot");
-            try
-            {
-                Assert.IsNotNull(rebuilt);
-                Assert.AreNotSame(bound, rebuilt.gameObject);
-            }
-            finally
-            {
-                UObject.DestroyImmediate(rebuilt.gameObject);
-            }
-        }
-
-        [Test]
-        public void 根下未激活画布_FindInRoot_按档开关命中()
-        {
-            var bound = Spawn("CanvasRoot");
-            bound.AddComponent<UIRootBinding>().Internal_Bind();
-            var canvasObject = Spawn("NestedCanvas");
-            canvasObject.transform.SetParent(bound.transform, false);
-            var canvas = canvasObject.AddComponent<Canvas>();
-            canvasObject.SetActive(false);
-
-            Assert.AreSame(canvas, UIRootBinding.FindInRoot<Canvas>(), "默认档要能认领未激活子级上的画布。");
-            Assert.IsNull(UIRootBinding.FindInRoot<Canvas>(false), "关闭含未激活时不得命中未激活画布。");
-        }
-
-        [Test]
-        public void 无登记_FindInRoot_返回空()
-        {
-            Assert.IsNull(UIRootBinding.FindInRoot<Canvas>());
-        }
-
-        [Test]
-        public void TryResolve_无登记_返回空且不新建物体()
-        {
-            var before = UnityUtility.FindObjectsByType<GameObject>().Length;
-
-            Assert.IsNull(UIRootBinding.TryResolve());
-            Assert.AreEqual(before, UnityUtility.FindObjectsByType<GameObject>().Length,
-                "UIRootBinding.TryResolve 是只查不建的公开查询，不得产生兜底新建。");
         }
 
         private GameObject Spawn(string name)

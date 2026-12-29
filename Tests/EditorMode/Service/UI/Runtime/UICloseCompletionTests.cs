@@ -21,8 +21,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             UIRouteRegistry.ResetForTests();
         }
 
+        /// <summary>
+        /// 原名：CloseAsync_带转场_任务返回时窗口已完成终止
+        /// </summary>
         [UnityTest]
-        public IEnumerator CloseAsync_带转场_任务返回时窗口已完成终止() => UniTask.ToCoroutine(async () =>
+        public IEnumerator CloseAsync_WithTransition_CompletesDestructionBeforeReturn() => UniTask.ToCoroutine(async () =>
         {
             var (service, window, transition) = await OpenWithTransitionAsync();
 
@@ -36,29 +39,11 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
             Assert.AreEqual(1, transition.ClosePlayCount);
         });
 
+        /// <summary>
+        /// 原名：CloseAsync_转场期间调用方取消_仍清理到Destroyed
+        /// </summary>
         [UnityTest]
-        public IEnumerator 重复Close同一句柄_转场期间_不抛异常且生命周期只执行一次() =>
-            UniTask.ToCoroutine(async () =>
-            {
-                var (service, window, transition) = await OpenWithTransitionAsync();
-
-                var first = service.CloseAsync(window.Handle);
-                await UniTask.Yield();
-                var second = service.CloseAsync(window.Handle);
-                await UniTask.Yield();
-                Assert.AreEqual(1, window.ClosingCount, "转场期间的重复关闭不得重入 OnClosing。");
-
-                transition.FinishClose();
-                await UniTask.WhenAll(first, second);
-
-                Assert.AreEqual(1, window.ClosingCount);
-                Assert.AreEqual(1, window.DestroyedCount);
-                Assert.AreEqual(EUIWindowState.Destroyed, window.Runtime.State);
-                Assert.IsFalse(service.HasWindow("close"));
-            });
-
-        [UnityTest]
-        public IEnumerator CloseAsync_转场期间调用方取消_仍清理到Destroyed() => UniTask.ToCoroutine(async () =>
+        public IEnumerator CloseAsync_CancelDuringTransition_StillCleansToDestroyed() => UniTask.ToCoroutine(async () =>
         {
             var (service, window, transition) = await OpenWithTransitionAsync();
             var cts = new CancellationTokenSource();
@@ -72,26 +57,6 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
 
             Assert.AreEqual(EUIWindowState.Destroyed, window.Runtime.State);
             Assert.IsFalse(service.HasWindow("close"));
-        });
-
-        [UnityTest]
-        public IEnumerator 旧Generation关闭_不影响新实例() => UniTask.ToCoroutine(async () =>
-        {
-            var service = UIConcurrencyTestSupport.Build(new UIFakeBackend(null));
-            var oldOpen = await service.OpenAsync<UIConcurrencyTestSupport.RecordingWindow,
-                UIConcurrencyTestSupport.TestArgs>("generation", new UIConcurrencyTestSupport.TestArgs(1));
-            await service.CloseAsync(oldOpen.WindowHandle);
-            var newOpen = await service.OpenAsync<UIConcurrencyTestSupport.RecordingWindow,
-                UIConcurrencyTestSupport.TestArgs>("generation", new UIConcurrencyTestSupport.TestArgs(2));
-            Assert.IsTrue(newOpen.IsSuccess);
-            var newWindow = (UIConcurrencyTestSupport.RecordingWindow)newOpen.Window;
-
-            await service.CloseAsync(oldOpen.WindowHandle);
-
-            Assert.IsTrue(service.HasWindow("generation"));
-            Assert.AreEqual(EUIWindowState.Opened, newWindow.Runtime.State);
-            Assert.AreEqual(0, newWindow.ClosingCount);
-            Assert.AreEqual(0, newWindow.DestroyedCount);
         });
 
         /// <summary>

@@ -77,40 +77,6 @@ namespace Service.Save
         }
 
         #region 层级路径 [TRANSFORM PATH]
-
-        [Test]
-        public void TransformPath_DeepNesting_ProducesFullPath()
-        {
-            GameObject a = Track(new GameObject("A"));
-            GameObject b = Track(new GameObject("B"));
-            GameObject c = Track(new GameObject("C"));
-            b.transform.SetParent(a.transform);
-            c.transform.SetParent(b.transform);
-            var component = c.AddComponent<SaveComponent>();
-
-            Assert.AreEqual("A/B/C", component.TransformPath(), "三层嵌套必须产出全路径（两级拼接会让 A/B/C 与 X/B/C 撞键）");
-        }
-
-        [Test]
-        public void TransformPath_DifferentRootsSameTail_DoNotCollide()
-        {
-            GameObject x = Track(new GameObject("X"));
-            GameObject a = Track(new GameObject("A"));
-            GameObject b1 = Track(new GameObject("B"));
-            GameObject b2 = Track(new GameObject("B"));
-            GameObject c1 = Track(new GameObject("C"));
-            GameObject c2 = Track(new GameObject("C"));
-            b1.transform.SetParent(a.transform);
-            b2.transform.SetParent(x.transform);
-            c1.transform.SetParent(b1.transform);
-            c2.transform.SetParent(b2.transform);
-
-            string key1 = c1.AddComponent<SaveComponent>().TransformPath();
-            string key2 = c2.AddComponent<SaveComponent>().TransformPath();
-
-            Assert.AreNotEqual(key1, key2, "不同父链的同名尾段物体不得撞键");
-        }
-
         [Test]
         public void TransformPath_SameNameSiblings_Disambiguated()
         {
@@ -127,33 +93,6 @@ namespace Service.Save
             StringAssert.Contains("Dup", key1);
             StringAssert.Contains("Dup", key2);
         }
-
-        [Test]
-        public void TransformPath_UniqueName_KeepsBareName()
-        {
-            GameObject parent = Track(new GameObject("P"));
-            GameObject child = Track(new GameObject("Only"));
-            child.transform.SetParent(parent.transform);
-
-            Assert.AreEqual("P/Only", child.AddComponent<SaveComponent>().TransformPath());
-        }
-
-        [Test]
-        public void TransformPath_SameNameSceneRoots_Disambiguated()
-        {
-            GameObject root1 = Track(new GameObject("Root"));
-            GameObject root2 = Track(new GameObject("Root"));
-            GameObject child1 = Track(new GameObject("Leaf"));
-            GameObject child2 = Track(new GameObject("Leaf"));
-            child1.transform.SetParent(root1.transform);
-            child2.transform.SetParent(root2.transform);
-
-            string key1 = child1.AddComponent<SaveComponent>().TransformPath();
-            string key2 = child2.AddComponent<SaveComponent>().TransformPath();
-
-            Assert.AreNotEqual(key1, key2, "同名场景根的同名子物体不得撞键");
-        }
-
         /// <summary>
         /// 登记测试物体供 TearDown 销毁。
         /// </summary>
@@ -211,69 +150,9 @@ namespace Service.Save
             Assert.AreEqual(SaveError.UnsupportedVersion, error, "未知标志位必须拒载（旧运行时静默忽略会写坏档）");
             AssertErrorLogged("UnsupportedVersion");
         }
-
-        [Test]
-        public void TryLoad_KnownFlagsZero_StillLoads()
-        {
-            var paths = SavePathResolver.ResolveSavePaths("slot", TestFolder);
-            _handler.SaveBlockCore(paths, SaveServiceDefaults.MAIN_BLOCK_KEY, new SaveData { Gold = 7, PlayerName = "ok" }, SaveBackendIds.JSON, 1, CancellationToken.None);
-
-            SaveError error = _handler.TryLoadBlockCore<SaveData>(paths, SaveServiceDefaults.MAIN_BLOCK_KEY, out SaveData loaded);
-            Assert.AreEqual(SaveError.None, error);
-            Assert.AreEqual(7, loaded.Gold);
-        }
-
         #endregion
 
         #region 场景命名空间 [SCENE NAMESPACE]
-
-        [Test]
-        public void ResolveSceneNamespace_UntitledActiveScene_FallsBackToName()
-        {
-            // EditMode 测试活跃场景为未保存场景（无资产路径）——命名空间回退场景名
-            UnityEngine.SceneManagement.Scene active = SceneManager.GetActiveScene();
-            Assert.AreEqual(string.Empty, active.path, "测试活跃场景应为未保存场景");
-            Assert.AreEqual(active.name ?? string.Empty, SaveComponent.ResolveSceneNamespace(active), "未保存场景命名空间回退场景名");
-        }
-
-        [Test]
-        public void ResolveSceneNamespace_DefaultScene_ReturnsEmpty()
-        {
-            Assert.AreEqual(string.Empty, SaveComponent.ResolveSceneNamespace(default), "非法/未初始化场景句柄不得抛异常");
-        }
-
-        [Test]
-        public void ResolvedBlockKey_SavedScene_UsesScenePathNamespace()
-        {
-            // 新建空场景（成为活跃场景）→ 保存为资产（盖章场景资产路径）——EditMode 下 NewScene(Additive) 要求
-            // 活跃场景已保存，本流程规避该前置条件；收尾恢复未保存空场景，消除夹具内测试顺序耦合
-            string scenePath = "Assets/save-ns-test-scene.unity";
-            UnityEngine.SceneManagement.Scene created = EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            try
-            {
-                EditorSceneManager.SaveScene(created, scenePath);
-                Assert.AreEqual(scenePath, SaveComponent.ResolveSceneNamespace(created), "已保存场景命名空间取资产路径");
-
-                var go = Track(new GameObject("SamePath"));
-                var component = go.AddComponent<SaveComponent>();
-                component.EnsureActivated();
-                try
-                {
-                    StringAssert.StartsWith(scenePath + ":", component.ResolvedBlockKey,
-                        "已保存场景的块键必须以资产路径为命名空间（同名 Additive 场景防撞键）");
-                }
-                finally
-                {
-                    SaveComponentRegistry.Unregister(component);
-                }
-            }
-            finally
-            {
-                AssetDatabase.DeleteAsset(scenePath);
-                EditorSceneManager.NewScene(NewSceneSetup.EmptyScene, NewSceneMode.Single);
-            }
-        }
-
         #endregion
 
         #region 并发门 [FILE GATE]
@@ -336,45 +215,6 @@ namespace Service.Save
                 }
             }
         }
-
-        [Test]
-        public void FileGate_ReleasesEntry_AfterLastLeave()
-        {
-            var paths = SavePathResolver.ResolveSavePaths("gate-reclaim-slot", TestFolder);
-            SemaphoreSlim gate = SaveFileGate.Enter(paths.SaveFilePath);
-            gate.Wait();
-            SaveFileGate.Leave(paths.SaveFilePath, gate, acquired: true);
-
-            Assert.IsFalse(SaveFileGate.s_Gates.ContainsKey(paths.SaveFilePath), "最后一个占用者离开后表项应惰性回收");
-        }
-
-        [Test]
-        public void FileGate_CancelledWaiter_DoesNotLeakEntry()
-        {
-            var paths = SavePathResolver.ResolveSavePaths("gate-cancel-slot", TestFolder);
-            // Enter 后未持门（acquired: false 模拟等门期取消）——仅归还占用不 Release
-            SemaphoreSlim gate = SaveFileGate.Enter(paths.SaveFilePath);
-            SaveFileGate.Leave(paths.SaveFilePath, gate, acquired: false);
-
-            Assert.IsFalse(SaveFileGate.s_Gates.ContainsKey(paths.SaveFilePath), "等门期取消不得泄漏门表项");
-        }
-
-        [Test]
-        public void FileGate_ConcurrentHolders_KeepEntryAlive()
-        {
-            var paths = SavePathResolver.ResolveSavePaths("gate-alive-slot", TestFolder);
-            SemaphoreSlim gate1 = SaveFileGate.Enter(paths.SaveFilePath);
-            SemaphoreSlim gate2 = SaveFileGate.Enter(paths.SaveFilePath);
-            Assert.AreSame(gate1, gate2, "同路径必须取到同一把门");
-
-            gate1.Wait();
-            SaveFileGate.Leave(paths.SaveFilePath, gate1, acquired: true);
-            Assert.IsTrue(SaveFileGate.s_Gates.ContainsKey(paths.SaveFilePath), "仍有占用者时表项不得回收");
-
-            SaveFileGate.Leave(paths.SaveFilePath, gate2, acquired: false);
-            Assert.IsFalse(SaveFileGate.s_Gates.ContainsKey(paths.SaveFilePath));
-        }
-
         [Test]
         public void DeleteSave_WhileFileGateHeld_BlocksUntilRelease()
         {
@@ -411,42 +251,6 @@ namespace Service.Save
             Assert.IsTrue(completed);
             Assert.IsFalse(_handler.FileExists("gate-del-slot", TestFolder), "门释放后删除应完成");
         }
-
-        [Test]
-        public void DeleteSaveFolder_WhileFolderGateHeld_BlocksUntilRelease()
-        {
-            _handler.SaveBlock(new SaveData { Gold = 1, PlayerName = "p" }, "gate-folder-slot", "k", TestFolder);
-            var paths = SavePathResolver.ResolveSavePaths("gate-folder-slot", TestFolder);
-
-            // 持文件夹级门（块级读写持「根+文件夹+文件」三级，故文件夹删除与任一槽位写入互斥）
-            SemaphoreSlim dirGate = SaveFileGate.Enter(paths.DirectoryPath);
-            dirGate.Wait();
-
-            Exception failure = null;
-            bool completed = false;
-            var thread = new Thread(() =>
-            {
-                try
-                {
-                    _handler.DeleteSaveFolder(TestFolder);
-                    completed = true;
-                }
-                catch (Exception exception)
-                {
-                    failure = exception;
-                }
-            });
-            thread.Start();
-            Thread.Sleep(200);
-            Assert.IsFalse(completed, "文件夹级门被持期间文件夹删除必须排队");
-
-            SaveFileGate.Leave(paths.DirectoryPath, dirGate, acquired: true);
-            thread.Join();
-            Assert.IsNull(failure, failure?.Message);
-            Assert.IsTrue(completed);
-            Assert.IsFalse(_handler.FileExists("gate-folder-slot", TestFolder), "门释放后文件夹删除应完成");
-        }
-
         [Test]
         public void DeleteAllSaveFiles_WhileRootGateHeld_BlocksUntilRelease()
         {

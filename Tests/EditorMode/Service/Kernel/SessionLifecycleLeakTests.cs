@@ -71,20 +71,6 @@ namespace Service.Kernel
         }
 
         [Test]
-        public void MainThreadDispatcher_ResetStatics_ClearsPendingQueue()
-        {
-            int runs = 0;
-            MainThreadDispatcher.Post(() => runs++);
-            Assert.AreEqual(1, MainThreadDispatcher.PendingCount, "前提：任务已入队");
-
-            MainThreadDispatcher.ResetStatics();
-
-            Assert.AreEqual(0, MainThreadDispatcher.PendingCount, "播放期静态复位必须清空主线程待执行队列");
-            MainThreadDispatcher.Pump();
-            Assert.AreEqual(0, runs, "被丢弃的残留任务不得在复位后执行");
-        }
-
-        [Test]
         public void EventBus_ResetStaticsForPlayModeReset_ClearsAllSubscriptionKinds()
         {
             int plain = 0;

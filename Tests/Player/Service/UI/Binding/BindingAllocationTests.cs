@@ -20,8 +20,11 @@ namespace Moirai.Atropos.UI.Tests.Player
             AllocationCapture.CalibrateKnownAllocation();
         }
 
+        /// <summary>
+        /// Update_值类型_稳态零分配
+        /// </summary>
         [TestCaseSource(nameof(ValueTypeCases))]
-        public void Update_值类型_稳态零分配(Type type)
+        public void Update_ValueTypes_SteadyStateAllocatesZero(Type type)
         {
             var method = typeof(BindingAllocationTests).GetMethod(nameof(RunMatrix),
                 System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static);

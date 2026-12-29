@@ -15,7 +15,7 @@ namespace Moirai.Atropos.Procedure
         /// 记录一次完成的流程切换：写入历史并按契约广播（To 为 null 的关停切换仅记历史）。
         /// </summary>
         /// <remarks>
-        /// 由后端在 <c>OnEnter</c> 返回后调用，保证广播时 <see cref="ProcedureService.CurrentProcedure"/> 已指向新流程。
+        /// 由后端在 <c>OnEnter</c> 返回后调用，保证广播时 <see cref="GameApp.Procedure.CurrentProcedure"/> 已指向新流程。
         /// </remarks>
         internal static void RecordTransition(List<ProcedureTransitionRecord> history, ref bool isBroadcasting,
             in ProcedureTransitionRecord record)

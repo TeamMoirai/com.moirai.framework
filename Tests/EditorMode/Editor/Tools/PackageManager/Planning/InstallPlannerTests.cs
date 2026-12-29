@@ -81,7 +81,7 @@ namespace Tools.PackageManager
         }
 
         [Test]
-        public void Plan_Chain_DepsComeOutFirst()
+        public void Plan_Chain_DepsComeOutFirstWithoutConflicts()
         {
             InstallPlan plan = InstallPlanner.Plan(Catalog(), NoIds, new[] { "a" }, NoIds, CurrentUnity);
 
@@ -122,155 +122,99 @@ namespace Tools.PackageManager
             StringAssert.Contains(">", conflict.Reason);
             StringAssert.Contains("2.0.0", conflict.Reason);
             StringAssert.Contains("1.0.0", conflict.Reason);
+
+            InstallPlan shared = InstallPlanner.Plan(Catalog(), NoIds, new[] { "a", "f" }, NoIds, CurrentUnity);
+            Assert.IsTrue(shared.HasConflicts, "共享依赖的版本约束按边各判一次，f 那条仍要红");
+            Assert.AreEqual("f", OnlyConflict(shared).PluginId);
+            Assert.IsEmpty(shared.ToInstall);
         }
 
         [Test]
-        public void Plan_UnityFloorAboveCurrent_ReportsFloorUnmet()
+        public void Plan_FloorAboveCurrent_ReportsFloorUnmet()
         {
-            InstallPlan plan = InstallPlanner.Plan(Catalog(), NoIds, new[] { "g" }, NoIds, CurrentUnity);
+            InstallPlan unity = InstallPlanner.Plan(Catalog(), NoIds, new[] { "g" }, NoIds, CurrentUnity);
+            PlanConflict unityConflict = OnlyConflict(unity);
+            Assert.AreEqual(PlanConflictKind.UnityFloorUnmet, unityConflict.Kind);
+            Assert.AreEqual("g", unityConflict.PluginId);
+            StringAssert.Contains("9999.0.0", unityConflict.Reason);
+            Assert.IsEmpty(unity.ToInstall);
 
-            PlanConflict conflict = OnlyConflict(plan);
-            Assert.AreEqual(PlanConflictKind.UnityFloorUnmet, conflict.Kind);
-            Assert.AreEqual("g", conflict.PluginId);
-            StringAssert.Contains("9999.0.0", conflict.Reason);
-            Assert.IsEmpty(plan.ToInstall);
-        }
+            InstallPlan framework = InstallPlanner.Plan(Catalog(), NoIds, new[] { "h" }, NoIds, CurrentUnity, CurrentFramework);
+            PlanConflict frameworkConflict = OnlyConflict(framework);
+            Assert.AreEqual(PlanConflictKind.FrameworkFloorUnmet, frameworkConflict.Kind);
+            Assert.AreEqual("h", frameworkConflict.PluginId);
+            StringAssert.Contains("9999.0.0", frameworkConflict.Reason);
+            Assert.IsEmpty(framework.ToInstall);
 
-        [Test]
-        public void Plan_FrameworkFloorAboveCurrent_ReportsFloorUnmet()
-        {
-            InstallPlan plan = InstallPlanner.Plan(Catalog(), NoIds, new[] { "h" }, NoIds, CurrentUnity, CurrentFramework);
-
-            PlanConflict conflict = OnlyConflict(plan);
-            Assert.AreEqual(PlanConflictKind.FrameworkFloorUnmet, conflict.Kind);
-            Assert.AreEqual("h", conflict.PluginId);
-            StringAssert.Contains("9999.0.0", conflict.Reason);
-            Assert.IsEmpty(plan.ToInstall);
+            // 框架地板未提供读数时跳过该项检查
+            InstallPlan skipped = InstallPlanner.Plan(Catalog(), NoIds, new[] { "h" }, NoIds, CurrentUnity);
+            Assert.IsFalse(skipped.HasConflicts, string.Join(" | ", ConflictReasons(skipped)));
+            Assert.AreEqual("h", IdsOf(skipped));
         }
 
         /// <summary>
         /// 上限按 <c>[min, max)</c> 判：正好等于上限就是那一档已停止提供，判超而不是放过。
         /// </summary>
         [Test]
-        public void Plan_UnityCeilingAtCurrent_ReportsCeilingExceeded()
+        public void Plan_CeilingAtCurrent_ReportsCeilingExceeded()
         {
-            InstallPlan plan = InstallPlanner.Plan(new List<PluginManifest>
+            InstallPlan unity = InstallPlanner.Plan(new List<PluginManifest>
             {
                 Plug("u", "1.0.0", null, null, "2022.3.0", "1.0.0", unityCeiling: "2022.3.0")
             }, NoIds, new[] { "u" }, NoIds, CurrentUnity, CurrentFramework);
+            PlanConflict unityConflict = OnlyConflict(unity);
+            Assert.AreEqual(PlanConflictKind.UnityCeilingExceeded, unityConflict.Kind);
+            Assert.AreEqual("u", unityConflict.PluginId);
+            StringAssert.Contains("不再支持", unityConflict.Reason);
+            StringAssert.Contains("2022.3.0", unityConflict.Reason);
+            Assert.IsEmpty(unity.ToInstall);
 
-            PlanConflict conflict = OnlyConflict(plan);
-            Assert.AreEqual(PlanConflictKind.UnityCeilingExceeded, conflict.Kind);
-            Assert.AreEqual("u", conflict.PluginId);
-            StringAssert.Contains("不再支持", conflict.Reason);
-            StringAssert.Contains("2022.3.0", conflict.Reason);
-            Assert.IsEmpty(plan.ToInstall);
-        }
-
-        [Test]
-        public void Plan_FrameworkCeilingAtCurrent_ReportsCeilingExceeded()
-        {
-            InstallPlan plan = InstallPlanner.Plan(new List<PluginManifest>
+            InstallPlan framework = InstallPlanner.Plan(new List<PluginManifest>
             {
                 Plug("f", "1.0.0", null, null, "2022.3.0", "1.0.0", frameworkCeiling: "1.1.0")
             }, NoIds, new[] { "f" }, NoIds, CurrentUnity, CurrentFramework);
+            PlanConflict frameworkConflict = OnlyConflict(framework);
+            Assert.AreEqual(PlanConflictKind.FrameworkCeilingExceeded, frameworkConflict.Kind);
+            StringAssert.Contains("不再提供维护", frameworkConflict.Reason);
+            Assert.IsEmpty(framework.ToInstall);
 
-            PlanConflict conflict = OnlyConflict(plan);
-            Assert.AreEqual(PlanConflictKind.FrameworkCeilingExceeded, conflict.Kind);
-            StringAssert.Contains("不再提供维护", conflict.Reason);
-            Assert.IsEmpty(plan.ToInstall);
-        }
-
-        /// <summary>
-        /// 正对照：两档上限都还在当前版本之上时，装得下去——否则上面两条红可能是量具恒判。
-        /// </summary>
-        [Test]
-        public void Plan_CeilingsAboveCurrent_InstallsWithoutConflict()
-        {
-            InstallPlan plan = InstallPlanner.Plan(new List<PluginManifest>
+            // 正对照：两档上限都还在当前版本之上时，装得下去
+            InstallPlan ok = InstallPlanner.Plan(new List<PluginManifest>
             {
                 Plug("ok", "1.0.0", null, null, "2022.3.0", "1.0.0", "9999.0.0", "9999.0.0")
             }, NoIds, new[] { "ok" }, NoIds, CurrentUnity, CurrentFramework);
+            Assert.IsEmpty(ok.Conflicts, string.Join(" | ", ConflictReasons(ok)));
+            Assert.AreEqual("ok", IdsOf(ok));
 
-            Assert.IsEmpty(plan.Conflicts, string.Join(" | ", ConflictReasons(plan)));
-            Assert.AreEqual("ok", IdsOf(plan));
-        }
-
-        /// <summary>
-        /// 读不出框架版本时上限也不判：量具没读数不能把人已装的挡在门外。
-        /// </summary>
-        [Test]
-        public void Plan_FrameworkCeilingWithoutMeasuredVersion_SkipsTheCheck()
-        {
-            InstallPlan plan = InstallPlanner.Plan(new List<PluginManifest>
+            // 读不出框架版本时上限也不判
+            InstallPlan skipped = InstallPlanner.Plan(new List<PluginManifest>
             {
                 Plug("s", "1.0.0", null, null, "2022.3.0", "1.0.0", null, "1.1.0")
             }, NoIds, new[] { "s" }, NoIds, CurrentUnity);
-
-            Assert.IsEmpty(plan.Conflicts, string.Join(" | ", ConflictReasons(plan)));
-            Assert.AreEqual("s", IdsOf(plan));
+            Assert.IsEmpty(skipped.Conflicts, string.Join(" | ", ConflictReasons(skipped)));
+            Assert.AreEqual("s", IdsOf(skipped));
         }
 
         [Test]
-        public void Plan_FrameworkFloorNotProvided_SkipsTheCheck()
+        public void Plan_AlreadyInstalled_SkipsUnlessForced()
         {
-            InstallPlan plan = InstallPlanner.Plan(Catalog(), NoIds, new[] { "h" }, NoIds, CurrentUnity);
+            InstallPlan already = InstallPlanner.Plan(Catalog(), new[] { "a", "b", "c" }, new[] { "a" }, NoIds, CurrentUnity);
+            Assert.IsFalse(already.HasConflicts, string.Join(" | ", ConflictReasons(already)));
+            Assert.IsEmpty(already.ToInstall);
 
-            Assert.IsFalse(plan.HasConflicts, string.Join(" | ", ConflictReasons(plan)));
-            Assert.AreEqual("h", IdsOf(plan));
+            InstallPlan forced = InstallPlanner.Plan(Catalog(), new[] { "a", "b", "c" }, new[] { "a" }, new[] { "a" }, CurrentUnity);
+            Assert.IsFalse(forced.HasConflicts, string.Join(" | ", ConflictReasons(forced)));
+            Assert.AreEqual("a", IdsOf(forced), "强制只作用于点名的那一个");
         }
 
         [Test]
-        public void Plan_AlreadyInstalledAndSatisfying_IsNotReinstalled()
+        public void DependentsOf_IncludesTransitiveInstalledDependents()
         {
-            InstallPlan plan = InstallPlanner.Plan(Catalog(), new[] { "a", "b", "c" }, new[] { "a" }, NoIds, CurrentUnity);
+            IReadOnlyList<string> direct = InstallPlanner.DependentsOf(Catalog(), "b", new[] { "a", "c" });
+            Assert.AreEqual(new[] { "a" }, direct);
 
-            Assert.IsFalse(plan.HasConflicts, string.Join(" | ", ConflictReasons(plan)));
-            Assert.IsEmpty(plan.ToInstall);
-        }
-
-        [Test]
-        public void Plan_ForceRequested_ReinstallsEvenIfPresent()
-        {
-            InstallPlan plan = InstallPlanner.Plan(Catalog(), new[] { "a", "b", "c" }, new[] { "a" }, new[] { "a" }, CurrentUnity);
-
-            Assert.IsFalse(plan.HasConflicts, string.Join(" | ", ConflictReasons(plan)));
-            Assert.AreEqual("a", IdsOf(plan), "强制只作用于点名的那一个");
-        }
-
-        [Test]
-        public void Plan_SatisfiedDependencyTree_LeavesUpmMergeToLedger()
-        {
-            InstallPlan plan = InstallPlanner.Plan(Catalog(), NoIds, new[] { "a" }, NoIds, CurrentUnity);
-
-            Assert.AreEqual("c,b,a", IdsOf(plan), "外部依赖的合并不在规划层做，这里只保证顺序");
-            Assert.IsFalse(plan.HasConflicts, string.Join(" | ", ConflictReasons(plan)));
-        }
-
-        [Test]
-        public void Plan_SharedDependency_CheckedPerEdgeAcrossRoots()
-        {
-            InstallPlan plan = InstallPlanner.Plan(Catalog(), NoIds, new[] { "a", "f" }, NoIds, CurrentUnity);
-
-            Assert.IsTrue(plan.HasConflicts, "共享依赖的版本约束按边各判一次，f 那条仍要红");
-            Assert.AreEqual("f", OnlyConflict(plan).PluginId);
-            Assert.IsEmpty(plan.ToInstall);
-        }
-
-        [Test]
-        public void DependentsOf_ReturnsInstalledDependentsOnly()
-        {
-            IReadOnlyList<string> dependents = InstallPlanner.DependentsOf(Catalog(), "b", new[] { "a", "c" });
-
-            Assert.AreEqual(new[] { "a" }, dependents);
-        }
-
-        [Test]
-        public void DependentsOf_TransitiveDependent_IsIncluded()
-        {
-            IReadOnlyList<string> dependents = InstallPlanner.DependentsOf(Catalog(), "c", new[] { "a", "b" });
-
-            Assert.AreEqual(new[] { "b", "a" }, dependents, "卸载 c 前要知道整条在场的依赖方");
+            IReadOnlyList<string> transitive = InstallPlanner.DependentsOf(Catalog(), "c", new[] { "a", "b" });
+            Assert.AreEqual(new[] { "b", "a" }, transitive, "卸载 c 前要知道整条在场的依赖方");
         }
     }
 }

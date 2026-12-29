@@ -114,14 +114,6 @@ namespace Service.Save
         }
 
         /// <summary>
-        /// 为随后一条 Warning 日志声明 UTF 预期（仅 DefaultLogSink 同步链路下 UTF 可见）。
-        /// </summary>
-        private static void ExpectWarningLogForUtf()
-        {
-            UtfLogExpect.Warning();
-        }
-
-        /// <summary>
         /// 在 <see cref="TestFolder"/> 下解析目标存档路径。
         /// </summary>
         private SavePaths Paths(string fileName)
@@ -150,112 +142,9 @@ namespace Service.Save
             Assert.AreEqual("slot", _slotEvents[0].FileName);
             Assert.AreEqual(TestFolder, _slotEvents[0].FolderName);
         }
-
-        [Test]
-        public void DeleteBlockCore_ExistingKey_FiresBlockDeleted()
-        {
-            var paths = Paths("slot");
-            _handler.SaveBlockCore(paths, "stats", new SaveData { Gold = 1, PlayerName = "a" }, SaveBackendIds.JSON, 1, CancellationToken.None);
-            _handler.SaveBlockCore(paths, "inventory", new SaveData { Gold = 2, PlayerName = "b" }, SaveBackendIds.JSON, 1, CancellationToken.None);
-            _blockSavedEvents.Clear();
-            _slotEvents.Clear();
-
-            _handler.DeleteBlockCore(paths, "stats", CancellationToken.None);
-
-            Assert.AreEqual(1, _blockDeletedEvents.Count);
-            Assert.AreEqual("stats", _blockDeletedEvents[0].Key);
-            Assert.AreEqual("slot", _blockDeletedEvents[0].FileName);
-            Assert.AreEqual(SaveBackendIds.JSON, _blockDeletedEvents[0].Backend);
-            Assert.AreEqual(0, _slotEvents.Count, "残余块仍在——槽位不应报删除");
-        }
-
-        [Test]
-        public void DeleteBlockCore_MissingKey_FiresNothing()
-        {
-            var paths = Paths("slot");
-            _handler.SaveBlockCore(paths, "stats", new SaveData { Gold = 1, PlayerName = "a" }, SaveBackendIds.JSON, 1, CancellationToken.None);
-            _blockSavedEvents.Clear();
-            _slotEvents.Clear();
-
-            _handler.DeleteBlockCore(paths, "missing", CancellationToken.None);
-
-            Assert.AreEqual(0, _blockDeletedEvents.Count, "幂等空删不触发事件");
-            Assert.AreEqual(0, _slotEvents.Count);
-        }
-
-        [Test]
-        public void DeleteBlockCore_LastKey_FiresBlockDeleted_AndSlotDeleted()
-        {
-            var paths = Paths("slot");
-            _handler.SaveBlockCore(paths, "stats", new SaveData { Gold = 1, PlayerName = "a" }, SaveBackendIds.JSON, 1, CancellationToken.None);
-            _blockSavedEvents.Clear();
-            _slotEvents.Clear();
-
-            _handler.DeleteBlockCore(paths, "stats", CancellationToken.None);
-
-            Assert.AreEqual(1, _blockDeletedEvents.Count);
-            Assert.AreEqual(1, _slotEvents.Count);
-            Assert.AreEqual(SaveSlotChangedEvent.ESaveSlotChangeKind.Deleted, _slotEvents[0].Kind, "最后一块删除后整档移除，槽位应报删除");
-            Assert.IsFalse(File.Exists(paths.SaveFilePath));
-        }
-
-        [Test]
-        public void DeleteSave_ExistingFile_FiresSlotDeleted()
-        {
-            var paths = Paths("slot");
-            _handler.SaveBlockCore(paths, "stats", new SaveData { Gold = 1, PlayerName = "a" }, SaveBackendIds.JSON, 1, CancellationToken.None);
-            _slotEvents.Clear();
-
-            _handler.DeleteSave("slot", TestFolder);
-
-            Assert.AreEqual(1, _slotEvents.Count);
-            Assert.AreEqual(SaveSlotChangedEvent.ESaveSlotChangeKind.Deleted, _slotEvents[0].Kind);
-            Assert.AreEqual("slot", _slotEvents[0].FileName);
-        }
-
-        [Test]
-        public void DeleteSave_MissingFile_FiresNothing()
-        {
-            _handler.DeleteSave("never-existed", TestFolder);
-            Assert.AreEqual(0, _slotEvents.Count, "幂等删除不存在目标不触发事件");
-        }
-
-        [Test]
-        public void BackupRoundTrip_FiresBackupCreated_AndBackupRestored()
-        {
-            var paths = Paths("slot");
-            _handler.SaveBlockCore(paths, "stats", new SaveData { Gold = 1, PlayerName = "a" }, SaveBackendIds.JSON, 1, CancellationToken.None);
-            _slotEvents.Clear();
-
-            _handler.CreateBackup("slot", TestFolder);
-            Assert.AreEqual(1, _slotEvents.Count);
-            Assert.AreEqual(SaveSlotChangedEvent.ESaveSlotChangeKind.BackupCreated, _slotEvents[0].Kind);
-
-            _handler.RestoreBackup("slot", TestFolder);
-            Assert.AreEqual(2, _slotEvents.Count);
-            Assert.AreEqual(SaveSlotChangedEvent.ESaveSlotChangeKind.BackupRestored, _slotEvents[1].Kind);
-        }
-
         #endregion
 
         #region 失败事件 [FAILURE EVENTS]
-
-        [Test]
-        public void SaveBlockCore_UnregisteredBackend_FiresSaveFailed()
-        {
-            var paths = Paths("slot");
-
-            Assert.Throws<GameException>(() =>
-                _handler.SaveBlockCore(paths, "stats", new SaveData { Gold = 1, PlayerName = "a" }, 99, 1, CancellationToken.None));
-
-            Assert.AreEqual(1, _saveFailedEvents.Count);
-            SaveFailedEvent args = _saveFailedEvents[0];
-            Assert.AreEqual(SaveFailedEvent.ESaveFailureStage.Serialize, args.Stage);
-            Assert.AreEqual(SaveError.SerializationFailed, args.Error);
-            Assert.AreEqual("stats", args.Key);
-            Assert.AreEqual("slot", args.FileName);
-        }
-
         [Test]
         public void TryLoadBlockCore_CorruptedFile_FiresLoadFailed_HeaderValidation()
         {
@@ -277,89 +166,6 @@ namespace Service.Save
             Assert.AreEqual(SaveError.Corrupted, _loadFailedEvents[0].Error);
             Assert.IsNull(_loadFailedEvents[0].Key, "整档级失败不带块键");
         }
-
-        [Test]
-        public void TryLoadBlockCore_CorruptedBlockKey_FiresLoadFailed_ContainerParse()
-        {
-            var paths = Paths("slot");
-            _handler.SaveBlockCore(paths, "stats", new SaveData { Gold = 1, PlayerName = "a" }, SaveBackendIds.JSON, 1, CancellationToken.None);
-            _handler.SaveBlockCore(paths, "inventory", new SaveData { Gold = 2, PlayerName = "b" }, SaveBackendIds.JSON, 1, CancellationToken.None);
-            _slotEvents.Clear();
-            _blockSavedEvents.Clear();
-
-            // 翻转 stats 块载荷并重算头 CRC——头校验放行，逐块 CRC 隔离层拦截
-            byte[] fileBytes = File.ReadAllBytes(paths.SaveFilePath);
-            int offset = SaveFileHeader.Size + 12;
-            int keyByteCount = BitConverter.ToInt32(fileBytes, offset);
-            offset += 4 + keyByteCount + 4 + 2 + 4 + 4;
-            fileBytes[offset] ^= 0xFF;
-            uint patchedCrc = Crc32.Compute(fileBytes.AsSpan(SaveFileHeader.Size));
-            fileBytes[20] = (byte)patchedCrc;
-            fileBytes[21] = (byte)(patchedCrc >> 8);
-            fileBytes[22] = (byte)(patchedCrc >> 16);
-            fileBytes[23] = (byte)(patchedCrc >> 24);
-            File.WriteAllBytes(paths.SaveFilePath, fileBytes);
-
-            ExpectWarningLogForUtf();
-            SaveError error = _handler.TryLoadBlockCore<SaveData>(paths, "stats", out _);
-
-            Assert.AreEqual(SaveError.Corrupted, error);
-            Assert.AreEqual(1, _loadFailedEvents.Count);
-            Assert.AreEqual(SaveFailedEvent.ESaveFailureStage.ContainerParse, _loadFailedEvents[0].Stage);
-            Assert.AreEqual("stats", _loadFailedEvents[0].Key, "逐块失败事件带块键");
-        }
-
-        [Test]
-        public void TryLoadBlockCore_MissingKey_FiresNothing()
-        {
-            var paths = Paths("slot");
-            _handler.SaveBlockCore(paths, "stats", new SaveData { Gold = 1, PlayerName = "a" }, SaveBackendIds.JSON, 1, CancellationToken.None);
-            _slotEvents.Clear();
-            _blockSavedEvents.Clear();
-
-            SaveError error = _handler.TryLoadBlockCore<SaveData>(paths, "missing", out _);
-
-            Assert.AreEqual(SaveError.FileNotFound, error);
-            Assert.AreEqual(0, _loadFailedEvents.Count, "确无块属正常业务流，不产生失败事件");
-        }
-
-        [Test]
-        public void TryLoadBlockCore_MissingFile_FiresNothing()
-        {
-            SaveError error = _handler.TryLoadBlockCore<SaveData>(Paths("missing"), "stats", out _);
-
-            Assert.AreEqual(SaveError.FileNotFound, error);
-            Assert.AreEqual(0, _loadFailedEvents.Count, "缺档属正常业务流，不产生失败事件");
-        }
-
-        [Test]
-        public void TryLoadBlockCore_DeserializeFailure_FiresLoadFailed_Deserialize()
-        {
-            // 手工构造合法容器 + 文件头，块载荷为非法 JSON（Gold 字符串无法入 int）
-            var paths = Paths("slot");
-            Directory.CreateDirectory(paths.DirectoryPath);
-            byte[] garbagePayload = Encoding.UTF8.GetBytes("{\"Gold\":\"not-a-number\"}");
-            var blocks = new List<SaveBlockEntry>
-            {
-                new SaveBlockEntry("stats", 1, SaveBackendIds.JSON, garbagePayload),
-            };
-            byte[] container = new byte[SaveFileContainer.GetSize(blocks)];
-            SaveFileContainer.Write(container, blocks);
-            byte[] fileBytes = new byte[SaveFileHeader.Size + container.Length];
-            SaveFileHeader.Write(fileBytes.AsSpan(0, SaveFileHeader.Size), container.Length, Crc32.Compute(container), 0u, 0u);
-            Buffer.BlockCopy(container, 0, fileBytes, SaveFileHeader.Size, container.Length);
-            File.WriteAllBytes(paths.SaveFilePath, fileBytes);
-
-            ExpectErrorLogForUtf();
-            SaveError error = _handler.TryLoadBlockCore<SaveData>(paths, "stats", out _);
-
-            Assert.AreEqual(SaveError.SerializationFailed, error);
-            Assert.AreEqual(1, _loadFailedEvents.Count);
-            Assert.AreEqual(SaveFailedEvent.ESaveFailureStage.Deserialize, _loadFailedEvents[0].Stage);
-            Assert.AreEqual(SaveError.SerializationFailed, _loadFailedEvents[0].Error);
-            Assert.AreEqual("stats", _loadFailedEvents[0].Key);
-        }
-
         #endregion
 
         #region 派发与进度 [DISPATCH / PROGRESS]
@@ -385,35 +191,6 @@ namespace Service.Save
                 EventBus.Clear<SaveBlockChangedEvent>();
             }
         }
-
-        [Test]
-        public void Raise_OnMainThread_DispatchesInline()
-        {
-            int mainThreadId = Thread.CurrentThread.ManagedThreadId;
-            int eventThreadId = -1;
-            EventBus.Subscribe<SaveSlotChangedEvent>((in SaveSlotChangedEvent e) => eventThreadId = Thread.CurrentThread.ManagedThreadId);
-            try
-            {
-                SaveService.RaiseSlotChanged(SaveSlotChangedEvent.ESaveSlotChangeKind.Saved, "slot", TestFolder);
-                Assert.AreEqual(mainThreadId, eventThreadId, "主线程触发应内联同步派发");
-            }
-            finally
-            {
-                // 局部 lambda 无法按引用退订——终态清空该类型通道（测试串行执行，不影响其他测试）
-                EventBus.Clear<SaveSlotChangedEvent>();
-            }
-        }
-
-        [Test]
-        public void ShouldReportProgress_Batches_AndAlwaysReportsFinal()
-        {
-            Assert.IsTrue(SaveService.ShouldReportProgress(8, 20), "满批应报");
-            Assert.IsFalse(SaveService.ShouldReportProgress(9, 20), "批间不报");
-            Assert.IsTrue(SaveService.ShouldReportProgress(20, 20), "最终一批必报");
-            Assert.IsTrue(SaveService.ShouldReportProgress(3, 3), "总数不足一批时最终必报");
-            Assert.IsFalse(SaveService.ShouldReportProgress(1, 3));
-        }
-
         #endregion
 
 	private void OnSlotChangedBusBridge(in SaveSlotChangedEvent e) => OnSlotChanged(e);

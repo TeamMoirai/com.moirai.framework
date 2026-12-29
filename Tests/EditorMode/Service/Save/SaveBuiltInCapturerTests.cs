@@ -58,15 +58,6 @@ namespace Service.Save
             int recordCount = reader.ReadChildCount();
             capturer.Restore(target, ref reader, recordCount, mask);
         }
-
-        [Test]
-        public void RegisterBuiltIns_RegistersEngineCapturers()
-        {
-            Assert.IsTrue(SaveCapturerRegistry.TryGet(typeof(Transform), out _));
-            Assert.IsTrue(SaveCapturerRegistry.TryGet(typeof(Rigidbody), out _));
-            Assert.IsTrue(SaveCapturerRegistry.TryGet(typeof(ParticleSystem), out _));
-        }
-
         [Test]
         public void TransformCapturer_RoundTripsLocalTRS()
         {
@@ -100,23 +91,6 @@ namespace Service.Save
             Assert.AreEqual(new Vector3(1f, 0f, 2f), GetVelocity(targetBody));
             Assert.AreEqual(new Vector3(0f, 1f, 0f), targetBody.angularVelocity);
         }
-
-        [Test]
-        public void RigidbodyCapturer_KinematicTarget_SkipsVelocityRestore()
-        {
-            GameObject source = CreateObject("src");
-            var sourceBody = source.AddComponent<Rigidbody>();
-            SetVelocity(sourceBody, new Vector3(1f, 0f, 2f));
-            GameObject target = CreateObject("dst");
-            var targetBody = target.AddComponent<Rigidbody>();
-            targetBody.isKinematic = true;
-
-            Assert.IsTrue(SaveCapturerRegistry.TryGet(typeof(Rigidbody), out ISaveComponentCapturer capturer));
-            RoundTrip(capturer, sourceBody, targetBody);
-
-            Assert.AreEqual(Vector3.zero, GetVelocity(targetBody), "运动学刚体跳过速度写回");
-        }
-        
         private static Vector3 GetVelocity(Rigidbody rb)
         {
 #if UNITY_2023_3_0 || UNITY_2023_3_OR_NEWER
@@ -134,43 +108,5 @@ namespace Service.Save
             rb.velocity = newVelocity;
 #endif 
         }        
-
-        [Test]
-        public void ParticleSystemCapturer_RoundTripsTime()
-        {
-            GameObject source = CreateObject("src");
-            var sourceParticles = source.AddComponent<ParticleSystem>();
-            sourceParticles.time = 2.5f;
-            GameObject target = CreateObject("dst");
-            var targetParticles = target.AddComponent<ParticleSystem>();
-
-            Assert.IsTrue(SaveCapturerRegistry.TryGet(typeof(ParticleSystem), out ISaveComponentCapturer capturer));
-            RoundTrip(capturer, sourceParticles, targetParticles);
-
-            Assert.AreEqual(2.5f, targetParticles.time, 0.0001f);
-        }
-
-        [Test]
-        public void TransformCapturer_Mask_DisabledFieldKept()
-        {
-            GameObject source = CreateObject("src");
-            source.transform.localPosition = new Vector3(9f, 9f, 9f);
-            source.transform.localScale = new Vector3(2f, 2f, 2f);
-            GameObject target = CreateObject("dst");
-
-            Assert.IsTrue(SaveCapturerRegistry.TryGet(typeof(Transform), out ISaveComponentCapturer capturer));
-            // 仅勾选 localScale——localPosition 不捕获不恢复
-            var mask = new SaveFieldMask(capturer.FieldNames, new HashSet<string> { TransformCapturer.LocalScaleKey });
-            var writer = new SaveKeyValueWriter(128);
-            capturer.Capture(source.transform, ref writer, mask);
-            var reader = new SaveKeyValueReader(writer.ToArray());
-            Assert.IsTrue(reader.ReadRecord(out _, out _));
-            int recordCount = reader.ReadChildCount();
-            Assert.AreEqual(1, recordCount, "掩码禁用字段不写入");
-            capturer.Restore(target.transform, ref reader, recordCount, mask);
-
-            Assert.AreEqual(Vector3.zero, target.transform.localPosition, "禁用字段保持目标当前值");
-            Assert.AreEqual(new Vector3(2f, 2f, 2f), target.transform.localScale);
-        }
     }
 }

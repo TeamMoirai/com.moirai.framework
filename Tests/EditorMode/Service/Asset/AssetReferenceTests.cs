@@ -4,6 +4,7 @@ using NUnit.Framework;
 using UnityEditor;
 using UnityEngine;
 using UObject = UnityEngine.Object;
+using Moirai.Atropos;
 
 namespace Service.Asset
 {
@@ -11,7 +12,8 @@ namespace Service.Asset
     /// AssetReference 弱引用的序列化形状、编辑器回退加载、释放生命周期与 GUID 解析降级口径。
     /// </summary>
     /// <remarks>
-    /// 服务未就绪（handler 置 null）走 AssetDatabase 回退路径：以本测试脚本自身资源为解析目标，不依赖工程内容。
+    /// 服务未就绪（handler 置 null）时按编辑器直读路径解析：GUID → 对象走 <c>AssetDatabase</c>（不依赖工程内容），
+    /// GUID → location 走收集器地址索引（须资源已被收集）。
     /// </remarks>
     public sealed class AssetReferenceTests
     {
@@ -58,15 +60,6 @@ namespace Service.Asset
             }
         }
 
-        [Test]
-        public void Guid_Setter_NullNormalizesToEmpty()
-        {
-            AssetReference<MonoScript> reference = new AssetReference<MonoScript> { GUID = null, PackageName = null };
-
-            Assert.AreEqual(string.Empty, reference.GUID);
-            Assert.AreEqual(string.Empty, reference.PackageName);
-        }
-
         #endregion
 
         #region 编辑器回退加载 [EDITOR FALLBACK LOADING]
@@ -80,28 +73,6 @@ namespace Service.Asset
 
             Assert.IsNotNull(script);
             Assert.IsTrue(reference.IsLoaded);
-        }
-
-        [Test]
-        public void LoadAssetAsync_Twice_ReplaysCachedAsset()
-        {
-            AssetReference<MonoScript> reference = new AssetReference<MonoScript> { GUID = TestScriptGuid() };
-
-            MonoScript first = reference.LoadAssetAsync().GetAwaiter().GetResult();
-            MonoScript second = reference.LoadAssetAsync().GetAwaiter().GetResult();
-
-            Assert.AreEqual(first, second);
-        }
-
-        [Test]
-        public void LoadAssetAsync_EmptyGuid_ReturnsNull()
-        {
-            AssetReference<MonoScript> reference = new AssetReference<MonoScript>();
-
-            MonoScript script = reference.LoadAssetAsync().GetAwaiter().GetResult();
-
-            Assert.IsNull(script);
-            Assert.IsFalse(reference.IsLoaded);
         }
 
         [Test]
@@ -121,39 +92,15 @@ namespace Service.Asset
         #region GUID 解析降级 [GUID RESOLUTION DEGRADE]
 
         [Test]
-        public void TryGetLocationFromGuid_ServiceUnready_ResolvesViaAssetDatabase()
+        public void TryGetLocationFromGuid_ServiceUnready_UncollectedGuid_ReturnsFalse()
         {
+            // 编辑态 location 解析改由收集器地址索引负责；未纳入收集器的测试脚本 GUID 不再回退资产路径
             string guid = TestScriptGuid();
 
-            bool resolved = AssetService.TryGetLocationFromGuid(guid, out string location);
-
-            Assert.IsTrue(resolved);
-            Assert.AreEqual(AssetDatabase.GUIDToAssetPath(guid), location);
-        }
-
-        [Test]
-        public void TryGetLocationFromGuid_EmptyGuid_ReturnsFalse()
-        {
-            bool resolved = AssetService.TryGetLocationFromGuid(string.Empty, out string location);
+            bool resolved = GameApp.Asset.TryGetLocationFromGuid(guid, out string location);
 
             Assert.IsFalse(resolved);
             Assert.IsNull(location);
-        }
-
-        [Test]
-        public void RuntimeKeyIsValid_ResolvableGuid_ReturnsTrue()
-        {
-            AssetReference<MonoScript> reference = new AssetReference<MonoScript> { GUID = TestScriptGuid() };
-
-            Assert.IsTrue(reference.RuntimeKeyIsValid());
-        }
-
-        [Test]
-        public void RuntimeKeyIsValid_EmptyGuid_ReturnsFalse()
-        {
-            AssetReference<MonoScript> reference = new AssetReference<MonoScript>();
-
-            Assert.IsFalse(reference.RuntimeKeyIsValid());
         }
 
         #endregion

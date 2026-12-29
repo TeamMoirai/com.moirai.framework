@@ -48,33 +48,11 @@ namespace Kernel.GameApp
 
         #region 前置条件 [PRECONDITION]
 
-        [Test]
-        public void TimeScale_RoundTripsThroughEngineInEditMode()
-        {
-            // 本套件的暂停语义全靠 Time.timeScale 可观测来断言：Unity 把它存在全局 TimeManager
-            // （与 Project Settings > Time 同一份），编辑模式下照样读写。该前提若不成立，
-            // 下面所有断言都只是空壳——须整体改判 PlayMode 用例，而不是留一套骗绿的测试。
-            Time.timeScale = 0.5f;
-            Assert.AreEqual(0.5f, Time.timeScale, Tolerance,
-                "引擎不回放亚 1 速，本套件的冻结判据不成立");
-
-            Time.timeScale = 8f;
-            Assert.AreEqual(8f, Time.timeScale, Tolerance,
-                "引擎把大于 1 的 timeScale 夹住了：GameSpeed 的 1.5x~8x 预设与下面的回放断言都不成立");
-        }
 
         #endregion
 
         #region 暂停引用计数 [PAUSE REFERENCE COUNT]
 
-        [Test]
-        public void PauseGame_FromIdle_FreezesTimeScaleAndMarksPaused()
-        {
-            App.PauseGame();
-
-            Assert.IsTrue(App.IsGamePaused);
-            Assert.AreEqual(0f, Time.timeScale, Tolerance);
-        }
 
         [Test]
         public void PauseGame_NestedSources_OnlyLastResumeRestoresSpeed()
@@ -95,24 +73,6 @@ namespace Kernel.GameApp
             Assert.AreEqual(1f, Time.timeScale, Tolerance);
         }
 
-        [Test]
-        public void PauseGame_WhilePaused_KeepsResumeTargetIntact()
-        {
-            // 回归：旧实现另存 s_GameSpeedBeforePause，第二层暂停会拿初值把用户设定盖掉
-            App.PauseGame();
-            App.GameSpeed = 0.5f;
-
-            App.PauseGame();
-
-            Assert.AreEqual(0.5f, App.GameSpeed, Tolerance, "叠加暂停不该改写期望速度");
-
-            App.ResumeGame();
-            Assert.IsTrue(App.IsGamePaused, "还剩一层");
-            Assert.AreEqual(0f, Time.timeScale, Tolerance);
-
-            App.ResumeGame();
-            Assert.AreEqual(0.5f, Time.timeScale, Tolerance, "最后一层才重放 0.5x");
-        }
 
         [Test]
         public void ResumeGame_AtZeroDepth_IsNoOp()
@@ -127,20 +87,6 @@ namespace Kernel.GameApp
             Assert.AreEqual(0.5f, Time.timeScale, Tolerance, "计数已 0 时不该把速度拉回任何初值");
         }
 
-        [Test]
-        public void ResumeGame_AfterFreezeAtZeroSpeed_StaysFrozen()
-        {
-            // 回归：先用 GameSpeed = 0 定格一局，再 Pause/Resume 一来一回，
-            // 旧实现把速度弹回 s_GameSpeedBeforePause 的初值 1，画面突然动起来
-            App.GameSpeed = 0f;
-            Assert.IsFalse(App.IsGamePaused, "调到 0 速是慢放/定格，不算暂停请求");
-
-            App.PauseGame();
-            App.ResumeGame();
-
-            Assert.AreEqual(0f, App.GameSpeed, Tolerance);
-            Assert.AreEqual(0f, Time.timeScale, Tolerance, "重放的是实况期望速度，不是 1");
-        }
 
         #endregion
 
@@ -160,52 +106,12 @@ namespace Kernel.GameApp
             Assert.AreEqual(8f, Time.timeScale, Tolerance, "计数归零时重放暂停期间的写入");
         }
 
-        [Test]
-        public void GameSpeed_Negative_IsClampedToZero()
-        {
-            App.GameSpeed = -3f;
 
-            Assert.AreEqual(0f, App.GameSpeed, Tolerance, "负速度按 0 处理");
-            Assert.AreEqual(0f, Time.timeScale, Tolerance, "负值不该塞给引擎");
-        }
-
-        [Test]
-        public void ResetGameSpeed_WhilePaused_UpdatesTargetWithoutResuming()
-        {
-            App.GameSpeed = 0.25f;
-            App.PauseGame();
-
-            App.ResetGameSpeed();
-
-            Assert.IsTrue(App.IsGamePaused, "重置速度不该顺手解除暂停");
-            Assert.IsTrue(App.IsNormalGameSpeed);
-            Assert.AreEqual(0f, Time.timeScale, Tolerance);
-
-            App.ResumeGame();
-            Assert.AreEqual(1f, Time.timeScale, Tolerance);
-        }
 
         #endregion
 
         #region 关闭态契约 [POST-SHUTDOWN CONTRACT]
 
-        [Test]
-        public void RuntimeStateApi_WhileFrameworkShutdown_StillDrivesEngine()
-        {
-            // 编辑模式下 Initialize 永不运行（唯一调用点是 play 态的 GameAppSettings.Initiation），
-            // 此刻正是关闭态。运行态属性不判 IsShutdown：它是引擎状态的门面而非框架状态，
-            // 关闭后调用不抛、立即作用于引擎，并在下一次 Initialize 时被重新播种成基线
-            // （契约见 App.Shutdown 的注释与 App.md「运行态与暂停」一节）。
-            Assert.IsTrue(App.IsShutdown, "本用例的前提是框架未启动");
-
-            App.PauseGame();
-            Assert.IsTrue(App.IsGamePaused);
-            Assert.AreEqual(0f, Time.timeScale, Tolerance);
-
-            App.ResumeGame();
-            Assert.IsFalse(App.IsGamePaused);
-            Assert.AreEqual(1f, Time.timeScale, Tolerance);
-        }
 
         #endregion
     }

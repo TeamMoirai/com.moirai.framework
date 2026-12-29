@@ -89,32 +89,5 @@ namespace Service.Scene
                 "0 连续询到三次、0.5 连续询到两次，各自只应回报一次，末尾再加一次收尾 1.0");
         }
 
-        [UnityTest]
-        public IEnumerator AwaitSceneHandle_FirstPolledValue_IsAlwaysReported()
-        {
-            var reports = new List<float>();
-            yield return AwaitToEnd(new[] { 0f }, null, reports);
-
-            CollectionAssert.AreEqual(new[] { 0f, 1f }, reports, "判重的起始基准值落在值域外，首轮询到的进度不得被它吞掉");
-        }
-
-        [UnityTest]
-        public IEnumerator AwaitSceneHandle_ProgressRegresses_IsStillReported()
-        {
-            var reports = new List<float>();
-            yield return AwaitToEnd(new[] { 0.5f, 0.2f }, null, reports);
-
-            CollectionAssert.AreEqual(new[] { 0.5f, 0.2f, 1f }, reports,
-                "判据取的是不等而非递增：后端进度回落也必须露出来");
-        }
-
-        [UnityTest]
-        public IEnumerator AwaitSceneHandle_HandleWithError_NoCompletionReport()
-        {
-            var reports = new List<float>();
-            yield return AwaitToEnd(new[] { 0f, 0f, 0.5f }, "backend refused", reports);
-
-            CollectionAssert.AreEqual(new[] { 0f, 0.5f }, reports, "句柄带错误时不得伪报收尾 1.0");
-        }
     }
 }

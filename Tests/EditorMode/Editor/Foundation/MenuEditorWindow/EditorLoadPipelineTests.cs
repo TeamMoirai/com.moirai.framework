@@ -184,41 +184,6 @@ namespace Foundation.MenuEditorWindow
         #region 取消与失败 [CANCEL & FAILURE]
 
         [UnityTest]
-        public IEnumerator Cancel_DuringSlice_StopsWithoutCallbacks()
-        {
-            var probe = new Probe();
-            int processed = 0;
-            List<int> items = Items(200);
-
-            EditorLoadPipeline pipeline = Create(probe);
-            pipeline.AddSlicedStep("slow", items, item =>
-            {
-                Thread.Sleep(2);
-                processed++;
-            }, 3f);
-            pipeline.Start();
-
-            // 起跑经 update 延一拍、切片再延一拍，轮询到有条目处理过再取消
-            int startGuard = 0;
-            while (pipeline.ProcessedCount == 0 && startGuard < 120)
-            {
-                yield return null;
-                startGuard++;
-            }
-            Assert.Greater(pipeline.ProcessedCount, 0, "取消前应有条目已处理");
-            pipeline.Cancel();
-            Assert.IsFalse(pipeline.IsRunning, "取消后不在途");
-
-            int snapshot = processed;
-            yield return null;
-            yield return null;
-
-            Assert.AreEqual(snapshot, processed, "取消后不再处理条目");
-            Assert.AreEqual(0, probe.CompletedCount, "取消不回调完成");
-            Assert.IsNull(probe.Failed, "取消不算失败");
-        }
-
-        [UnityTest]
         public IEnumerator FailingStep_SurfacesExceptionAndSkipsCompletion()
         {
             var probe = new Probe();

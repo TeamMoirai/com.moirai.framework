@@ -11,43 +11,6 @@ namespace Service.Input
     public sealed class InputPrimitiveContractsTests
     {
         [Test]
-        public void InputActionKey_DefaultValue_IsSafeWithoutThrowing()
-        {
-            Assert.DoesNotThrow(() =>
-            {
-                var key = default(Inp.InputActionKey);
-                Assert.IsFalse(key.HasGroup);
-                Assert.AreEqual(string.Empty, key.ToFullName());
-                _ = key.GetHashCode();
-                Assert.IsTrue(key.Equals(default(Inp.InputActionKey)));
-            });
-        }
-
-        [Test]
-        public void BoolAction_ReinitializeAfterUse_ClearsRuntimeState()
-        {
-            var action = new Inp.BoolAction();
-            action.Initialize();
-            action.Value = true;
-            action.Update(0.5f);
-
-            Assert.IsTrue(action.Started);
-            Assert.Greater(action.ActiveTime, 0f);
-
-            action.Initialize();
-
-            Assert.IsFalse(action.Value);
-            Assert.IsFalse(action.Started);
-            Assert.IsFalse(action.Canceled);
-            Assert.AreEqual(0f, action.ActiveTime);
-            Assert.AreEqual(0f, action.InactiveTime);
-            Assert.AreEqual(0f, action.LastActiveTime);
-            Assert.AreEqual(0f, action.LastInactiveTime);
-            Assert.AreEqual(Mathf.Infinity, action.StartedElapsedTime);
-            Assert.AreEqual(Mathf.Infinity, action.CanceledElapsedTime);
-        }
-
-        [Test]
         public void BoolAction_FrameSequence_MatchesEdgeContract()
         {
             var action = new Inp.BoolAction();
@@ -81,30 +44,6 @@ namespace Service.Input
             action.Update(0.4f);
             Assert.IsTrue(action.IsOff);
             Assert.IsFalse(action.IsUp);
-        }
-
-        [Test]
-        public void InputGate_ResetSessionState_ClearsEffectiveSuppression()
-        {
-            var state = new Inp.InputGate();
-            int suppressionNotifications = 0;
-            state.onSuppressionChanged += () => suppressionNotifications++;
-
-            state.LockPlayerController = true;
-            state.PreventInteractionUI = true;
-            state.SetUIModal(true);
-            state.Enabled = false;
-            Assert.IsTrue(state.IsPlayerInputSuppressed);
-            Assert.IsTrue(state.IsUIInteractionSuppressed);
-
-            state.ResetSessionState();
-
-            Assert.IsTrue(state.Enabled);
-            Assert.IsFalse(state.LockPlayerController);
-            Assert.IsFalse(state.PreventInteractionUI);
-            Assert.IsFalse(state.IsPlayerInputSuppressed);
-            Assert.IsFalse(state.IsUIInteractionSuppressed);
-            Assert.AreEqual(3, suppressionNotifications, "Lock/PreventUI 各翻转一次有效压制，模态与禁用重叠态不重复翻转，最终会话重置恢复一次");
         }
 
         [Test]

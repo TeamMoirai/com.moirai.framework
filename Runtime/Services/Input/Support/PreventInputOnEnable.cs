@@ -42,14 +42,14 @@ namespace Moirai.Atropos.Input
         private void AcquireLocks()
         {
             // 重复 OnEnable（未经配对 OnDisable）不重复持有；处理器未就绪时留空，由 Start 补取
-            if (m_LockPlayerController && _playerLockScope == null && InputService.IsValid)
+            if (m_LockPlayerController && _playerLockScope == null && GameApp.IsAvailable<IInputService>())
             {
-                _playerLockScope = InputService.AcquirePlayerLock();
+                _playerLockScope = GameApp.Input.AcquirePlayerLock();
             }
 
-            if (m_PreventInteractionUI && _uiLockScope == null && InputService.IsValid)
+            if (m_PreventInteractionUI && _uiLockScope == null && GameApp.IsAvailable<IInputService>())
             {
-                _uiLockScope = InputService.AcquireUILock();
+                _uiLockScope = GameApp.Input.AcquireUILock();
             }
         }
 

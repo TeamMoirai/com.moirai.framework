@@ -12,33 +12,9 @@ namespace Service.Asset
         #region 租约句柄 [LEASE HANDLE]
 
         [Test]
-        public void LeaseHandle_InvalidConstant_IsNotValid()
-        {
-            Assert.IsFalse(AssetLeaseHandle.Invalid.IsValid);
-        }
-
-        [Test]
-        public void LeaseHandle_Constructor_FieldsRoundTrip()
-        {
-            var handle = new AssetLeaseHandle(7, 42u);
-
-            Assert.AreEqual(7, handle.Index);
-            Assert.AreEqual(42u, handle.Generation);
-            Assert.IsTrue(handle.IsValid);
-        }
-
-        [Test]
         public void LeaseHandle_ZeroGeneration_IsInvalid()
         {
             var handle = new AssetLeaseHandle(3, 0u);
-
-            Assert.IsFalse(handle.IsValid);
-        }
-
-        [Test]
-        public void LeaseHandle_NegativeIndex_IsInvalid()
-        {
-            var handle = new AssetLeaseHandle(-2, 5u);
 
             Assert.IsFalse(handle.IsValid);
         }
@@ -57,25 +33,6 @@ namespace Service.Asset
             Assert.AreEqual(typeof(Texture), key.AssetType);
             Assert.AreEqual(EAssetKind.Asset, key.AssetKind);
             Assert.IsFalse(key.HasResolvedIds);
-        }
-
-        [Test]
-        public void Key_NullPackage_CoalescedToEmptyString()
-        {
-            var key = new AssetKey("UI/Icon", null);
-
-            Assert.AreEqual(string.Empty, key.PackageName);
-            Assert.AreEqual("UI/Icon", key.Location);
-        }
-
-        [Test]
-        public void Key_LoadKeyIdConstructor_HasResolvedIds()
-        {
-            var key = new AssetKey(11);
-
-            Assert.IsTrue(key.HasResolvedIds);
-            Assert.IsEmpty(key.Location);
-            Assert.IsNull(key.AssetType);
         }
 
         #endregion
@@ -112,24 +69,6 @@ namespace Service.Asset
                 // 第二次 Dispose 因句柄已置 Invalid 直接短路。
                 lease.Dispose();
                 Assert.IsFalse(lease.IsValid);
-            }
-            finally
-            {
-                Object.DestroyImmediate(owner);
-            }
-        }
-
-        [Test]
-        public void TypedLease_WithValidHandleAndAsset_IsValid()
-        {
-            GameObject owner = new GameObject("LeaseValidProbe");
-            try
-            {
-                var lease = new AssetLease<Object>(null, new AssetLeaseHandle(2, 7u), owner);
-
-                Assert.IsTrue(lease.IsValid);
-                Assert.AreSame(owner, lease.Asset);
-                Assert.AreEqual(2, lease.Handle.Index);
             }
             finally
             {

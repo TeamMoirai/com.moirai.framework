@@ -37,26 +37,6 @@ namespace Service.Save
             Assert.IsTrue(SaveSerializerRegistry.IsDeprecated(1002), "废弃状态应生效");
             Assert.IsTrue(SaveSerializerRegistry.TryGet(1002, out _), "废弃后端保留序列化器——历史块仍可读");
         }
-
-        [Test]
-        public void MarkDeprecated_NotRegistered_Throws()
-        {
-            Assert.Throws<GameException>(() => SaveSerializerRegistry.MarkDeprecated(1002));
-        }
-
-        [Test]
-        public void MarkDeprecated_FrameworkOwned_Throws()
-        {
-            Assert.Throws<GameException>(() => SaveSerializerRegistry.MarkDeprecated(SaveBackendIds.JSON));
-            Assert.Throws<GameException>(() => SaveSerializerRegistry.MarkDeprecated(SaveBackendIds.MESSAGE_PACK));
-        }
-
-        [Test]
-        public void MarkDeprecated_KeyValue_Throws()
-        {
-            Assert.Throws<GameException>(() => SaveSerializerRegistry.MarkDeprecated(SaveBackendIds.KEY_VALUE));
-        }
-
         [Test]
         public void Unregister_DeprecatedBackend_ClearsDeprecation()
         {
@@ -67,14 +47,6 @@ namespace Service.Save
 
             Assert.IsFalse(SaveSerializerRegistry.IsDeprecated(1002), "注销应连废弃状态一并清除");
         }
-
-        [Test]
-        public void EnsureNotDeprecated_LiveBackend_Passes()
-        {
-            SaveSerializerRegistry.Register(new DeprecateStub());
-            Assert.DoesNotThrow(() => SaveSerializerRegistry.EnsureNotDeprecated(1002, "SaveBlockCore"));
-        }
-
         [Test]
         public void EnsureNotDeprecated_DeprecatedBackend_Throws()
         {

@@ -115,7 +115,8 @@ namespace Moirai.Atropos.Audio
         private void CollectSources()
         {
             _sources.Clear();
-            var categories = AudioService.AudioCategories;
+            if (!GameApp.TryGet<IAudioService>(out IAudioService audio)) return;
+            var categories = audio.AudioCategories;
             if (categories == null) return;
 
             for (int i = 0; i < categories.Length; i++)

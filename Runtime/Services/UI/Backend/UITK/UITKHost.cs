@@ -274,7 +274,9 @@ namespace Moirai.Atropos.UI.UITK
             }
             else
             {
-                tree = await AssetService.TryLoadAssetAsync<VisualTreeAsset>(request.AssetLocation, ct);
+                tree = GameApp.TryGet<IAssetService>(out IAssetService assetService)
+                    ? await assetService.TryLoadAssetAsync<VisualTreeAsset>(request.AssetLocation, ct)
+                    : null;
             }
 
             ct.ThrowIfCancellationRequested();

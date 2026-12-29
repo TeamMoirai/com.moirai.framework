@@ -38,9 +38,9 @@ namespace Moirai.Atropos.Procedure
             else if (EditorApplication.isPlaying)
             {
                 EditorGUILayout.LabelField("Current Procedure",
-                    !ProcedureService.IsStateReady || ProcedureService.CurrentProcedure == null
+                    !GameApp.TryGet<IProcedureService>(out IProcedureService procedure) || !procedure.IsStateReady || procedure.CurrentProcedure == null
                         ? "None"
-                        : ProcedureService.CurrentProcedure.GetType().ToString());
+                        : procedure.CurrentProcedure.GetType().ToString());
             }
 
             EditorGUI.BeginDisabledGroup(EditorApplication.isPlayingOrWillChangePlaymode);
