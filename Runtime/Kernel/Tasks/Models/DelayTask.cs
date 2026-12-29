@@ -13,7 +13,10 @@ namespace Moirai.Atropos.Tasks
         public static unsafe DelayTask GetPooled(float delay)
         {
             var task = GetPooled();
-            task._handle = GameApp.Timer.DelayUnsafe(delay, new TimerUnsafeBinding(task, &StopDelayTask));
+            // 与旧门面降级口径一致：Timer 未就绪/关停时不抛异常、不滞留池对象，句柄保持 0
+            task._handle = GameApp.TryGet<ITimerService>(out ITimerService timer)
+                ? timer.DelayUnsafe(delay, new TimerUnsafeBinding(task, &StopDelayTask))
+                : 0UL;
             return task;
         }
 
