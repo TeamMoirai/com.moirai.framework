@@ -8,7 +8,7 @@ namespace Moirai.Atropos.Asset
 {
     /// <summary>
     /// 公开的资源取用入口：运行期经当前绑定的 <see cref="IAssetService"/> 走租约管线；
-    /// 编辑器非播放态直读 <c>AssetDatabase</c>，不要求 ServiceWorld 已启动（供模板、编辑器工具与预览使用）。
+    /// 编辑器非播放态直读 <c>AssetDatabase</c>，不要求服务世界已启动（供模板、编辑器工具与预览使用）。
     /// </summary>
     /// <remarks>
     /// 与 <see cref="GameApp.Asset"/> 的区别：本入口在服务未就绪时不抛异常；编辑态直读与运行期语义由

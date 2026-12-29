@@ -53,6 +53,7 @@ namespace Tests.EditorMode.Service.Asset
             private static AssertionException NotReached() =>
                 new AssertionException("UnrelatedHandler 只用于证明探针不认领，不该被调用任何后端成员");
 
+            public EAssetPlayMode PlayMode { get; set; }
             public string DefaultPackageName { get; set; }
             public string HostServerURL { get; set; }
             public string FallbackHostServerURL { get; set; }

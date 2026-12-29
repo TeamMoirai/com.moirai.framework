@@ -274,7 +274,8 @@ await GameApp.Save.RestoreEntitiesAsync("slot1");
 
 | API | 说明 |
 |---|---|
-| `SaveBlockAsync<T>(data, fileName, key, folderName, ct)` | 读-改-写合并块（原子替换；同文件写串行排队） |
+| `SaveBlockAsync<T>(data, fileName, key, folderName, ct)` | 5 参友好入口：自动按 `[SaveData]` 解析序列化后端与数据版本，成功后执行保存时截图联动（`m_CaptureScreenshotOnSave`）；读-改-写合并块（原子替换；同文件写串行排队） |
+| `SaveBlockAsync<T>(data, fileName, key, folderName, backend, dataVersion, ct)` | 原始块写入（显式后端/版本，不触发截图联动；元数据镜像回写走此重载避免递归） |
 | `LoadBlockAsync<T>(fileName, key, folderName, ct)` | 读块，失败返回 default |
 | `TryLoadBlockAsync<T>(...)` → `SaveResult<T>` | 错误判别（FileNotFound/Corrupted/IntegrityCheckFailed/UnsupportedVersion…） |
 | `DeleteBlockAsync(fileName, key, folderName, ct)` | 删块（最后一块删除时整档移除） |
@@ -283,7 +284,9 @@ await GameApp.Save.RestoreEntitiesAsync("slot1");
 
 ### 便捷（单对象快速通道，映射保留块 `__main__`）
 
-`SaveAsync<T>` / `LoadAsync<T>` / `TryLoadAsync<T>` / `Save` / `Load` / `TryLoad`——单对象读写快捷入口。
+`SaveAsync<T>` / `LoadAsync<T>` / `TryLoadAsync<T>` / `Save` / `Load` / `TryLoad`——单对象读写快捷入口，与块写入一样解析 `[SaveData]` 并触发保存时截图联动。
+
+`SaveComponentsAsync` / `LoadComponentsAsync` / `InstantiatePersistent*` / `SaveEntitiesAsync` / `RestoreEntitiesAsync` / `CaptureScreenshotAsync` / `SynchronizeAsync` 均为实例扩展方法：能力协商与存储写入始终作用于扩展接收者 `ISaveService`，隔离 `ServiceWorld` 或测试桩不会回落默认世界。
 
 ### 元数据 / 槽位 / 备份
 

@@ -25,7 +25,7 @@ Procedure 服务（`ProcedureService`）是一台自包含的状态机——内�
 | `AsyncProcedureBase` | 异步流程基类：`RunAsync(CancellationToken)` + `TryChangeState<T>(token)` + `RetryAsync`（默认 3 次 / 3 秒，用尽停在本步），接管 `OnEnter/OnLeave/OnDestroy` 的取消与清理 |
 | `ProcedureServiceSettings` | 框架设置（面板名「流程设置」）：`[SerializeReference]` 流程清单 + 入口下标（运行期只认这一份配置） |
 | `ProcedureLauncherAttribute` | 类标记 Attribute，标记可被流程系统收录的 `ProcedureBase` 子类 |
-| `IProcedureEvent` / `ProcedureTransitionKind` / `ProcedureTransitionRecord` | 流程域事件标记接口（`public interface IProcedureEvent { }`）与切换记录（`GameApp.Procedure.onProcedureChanged` 的广播载荷、`TransitionHistory` 的历史条目） |
+| `IProcedureEvent` / `ProcedureTransitionKind` / `ProcedureTransitionRecord` | 流程域事件标记接口（`public interface IProcedureEvent { }`）与切换记录（`GameApp.Procedure.onProcedureChanged` 的广播载荷、`TransitionHistory` 的历史条目）；`onProcedureChanged` 为后端实例事件，随所属世界关闭清理订阅，不跨世界共享 |
 
 ## 快速上手
 

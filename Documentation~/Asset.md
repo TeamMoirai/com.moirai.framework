@@ -82,6 +82,8 @@ Texture2D tex = await GameApp.Asset.TryLoadAssetAsync<Texture2D>("Assets/AssetRa
 
 编辑器预览与工具面统一使用预览安全入口（调用方不判断播放/初始化状态）：`TryLoadAssetByGuid<T>` / `TryLoadAssetByGuid(guid, assetType, ...)`、`TryLoadAssetByName<T>` / `TryLoadAssetByNameAsync<T>`、`TryGetAssetPathFromGuid`。编辑态按 GUID/路径直读；播放态经 GUID 解析 location 后走运行时加载与子资产管线。
 
+模板与编辑器工具在无 `ServiceWorld` 时使用公开的 `Moirai.Atropos.Asset.AssetAccess`（`TryLoad*` / `TryLoadByNameAsync`）：编辑器非播放态直读 `AssetDatabase`，运行期自动走当前 `IAssetService`；与 `GameApp.Asset` 不同，未就绪时返回 `false`/`null` 而不抛异常。实例字段 `IAssetService.PlayMode` 由后端显式实现（`AssetBackend` 映射设置资产），`IsInitialized` 默认只依赖 `IAssetServiceBackend.IsInitialized`。
+
 需要自己掌握引用计数生命周期时，改用下面的 Lease API。
 
 ### 弱引用 AssetReference（Inspector 经 GUID 引资源）

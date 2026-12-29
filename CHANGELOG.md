@@ -19,7 +19,8 @@
 
 #### Asset
 
-- 取用族（`TryLoadAsset*` / `TryGetLocationFromGuid` / `TryGetAssetPathFromGuid`）改为 `IAssetService` 实例扩展方法实现；编辑器预览与编辑器工具经内部 `AssetService.TryLoadAsset*` 直读（不要求服务世界启动），运行时经 `GameApp.Asset`。
+- 取用族（`TryLoadAsset*` / `TryGetLocationFromGuid` / `TryGetAssetPathFromGuid`）改为 `IAssetService` 实例扩展方法实现；运行时经 `GameApp.Asset`。
+- 新增公开 `AssetAccess`（`TryLoad*` / `TryLoadByNameAsync`）：编辑器非播放态直读 `AssetDatabase`、不要求 ServiceWorld 启动，运行期自动走当前 `IAssetService`；随包模板与编辑器工具统一改用它，不再依赖内部 `AssetService` 或友元程序集放行。
 - 新增编辑态资源直读安全入口：`TryLoadAssetByGuid<T>`（及按类型、按名子资产重载）、`TryLoadAssetByName<T>` / `TryLoadAssetByNameAsync<T>`、`TryGetAssetPathFromGuid`，调用方无需判断播放或初始化状态，编辑态统一经 GUID/路径直读 `AssetDatabase`。
 - 新增编辑器资源地址索引（`Editor/Services/Asset/EditorAssetAddressIndex`）：按包从 YooAsset 收集器配置构建 location ↔ GUID 缓存，收集器设置变更、撤销重做与 `projectChanged` 时失效。
 
@@ -35,10 +36,15 @@
 - `TryLoadAsset` / `TryLoadAssetAsync` 编辑态改为优先经 `AssetService` 直读 `AssetDatabase`（地址经编辑器地址索引换算 GUID，完整资产路径直通）；⚠ Play 中服务未初始化时返回 `false` / `null`，与真机行为一致，不再从 `AssetDatabase` 偷读。
 - ⚠ `TryGetLocationFromGuid` 编辑器非播放态改为经收集器地址索引解析（可寻址包返回寻址地址、非可寻址包返回资产路径）；未收录的 GUID 返回 `false`，不再回退资产路径。
 - `AssetReference` / `SpriteReference` / `LocalizerBase` 的编辑器预览加载统一委托 `AssetService`（`SpriteReference.LoadEditorSubSprite` 保留签名改为委托）。
+- `IAssetService.PlayMode` 改为显式实例成员（`AssetBackend` 映射设置资产，不再由接口默认成员暗写全局设置）；`IsInitialized` 默认只依赖 `IAssetServiceBackend.IsInitialized`。
 
 #### Debugger
 
 - 服务调试面板改经 `IServiceDebuggerPanels` 能力接口发现：调试器初始化时扫描各作用域已激活服务，并经生命周期拦截器跟进运行期注册、注销与关停；计时器、对象池、流程、资源、音频、本地化、存档与 UI 后端移除 `IDebuggerService` 依赖，注册描述符移除调试器钩子。
+
+#### Scene / Procedure
+
+- ⚠ `ISceneService` 的 `onMainSceneChanged` / `onSubSceneLoaded` / `onSubSceneUnloaded` 与 `IProcedureService` 的 `onProcedureChanged` 改为后端实例事件（抽象接口成员）：删除 `SceneService` / `ProcedureService` 静态事件与跨世界清空钩子；订阅跟随所属 `ServiceWorld`，世界关停只清理自身订阅、不同世界互不串扰。UI 服务经自身上下文解析场景服务并订阅实例事件。
 
 #### Input
 
@@ -84,7 +90,14 @@
 
 ### Fixed
 
+#### Save
+
+- `GameApp.Save.SaveBlockAsync` 少参调用命中解析 `[SaveData]` 的实例默认重载：按声明选择序列化后端与数据版本，并在成功后执行 `m_CaptureScreenshotOnSave` 截图联动（原始 7 参重载显式传后端/版本，元数据镜像回写不递归）；`SaveAsync` 同步恢复自动截图。
+- 组件/实体/截图/云同步存档扩展（`SaveComponentsAsync` / `LoadComponentsAsync` / `SaveEntitiesAsync` / `RestoreEntitiesAsync` / `CaptureScreenshotAsync` / `SynchronizeAsync`）统一操作传入的 `ISaveService` 实例，不再回落默认世界；补公开 `SynchronizeAsync` 实例扩展。
+
 #### Kernel
+
+- `DelayTask.GetPooled` 在 Timer 服务未就绪或关停时返回句柄 0 的池化任务，不再抛 `InvalidOperationException` 或将已租用对象滞留在池外。
 
 - 运行时注册的服务在 `OnInit` 前注入 `IServiceContext`，与两阶段注册路径一致，后端在 `OnInit` 中可经上下文解析依赖。
 

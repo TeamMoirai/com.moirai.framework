@@ -28,6 +28,13 @@ namespace Moirai.Atropos.Asset
         /// <summary>后端是否完成初始化（容器状态；具体后端可按自身就绪口径收严）。</summary>
         public virtual bool IsInitialized => IsReady;
 
+        /// <summary>资源运行模式（框架内建后端与设置资产单源；外部后端可覆写为自有状态）。</summary>
+        public virtual EAssetPlayMode PlayMode
+        {
+            get => AssetSettingsPolicy.PlayMode;
+            set => AssetSettingsPolicy.PlayMode = value;
+        }
+
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Tick(float elapseSeconds, float realElapseSeconds) => AssetService.TickMaintenance(this);

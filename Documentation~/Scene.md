@@ -89,7 +89,7 @@ await GameApp.Scene.LoadSceneAsync("ChunkB", LoadSceneMode.Additive);
 
 ### 生命周期事件
 
-主/子场景加载与卸载完成时派发事件，参数为归一化场景短名；事件在主线程同步触发，单个订阅者异常仅记录日志、不影响其余订阅者。服务关闭时静态事件被清空。
+主/子场景加载与卸载完成时派发事件，参数为归一化场景短名；事件在后端实例上同步触发，单个订阅者异常仅记录日志、不影响其余订阅者。事件属于各 `ISceneService` 实例（随所属 `ServiceWorld` 关闭失效），不同世界与默认世界互不串扰。
 
 ```csharp
 GameApp.Scene.onMainSceneChanged += name => Debug.Log($"主场景已切换: {name}");
