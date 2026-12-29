@@ -24,7 +24,6 @@ namespace Moirai.Atropos.Asset
         }
 
         private static readonly Dictionary<string, PackageTable> s_Tables = new Dictionary<string, PackageTable>(StringComparer.Ordinal);
-        private static bool s_CacheBuiltWhileDirty;
         private static bool s_HasTestOverride;
         private static EditorAssetAddressIndex s_Instance;
 
@@ -52,7 +51,6 @@ namespace Moirai.Atropos.Asset
         internal static void Invalidate()
         {
             s_Tables.Clear();
-            s_CacheBuiltWhileDirty = false;
             s_HasTestOverride = false;
         }
 
@@ -94,13 +92,16 @@ namespace Moirai.Atropos.Asset
 
         private static PackageTable GetOrBuildTable(string packageName)
         {
-            if (!s_HasTestOverride)
-            {
-                EnsureDirtyState();
-            }
-
             string resolvedPackageName = ResolvePackageName(packageName);
             if (string.IsNullOrEmpty(resolvedPackageName)) return null;
+
+            // 收集器处于未保存编辑态时配置可能在每次修改后继续变化：
+            // 不读写缓存，始终按当前配置重建，避免脏态下第二次修改仍命中旧索引。
+            if (!s_HasTestOverride && IsCollectorDirty())
+            {
+                s_Tables.Clear();
+                return BuildPackageTable(resolvedPackageName);
+            }
 
             if (s_Tables.TryGetValue(resolvedPackageName, out PackageTable existing))
             {
@@ -112,29 +113,16 @@ namespace Moirai.Atropos.Asset
             return built;
         }
 
-        private static void EnsureDirtyState()
+        private static bool IsCollectorDirty()
         {
-            bool isDirty;
             try
             {
-                isDirty = BundleCollectorSettingData.IsDirty;
+                return BundleCollectorSettingData.IsDirty;
             }
-            catch (Exception)
+            catch (Exception exception)
             {
-                isDirty = false;
-            }
-
-            if (isDirty)
-            {
-                if (!s_CacheBuiltWhileDirty)
-                {
-                    s_Tables.Clear();
-                    s_CacheBuiltWhileDirty = true;
-                }
-            }
-            else
-            {
-                s_CacheBuiltWhileDirty = false;
+                LogUtility.Warning("[EditorAssetAddressIndex] 读取收集器脏标记失败，按未脏处理：{0}", exception.Message);
+                return false;
             }
         }
 
@@ -150,9 +138,10 @@ namespace Moirai.Atropos.Asset
                     return backend.DefaultPackageName;
                 }
             }
-            catch (Exception)
+            catch (Exception exception)
             {
                 // 设置资产尚未就绪：沿用 YooAsset 默认包名兜底。
+                LogUtility.Warning("[EditorAssetAddressIndex] 读取资源设置默认包名失败，回退 YooAsset 默认包：{0}", exception.Message);
             }
 
             return "Default";
@@ -189,9 +178,10 @@ namespace Moirai.Atropos.Asset
                     }
                 }
             }
-            catch (Exception)
+            catch (Exception exception)
             {
-                // 收集器配置在编辑中可能暂时不完整：返回已收集部分，不让预览/工具面板因配置错误炸开。
+                // 收集器配置在编辑中可能暂时不完整或包名未收录：返回已收集部分，不让预览/工具面板因配置错误炸开。
+                LogUtility.Warning("[EditorAssetAddressIndex] 构建包 '{0}' 的地址索引失败：{1}", packageName, exception.Message);
             }
             return table;
         }
@@ -202,13 +192,21 @@ namespace Moirai.Atropos.Asset
             if (string.IsNullOrEmpty(collector.CollectPath)) return;
 
             IAssetFilterRule filterRule = TryGetFilterRule(collector.FilterRuleName);
-            if (filterRule == null) return;
+            if (filterRule == null)
+            {
+                LogUtility.Warning("[EditorAssetAddressIndex] 收集器 '{0}' 的过滤规则 '{1}' 不可用，跳过该收集器", collector.CollectPath, collector.FilterRuleName);
+                return;
+            }
 
             IAddressRule addressRule = null;
             if (addressable)
             {
                 addressRule = TryGetAddressRule(collector.AddressRuleName);
-                if (addressRule == null) return;
+                if (addressRule == null)
+                {
+                    LogUtility.Warning("[EditorAssetAddressIndex] 收集器 '{0}' 的地址规则 '{1}' 不可用，跳过该收集器", collector.CollectPath, collector.AddressRuleName);
+                    return;
+                }
             }
 
             string[] assetPaths;
@@ -223,8 +221,9 @@ namespace Moirai.Atropos.Asset
                     assetPaths = new[] { collector.CollectPath };
                 }
             }
-            catch (Exception)
+            catch (Exception exception)
             {
+                LogUtility.Warning("[EditorAssetAddressIndex] 枚举收集器 '{0}' 资产失败：{1}", collector.CollectPath, exception.Message);
                 return;
             }
 
@@ -238,8 +237,9 @@ namespace Moirai.Atropos.Asset
                 {
                     assetInfo = new EditorAssetInfo(assetPath);
                 }
-                catch (Exception)
+                catch (Exception exception)
                 {
+                    LogUtility.Warning("[EditorAssetAddressIndex] 读取资产信息失败，跳过 '{0}'：{1}", assetPath, exception.Message);
                     continue;
                 }
 
@@ -251,8 +251,9 @@ namespace Moirai.Atropos.Asset
                     isCollectAsset = filterRule.IsCollectAsset(new AssetFilterRuleData(
                         assetPath, collector.CollectPath, group.GroupName, collector.UserData));
                 }
-                catch (Exception)
+                catch (Exception exception)
                 {
+                    LogUtility.Warning("[EditorAssetAddressIndex] 过滤规则判断失败，跳过 '{0}'：{1}", assetPath, exception.Message);
                     continue;
                 }
                 if (!isCollectAsset) continue;
@@ -265,8 +266,9 @@ namespace Moirai.Atropos.Asset
                         location = addressRule.GetAssetAddress(new AddressRuleData(
                             assetPath, collector.CollectPath, group.GroupName, collector.UserData));
                     }
-                    catch (Exception)
+                    catch (Exception exception)
                     {
+                        LogUtility.Warning("[EditorAssetAddressIndex] 地址规则计算失败，跳过 '{0}'：{1}", assetPath, exception.Message);
                         continue;
                     }
                 }
@@ -298,8 +300,9 @@ namespace Moirai.Atropos.Asset
                 IGroupActiveRule activeRule = BundleCollectorSettingData.GetGroupActiveRuleInstance(group.ActiveRuleName);
                 return activeRule == null || activeRule.IsActiveGroup(new GroupActiveRuleData(group.GroupName));
             }
-            catch (Exception)
+            catch (Exception exception)
             {
+                LogUtility.Warning("[EditorAssetAddressIndex] 分组活跃规则 '{0}' 计算失败（组 '{1}'）：{2}", group.ActiveRuleName, group.GroupName, exception.Message);
                 return false;
             }
         }
@@ -310,8 +313,9 @@ namespace Moirai.Atropos.Asset
             {
                 return string.IsNullOrEmpty(ruleName) ? null : BundleCollectorSettingData.GetAssetIgnoreRuleInstance(ruleName);
             }
-            catch (Exception)
+            catch (Exception exception)
             {
+                LogUtility.Warning("[EditorAssetAddressIndex] 获取忽略规则 '{0}' 实例失败：{1}", ruleName, exception.Message);
                 return null;
             }
         }
@@ -322,8 +326,9 @@ namespace Moirai.Atropos.Asset
             {
                 return string.IsNullOrEmpty(ruleName) ? null : BundleCollectorSettingData.GetAssetFilterRuleInstance(ruleName);
             }
-            catch (Exception)
+            catch (Exception exception)
             {
+                LogUtility.Warning("[EditorAssetAddressIndex] 获取过滤规则 '{0}' 实例失败：{1}", ruleName, exception.Message);
                 return null;
             }
         }
@@ -334,8 +339,9 @@ namespace Moirai.Atropos.Asset
             {
                 return string.IsNullOrEmpty(ruleName) ? null : BundleCollectorSettingData.GetAddressRuleInstance(ruleName);
             }
-            catch (Exception)
+            catch (Exception exception)
             {
+                LogUtility.Warning("[EditorAssetAddressIndex] 获取地址规则 '{0}' 实例失败：{1}", ruleName, exception.Message);
                 return null;
             }
         }
@@ -357,7 +363,6 @@ namespace Moirai.Atropos.Asset
                 table.LocationByGuid[pair.Value] = pair.Key;
             }
             s_Tables[packageName] = table;
-            s_CacheBuiltWhileDirty = false;
             s_HasTestOverride = true;
         }
 
