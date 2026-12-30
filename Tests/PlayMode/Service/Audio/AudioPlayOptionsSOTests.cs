@@ -22,6 +22,7 @@ namespace Service.Audio
         [SetUp]
         public void SetUp()
         {
+            GameTime.StartFrame();
             _root = new GameObject("[AudioPlayOptionsSOTest]");
             Object.DontDestroyOnLoad(_root);
             _root.AddComponent<AudioListener>();
@@ -76,8 +77,17 @@ namespace Service.Audio
             Assert.AreNotEqual(0UL, handle, "Play 应产出有效句柄");
             Assert.IsTrue(GameApp.Audio.IsPlaying(handle), "起播后应立即在播");
 
-            // 自定义时长 0.2s + 自然结束淡出 << 1s；3s 整段 clip 若参数丢失此处必然仍在播
-            yield return new WaitForSecondsRealtime(1f);
+            // 自定义时长 0.2s + 自然结束淡出 << 1s；3s 整段 clip 若参数丢失此处必然仍在播。
+            // Player 测试宿主抑制了框架自启，测试自行推进服务 Tick 与帧时间采样。
+            float elapsed = 0f;
+            while (elapsed < 1f && GameApp.Audio.IsPlaying(handle))
+            {
+                float delta = Time.unscaledDeltaTime;
+                elapsed += delta;
+                GameTime.StartFrame();
+                _host.Handler.Tick(delta, delta);
+                yield return null;
+            }
             Assert.IsFalse(GameApp.Audio.IsPlaying(handle), "PlaybackDuration=0.2 应让播放提前结束（修复前播完整段）");
 
             Object.Destroy(clip);

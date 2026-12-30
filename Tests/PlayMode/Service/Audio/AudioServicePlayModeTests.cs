@@ -24,6 +24,7 @@ namespace Service.Audio
         [SetUp]
         public void SetUp()
         {
+            GameTime.StartFrame();
             _root = new GameObject("[AudioPlayModeTest]");
             Object.DontDestroyOnLoad(_root);
             // 必须有 Listener，否则 AudioSource 行为异常
@@ -176,6 +177,8 @@ namespace Service.Audio
             {
                 float realDelta = Time.unscaledDeltaTime;
                 realElapsed += realDelta;
+                // Player 测试宿主无框架自启：显式采样帧时间，淡出按 GameTime.unscaledTime 推进。
+                GameTime.StartFrame();
                 _handler.Tick(0f, realDelta);
                 yield return null;
             }

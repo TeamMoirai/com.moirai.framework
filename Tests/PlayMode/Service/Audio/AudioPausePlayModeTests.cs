@@ -26,6 +26,7 @@ namespace Service.Audio
         [SetUp]
         public void SetUp()
         {
+            GameTime.StartFrame();
             _root = new GameObject("[AudioPausePlayModeTest]");
             Object.DontDestroyOnLoad(_root);
             _root.AddComponent<AudioListener>();
@@ -98,6 +99,8 @@ namespace Service.Audio
             for (int i = 0; i < steps; i++)
             {
                 yield return new WaitForSecondsRealtime(seconds / steps);
+                // Player 测试宿主抑制了框架自启，不会自动采样帧时间；这里显式同步 unscaled 时钟。
+                GameTime.StartFrame();
                 _handler.Tick(seconds / steps, seconds / steps);
             }
         }
