@@ -20,9 +20,6 @@ namespace Moirai.Atropos.Localization
         /// <summary>当语言改变时调用。</summary>
         public static event Action<Language> onLanguageChanged;
 
-        // 「未初始化」一次性告警闸门
-        private static bool s_WarnedNotInitialized;
-
         #endregion
 
         #region 生命周期钩子 [LIFECYCLE HOOKS]
@@ -52,7 +49,6 @@ namespace Moirai.Atropos.Localization
             if (handler != null) handler.onLanguageChanged -= RaiseLanguageChanged;
             onLanguageChanged = null;
             LocalizerBase.ClearPendingLocalizers();
-            ResetOneShotLogs();
         }
 
         /// <summary>
@@ -77,11 +73,6 @@ namespace Moirai.Atropos.Localization
             }
         }
 
-        private static void ResetOneShotLogs()
-        {
-            s_WarnedNotInitialized = false;
-        }
-
 #if UNITY_EDITOR
         /// <summary>
         /// 重置静态状态：兼容关闭 Domain Reload 的编辑器工作流（进入 Play 时清空上一会话残留）。
@@ -90,7 +81,6 @@ namespace Moirai.Atropos.Localization
         private static void ResetStatics()
         {
             onLanguageChanged = null;
-            ResetOneShotLogs();
         }
 #endif
 

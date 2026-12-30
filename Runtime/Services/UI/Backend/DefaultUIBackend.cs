@@ -697,6 +697,7 @@ namespace Moirai.Atropos.UI.Runtime
 
         /// <summary>测试接缝：无场景服务实例时直接驱动主场景切换处理。</summary>
         /// <param name="sceneName">场景名（未使用）。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         internal void Internal_NotifyMainSceneChanged(string sceneName) => OnMainSceneChanged(sceneName);
 
         /// <summary>

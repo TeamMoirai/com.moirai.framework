@@ -1,4 +1,5 @@
 using System;
+using System.Runtime.CompilerServices;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
@@ -33,6 +34,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">存档文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
         /// <returns>错误码（<see cref="SaveError.None"/> = 截图与元数据镜像完成）。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<SaveError> CaptureScreenshotAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
             CaptureScreenshotAsync(Internal_PeekHandler(), fileName, folderName, cancellationToken);
 
@@ -56,7 +58,13 @@ namespace Moirai.Atropos.Save
             SavePaths paths = SavePathResolver.ResolveSavePaths(fileName, folderName);
 
             // 帧末捕获（屏幕捕获须在帧渲染完成后进行；GPU 降采样 + 小图回读，ImageConversion 主线程编码小图）
-            await UniTask.WaitForEndOfFrame(cancellationToken: cancellationToken);
+#if UNITY_2023_1_OR_NEWER
+            // Unity 6：UniTask 委托给 Awaitable.EndOfFrameAsync，非过时重载
+            await UniTask.WaitForEndOfFrame(cancellationToken);
+#else
+            // Unity 2022：旧 WaitForEndOfFrame(CancellationToken, bool) 已过时，其等价实现即 Yield(LastPostLateUpdate)
+            await UniTask.Yield(PlayerLoopTiming.LastPostLateUpdate, cancellationToken);
+#endif
             Color32[] pixels = SaveScreenshotUtility.CaptureThumbnailPixels(SaveSettingsPolicy.ScreenshotMaxDimension, out int thumbnailWidth, out int thumbnailHeight);
             byte[] pngBytes = SaveScreenshotUtility.EncodeThumbnailPng(pixels, thumbnailWidth, thumbnailHeight, SaveSettingsPolicy.ScreenshotMaxDimension, out _, out _);
 

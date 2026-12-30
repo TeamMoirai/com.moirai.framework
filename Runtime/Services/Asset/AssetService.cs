@@ -436,18 +436,21 @@ namespace Moirai.Atropos.Asset
         /// 按定位地址取资产，不把租约交给调用方（编辑器非播放态直读 <c>AssetDatabase</c>；运行期取租约后即刻归还并保活）。
         /// </summary>
         /// <remarks>实现见 <see cref="AssetServiceExtensions.TryLoadAsset{T}"/>；本入口以当前处理器（可能为 <c>null</c>）调用，供框架内部与编辑器预览使用。</remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryLoadAsset<T>(string location, out T asset, string packageName = "") where T : UObject =>
             Internal_PeekHandler().TryLoadAsset(location, out asset, packageName);
 
         /// <summary>
         /// 按定位地址取指定类型资产（非泛型形态，供持有 <see cref="Type"/> 的编辑器预览使用）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryLoadAsset(string location, Type assetType, out UObject asset, string packageName = "") =>
             Internal_PeekHandler().TryLoadAsset(location, assetType, out asset, packageName);
 
         /// <summary>
         /// <see cref="TryLoadAsset{T}"/> 的异步版。异步方法不能带 <c>out</c> 参数，故以 <c>null</c> 表失败。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<T> TryLoadAssetAsync<T>(string location,
             CancellationToken cancellationToken = default, string packageName = "") where T : UObject =>
             Internal_PeekHandler().TryLoadAssetAsync<T>(location, cancellationToken, packageName);
@@ -455,30 +458,35 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 按资源 GUID 直接取资产（编辑器预览安全入口；播放/运行时经定位地址走运行时管线）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryLoadAssetByGuid<T>(string guid, out T asset, string packageName = "") where T : UObject =>
             Internal_PeekHandler().TryLoadAssetByGuid(guid, out asset, packageName);
 
         /// <summary>
         /// 按资源 GUID 直接取指定类型资产（非泛型形态）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryLoadAssetByGuid(string guid, Type assetType, out UObject asset, string packageName = "") =>
             Internal_PeekHandler().TryLoadAssetByGuid(guid, assetType, out asset, packageName);
 
         /// <summary>
         /// 按资源 GUID 取子资产（按名匹配；编辑器 LoadAllAssetsAtPath，运行时经主资产按名解析）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryLoadAssetByGuid<T>(string guid, string assetName, out T asset, string packageName = "") where T : UObject =>
             Internal_PeekHandler().TryLoadAssetByGuid(guid, assetName, out asset, packageName);
 
         /// <summary>
         /// 按定位地址取指定名称的子资产：运行时图集走 <c>SpriteAtlas.GetSprite</c>，编辑器直读走 <c>LoadAllAssetsAtPath</c> 按名匹配。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryLoadAssetByName<T>(string location, string assetName, out T asset, string packageName = "") where T : UObject =>
             Internal_PeekHandler().TryLoadAssetByName(location, assetName, out asset, packageName);
 
         /// <summary>
         /// <see cref="TryLoadAssetByName{T}"/> 的异步版。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<T> TryLoadAssetByNameAsync<T>(string location, string assetName,
             CancellationToken cancellationToken = default, string packageName = "") where T : UObject =>
             Internal_PeekHandler().TryLoadAssetByNameAsync<T>(location, assetName, cancellationToken, packageName);
@@ -486,12 +494,14 @@ namespace Moirai.Atropos.Asset
         /// <summary>
         /// 按资源 GUID 取资产路径（编辑器预览安全入口）。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryGetAssetPathFromGuid(string guid, out string assetPath) =>
             Internal_PeekHandler().TryGetAssetPathFromGuid(guid, out assetPath);
 
         /// <summary>
         /// 按资源 GUID 解析定位地址：运行期由后端清单解析（须收录资源 GUID）；编辑器非播放态经收集器地址索引解析，Play 中与真机走同一路径。
         /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryGetLocationFromGuid(string guid, out string location, string packageName = "") =>
             Internal_PeekHandler().TryGetLocationFromGuid(guid, out location, packageName);
 

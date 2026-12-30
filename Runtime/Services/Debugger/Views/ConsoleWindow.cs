@@ -226,11 +226,13 @@ namespace Moirai.Atropos.Debugger
                 DebuggerUI.StyleScrollView(listViewScrollView);
             }
 
-#if UNITY_6000_0_OR_NEWER
+#if UNITY_2022_3_OR_NEWER
             _listView.selectionChanged += OnSelectionChanged;
 #else
-            // 兼容低版本 UITK（2022.3 LTS）：selectionChanged 事件缺失，回退 onSelectionChange（全版本可用）
+            // 兼容 2022.3 之前的 UITK：selectionChanged 事件缺失，回退已过时的 onSelectionChange
+#pragma warning disable CS0618
             _listView.onSelectionChange += OnSelectionChanged;
+#pragma warning restore CS0618
 #endif
 
             _hintLabel = new Label("No logs match the current filters.");

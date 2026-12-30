@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using UnityEngine;
 
 namespace Moirai.Atropos
@@ -120,8 +121,10 @@ namespace Moirai.Atropos
             return UnsubscribeByIdCore(id);
         }
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         bool IEventSubscriptionOwner.IsSubscribedById(int id) => IsSubscribedById(id);
 
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         bool IEventSubscriptionOwner.UnsubscribeById(int id) => UnsubscribeById(id);
 
         /// <summary>当前订阅数（诊断用）：作用域精确退订的回归判据。</summary>

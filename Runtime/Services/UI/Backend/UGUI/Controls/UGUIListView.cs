@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using Moirai.Atropos.ObjectPool;
 using Moirai.Atropos.UI.Binding;
 using Moirai.Atropos.UI.Contracts;
@@ -359,6 +360,7 @@ namespace Moirai.Atropos.UI.UGUI.Controls
         /// 接口口径：force 只强制重排，不隐式重绑；需要重绑请用两参重载。
         /// </summary>
         /// <param name="force">是否强制重排当前可见项。</param>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         void IUIListViewVirtualization.RefreshVisible(bool force) => RefreshVisible(force, false);
 
         /// <summary>

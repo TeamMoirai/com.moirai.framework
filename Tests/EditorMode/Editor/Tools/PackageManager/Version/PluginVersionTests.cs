@@ -52,7 +52,9 @@ namespace Tools.PackageManager
             Assert.IsTrue(p100 < p101);
             Assert.IsTrue(p110 < p199, "次版本更大即更小");
             Assert.IsFalse(p200 < p199, "主版本更大不得判小");
+#pragma warning disable CS1718 // 显式验证严格小于运算的自反性
             Assert.IsFalse(p100 < p100);
+#pragma warning restore CS1718
         }
     }
 }

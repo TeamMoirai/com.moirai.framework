@@ -1151,6 +1151,7 @@ public void FadeAudio(AudioHandle handle, float duration, float initialVolume, f
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        [SuppressMessage("Performance", "MA6001", Justification = "音频淡入淡出转发冷路径，按次分配非逐帧成本")]
         public void StopFadeByID(int id)
             => _handles.ForEachHandleByUser(id, handle => _fades.Stop(handle.ToPacked()));
 

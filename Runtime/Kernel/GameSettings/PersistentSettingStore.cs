@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 using System.IO;
 using System.Text;
 using UnityEngine;
@@ -164,12 +165,15 @@ namespace Moirai.Atropos
         }
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override bool HasSetting(string settingName) => _settings.ContainsKey(settingName);
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override bool RemoveSetting(string settingName) => _settings.Remove(settingName);
 
         /// <inheritdoc />
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public override void RemoveAllSettings() => _settings.Clear();
 
         /// <inheritdoc />

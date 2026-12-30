@@ -112,6 +112,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
         /// <returns>写入完成的异步任务。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask SaveEntitiesAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
             SaveEntitiesAsync(RequireHandler(), fileName, folderName, cancellationToken);
 
@@ -160,6 +161,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
         /// <returns>恢复完成的异步任务。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask RestoreEntitiesAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
             RestoreEntitiesAsync(Internal_PeekHandler(), fileName, folderName, cancellationToken);
 

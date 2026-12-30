@@ -1,3 +1,4 @@
+using System.Runtime.CompilerServices;
 using System.Threading;
 using Cysharp.Threading.Tasks;
 
@@ -21,6 +22,7 @@ namespace Moirai.Atropos.Save
         /// </remarks>
         /// <param name="cancellationToken">取消令牌。</param>
         /// <returns>对账完成的异步任务。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask SynchronizeAsync(CancellationToken cancellationToken = default) =>
             SynchronizeAsync(Internal_PeekHandler(), cancellationToken);
 

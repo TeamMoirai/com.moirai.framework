@@ -83,6 +83,7 @@ namespace Moirai.Atropos.Save
         /// <typeparam name="TCapability">能力契约类型（internal 接口）。</typeparam>
         /// <param name="apiName">调用点 API 名（进入错误消息定位）。</param>
         /// <returns>能力视图。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static TCapability RequireCapability<TCapability>(string apiName)
             where TCapability : class
         {
@@ -132,6 +133,7 @@ namespace Moirai.Atropos.Save
         /// <remarks>
         /// 同步读 API 返回本地镜像，可能滞后于远端；远端内容须经异步 API 族裁决获取。
         /// </remarks>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void WarnSyncMirrorReadOnce()
         {
             WarnSyncMirrorReadOnce(Internal_PeekHandler());
@@ -181,6 +183,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
         /// <returns>写入完成的异步任务。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask SaveBlockAsync<T>(T data, string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
             SaveBlockAsync(RequireHandler(), data, fileName, key, folderName, cancellationToken);
 
@@ -431,6 +434,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
         /// <returns>写入完成的异步任务。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask SaveComponentsAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
             SaveComponentsAsync(RequireHandler(), fileName, folderName, cancellationToken);
 
@@ -464,6 +468,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         /// <param name="cancellationToken">取消令牌（协作式）。</param>
         /// <returns>恢复完成的异步任务。</returns>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask LoadComponentsAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
             LoadComponentsAsync(Internal_PeekHandler(), fileName, folderName, cancellationToken);
 
