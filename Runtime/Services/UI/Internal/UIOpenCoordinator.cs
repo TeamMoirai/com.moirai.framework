@@ -338,6 +338,11 @@ namespace Moirai.Atropos.UI.Core
         private static async UniTask<bool> WaitCloseAsync(UIWindowEntry entry, CancellationToken ct)
         {
             var completion = entry.CloseCompletion;
+            if (completion == null)
+            {
+                return true;
+            }
+
             if (!ct.CanBeCanceled)
             {
                 await completion.Task;

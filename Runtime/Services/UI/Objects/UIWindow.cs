@@ -69,6 +69,9 @@ namespace Moirai.Atropos.UI.Contracts
         /// <summary>获取窗口上下文（Core 开窗时注入）；未开窗为 <c>null</c>。</summary>
         public UIWindowContext Context { get; internal set; }
 
+        /// <summary>窗口栈条目（随窗口复用；停放重开不重复分配）。</summary>
+        internal UIWindowEntry LedgerEntry { get; set; }
+
         /// <summary>窗口寿命令牌源；首次取用时创建，最终销毁时取消（停放不取消）。</summary>
         private CancellationTokenSource _lifetimeCancellation;
 

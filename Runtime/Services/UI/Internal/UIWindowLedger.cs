@@ -78,7 +78,17 @@ namespace Moirai.Atropos.UI.Core
                 }
             }
 
-            var entry = new UIWindowEntry(window, window.IsModal);
+            var entry = window.LedgerEntry;
+            if (entry == null)
+            {
+                entry = new UIWindowEntry(window, window.IsModal);
+                window.LedgerEntry = entry;
+            }
+            else
+            {
+                entry.Reset(window, window.IsModal);
+            }
+
             if (index < 0)
             {
                 _stack.Add(entry);

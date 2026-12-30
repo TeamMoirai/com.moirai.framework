@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos.UI.Binding
 {
@@ -32,8 +33,14 @@ namespace Moirai.Atropos.UI.Binding
     /// </remarks>
     public sealed class ObservableProperty<T> : IReadOnlyObservableProperty<T>, IDisposable
     {
-        /// <summary>等值比较器。</summary>
-        private readonly EqualityComparer<T> _comparer = EqualityComparer<T>.Default;
+        /// <summary>等值比较器（实现 IEquatable&lt;T&gt; 或引用类型时走标准比较）。</summary>
+        private static readonly EqualityComparer<T> s_Comparer = EqualityComparer<T>.Default;
+
+        /// <summary>无引用字段且未实现 IEquatable&lt;T&gt; 的结构体：按字节比较，避开默认比较器的装箱。</summary>
+        private static readonly bool s_UseBlittableCompare =
+            typeof(T).IsValueType
+            && !typeof(IEquatable<T>).IsAssignableFrom(typeof(T))
+            && !RuntimeHelpers.IsReferenceOrContainsReferences<T>();
 
         /// <summary>订阅者列表。</summary>
         private readonly List<Action<T>> _listeners = new List<Action<T>>(4);
@@ -72,7 +79,7 @@ namespace Moirai.Atropos.UI.Binding
                     throw new ObjectDisposedException(nameof(ObservableProperty<T>));
                 }
 
-                if (_comparer.Equals(_value, value))
+                if (ValuesEqual(ref _value, ref value))
                 {
                     return;
                 }
@@ -84,6 +91,30 @@ namespace Moirai.Atropos.UI.Binding
 
         /// <inheritdoc />
         public int SubscriberCount => _listeners.Count;
+
+        /// <summary>
+        /// 值相等判定：默认 <see cref="EqualityComparer{T}.Default"/> 对未实现 <see cref="IEquatable{T}"/> 的值类型
+        /// 会走装箱比较；无引用字段的结构体改为按位比较，保证绑定热路径零托管分配。
+        /// </summary>
+        private static unsafe bool ValuesEqual(ref T left, ref T right)
+        {
+            if (!s_UseBlittableCompare)
+            {
+                return s_Comparer.Equals(left, right);
+            }
+
+            int size = Unsafe.SizeOf<T>();
+            if (size == 0) return true;
+
+            byte* leftBytes = (byte*)Unsafe.AsPointer(ref left);
+            byte* rightBytes = (byte*)Unsafe.AsPointer(ref right);
+            for (int i = 0; i < size; i++)
+            {
+                if (leftBytes[i] != rightBytes[i]) return false;
+            }
+
+            return true;
+        }
 
         /// <inheritdoc />
         public IDisposable Subscribe(Action<T> onChanged)

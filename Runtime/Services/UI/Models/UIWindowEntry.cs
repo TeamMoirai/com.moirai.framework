@@ -17,10 +17,10 @@ namespace Moirai.Atropos.UI.Core
     public sealed class UIWindowEntry
     {
         /// <summary>窗口实例。</summary>
-        public UIWindow Window { get; }
+        public UIWindow Window { get; private set; }
 
         /// <summary>入栈时的模态档快照。</summary>
-        public bool IsModal { get; }
+        public bool IsModal { get; private set; }
 
         /// <summary>在途开窗等待者（含首个请求）；为空表示无在途开窗。</summary>
         private List<UIWindowOpenWaiter> _openWaiters;
@@ -34,11 +34,14 @@ namespace Moirai.Atropos.UI.Core
         /// <summary>在途关窗完成源；非空表示关闭已提交、尚未终止。</summary>
         internal UniTaskCompletionSource CloseCompletion { get; private set; }
 
+        /// <summary>是否已提交关闭（同步关窗路径可不创建完成源）。</summary>
+        private bool _isClosing;
+
         /// <summary>获取窗口是否正在装载/开启。</summary>
         internal bool IsOpening => _openWaiters != null;
 
         /// <summary>获取窗口是否已提交关闭、尚未终止。</summary>
-        internal bool IsClosing => CloseCompletion != null;
+        internal bool IsClosing => _isClosing;
 
         /// <summary>
         /// 构造栈条目。
@@ -49,6 +52,22 @@ namespace Moirai.Atropos.UI.Core
         {
             Window = window;
             IsModal = isModal;
+        }
+
+        /// <summary>
+        /// 复用到重新压栈的窗口：清理上一轮开窗/关窗状态。
+        /// </summary>
+        /// <param name="window">窗口实例。</param>
+        /// <param name="isModal">入栈模态档。</param>
+        internal void Reset(UIWindow window, bool isModal)
+        {
+            Window = window;
+            IsModal = isModal;
+            _openWaiters = null;
+            OpenLoadLease = null;
+            CloseRequested = false;
+            CloseCompletion = null;
+            _isClosing = false;
         }
 
         /// <summary>
@@ -126,7 +145,15 @@ namespace Moirai.Atropos.UI.Core
         internal UniTaskCompletionSource RequestClose()
         {
             CloseRequested = true;
+            _isClosing = true;
             return CloseCompletion ??= new UniTaskCompletionSource();
+        }
+
+        /// <summary>标记同步关窗（无异步终止，不创建完成源）。</summary>
+        internal void BeginClose()
+        {
+            CloseRequested = true;
+            _isClosing = true;
         }
 
         /// <summary>
@@ -135,6 +162,7 @@ namespace Moirai.Atropos.UI.Core
         internal void CompleteClose()
         {
             CloseRequested = false;
+            _isClosing = false;
             var completion = CloseCompletion;
             CloseCompletion = null;
             completion?.TrySetResult();

@@ -69,10 +69,13 @@ namespace Moirai.Atropos.UI.Core
             // 已提交关闭：重复关闭共享同一完成任务，生命周期钩子不重入。
             if (entry.IsClosing)
             {
-                return entry.CloseCompletion.Task;
+                return entry.CloseCompletion != null ? entry.CloseCompletion.Task : UniTask.CompletedTask;
             }
 
-            var completion = entry.RequestClose();
+            var transition = (window as IUITransitionProvider)?.Transition;
+            var completion = transition != null
+                ? entry.RequestClose()
+                : BeginSynchronousClose(entry);
 
             // 作废在途开窗/过渡轮次：本轮接管后，旧续体回来时经 IsCurrent 判定自动退出。
             window.EpochGuard.Invalidate();
@@ -89,7 +92,6 @@ namespace Moirai.Atropos.UI.Core
             window.Runtime.TransitionTo(EUIWindowState.Closing);
             window.ReleaseBindingScope();
 
-            var transition = (window as IUITransitionProvider)?.Transition;
             if (transition != null)
             {
                 // 过渡档：锁交互后由续体播完再终止；主任务随条目完成源结算。
@@ -100,7 +102,14 @@ namespace Moirai.Atropos.UI.Core
             }
 
             FinalizeClose(window, entry);
-            return completion.Task;
+            return completion != null ? completion.Task : UniTask.CompletedTask;
+        }
+
+        /// <summary>同步关窗路径：标记关闭但不分配完成源（无异步等待者）。</summary>
+        private static UniTaskCompletionSource BeginSynchronousClose(UIWindowEntry entry)
+        {
+            entry.BeginClose();
+            return null;
         }
 
         /// <summary>
@@ -225,7 +234,7 @@ namespace Moirai.Atropos.UI.Core
 
             window.Runtime.TransitionTo(EUIWindowState.Closing);
             window.ReleaseBindingScope();
-            entry.RequestClose();
+            entry.BeginClose();
             FinalizeClose(window, entry);
         }
 
