@@ -295,63 +295,108 @@ namespace Moirai.Atropos.UI.Runtime
         #region IUIService [SERVICE CONTRACT]
 
         /// <inheritdoc />
-        public async UniTask<UIOpenResult> OpenAsync<TWindow, TArgs>(string windowId, TArgs args,
+        public UniTask<UIOpenResult> OpenAsync<TWindow, TArgs>(string windowId, TArgs args,
             UIOpenOptions options = default, CancellationToken ct = default) where TWindow : UIWindow, new()
         {
             UIOperationScheduler.AssertMainThread("GameApp.UI.OpenAsync");
             if (_isShutdown)
             {
-                return new UIOpenResult(EUIErrorCode.BackendUnavailable, null);
+                return UniTask.FromResult(new UIOpenResult(EUIErrorCode.BackendUnavailable, null));
             }
 
             int generation = _lifecycleGeneration;
-            UIOpenResult result;
             var linked = CreateLinkedCancellation(ct);
             GameProfiler.BeginSample("UI.Open");
+            UniTask<UIOpenResult> pending;
             try
             {
-                result = await _openCoordinator.OpenAsync<TWindow, TArgs>(windowId, args, options.BackendId,
+                pending = _openCoordinator.OpenAsync<TWindow, TArgs>(windowId, args, options.BackendId,
                     ResolveLinkedToken(linked, _shutdownCancellation.Token));
             }
-            finally
+            catch (Exception ex)
             {
                 GameProfiler.EndSample();
                 linked?.Dispose();
+                // 保持原 async 契约：同步异常以 faulted UniTask 返回，不改变调用方观测语义。
+                return UniTask.FromException<UIOpenResult>(ex);
             }
 
-            if (generation != _lifecycleGeneration || _isShutdown)
+            // 同步完成快路径：复用/已开窗/参数失败均不进入 async 状态机（Debug/Release 稳定 0 分配）。
+            if (pending.Status == UniTaskStatus.Succeeded)
             {
-                return new UIOpenResult(EUIErrorCode.Cancelled, null);
+                GameProfiler.EndSample();
+                linked?.Dispose();
+                var result = pending.GetAwaiter().GetResult();
+                return FinalizeOpen(generation, result);
             }
 
-            SynchronizeFocus(result);
-            return result;
+            return AwaitOpenAsync(pending, generation, linked);
         }
 
         /// <inheritdoc />
-        public async UniTask<UIOpenResult> OpenAsync<TArgs>(UIOpenRequest<TArgs> request,
+        public UniTask<UIOpenResult> OpenAsync<TArgs>(UIOpenRequest<TArgs> request,
             CancellationToken ct = default) where TArgs : IUIParameterSet
         {
             UIOperationScheduler.AssertMainThread("GameApp.UI.OpenAsync");
             if (_isShutdown)
             {
-                return new UIOpenResult(EUIErrorCode.BackendUnavailable, null);
+                return UniTask.FromResult(new UIOpenResult(EUIErrorCode.BackendUnavailable, null));
             }
 
             int generation = _lifecycleGeneration;
-            UIOpenResult result;
             var linked = CreateLinkedCancellation(ct);
             GameProfiler.BeginSample("UI.Open");
+            UniTask<UIOpenResult> pending;
             try
             {
-                result = await _openCoordinator.OpenDynamicAsync(request,
+                pending = _openCoordinator.OpenDynamicAsync(request,
                     ResolveLinkedToken(linked, _shutdownCancellation.Token));
+            }
+            catch (Exception ex)
+            {
+                GameProfiler.EndSample();
+                linked?.Dispose();
+                // 保持原 async 契约：同步异常以 faulted UniTask 返回，不改变调用方观测语义。
+                return UniTask.FromException<UIOpenResult>(ex);
+            }
+
+            if (pending.Status == UniTaskStatus.Succeeded)
+            {
+                GameProfiler.EndSample();
+                linked?.Dispose();
+                return FinalizeOpen(generation, pending.GetAwaiter().GetResult());
+            }
+
+            return AwaitOpenAsync(pending, generation, linked);
+        }
+
+        /// <summary>开窗同步结算：关停/世界重建代次失配按 Cancelled，否则同步焦点并回传结果。</summary>
+        private UniTask<UIOpenResult> FinalizeOpen(int generation, UIOpenResult result)
+        {
+            if (generation != _lifecycleGeneration || _isShutdown)
+            {
+                return UniTask.FromResult(new UIOpenResult(EUIErrorCode.Cancelled, null));
+            }
+
+            SynchronizeFocus(result);
+            return UniTask.FromResult(result);
+        }
+
+        /// <summary>开窗异步续体：仅真正跨帧的装载路径进入，承接采样收尾、代次校验与焦点同步。</summary>
+        private async UniTask<UIOpenResult> AwaitOpenAsync(UniTask<UIOpenResult> pending, int generation,
+            CancellationTokenSource linked)
+        {
+            UIOpenResult result;
+            try
+            {
+                result = await pending;
             }
             finally
             {
                 GameProfiler.EndSample();
                 linked?.Dispose();
             }
+
             if (generation != _lifecycleGeneration || _isShutdown)
             {
                 return new UIOpenResult(EUIErrorCode.Cancelled, null);
@@ -362,19 +407,43 @@ namespace Moirai.Atropos.UI.Runtime
         }
 
         /// <inheritdoc />
-        public async UniTask CloseAsync(UIWindowHandle handle, UICloseOptions options = default,
+        public UniTask CloseAsync(UIWindowHandle handle, UICloseOptions options = default,
             CancellationToken ct = default)
         {
             UIOperationScheduler.AssertMainThread("GameApp.UI.CloseAsync");
             if (_isShutdown)
             {
-                return;
+                return UniTask.CompletedTask;
             }
 
             GameProfiler.BeginSample("UI.Close");
+            UniTask pending;
             try
             {
-                await _closeCoordinator.CloseAsync(handle, options, ct);
+                pending = _closeCoordinator.CloseAsync(handle, options, ct);
+            }
+            catch (Exception ex)
+            {
+                GameProfiler.EndSample();
+                return UniTask.FromException(ex);
+            }
+
+            if (pending.Status == UniTaskStatus.Succeeded)
+            {
+                GameProfiler.EndSample();
+                ClearFocusFor(handle);
+                return UniTask.CompletedTask;
+            }
+
+            return AwaitCloseAsync(pending, handle);
+        }
+
+        /// <summary>关窗异步续体：仅带过渡或装载中关闭路径进入。</summary>
+        private async UniTask AwaitCloseAsync(UniTask pending, UIWindowHandle handle)
+        {
+            try
+            {
+                await pending;
             }
             finally
             {
@@ -978,10 +1047,22 @@ namespace Moirai.Atropos.UI.Runtime
             }
 
             /// <inheritdoc />
-            public async UniTask<bool> CloseAsync(UIWindowHandle handle, CancellationToken ct)
+            public UniTask<bool> CloseAsync(UIWindowHandle handle, CancellationToken ct)
             {
                 var existed = _service.Ledger.TryGetByHandle(handle, out _);
-                await _service.CloseAsync(handle, default, ct);
+                var closing = _service.CloseAsync(handle, default, ct);
+                if (closing.Status == UniTaskStatus.Succeeded)
+                {
+                    return new UniTask<bool>(existed && !_service.Ledger.TryGetByHandle(handle, out _));
+                }
+
+                return AwaitCloseAsync(closing, existed, handle);
+            }
+
+            /// <summary>仅真正异步关窗（带过渡/装载中取消）进入的状态机。</summary>
+            private async UniTask<bool> AwaitCloseAsync(UniTask closing, bool existed, UIWindowHandle handle)
+            {
+                await closing;
                 return existed && !_service.Ledger.TryGetByHandle(handle, out _);
             }
         }

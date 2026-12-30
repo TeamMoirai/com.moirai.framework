@@ -83,32 +83,42 @@ namespace Moirai.Atropos.UI.Core
         /// <param name="backendId">显式后端标识；空取默认。</param>
         /// <param name="ct">取消令牌。</param>
         /// <returns>开窗结果。</returns>
-        public async UniTask<UIOpenResult> OpenAsync<TWindow, TArgs>(string windowId, TArgs args,
+        public UniTask<UIOpenResult> OpenAsync<TWindow, TArgs>(string windowId, TArgs args,
             string backendId, CancellationToken ct) where TWindow : UIWindow, new()
         {
             if (string.IsNullOrEmpty(windowId))
             {
-                return new UIOpenResult(EUIErrorCode.InvalidRequest, null);
+                return UniTask.FromResult(new UIOpenResult(EUIErrorCode.InvalidRequest, null));
             }
 
             if (_ledger.TryGetEntry(windowId, out var entry))
             {
                 if (!IsArgsCompatible<TArgs>(entry.Window))
                 {
-                    return new UIOpenResult(EUIErrorCode.InvalidRequest, null);
+                    return UniTask.FromResult(new UIOpenResult(EUIErrorCode.InvalidRequest, null));
                 }
 
-                var existing = await ResolveExistingAsync(entry, args, ct);
-                if (existing.IsHandled)
+                if (entry.IsClosing)
                 {
-                    return existing.Result;
+                    return WaitCloseThenOpenAsync<TWindow, TArgs>(entry, windowId, args, backendId, ct);
                 }
+
+                if (entry.IsOpening)
+                {
+                    // 参数 last-wins：装载完成前只保留最终版本。
+                    (entry.Window as IUIWindow<TArgs>)?.SetArgs(args);
+                    return JoinOpenAsync(entry, ct);
+                }
+
+                // 同步快路径：已开启窗口仅覆盖载荷；不进入 async 状态机，Debug/Release 均零分配。
+                (entry.Window as IUIWindow<TArgs>)?.SetArgs(args);
+                return UniTask.FromResult(new UIOpenResult(EUIErrorCode.None, entry.Window));
             }
 
             var backend = _backendResolver(backendId);
             if (backend == null)
             {
-                return new UIOpenResult(EUIErrorCode.BackendUnavailable, null);
+                return UniTask.FromResult(new UIOpenResult(EUIErrorCode.BackendUnavailable, null));
             }
 
             if (_ledger.TryGetParked(windowId, out var parkedCandidate))
@@ -117,27 +127,27 @@ namespace Moirai.Atropos.UI.Core
                     || !UIBackendCatalog.HasCapabilities(backend.Descriptor.Capabilities,
                         parkedCandidate.RequiredCapabilities))
                 {
-                    return new UIOpenResult(EUIErrorCode.BackendCapabilityMissing, null);
+                    return UniTask.FromResult(new UIOpenResult(EUIErrorCode.BackendCapabilityMissing, null));
                 }
 
                 var parked = _ledger.TakeParked(windowId);
                 (parked as IUIWindow<TArgs>)?.SetArgs(args);
-                return await ReuseAsync(parked, backend, _contextUI);
+                return ReuseAsync(parked, backend, _contextUI);
             }
 
             var window = CreateWindow<TWindow>(windowId);
             if (window == null || !IsArgsCompatible<TArgs>(window))
             {
-                return new UIOpenResult(EUIErrorCode.InvalidRequest, null);
+                return UniTask.FromResult(new UIOpenResult(EUIErrorCode.InvalidRequest, null));
             }
 
             if (!UIBackendCatalog.HasCapabilities(backend.Descriptor.Capabilities, window.RequiredCapabilities))
             {
-                return new UIOpenResult(EUIErrorCode.BackendCapabilityMissing, null);
+                return UniTask.FromResult(new UIOpenResult(EUIErrorCode.BackendCapabilityMissing, null));
             }
 
             (window as IUIWindow<TArgs>)?.SetArgs(args);
-            return await OpenCoreAsync(window, windowId, backend, ct);
+            return OpenCoreAsync(window, windowId, backend, ct);
         }
 
         /// <summary>
@@ -146,42 +156,50 @@ namespace Moirai.Atropos.UI.Core
         /// <param name="request">开窗请求。</param>
         /// <param name="ct">取消令牌。</param>
         /// <returns>开窗结果。</returns>
-        public async UniTask<UIOpenResult> OpenDynamicAsync<TArgs>(UIOpenRequest<TArgs> request,
+        public UniTask<UIOpenResult> OpenDynamicAsync<TArgs>(UIOpenRequest<TArgs> request,
             CancellationToken ct) where TArgs : IUIParameterSet
         {
             if (string.IsNullOrEmpty(request.WindowId))
             {
-                return new UIOpenResult(EUIErrorCode.InvalidRequest, null);
+                return UniTask.FromResult(new UIOpenResult(EUIErrorCode.InvalidRequest, null));
             }
 
             if (_ledger.TryGetEntry(request.WindowId, out var entry))
             {
                 if (!IsArgsCompatible<TArgs>(entry.Window))
                 {
-                    return new UIOpenResult(EUIErrorCode.InvalidRequest, null);
+                    return UniTask.FromResult(new UIOpenResult(EUIErrorCode.InvalidRequest, null));
                 }
 
-                var existing = await ResolveExistingAsync(entry, request.Parameters, ct);
-                if (existing.IsHandled)
+                if (entry.IsClosing)
                 {
-                    return existing.Result;
+                    return WaitCloseThenOpenDynamicAsync<TArgs>(entry, request, ct);
                 }
+
+                if (entry.IsOpening)
+                {
+                    (entry.Window as IUIWindow<TArgs>)?.SetArgs(request.Parameters);
+                    return JoinOpenAsync(entry, ct);
+                }
+
+                (entry.Window as IUIWindow<TArgs>)?.SetArgs(request.Parameters);
+                return UniTask.FromResult(new UIOpenResult(EUIErrorCode.None, entry.Window));
             }
 
             if (!UIRouteRegistry.TryResolve(request.WindowId, out var route) || route.WindowType == null)
             {
-                return new UIOpenResult(EUIErrorCode.WindowNotFound, null);
+                return UniTask.FromResult(new UIOpenResult(EUIErrorCode.WindowNotFound, null));
             }
 
             if (route.ArgsType != typeof(TArgs))
             {
-                return new UIOpenResult(EUIErrorCode.InvalidRequest, null);
+                return UniTask.FromResult(new UIOpenResult(EUIErrorCode.InvalidRequest, null));
             }
 
             var backend = _backendResolver(request.BackendId);
             if (backend == null)
             {
-                return new UIOpenResult(EUIErrorCode.BackendUnavailable, null);
+                return UniTask.FromResult(new UIOpenResult(EUIErrorCode.BackendUnavailable, null));
             }
 
             if (_ledger.TryGetParked(request.WindowId, out var parkedCandidate))
@@ -190,23 +208,23 @@ namespace Moirai.Atropos.UI.Core
                     || !UIBackendCatalog.HasCapabilities(backend.Descriptor.Capabilities,
                         parkedCandidate.RequiredCapabilities))
                 {
-                    return new UIOpenResult(EUIErrorCode.BackendCapabilityMissing, null);
+                    return UniTask.FromResult(new UIOpenResult(EUIErrorCode.BackendCapabilityMissing, null));
                 }
 
                 var parkedWindow = _ledger.TakeParked(request.WindowId);
                 (parkedWindow as IUIWindow<TArgs>)?.SetArgs(request.Parameters);
-                return await ReuseAsync(parkedWindow, backend, _contextUI);
+                return ReuseAsync(parkedWindow, backend, _contextUI);
             }
 
             if (!UIWindowRegistry.TryGetDescriptor(route.WindowType, out var descriptor)
                 || !UIWindowRegistry.TryCreate(route.WindowType, descriptor, out var window))
             {
-                return new UIOpenResult(EUIErrorCode.InvalidRequest, null);
+                return UniTask.FromResult(new UIOpenResult(EUIErrorCode.InvalidRequest, null));
             }
 
             if (!IsArgsCompatible<TArgs>(window))
             {
-                return new UIOpenResult(EUIErrorCode.InvalidRequest, null);
+                return UniTask.FromResult(new UIOpenResult(EUIErrorCode.InvalidRequest, null));
             }
 
             if (!string.Equals(window.WindowId, request.WindowId, StringComparison.Ordinal))
@@ -217,11 +235,11 @@ namespace Moirai.Atropos.UI.Core
 
             if (!UIBackendCatalog.HasCapabilities(backend.Descriptor.Capabilities, window.RequiredCapabilities))
             {
-                return new UIOpenResult(EUIErrorCode.BackendCapabilityMissing, null);
+                return UniTask.FromResult(new UIOpenResult(EUIErrorCode.BackendCapabilityMissing, null));
             }
 
             (window as IUIWindow<TArgs>)?.SetArgs(request.Parameters);
-            return await OpenCoreAsync(window, request.WindowId, backend, ct);
+            return OpenCoreAsync(window, request.WindowId, backend, ct);
         }
 
         /// <summary>空参数类型缓存：字段全空的值类型视为空参数（与 <see cref="UIEmptyArgs"/> 同规则）。</summary>
@@ -265,35 +283,31 @@ namespace Moirai.Atropos.UI.Core
         }
 
         /// <summary>
-        /// 处理栈内同 Key 窗口：关闭中则等待终止后交由调用方按新开窗处理；装载中则加入等待；
-        /// 已开启只覆盖载荷。
+        /// 同 Key 窗口正在关闭：等待终止后按新开窗重新走完整流程；等待被取消则直接结算 Cancelled。
         /// </summary>
-        /// <typeparam name="TArgs">参数类型。</typeparam>
-        /// <param name="entry">栈内条目。</param>
-        /// <param name="args">开窗参数。</param>
-        /// <param name="ct">取消令牌。</param>
-        /// <returns>是否已处理及对应结果。</returns>
-        private async UniTask<ExistingResolution> ResolveExistingAsync<TArgs>(UIWindowEntry entry, TArgs args,
-            CancellationToken ct)
+        private async UniTask<UIOpenResult> WaitCloseThenOpenAsync<TWindow, TArgs>(UIWindowEntry entry,
+            string windowId, TArgs args, string backendId, CancellationToken ct) where TWindow : UIWindow, new()
         {
-            if (entry.IsClosing)
+            if (!await WaitCloseAsync(entry, ct))
             {
-                var closed = await WaitCloseAsync(entry, ct);
-                return closed
-                    ? new ExistingResolution(false, default)
-                    : new ExistingResolution(true, new UIOpenResult(EUIErrorCode.Cancelled, null));
+                return new UIOpenResult(EUIErrorCode.Cancelled, null);
             }
 
-            if (entry.IsOpening)
+            return await OpenAsync<TWindow, TArgs>(windowId, args, backendId, ct);
+        }
+
+        /// <summary>
+        /// 动态路由下同 Key 窗口正在关闭：等待终止后按新开窗重新走完整流程。
+        /// </summary>
+        private async UniTask<UIOpenResult> WaitCloseThenOpenDynamicAsync<TArgs>(UIWindowEntry entry,
+            UIOpenRequest<TArgs> request, CancellationToken ct) where TArgs : IUIParameterSet
+        {
+            if (!await WaitCloseAsync(entry, ct))
             {
-                // 参数 last-wins：装载完成前只保留最终版本。
-                (entry.Window as IUIWindow<TArgs>)?.SetArgs(args);
-                var joined = await JoinOpenAsync(entry, ct);
-                return new ExistingResolution(true, joined);
+                return new UIOpenResult(EUIErrorCode.Cancelled, null);
             }
 
-            (entry.Window as IUIWindow<TArgs>)?.SetArgs(args);
-            return new ExistingResolution(true, new UIOpenResult(EUIErrorCode.None, entry.Window));
+            return await OpenDynamicAsync(request, ct);
         }
 
         /// <summary>
@@ -801,21 +815,5 @@ namespace Moirai.Atropos.UI.Core
             return backend is IUIHostProvider provider ? provider.Host as IUIWidgetHost : null;
         }
 
-        /// <summary>
-        /// 栈内同 Key 窗口的处理结论。
-        /// </summary>
-        /// <param name="isHandled">已处理为真，调用方直接返回 <paramref name="Result"/>。</param>
-        /// <param name="result">处理结果。</param>
-        private readonly struct ExistingResolution
-        {
-            public ExistingResolution(bool isHandled, UIOpenResult result)
-            {
-                IsHandled = isHandled;
-                Result = result;
-            }
-
-            public bool IsHandled { get; }
-            public UIOpenResult Result { get; }
-        }
     }
 }

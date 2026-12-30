@@ -95,21 +95,69 @@ namespace Moirai.Atropos.UI.Core
         }
 
         /// <inheritdoc />
-        public async UniTask<UINavigationResult> PushAsync<TWindow, TArgs>(TArgs args, CancellationToken ct = default)
+        public UniTask<UINavigationResult> PushAsync<TWindow, TArgs>(TArgs args, CancellationToken ct = default)
             where TWindow : UIWindow, new()
         {
             if (ct.IsCancellationRequested)
             {
-                return new UINavigationResult(EUINavigationStatus.Cancelled, null);
+                return UniTask.FromResult(new UINavigationResult(EUINavigationStatus.Cancelled, null));
             }
 
             var version = Begin();
             var windowId = typeof(TWindow).Name;
-            UIOpenResult openResult;
             GameProfiler.BeginSample("UI.Navigate");
+            UniTask<UIOpenResult> pending;
             try
             {
-                openResult = await _opener.OpenAsync<TWindow, TArgs>(windowId, args, ct);
+                pending = _opener.OpenAsync<TWindow, TArgs>(windowId, args, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                GameProfiler.EndSample();
+                return UniTask.FromResult(new UINavigationResult(EUINavigationStatus.Cancelled, null));
+            }
+            catch (Exception ex)
+            {
+                GameProfiler.EndSample();
+                return UniTask.FromException<UINavigationResult>(ex);
+            }
+
+            // 同步完成快路径：复用/已开窗不进入 async 状态机（Debug/Release 稳定 0 状态机分配）。
+            if (pending.Status == UniTaskStatus.Succeeded)
+            {
+                GameProfiler.EndSample();
+                return FinalizePush<TWindow, TArgs>(version, pending.GetAwaiter().GetResult(), windowId, args, ct);
+            }
+
+            return AwaitPushAsync<TWindow, TArgs>(pending, version, windowId, args, ct);
+        }
+
+        /// <summary>typed Push 的同步结算：代次校验、失败映射与历史提交。</summary>
+        private UniTask<UINavigationResult> FinalizePush<TWindow, TArgs>(int version, UIOpenResult openResult,
+            string windowId, TArgs args, CancellationToken ct) where TWindow : UIWindow, new()
+        {
+            if (version != _version)
+            {
+                return RollbackThenCancelAsync(openResult, ct);
+            }
+
+            if (!openResult.IsSuccess)
+            {
+                return UniTask.FromResult(new UINavigationResult(EUINavigationStatus.OpenFailed, null));
+            }
+
+            AddTypedHistory<TWindow, TArgs>(openResult, windowId, args);
+            return UniTask.FromResult(new UINavigationResult(EUINavigationStatus.Success, openResult.Window));
+        }
+
+        /// <summary>typed Push 的异步续体：仅真正跨帧开窗进入。</summary>
+        private async UniTask<UINavigationResult> AwaitPushAsync<TWindow, TArgs>(UniTask<UIOpenResult> pending,
+            int version, string windowId, TArgs args, CancellationToken ct) where TWindow : UIWindow, new()
+        {
+            UIOpenResult openResult;
+            try
+            {
+                openResult = await pending;
             }
             catch (OperationCanceledException)
             {
@@ -120,19 +168,15 @@ namespace Moirai.Atropos.UI.Core
                 GameProfiler.EndSample();
             }
 
-            if (version != _version)
-            {
-                await RollbackAsync(openResult, ct);
-                return new UINavigationResult(EUINavigationStatus.Cancelled, null);
-            }
+            return await FinalizePush<TWindow, TArgs>(version, openResult, windowId, args, ct);
+        }
 
-            if (!openResult.IsSuccess)
-            {
-                return new UINavigationResult(EUINavigationStatus.OpenFailed, null);
-            }
-
-            AddTypedHistory<TWindow, TArgs>(openResult, windowId, args);
-            return new UINavigationResult(EUINavigationStatus.Success, openResult.Window);
+        /// <summary>被取代的在途开窗：先回滚再返回 Cancelled。</summary>
+        private async UniTask<UINavigationResult> RollbackThenCancelAsync(UIOpenResult openResult,
+            CancellationToken ct)
+        {
+            await RollbackAsync(openResult, ct);
+            return new UINavigationResult(EUINavigationStatus.Cancelled, null);
         }
 
         /// <inheritdoc />
@@ -269,19 +313,66 @@ namespace Moirai.Atropos.UI.Core
         }
 
         /// <inheritdoc />
-        public async UniTask<UINavigationResult> BackAsync(CancellationToken ct = default)
+        public UniTask<UINavigationResult> BackAsync(CancellationToken ct = default)
         {
             if (_history.Count == 0)
             {
-                return new UINavigationResult(EUINavigationStatus.NotFound, null);
+                return UniTask.FromResult(new UINavigationResult(EUINavigationStatus.NotFound, null));
             }
 
             var version = Begin();
             var top = _history[_history.Count - 1];
             GameProfiler.BeginSample("UI.Navigate");
+            UniTask<bool> pending;
             try
             {
-                await _opener.CloseAsync(top.Window.Handle, ct);
+                pending = _opener.CloseAsync(top.Window.Handle, ct);
+            }
+            catch (OperationCanceledException)
+            {
+                GameProfiler.EndSample();
+                return UniTask.FromResult(new UINavigationResult(EUINavigationStatus.Cancelled, null));
+            }
+            catch (Exception ex)
+            {
+                GameProfiler.EndSample();
+                return UniTask.FromException<UINavigationResult>(ex);
+            }
+
+            if (pending.Status == UniTaskStatus.Succeeded)
+            {
+                GameProfiler.EndSample();
+                return FinalizeBack(version, ct);
+            }
+
+            return AwaitBackAsync(pending, version, ct);
+        }
+
+        /// <summary>Back 的同步结算：历史出栈、无前序页时直接完成；有前序页按停放态决定是否异步重开。</summary>
+        private UniTask<UINavigationResult> FinalizeBack(int version, CancellationToken ct)
+        {
+            if (version != _version)
+            {
+                return UniTask.FromResult(new UINavigationResult(EUINavigationStatus.Cancelled, null));
+            }
+
+            _history.RemoveAt(_history.Count - 1);
+            var previous = _history.Count > 0 ? _history[_history.Count - 1] : null;
+            if (previous != null && previous.NeedsReopen)
+            {
+                return ReopenPreviousAsync(version, previous, ct);
+            }
+
+            return UniTask.FromResult(new UINavigationResult(EUINavigationStatus.Success, previous?.Window));
+        }
+
+        /// <summary>Back 的异步续体：仅关窗跨帧进入。</summary>
+        private async UniTask<UINavigationResult> AwaitBackAsync(UniTask<bool> pending, int version,
+            CancellationToken ct)
+        {
+            try
+            {
+                await pending;
             }
             catch (OperationCanceledException)
             {
@@ -292,42 +383,36 @@ namespace Moirai.Atropos.UI.Core
                 GameProfiler.EndSample();
             }
 
-            if (version != _version)
+            return await FinalizeBack(version, ct);
+        }
+
+        /// <summary>恢复/重建前序停放或销毁页面：按历史参数重开并结算。</summary>
+        private async UniTask<UINavigationResult> ReopenPreviousAsync(int version, UIPageHistoryItem previous,
+            CancellationToken ct)
+        {
+            UIOpenResult reopened;
+            try
+            {
+                reopened = await previous.Reopen(ct);
+            }
+            catch (OperationCanceledException)
             {
                 return new UINavigationResult(EUINavigationStatus.Cancelled, null);
             }
 
-            _history.RemoveAt(_history.Count - 1);
-            var previous = _history.Count > 0 ? _history[_history.Count - 1] : null;
-
-            // Back 先确定目标再恢复/重建：目标停放/销毁时按历史参数重开。
-            if (previous != null && previous.NeedsReopen)
+            if (version != _version)
             {
-                UIOpenResult reopened;
-                try
-                {
-                    reopened = await previous.Reopen(ct);
-                }
-                catch (OperationCanceledException)
-                {
-                    return new UINavigationResult(EUINavigationStatus.Cancelled, null);
-                }
-
-                if (version != _version)
-                {
-                    await RollbackAsync(reopened, ct);
-                    return new UINavigationResult(EUINavigationStatus.Cancelled, null);
-                }
-
-                if (!reopened.IsSuccess)
-                {
-                    return new UINavigationResult(EUINavigationStatus.OpenFailed, null);
-                }
-
-                previous.Window = reopened.Window;
+                await RollbackAsync(reopened, ct);
+                return new UINavigationResult(EUINavigationStatus.Cancelled, null);
             }
 
-            return new UINavigationResult(EUINavigationStatus.Success, previous?.Window);
+            if (!reopened.IsSuccess)
+            {
+                return new UINavigationResult(EUINavigationStatus.OpenFailed, null);
+            }
+
+            previous.Window = reopened.Window;
+            return new UINavigationResult(EUINavigationStatus.Success, previous.Window);
         }
 
         /// <inheritdoc />

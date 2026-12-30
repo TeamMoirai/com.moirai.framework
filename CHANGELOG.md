@@ -139,3 +139,7 @@
 - 配置表缺失或资源系统未就绪时，`LubanHandler` 抛带完整路径的 `GameException`（`Config asset is missing or not loadable yet`），不再空引用。
 - 多语言插件工程文件 `Extensions/Moirai.Luban.Localization/Moirai.Luban.Localization.csproj` 随 `Templates~/Config` 交付（此前缺失且被 `.gitignore` 的 `*.csproj` 规则吞掉，`build-luban` 产不出插件 dll）。
 - 懒加载表的 getter 在解引用依赖表失败时撤掉未完成解引用的缓存再抛出，下次访问照常重试，不再把半初始化表留在缓存里。
+
+#### UI
+
+- 开窗、停放复用、导航前进/后退与关窗在同步完成时走非 async 快路径（异步装载与过渡仍由独立续体结算）：稳态开/关窗往返、停放重开不再产生托管分配（`GC.Alloc` 事件 0），导航往返每轮不超过 4 次事件；异常维持 faulted 任务语义。

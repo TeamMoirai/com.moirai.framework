@@ -62,6 +62,13 @@ namespace Service.Timer
         [SetUp]
         public void SetUp()
         {
+            // 帧驱动基准只在编辑器 PlayMode 域执行：L3 玩家测试域未 Boot GameApp，
+            // 强行触达 TimerService.Handler 只会得到 "GameApp is shut down"（非被测缺陷）。
+            if (!UnityEngine.Application.isEditor)
+            {
+                Assert.Ignore("TimerFireBenchmarkTests 依赖编辑器 PlayMode 帧驱动与 GameApp Boot，玩家测试域显式跳过。");
+            }
+
             // 触发 ProviderHandlerHost 懒加载（不要求 GameApp 已 Boot；但 fire 用例依赖运行期每帧 Tick 驱动）
             _ = TimerService.Handler;
             ClearAllTimers();
