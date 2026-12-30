@@ -2,7 +2,7 @@
     "name": "Moirai.Plugin.NetworkUdp.Tests",
     "rootNamespace": "Moirai.Plugin.NetworkUdp.Tests",
     "references": [
-        "Moirai.Core",
+        "Moirai.Plugin.NetworkCore",
         "Moirai.Plugin.NetworkUdp",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"

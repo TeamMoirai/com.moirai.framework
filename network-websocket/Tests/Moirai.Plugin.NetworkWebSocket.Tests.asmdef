@@ -2,7 +2,7 @@
     "name": "Moirai.Plugin.NetworkWebSocket.Tests",
     "rootNamespace": "Moirai.Plugin.NetworkWebSocket.Tests",
     "references": [
-        "Moirai.Core",
+        "Moirai.Plugin.NetworkCore",
         "Moirai.Plugin.NetworkWebSocket",
         "UnityEngine.TestRunner",
         "UnityEditor.TestRunner"

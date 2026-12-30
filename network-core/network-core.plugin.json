@@ -1,0 +1,13 @@
+{
+  "id": "network-core",
+  "name": "Network Core",
+  "function": "网络",
+  "description": "网络传输核心 SPI：ITransport/ITransportFactory 契约、端点与错误码、传输插件登记表与启动登记器。UDP/WebSocket 等具体传输插件安装后向登记表注册工厂；本插件只定义契约，不引入第三方库。",
+  "author": "Team Moirai",
+  "version": "0.1.0",
+  "minUnityVersion": "2022.3.12",
+  "minFrameworkVersion": "2.0.0",
+  "tags": [],
+  "dependencies": [],
+  "upmDependencies": []
+}

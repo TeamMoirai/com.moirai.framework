@@ -2,7 +2,7 @@
     "name": "Moirai.Plugin.NetworkWebSocket",
     "rootNamespace": "Moirai.Atropos.Runtime",
     "references": [
-        "Moirai.Core"
+        "Moirai.Plugin.NetworkCore"
     ],
     "includePlatforms": [],
     "excludePlatforms": [],
