@@ -62,6 +62,29 @@ namespace Moirai.Atropos.Tests.EditorMode.Service.Kernel
             }
         }
 
+        [Test]
+        public void ReentrantPublish_UsesIsolatedSnapshot_OuterDispatchIntact()
+        {
+            var log = new List<string>();
+            EventBus.Subscribe<Ping>((in Ping evt) =>
+            {
+                log.Add("A" + evt.Value);
+                if (evt.Value == 1) EventBus.Publish(new Ping { Value = 2 });
+            });
+            EventBus.Subscribe<Ping>((in Ping evt) => log.Add("B" + evt.Value));
+            EventBus.Subscribe<Ping>((in Ping evt) => log.Add("C" + evt.Value));
+
+            EventBus.Publish(new Ping { Value = 1 });
+
+            Assert.AreEqual(new[] { "A1", "A2", "B2", "C2", "B1", "C1" }, log.ToArray(),
+                "重入发布使用独立局部快照，不得覆盖外层尚未派发的回调");
+
+            log.Clear();
+            EventBus.Publish(new Ping { Value = 3 });
+            Assert.AreEqual(new[] { "A3", "B3", "C3" }, log.ToArray(),
+                "共享快照缓存不应被内层重入缩小或污染");
+        }
+
         #region 作用域订阅 [SCOPED SUBSCRIPTIONS]
 
         [Test]

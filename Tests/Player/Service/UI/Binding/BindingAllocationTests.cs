@@ -117,8 +117,9 @@ namespace Moirai.Atropos.UI.Tests.Player
         }
 
         /// <summary>
-        /// 自定义结构样例。
+        /// 自定义结构样例（两 float 无填充，显式声明可按位比较以保持绑定零装箱基准）。
         /// </summary>
+        [BlittableEquatable]
         private readonly struct SampleStruct
         {
             /// <summary>X 分量。</summary>

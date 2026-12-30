@@ -15,7 +15,9 @@ namespace Moirai.Atropos.Asset
     /// <see cref="AssetBackendBase"/> 承载记录簿共享实现）， <br />
     /// 装配外的后端（如 addressables 插件）实现本契约即可。实现约束：实现类须继承 <see cref="Moirai.Atropos.ServiceBase"/>（绑定即注册进容器，生命周期由容器拓扑驱动）。 <br />
     /// 各成员的语义文档与 <see cref="AssetService"/> 门面对应 API 同源；internal 诊断面（<c>GetLeaseSourceInfos</c>）在附属接口 <br />
-    /// <see cref="IAssetLeaseDiagnostics"/>，租约窄缝在 <see cref="IAssetLeaseSource"/>。
+    /// <see cref="IAssetLeaseDiagnostics"/>，租约窄缝在 <see cref="IAssetLeaseSource"/>。 <br />
+    /// 资产引用生命周期：需跨帧/长期持有必须走 <see cref="LoadLease{T}(string, string)"/> 并保有 <see cref="AssetLease{T}"/>；
+    /// <c>TryLoadAsset*</c> 扩展与 <see cref="AssetAccess"/> 返回的是保活窗口内的借用引用，不可跨帧长期持有。
     /// </remarks>
     public interface IAssetService
     {

@@ -4,7 +4,8 @@ using NUnit.Framework;
 namespace Service.Kernel
 {
     /// <summary>
-    /// 作用域订阅台账实例级化验收：两个世界各自作用域订阅互不干扰；世界销毁只清理本世界订阅；未作用域订阅仍走进程级通道。
+    /// 作用域订阅台账实例级化验收：两个世界各自作用域订阅的退订互不串删；世界销毁只清理本世界订阅；
+    /// 事件通道本身为进程全局静态单例，不隔离消息投递；未作用域订阅仍走进程级通道。
     /// </summary>
     public class ScopedEventIsolationTests
     {
@@ -31,8 +32,8 @@ namespace Service.Kernel
                 EventBus.SubscribeScoped<Ping>(worldB, EServiceScopeKind.Scene, (in Ping _) => bReceived++);
 
                 EventBus.Publish(new Ping());
-                Assert.AreEqual(1, aReceived, "前提：两个世界的订阅都在派发");
-                Assert.AreEqual(1, bReceived, "前提：两个世界的订阅都在派发");
+                Assert.AreEqual(1, aReceived, "前提：全局通道不隔离消息投递，两个世界的订阅都收到事件");
+                Assert.AreEqual(1, bReceived, "前提：全局通道不隔离消息投递，两个世界的订阅都收到事件");
 
                 worldA.ShutdownScope(EServiceScopeKind.Scene);
 

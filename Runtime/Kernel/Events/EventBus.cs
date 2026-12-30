@@ -74,7 +74,8 @@ namespace Moirai.Atropos
         /// </summary>
         /// <remarks>
         /// 发布期安全：派发前拷贝回调快照——发布期内的订阅本次不派发（下次发布生效）、退订排队后应用。 <br />
-        /// 异常分级：逐回调隔离（<see cref="Debug.LogException(System.Exception)"/> 记日志不中断其他订阅者）。 <br />
+        /// 异常分级：以 <see cref="EventDispatchPolicy.RethrowDispatchExceptions"/> 为准——编辑器/开发构建默认记录后上抛（断在抛点）， <br />
+        /// 发布构建逐回调隔离（<see cref="Debug.LogException(System.Exception)"/> 记日志不中断其他订阅者）。 <br />
         /// 重入发布（回调内发布同一事件）直接递归派发——不做防环，由调用方自律。 <br />
         /// <see cref="EDispatchMode.Queued"/>：事件副本进入主线程队列，下一次主线程泵送时派发—— <br />
         /// 即使发布点已在主线程也不内联执行；非主线程或需要脱离当前调用栈派发时使用（发布点立即返回，不阻塞）。

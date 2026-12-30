@@ -36,7 +36,8 @@ namespace Moirai.Atropos
         private readonly List<int> _subscriptionIds = new List<int>(4);
         private int _nextSubscriptionId;
 
-        // 快照缓存数组：容量足够时复用（稳态发布零分配），仅扩容时分配
+        // 快照缓存数组：容量足够时复用（稳态发布零分配），仅扩容时分配；
+        // 尾部 [订阅数, 容量) 在退订/Clear/发布收尾时清空，避免静态通道长期强引用已退订回调及其捕获对象
         private EventDelegate<TEvent>[] _snapshot;
 
         // 发布期深度的待处理变更队列
@@ -154,16 +155,25 @@ namespace Moirai.Atropos
 #endif
 
             // 派发前拷贝回调快照：发布期内的订阅/退订不影响本循环。
-            // 快照缓存数组复用——稳态发布零分配，仅扩容或重入发布时分配：
-            // 嵌套 Publish（外层 handler 里再发布）若复用同一数组，内层拷贝会覆盖外层尚未派发到的元素，
-            // 破坏外层循环语义，故 _publishingDepth > 0 时一律走新数组（重入是小概率路径，不为它保稳态零分配）。
+            // 快照缓存数组复用——稳态发布零分配，仅扩容时分配：
+            // 嵌套 Publish（外层 handler 里再发布）若复用或覆盖同一数组，内层拷贝会覆盖外层尚未派发到的元素，
+            // 破坏外层循环语义，故 _publishingDepth > 0 时仅分配局部快照，不覆盖缓存字段 _snapshot。
             int count = _handlers.Count;
-            if (_publishingDepth > 0 || _snapshot == null || _snapshot.Length < count)
+            EventDelegate<TEvent>[] snapshot;
+            if (_publishingDepth > 0)
             {
                 int newSize = Mathf.NextPowerOfTwo(count > 4 ? count : 4);
-                _snapshot = new EventDelegate<TEvent>[newSize];
+                snapshot = new EventDelegate<TEvent>[newSize];
             }
-            var snapshot = _snapshot;
+            else
+            {
+                if (_snapshot == null || _snapshot.Length < count)
+                {
+                    int newSize = Mathf.NextPowerOfTwo(count > 4 ? count : 4);
+                    _snapshot = new EventDelegate<TEvent>[newSize];
+                }
+                snapshot = _snapshot;
+            }
             for (int i = 0; i < count; i++)
                 snapshot[i] = _handlers[i];
 
@@ -190,14 +200,20 @@ namespace Moirai.Atropos
             finally
             {
                 _publishingDepth--;
-                if (_publishingDepth == 0 && _pendingUnsubscribes.Count > 0)
+                if (_publishingDepth == 0)
                 {
-                    for (int i = 0; i < _pendingUnsubscribes.Count; i++)
+                    if (_pendingUnsubscribes.Count > 0)
                     {
-                        _pendingUnsubscribes[i].Apply(this);
+                        for (int i = 0; i < _pendingUnsubscribes.Count; i++)
+                        {
+                            _pendingUnsubscribes[i].Apply(this);
+                        }
+
+                        _pendingUnsubscribes.Clear();
                     }
 
-                    _pendingUnsubscribes.Clear();
+                    // 兜底：应用发布期排队退订后，清除快照尾部残留引用
+                    ClearSnapshotTail();
                 }
             }
         }
@@ -210,6 +226,7 @@ namespace Moirai.Atropos
             _handlers.Clear();
             _subscriptionIds.Clear();
             _pendingUnsubscribes.Clear();
+            ClearSnapshotTail();
         }
 
         private void UnsubscribeCore(EventDelegate<TEvent> handler)
@@ -221,6 +238,7 @@ namespace Moirai.Atropos
                 {
                     _handlers.RemoveAt(i);
                     _subscriptionIds.RemoveAt(i);
+                    ClearSnapshotTail();
                     return;
                 }
             }
@@ -234,10 +252,23 @@ namespace Moirai.Atropos
                 {
                     _handlers.RemoveAt(i);
                     _subscriptionIds.RemoveAt(i);
+                    ClearSnapshotTail();
                     return true;
                 }
             }
             return false;
+        }
+
+        /// <summary>
+        /// 清空快照缓存中 [订阅数, 容量) 的残留委托：通道为泛型静态实例，尾部不清会使已退订回调及其捕获对象长期驻留。
+        /// 无托管分配；仅退订/Clear/发布收尾调用，稳态发布 0 GC 不受影响。
+        /// </summary>
+        private void ClearSnapshotTail()
+        {
+            if (_snapshot == null) return;
+            int tail = _snapshot.Length - _handlers.Count;
+            if (tail > 0)
+                Array.Clear(_snapshot, _handlers.Count, tail);
         }
 
         private readonly struct PendingUnsubscribe

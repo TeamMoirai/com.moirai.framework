@@ -13,6 +13,8 @@
      （常量宿主/路径基建/静态方法均已迁中立宿主，限定引用即依赖倒置复发）。
   R3 契约占位 remarks：`ISaveService.cs` 内「见 <see cref="SaveService"/> 门面对应 API」空壳文档
      ——S2.1 已补齐主线程语义，占位回退即文档漂移。
+  R4 程序集友元越界：`Runtime/AssemblyInfo.cs` 的 InternalsVisibleTo 只允许框架自身编辑器与测试程序集，
+     禁止逐插件放行（AGENTS.md「InternalsVisibleTo 不逐插件放行」硬规则）。
 
 棘轮性质：单向——只准降不准升。射程与豁免登记（`facade-seams-debt.json`）随处置桶收窄；
 新增违例必须先改代码或登记豁免并写明理由与期限。
@@ -55,7 +57,19 @@ SCOPE_FILES = (
     # Asset 门面 partial（AssetService 主文件 + 现有 partial）
     "Runtime/Services/Asset/AssetService.cs",
     "Runtime/Services/Asset/Models/IAssetServiceBackend.cs",
+    # 友元程序集白名单（仅编辑器与自身测试；新增插件 IVT 即判违例）
+    "Runtime/AssemblyInfo.cs",
 )
+
+# R4：InternalsVisibleTo 白名单（框架自身编辑器与测试程序集）
+IVT_FILE = "Runtime/AssemblyInfo.cs"
+IVT_PATTERN_RE = re.compile(r'\[assembly:\s*InternalsVisibleTo\(\s*"([^"]+)"\s*\)\s*\]')
+ALLOWED_IVT = frozenset({
+    "Moirai.Atropos.Editor",
+    "Moirai.Atropos.Tests.EditorMode",
+    "Moirai.Atropos.Tests.PlayMode",
+    "Moirai.Atropos.Tests.Player",
+})
 
 # R1：强转 / as / is 家族基座判型（能力协商取代谱系判型）
 CAST_PATTERN_RE = re.compile(
@@ -132,6 +146,12 @@ def scan_file(rel, full):
     if rel == "Runtime/Services/Save/ISaveService.cs":
         for m in PLACEHOLDER_REMARK_RE.finditer(text):
             violations.append(("R3-placeholder-remark", line_of(text, m.start()), m.group(0)))
+
+    # R4：InternalsVisibleTo 白名单（仅 AssemblyInfo.cs）
+    if rel == IVT_FILE:
+        for m in IVT_PATTERN_RE.finditer(text):
+            if m.group(1) not in ALLOWED_IVT:
+                violations.append(("R4-ivt", line_of(text, m.start()), m.group(1)))
 
     return violations
 

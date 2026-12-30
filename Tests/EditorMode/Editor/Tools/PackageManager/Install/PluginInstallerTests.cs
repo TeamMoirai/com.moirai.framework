@@ -271,6 +271,7 @@ namespace Tools.PackageManager
 
         private static void RunGit(string workingDirectory, string arguments)
         {
+            GitFixtureEnvironment.AssertGitSubprocessAvailable();
             GitRunResult result = GitProcessUtility.Run(null, workingDirectory, arguments, 60000);
             Assert.IsTrue(result.Ok, $"{arguments} 失败：{result.FailureReason()}");
         }

@@ -10,7 +10,7 @@
 com.moirai.framework/
 ├── Runtime/                  # 运行时代码（Moirai.Atropos.asmdef）
 │   ├── App/                  # 应用层用户面服务入口（GameApp.Timer/Audio/... 返回契约接口；唯一引用全部 Services 契约的位置）
-│   ├── Kernel/               # 内核：服务注册与生命周期（门面 GameServices / 容器 ServiceScope / 基类 ServiceBase）+ 框架运行底座
+│   ├── Kernel/               # 内核：服务注册与生命周期（容器入口 GameServices / 容器 ServiceScope / 基类 ServiceBase）+ 框架运行底座
 │   │   ├── GameApp/          # 启动、帧驱动（PlayerLoop/）、运行期开关、帧时间线回放（Replay/）
 │   │   ├── MemoryPool/       # C# 内存池与通用池件
 │   │   ├── GameException/    # 框架异常约定
@@ -72,7 +72,7 @@ com.moirai.framework/
 
 执行等级只有一个含义：Mandatory 违反要打回，Prefer 性能敏感区必须、非热路径可放宽，Reference 逐步优化遗留。
 
-可见性口径：框架非公开 API 不向外扩到 `public`；外部插件要用的接缝走契约基类上的 `protected internal`（类型则嵌成嵌套类型，如 `LogSink.ELogLevel`），`InternalsVisibleTo` 不逐插件放行——细则见 `.agent/skills/moirai-conventions/references/coding.md`《公开面收敛》。
+可见性口径：框架非公开 API 不向外扩到 `public`；外部插件要用的接缝走契约基类上的 `protected internal`（类型则嵌成嵌套类型，如 `LogSink.ELogLevel`），`InternalsVisibleTo` 仅开放框架自身编辑器与测试程序集、不逐插件放行（守卫：`check_facade_seams.py` R4）——细则见 `.agent/skills/moirai-conventions/references/coding.md`《公开面收敛》。
 
 ## 测试规范
 
@@ -172,7 +172,7 @@ com.moirai.framework/
 2. 注册描述符只面向契约接口：描述符文件引用具体 `XxxBackend` / `XxxSettings` 类型报 MA1005（`[ProviderHandlerHost]` 特性参数、`CreateDefaultHandler` / `GetHandlerFromSettings` 工厂体与 XML 文档注释豁免）；读设置经 `GetHandlerFromSettings`（复杂取数可收进各域 `XxxSettingsPolicy` 静态政策容器）。
 3. 框架内部服务互调走 `Context.GetRequiredService<T>()`：后端不得调用兄弟服务的 `GameApp.Xxx` 入口，也不得经 `GameServices.GetService` 解析。守卫：`BackendDependencyGuardTests`。
 4. 换服务后端只走生成的 `Internal_UseHandler(next)`（替换默认世界 App 绑定、返回旧绑定，桩须派生 `ServiceBase`）；`GameServices.SetAppServiceForTests` 不得手写调用。守卫：`FacadeTestSeamTests`。
-5. 作用域订阅用 `EventBus.SubscribeScoped`：台账随世界实例化，世界销毁只清理本世界登记；隔离世界必须用带 `ServiceWorld` 的重载。守卫：`ScopedEventIsolationTests`。
+5. 作用域订阅用 `EventBus.SubscribeScoped`：台账随世界实例化，世界销毁只清理本世界登记；多世界共存必须用带 `ServiceWorld` 的重载以避免误删对方订阅，但事件通道仍是进程全局静态单例，台账**不隔离消息投递**——需要消息级隔离须另用实例事件通道或按世界路由。守卫：`ScopedEventIsolationTests`。
 6. 注册描述符文件不得声明业务静态字段（`s_Warned*` 一次性诊断闩与 `static readonly` 除外）：运行态归描述符外的域内容器（如 `AssetMaintenanceState`、`LocalizationPreviewState`）。守卫：`BackendDependencyGuardTests`。
 7. 世界关闭中（`ServiceWorld.IsShuttingDown`）`GameApp.Xxx` 读面降级为未绑定（抛 `InvalidOperationException`），清理路径经 `GameApp.TryGet<T>` 容错；容器拒绝关闭中注册。守卫：`FacadeAppScopeTests`、`AppServiceCacheTests`。
 

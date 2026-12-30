@@ -1,3 +1,4 @@
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 
 namespace Moirai.Atropos
@@ -12,6 +13,7 @@ namespace Moirai.Atropos
     /// 线程口径：仅主线程读写；public 读/失效面供 <c>ProviderHandlerHost</c> 生成代码调用（宿主程序集无框架 IVT，生成文本直呼本类）， <br />
     /// 业务代码不得直接访问——门面 API 是唯一公共服务入口。
     /// </remarks>
+    [EditorBrowsable(EditorBrowsableState.Never)]
     public static class AppServiceCache<T> where T : class
     {
         private static ServiceWorld s_World;
@@ -53,6 +55,7 @@ namespace Moirai.Atropos
         /// 定点失效：仅当缓存仍持该实例时进入哨兵态（处理器关停后门面必须降级，不得把已销毁实例重新投影回读面）。
         /// </summary>
         /// <param name="handler">要失效的实例。</param>
+        [EditorBrowsable(EditorBrowsableState.Never)]
         public static void InvalidateIf(T handler)
         {
             if (ReferenceEquals(s_Service, handler))

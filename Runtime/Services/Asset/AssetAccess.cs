@@ -12,7 +12,9 @@ namespace Moirai.Atropos.Asset
     /// </summary>
     /// <remarks>
     /// 与 <see cref="GameApp.Asset"/> 的区别：本入口在服务未就绪时不抛异常；编辑态直读与运行期语义由
-    /// <see cref="AssetService.IsEditorDirectReadAvailable"/> 统一判定。运行期取不到返回 <c>false</c>/<c>null</c>。
+    /// <see cref="AssetService.IsEditorDirectReadAvailable"/> 统一判定。运行期取不到返回 <c>false</c>/<c>null</c>。 <br />
+    /// <b>借用引用警示</b>：运行期 <c>TryLoad*</c> 族方法不把租约交给调用方，返回对象仅在
+    /// <see cref="EAssetLeaseOption.KeepAliveOnRelease"/> 保活窗口内有效；需跨帧/长期持有请改用 <see cref="IAssetService.LoadLease{T}(string, string)"/>。
     /// </remarks>
     public static class AssetAccess
     {

@@ -2,7 +2,7 @@
   "name": "com.moirai.framework",
   "displayName": "Moirai Framework",
   "category": "Tools",
-  "description": "Unity development framework integrating HybridCLR for high-performance hot updates, Obfuz for code obfuscation and hardening, and YooAssets for enterprise-grade resource management.",
+  "description": "Unity client framework built on service contracts and compile-time code generation, with YooAsset resource backend and optional HybridCLR / Obfuz integration via macro-gated tooling.",
   "version": "2.0.2",
   "unity": "2022.3",
   "unityRelease": "0f1",
@@ -36,7 +36,12 @@
     {
       "displayName": "InputSystem Action Prompts",
       "description": "Controller prompt sprites (PS4/PS5/Xbox/Switch/SteamDeck/Mouse-Keyboard), TMP sprite assets, controller map assets, prefabs, sample scene, and WebGL template.",
-      "path": "Samples~"
+      "path": "Samples~/InputSystem Action Prompts"
+    },
+    {
+      "displayName": "UITransitionPreset",
+      "description": "Preset-based UI window transition behaviours and transition math helpers.",
+      "path": "Samples~/UITransitionPreset"
     }
   ],
   "dependencies": {

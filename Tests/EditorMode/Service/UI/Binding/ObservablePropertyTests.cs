@@ -96,6 +96,74 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
             Assert.IsFalse(viewModel.IsActivated);
         }
 
+        [Test]
+        public void FloatSignedZero_UsesEquatableSemantics_NoSpuriousNotification()
+        {
+            var property = new ObservableProperty<float>(0f);
+            int calls = 0;
+            using var subscription = property.Subscribe(_ => calls++);
+
+            property.Value = -0f;
+
+            Assert.AreEqual(0, calls, "-0.0f 与 +0.0f 语义相等，不得触发伪变更通知");
+        }
+
+        [Test]
+        public void EquatableStruct_UsesEquatableSemantics_NoSpuriousNotification()
+        {
+            var property = new ObservableProperty<EquatablePoint>(new EquatablePoint(0f, 1f));
+            int calls = 0;
+            using var subscription = property.Subscribe(_ => calls++);
+
+            property.Value = new EquatablePoint(-0f, 1f);
+            Assert.AreEqual(0, calls, "实现 IEquatable<T> 的结构体按其语义判等，不按字节比较");
+
+            property.Value = new EquatablePoint(1f, 1f);
+            Assert.AreEqual(1, calls);
+        }
+
+        [Test]
+        public void BlittableEquatableStruct_NotifiesOnValueChange()
+        {
+            var property = new ObservableProperty<BlittablePoint>(default);
+            int calls = 0;
+            using var subscription = property.Subscribe(_ => calls++);
+
+            property.Value = new BlittablePoint(1f, 2f);
+            Assert.AreEqual(1, calls, "显式声明可按位比较的结构体仍走零装箱按位比较");
+        }
+
+        private readonly struct EquatablePoint : IEquatable<EquatablePoint>
+        {
+            public readonly float X;
+            public readonly float Y;
+
+            public EquatablePoint(float x, float y)
+            {
+                X = x;
+                Y = y;
+            }
+
+            public bool Equals(EquatablePoint other) => X.Equals(other.X) && Y.Equals(other.Y);
+
+            public override bool Equals(object obj) => obj is EquatablePoint other && Equals(other);
+
+            public override int GetHashCode() => X.GetHashCode() ^ Y.GetHashCode();
+        }
+
+        [BlittableEquatable]
+        private readonly struct BlittablePoint
+        {
+            public readonly float X;
+            public readonly float Y;
+
+            public BlittablePoint(float x, float y)
+            {
+                X = x;
+                Y = y;
+            }
+        }
+
         /// <summary>
         /// 探针 ViewModel：记录生命周期回调次数。
         /// </summary>

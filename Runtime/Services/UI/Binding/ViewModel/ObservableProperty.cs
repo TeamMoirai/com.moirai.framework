@@ -29,18 +29,25 @@ namespace Moirai.Atropos.UI.Binding
     /// </summary>
     /// <typeparam name="T">属性值类型。</typeparam>
     /// <remarks>
-    /// 通知按订阅序逆序执行，允许订阅者在通知期间自摘除（自摘除后不再收到本轮及后续通知）。
+    /// 通知按订阅序逆序执行，允许订阅者在通知期间自摘除（自摘除后不再收到本轮及后续通知）。 <br />
+    /// 相等语义：实现 <see cref="IEquatable{T}"/> 的类型（含基元与 Unity 数学/颜色类型）走标准比较器，零装箱且语义准确；
+    /// 未实现的结构体默认同样走标准比较器，仅当显式标注 <see cref="BlittableEquatableAttribute"/>
+    /// 时才启用按位比较以避免装箱——防止结构体填充字节残值或浮点 <c>-0.0</c>/<c>+0.0</c> 引发伪变更通知。
     /// </remarks>
     public sealed class ObservableProperty<T> : IReadOnlyObservableProperty<T>, IDisposable
     {
         /// <summary>等值比较器（实现 IEquatable&lt;T&gt; 或引用类型时走标准比较）。</summary>
         private static readonly EqualityComparer<T> s_Comparer = EqualityComparer<T>.Default;
 
-        /// <summary>无引用字段且未实现 IEquatable&lt;T&gt; 的结构体：按字节比较，避开默认比较器的装箱。</summary>
+        /// <summary>
+        /// 仅显式标注 <see cref="BlittableEquatableAttribute"/> 且未实现 <see cref="IEquatable{T}"/> 的无引用结构体走按位比较；
+        /// 判定在静态初始化时完成，不落在绑定热路径。
+        /// </summary>
         private static readonly bool s_UseBlittableCompare =
             typeof(T).IsValueType
             && !typeof(IEquatable<T>).IsAssignableFrom(typeof(T))
-            && !RuntimeHelpers.IsReferenceOrContainsReferences<T>();
+            && !RuntimeHelpers.IsReferenceOrContainsReferences<T>()
+            && Attribute.IsDefined(typeof(T), typeof(BlittableEquatableAttribute), false);
 
         /// <summary>订阅者列表。</summary>
         private readonly List<Action<T>> _listeners = new List<Action<T>>(4);
@@ -93,8 +100,8 @@ namespace Moirai.Atropos.UI.Binding
         public int SubscriberCount => _listeners.Count;
 
         /// <summary>
-        /// 值相等判定：默认 <see cref="EqualityComparer{T}.Default"/> 对未实现 <see cref="IEquatable{T}"/> 的值类型
-        /// 会走装箱比较；无引用字段的结构体改为按位比较，保证绑定热路径零托管分配。
+        /// 值相等判定：默认走 <see cref="EqualityComparer{T}.Default"/>；仅显式标注 <see cref="BlittableEquatableAttribute"/>
+        /// 的无引用结构体改走按位比较，保证绑定热路径零托管分配且不误判填充字节。
         /// </summary>
         private static unsafe bool ValuesEqual(ref T left, ref T right)
         {

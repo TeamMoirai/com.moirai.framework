@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.ComponentModel;
 using System.Runtime.CompilerServices;
 using Cysharp.Threading.Tasks;
 using UnityEngine;
@@ -271,6 +272,7 @@ namespace Moirai.Atropos
         /// <param name="contractType">契约类型。</param>
         /// <param name="next">要绑定的实例；null 表示解绑。</param>
         /// <returns>替换前的绑定实例；无绑定为 null。</returns>
+        [EditorBrowsable(EditorBrowsableState.Never)]
         public static object SetAppServiceForTests(Type contractType, object next)
         {
             EnsureMainThread();

@@ -20,7 +20,7 @@ Moirai Framework
 
 ### ✨ 核心特性
 
-- **契约化服务架构** — 每个服务以唯一 `I*Service` 接口对外，后端直接实现契约并注册进服务世界（绑定即注册，拓扑驱动生命周期）；空壳抽象 Handler 基类已删除，有真实共享实现的家族基座保留。静态门面缓存容器实例并提供高层封装；设置与测试均按接口类型持有，换后端不改消费方。默认语义走接口默认方法（DIM），因此 API Compatibility Level 为 .NET Standard 2.1。
+- **契约化服务架构** — 每个服务以唯一 `I*Service` 接口对外，后端直接实现契约并注册进服务世界（绑定即注册，拓扑驱动生命周期）；空壳抽象 Handler 基类已删除，有真实共享实现的家族基座保留。用户面统一经 `GameApp.Xxx` 契约入口只读访问已绑定实例（不触发懒装配）；设置与测试均按接口类型持有，换后端不改消费方。默认语义走接口默认方法（DIM），因此 API Compatibility Level 为 .NET Standard 2.1。
 - **源生成器与分析器** — 包内预编译分发 8 个 Roslyn 组件：`ProviderHandlerHost`（门面装配与宿主）、`ServiceDependency`（服务依赖与内建注册清单）、`SaveServiceCodegen`（存档 schema/序列化/迁移注册）、`UIWindowCodegen`（窗口注册）、`UIBindingCodegen`（UI MVVM 绑定）、`UIRouteCodegen`（UI 路由注册）共 6 个源生成器，以及 `HotPathAnalyzer`（服务/处理器家族装箱与匿名函数检查）、`EventBusAnalyzer`（事件订阅规范）2 个分析器。注意 HotPath 规则是静态风险检查而非零 GC 证明，分配结论以 L3 计量报告为准。
 - **服务世界与作用域** — `ServiceWorld` 可构造隔离世界供测试/沙盒使用；`App / Scene / Gameplay` 三级作用域决定生命周期，场景卸载时自动清理对应服务；依赖以特性声明，两阶段初始化按依赖图拓扑驱动 `OnInit`。
 - **零 GC 内存池** — 页式内存池配非托管元数据，按在用量抬升空闲水位线；空闲超时后分 Gameplay / Background / LowMemory 三档预算驱逐，兼顾峰值吞吐与常驻占用。
@@ -105,12 +105,16 @@ com.moirai.framework/
 
 ### 服务系统
 
-框架采用**服务化架构**：各子系统的后端为继承 `ServiceBase` 的普通 C# 类（非 MonoBehaviour），注册进统一服务世界 `ServiceWorld` 实现契约，由世界管理生命周期、轮询与作用域；静态门面（`ProviderHandlerHost` 源生成）是容器实例的公共缓存与高层封装。入口 `GameApp` 驱动世界轮询（内建更新循环、引擎回调代理与协程托管）。
+框架采用**服务化架构**：各子系统的后端为继承 `ServiceBase` 的普通 C# 类（非 MonoBehaviour），注册进统一服务世界 `ServiceWorld` 实现契约，由世界管理生命周期、轮询与作用域；用户面统一由 `GameApp` 暴露 `I*Service` 契约入口（只读已绑定实例、不触发懒装配），装配代码由 `ProviderHandlerHost` 源生成。入口 `GameApp` 同时驱动世界轮询（内建更新循环、引擎回调代理与协程托管）。
 
 ```csharp
-// 服务访问 — 静态门面（ProviderHandlerHost 源生成）：容器实例缓存 + 高层封装，懒链兜底注册
-AssetService.LoadLease<Sprite>("Assets/AssetRaw/UI/icon.png");
-TimerService.Delay(1f, () => Debug.Log("1s"));
+// 服务访问 — 契约入口（服务启动后可用）
+using (var lease = GameApp.Asset.LoadLease<Sprite>("Assets/AssetRaw/UI/icon.png"))
+{
+    // 在租约有效期内使用 lease.Asset；跨帧长期持有请保留租约
+}
+
+GameApp.Timer.Delay(1f, () => Debug.Log("1s"));
 
 // 动态服务查找
 var my = GameServices.GetRequiredService<MyService>();
@@ -122,7 +126,7 @@ var my = GameServices.GetRequiredService<MyService>();
 - 依赖通过 `[ServiceDependency]` 特性声明，两阶段构建：`RegisterService` 仅入图，`InitializeAsync()` 按依赖图拓扑排序统一驱动 OnInit（缺失/循环依赖 fail-fast，初始化顺序与注册顺序无关）
 - 实现 `IServiceTickable`、`IServiceFixedTickable`、`IServiceLateTickable` 接口注册进轮询循环
 - 通过 `Priority` 属性控制轮询顺序（框架内置服务统一 ≤ -1000，业务服务默认 0 及以上），通过 `Scope`（App / Scene / Gameplay）控制生命周期范围，场景卸载时自动清理场景与玩法级服务
-- `ServiceWorld` 可 `new` 构造隔离世界（测试/沙盒），`GameServices` 静态外观仅是默认世界的投影
+- `ServiceWorld` 可 `new` 构造隔离世界（测试/沙盒）；`GameServices` 是容器注册与生命周期管理入口（含默认世界），`GameApp.Xxx` 是默认世界的只读契约访问投影，业务代码优先经 `GameApp.Xxx` 消费服务
 
 > 📖 详细用法（自定义服务、作用域遮蔽、跨服务依赖）见 **[Kernel 服务系统文档](Documentation~/Kernel.md)**
 

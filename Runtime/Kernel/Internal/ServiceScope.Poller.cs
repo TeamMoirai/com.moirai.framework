@@ -13,7 +13,11 @@ namespace Moirai.Atropos
     {
 
         // 单一循环体——拦截器已上移至世界层作用域帧边界，本层无快/慢路径分裂。
-        // 逐服务耗时统计仅编辑器/开发构建启用（编译期门控，Release 零成本）。
+        // 逐服务耗时统计仅编辑器/开发构建启用（编译期门控，Release 零成本）；
+        // 另提供运行期开关，开发期性能分析时可由 Debugger 关闭采样以消除 QPC/字典读写开销。
+#if UNITY_EDITOR || DEVELOPMENT_BUILD
+        internal static bool EnablePollSampling = true;
+#endif
 
         internal void Tick(float elapseSeconds, float realElapseSeconds)
         {
@@ -28,7 +32,8 @@ namespace Moirai.Atropos
                 {
                     var tickable = _tickables[i];
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                    long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                    bool sample = EnablePollSampling;
+                    long start = sample ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
 #endif
                     try
                     {
@@ -44,7 +49,7 @@ namespace Moirai.Atropos
                         if (tripped) { i--; count--; }
                     }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                    finally { RecordPollDuration(tickable, System.Diagnostics.Stopwatch.GetTimestamp() - start); }
+                    finally { if (sample) RecordPollDuration(tickable, System.Diagnostics.Stopwatch.GetTimestamp() - start); }
 #endif
                 }
             }
@@ -68,7 +73,8 @@ namespace Moirai.Atropos
                 {
                     var fixedTickable = _fixedTickables[i];
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                    long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                    bool sample = EnablePollSampling;
+                    long start = sample ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
 #endif
                     try
                     {
@@ -84,7 +90,7 @@ namespace Moirai.Atropos
                         if (tripped) { i--; count--; }
                     }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                    finally { RecordPollDuration(fixedTickable, System.Diagnostics.Stopwatch.GetTimestamp() - start); }
+                    finally { if (sample) RecordPollDuration(fixedTickable, System.Diagnostics.Stopwatch.GetTimestamp() - start); }
 #endif
                 }
             }
@@ -103,7 +109,8 @@ namespace Moirai.Atropos
                 {
                     var lateTickable = _lateTickables[i];
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                    long start = System.Diagnostics.Stopwatch.GetTimestamp();
+                    bool sample = EnablePollSampling;
+                    long start = sample ? System.Diagnostics.Stopwatch.GetTimestamp() : 0;
 #endif
                     try
                     {
@@ -119,7 +126,7 @@ namespace Moirai.Atropos
                         if (tripped) { i--; count--; }
                     }
 #if UNITY_EDITOR || DEVELOPMENT_BUILD
-                    finally { RecordPollDuration(lateTickable, System.Diagnostics.Stopwatch.GetTimestamp() - start); }
+                    finally { if (sample) RecordPollDuration(lateTickable, System.Diagnostics.Stopwatch.GetTimestamp() - start); }
 #endif
                 }
             }

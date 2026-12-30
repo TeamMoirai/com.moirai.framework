@@ -29,6 +29,7 @@ namespace Tools.PackageManager
         [SetUp]
         public void SetUp()
         {
+            GitFixtureEnvironment.AssertGitSubprocessAvailable();
             _root = Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
                 "moirai-pm-t6-" + DateTime.UtcNow.Ticks);
             _sourceRepo = Path.Combine(_root, "src");

@@ -119,8 +119,9 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Binding
         }
 
         /// <summary>
-        /// 自定义结构样例。
+        /// 自定义结构样例（两 float 无填充，显式声明可按位比较）。
         /// </summary>
+        [BlittableEquatable]
         private readonly struct SampleStruct
         {
             /// <summary>X 分量。</summary>

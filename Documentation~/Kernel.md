@@ -408,8 +408,8 @@ GameServices.DuplicateContractPolicy = EDuplicateContractPolicy.Throw;
 
 - **读面缓存只认默认世界**：`AppServiceCache<T>` 以「默认世界引用 + `AppBindingVersion`」判失效，世界重建、服务注销/换绑后自动重解析（`AppServiceCacheTests`）。
 - **换服务后端**：测试/编辑器工具经生成的 `Internal_UseHandler(next)` 替换默认世界的 App 绑定并返回旧绑定，`next` 为 `null` 即解绑，替换期间其它 App 服务不受影响（`FacadeTestSeamTests`）。
-- **作用域订阅**：`EventBus.SubscribeScoped(scope, handler)` 登记进默认世界的作用域台账，`EventBus.SubscribeScoped(world, scope, handler)` 登记进指定世界；`ShutdownScope` / 世界销毁只清理本世界登记的订阅，多世界互不干扰（`ScopedEventIsolationTests`）。清账在该作用域全部服务 `OnShutdown` 之后，退订幂等。
-- **进程级通道**：事件通道本身不世界化——未登记作用域的订阅跨世界存活，须手动成对退订。
+- **作用域订阅**：`EventBus.SubscribeScoped(scope, handler)` 登记进默认世界的作用域台账，`EventBus.SubscribeScoped(world, scope, handler)` 登记进指定世界；`ShutdownScope` / 世界销毁只清理本世界登记的订阅，两个世界互不串删订阅（`ScopedEventIsolationTests`）。清账在该作用域全部服务 `OnShutdown` 之后，退订幂等。
+- **进程级通道**：事件通道本身不世界化——未登记作用域的订阅跨世界存活，须手动成对退订；作用域台账**只隔离退订归属，不隔离消息投递**，两个同时存活的隔离世界仍会通过全局 `EventChannel<TEvent>.Instance` 互相收到事件。需要消息级隔离时应使用实例化事件通道或按世界显式路由，勿依赖 `SubscribeScoped(world, ...)` 实现投递隔离。
 
 ### 异步关闭
 

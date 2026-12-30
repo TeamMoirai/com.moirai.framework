@@ -11,12 +11,14 @@ namespace Moirai.Atropos.Asset
     /// 运行期在传入的契约实例上取租约、读出对象后即刻归还（带 <see cref="EAssetLeaseOption.KeepAliveOnRelease"/> 保活窗口）。
     /// </summary>
     /// <remarks>
-    /// 实例可为 <c>null</c>：编辑器直读分支不依赖实例，运行期分支按未就绪返回 <c>false</c> / <c>null</c>。 <br />
-    /// 保活窗口过后资产可能已被卸载——需要长期持有请改用 <see cref="IAssetService.LoadLease{T}(string, string)"/>。
+    /// <b>借用引用警示</b>：运行期 <c>TryLoadAsset*</c> 族方法内部取租约、读出对象后即刻归还，
+    /// 返回的资产引用仅在 <see cref="EAssetLeaseOption.KeepAliveOnRelease"/> 保活窗口内有效；
+    /// 保活窗口过后资产可能已被卸载。跨帧/长期持有请改用 <see cref="IAssetService.LoadLease{T}(string, string)"/> 并保有 <see cref="AssetLease{T}"/>。 <br />
+    /// 实例可为 <c>null</c>：编辑器直读分支不依赖实例，运行期分支按未就绪返回 <c>false</c> / <c>null</c>。
     /// </remarks>
     public static class AssetServiceExtensions
     {
-        /// <summary>按定位地址取资产，不把租约交给调用方。</summary>
+        /// <summary>【借用引用】按定位地址取资产，不把租约交给调用方；仅保活窗口内有效，长期持有请用 LoadLease。</summary>
         public static bool TryLoadAsset<T>(this IAssetService asset, string location, out T result, string packageName = "")
             where T : UObject
         {
@@ -45,7 +47,7 @@ namespace Moirai.Atropos.Asset
             return result != null;
         }
 
-        /// <summary>按定位地址取指定类型资产（非泛型形态，供持有 <see cref="Type"/> 的编辑器预览使用）。</summary>
+        /// <summary>【借用引用】按定位地址取指定类型资产（非泛型形态，供持有 <see cref="Type"/> 的编辑器预览使用）；仅保活窗口内有效。</summary>
         public static bool TryLoadAsset(this IAssetService asset, string location, Type assetType, out UObject result, string packageName = "")
         {
             result = null;
@@ -84,7 +86,7 @@ namespace Moirai.Atropos.Asset
             return true;
         }
 
-        /// <summary>按定位地址取资产的异步版。</summary>
+        /// <summary>【借用引用】按定位地址取资产的异步版；仅保活窗口内有效，长期持有请用 LoadLeaseAsync。</summary>
         public static async UniTask<T> TryLoadAssetAsync<T>(this IAssetService asset, string location,
             CancellationToken cancellationToken = default, string packageName = "") where T : UObject
         {
@@ -203,7 +205,7 @@ namespace Moirai.Atropos.Asset
             return false;
         }
 
-        /// <summary>按定位地址取指定名称的子资产（图集子精灵等）。</summary>
+        /// <summary>【借用引用】按定位地址取指定名称的子资产（图集子精灵等）；仅保活窗口内有效，长期持有请用 LoadLease。</summary>
         public static bool TryLoadAssetByName<T>(this IAssetService asset, string location, string assetName, out T result, string packageName = "")
             where T : UObject
         {
@@ -254,7 +256,7 @@ namespace Moirai.Atropos.Asset
             return false;
         }
 
-        /// <summary>按定位地址取指定名称子资产的异步版。</summary>
+        /// <summary>【借用引用】按定位地址取指定名称子资产的异步版；仅保活窗口内有效，长期持有请用 LoadLeaseAsync。</summary>
         public static async UniTask<T> TryLoadAssetByNameAsync<T>(this IAssetService asset, string location, string assetName,
             CancellationToken cancellationToken = default, string packageName = "") where T : UObject
         {
