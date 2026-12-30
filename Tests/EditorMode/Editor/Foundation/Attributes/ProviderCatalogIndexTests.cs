@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using Moirai.Atropos;
+using Moirai.Atropos.Asset;
 using Moirai.Atropos.PackageManager;
 using NUnit.Framework;
 
@@ -160,6 +161,21 @@ namespace Foundation.Attributes
 
             Assert.AreEqual(1, rows.Length);
             Assert.AreEqual(ProviderRowState.Usable, rows[0].State);
+        }
+
+        /// <summary>
+        /// 实现契约但不是可选后端的内部辅助类（<see cref="ProviderExcludeAttribute"/>）必须在候选筛选层排除，
+        /// 否则会出现在 ProviderDropdown 中并被误当作 settings 选型。
+        /// </summary>
+        [Test]
+        public void CompiledCandidates_ExcludesProviderExcludeImplementations()
+        {
+            Type[] candidates = ProviderCatalogIndex.CompiledCandidates(typeof(IAssetService));
+
+            Assert.IsFalse(Array.IndexOf(candidates, typeof(EditorAssetDirectReadFallback)) >= 0,
+                "编辑态直读兜底仅作 GameApp.Asset 哨兵实例，不得出现在 ProviderDropdown 候选");
+            Assert.IsTrue(Array.IndexOf(candidates, typeof(YooAssetBackend)) >= 0,
+                "真实后端仍须保留在候选中");
         }
 
     }

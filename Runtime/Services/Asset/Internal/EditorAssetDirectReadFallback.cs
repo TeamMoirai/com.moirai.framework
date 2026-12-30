@@ -17,7 +17,9 @@ namespace Moirai.Atropos.Asset
     /// <c>EditorAssetDirectRead</c>（直读 <c>AssetDatabase</c>，不建记录、不取租约），调用方无需判断播放态或初始化状态，
     /// 统一经 <c>GameApp.Asset.TryLoadAsset*</c>。本实例不承载运行时状态；其余非预览成员一律 fail-fast，
     /// 避免把「未装配服务」误当成可用后端。
+    /// 标注 <see cref="ProviderExcludeAttribute"/>：仅作哨兵实例，不进入 ProviderDropdown 的可选后端清单。
     /// </remarks>
+    [ProviderExclude]
     internal sealed class EditorAssetDirectReadFallback : IAssetService
     {
         internal static readonly EditorAssetDirectReadFallback Instance = new EditorAssetDirectReadFallback();

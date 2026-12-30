@@ -132,7 +132,8 @@ namespace Moirai.Atropos
             rows != null && rowIndex >= 0 && rowIndex < rows.Length && rows[rowIndex].Selectable ? rowIndex : -1;
 
         /// <summary>
-        /// 编译候选的筛选项：基类的非抽象实现类，排除测试装配，按 <c>Name</c> 的 <c>Ordinal</c> 排序。
+        /// 编译候选的筛选项：基类的非抽象实现类，排除测试装配与 <see cref="ProviderExcludeAttribute"/> 标注的内部实现，
+        /// 按 <c>Name</c> 的 <c>Ordinal</c> 排序。
         /// </summary>
         /// <remarks>
         /// 这是候选筛选的唯一真相：<see cref="ForField"/> 与 Provider 下拉的类型菜单缓存都调它。
@@ -142,6 +143,7 @@ namespace Moirai.Atropos
         {
             return TypeCache.GetTypesDerivedFrom(baseType)
                 .Where(t => !t.IsAbstract
+                    && !t.IsDefined(typeof(ProviderExcludeAttribute), false)
                     && !t.Assembly.GetName().Name.EndsWith(".Tests", StringComparison.Ordinal)
                     && !t.Assembly.GetName().Name.Contains(".Tests."))
                 .OrderBy(t => t.Name, StringComparer.Ordinal)
