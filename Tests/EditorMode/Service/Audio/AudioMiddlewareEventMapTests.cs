@@ -84,7 +84,7 @@ namespace Service.Audio
             AudioWarnOnce.Reset();
         }
 
-        private ulong PlayClip()
+        private AudioHandle PlayClip()
             => _handler.Play(_clip, AudioPlayOptions.Create(EAudioTrack.Sfx));
 
         private void MapClipTo(string eventPath)
@@ -100,7 +100,7 @@ namespace Service.Audio
         {
             MapClipTo("event:/Authoring/Boss/Idle");
 
-            Assert.AreNotEqual(0UL, PlayClip());
+            Assert.AreNotEqual(AudioHandle.Invalid, PlayClip());
             Assert.AreEqual("event:/Authoring/Boss/Idle", _bridge.PlayedPaths[0]);
             Assert.AreEqual(0, _bridge.DeriveCalls, "命中映射就不该再按 clip.name 推导");
         }
@@ -110,11 +110,11 @@ namespace Service.Audio
         {
             UtfLogExpect.Warning();
 
-            Assert.AreNotEqual(0UL, PlayClip());
+            Assert.AreNotEqual(AudioHandle.Invalid, PlayClip());
             Assert.AreEqual("event:/Derived/BossIdle", _bridge.PlayedPaths[0]);
 
             // 第二次不再声明预期：再落一条 Warning 会以「意外日志」判负
-            Assert.AreNotEqual(0UL, PlayClip());
+            Assert.AreNotEqual(AudioHandle.Invalid, PlayClip());
             Assert.AreEqual(2, _bridge.PlayedPaths.Count);
         }
 
@@ -126,8 +126,8 @@ namespace Service.Audio
             UtfLogExpect.Warning();
 
             var request = new AudioPlayRequest(7, 1f, 1f, EAudioTrack.Sfx, 128, EAudioPlayFlags.None);
-            Assert.AreEqual(0UL, _handler.Play("event:/Sfx/Hit", request, null));
-            Assert.AreEqual(0UL, _handler.Play("event:/Sfx/Hit", request, null),
+            Assert.AreEqual(AudioHandle.Invalid, _handler.Play("event:/Sfx/Hit", request, null));
+            Assert.AreEqual(AudioHandle.Invalid, _handler.Play("event:/Sfx/Hit", request, null),
                 "失败仍是 0 句柄，不抛不占位");
             Assert.AreEqual(2, _bridge.PlayedPaths.Count, "去重只去告警，不能去播放请求");
         }

@@ -32,7 +32,7 @@ namespace Moirai.Atropos.Audio.Middleware
 
         private sealed class Voice : IAudioVoiceRef
         {
-            public ulong Handle;
+            public AudioHandle Handle;
 
             /// <summary>句柄注册表槽位（-1 = 未注册）；只由注册表写，随 Reset 归位以免复用时带着旧下标。</summary>
             public int Slot = -1;
@@ -51,7 +51,7 @@ namespace Moirai.Atropos.Audio.Middleware
 
             int IAudioVoiceRef.UserId => UserId;
 
-            ulong IAudioVoiceRef.BoundHandle
+            AudioHandle IAudioVoiceRef.BoundHandle
             {
                 get => Handle;
                 set => Handle = value;
@@ -68,7 +68,7 @@ namespace Moirai.Atropos.Audio.Middleware
             /// </summary>
             public void Reset()
             {
-                Handle = 0UL;
+                Handle = AudioHandle.Invalid;
                 Slot = -1;
                 InstanceId = 0UL;
                 UserId = 0;
@@ -125,10 +125,10 @@ namespace Moirai.Atropos.Audio.Middleware
 
         // 服务句柄注册表（句柄生成、句柄→Voice、用户 ID 映射、列表池）
         [NonSerialized] private readonly AudioHandleRegistry<Voice> _handles = new AudioHandleRegistry<Voice>();
-        [NonSerialized] private readonly Dictionary<ulong, float> _pendingStopAt = new Dictionary<ulong, float>(8);
+        [NonSerialized] private readonly Dictionary<AudioHandle, float> _pendingStopAt = new Dictionary<AudioHandle, float>(8);
         // 批量控制与 Tick 回收共用的句柄暂存：先收集再改表，避免遍历中释放句柄；复用以免每帧分配。
         // 用点之间不得嵌套（ReleaseHandle/FadeAudio 都不会再取它，成立）。
-        [NonSerialized] private readonly List<ulong> _handleScratch = new List<ulong>(16);
+        [NonSerialized] private readonly List<AudioHandle> _handleScratch = new List<AudioHandle>(16);
 
         [NonSerialized] private float _masterVolume = 1f;
         [NonSerialized] private bool _masterMute;
@@ -538,7 +538,7 @@ namespace Moirai.Atropos.Audio.Middleware
             if (_handleScratch.Count == 0) return;
             for (int i = 0; i < _handleScratch.Count; i++)
             {
-                ulong handle = _handleScratch[i];
+                AudioHandle handle = _handleScratch[i];
                 _pendingStopAt.Remove(handle);
                 if (_handles.TryGet(handle, out var voice))
                 {
@@ -566,7 +566,7 @@ namespace Moirai.Atropos.Audio.Middleware
 
             for (int i = 0; i < _handleScratch.Count; i++)
             {
-                ulong handle = _handleScratch[i];
+                AudioHandle handle = _handleScratch[i];
                 // 通知桥接清实例映射/发射体（oneshot 自然结束不会走 Stop）
                 if (_handles.TryGet(handle, out var voice))
                 {
@@ -598,28 +598,28 @@ namespace Moirai.Atropos.Audio.Middleware
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public ulong Play(AudioClip clip, in AudioPlayOptions options)
+        public AudioHandle Play(AudioClip clip, in AudioPlayOptions options)
             => PlayWithRequest(clip, options.ToRequest(), AudioPlayColdParams.FromOptions(options));
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public ulong Play(AudioClip clip, in AudioPlayRequest request, AudioPlayColdParams cold)
+        public AudioHandle Play(AudioClip clip, in AudioPlayRequest request, AudioPlayColdParams cold)
             => PlayWithRequest(clip, request, cold);
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public ulong Play(string path, in AudioPlayOptions options, bool bAsync)
+        public AudioHandle Play(string path, in AudioPlayOptions options, bool bAsync)
             => PlayEventPath(path, options.ToRequest(), AudioPlayColdParams.FromOptions(options));
 
         /// <summary>
         /// 按事件路径 + 16B 热请求播放（中间件推荐入口）。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public ulong Play(string eventPath, in AudioPlayRequest request, AudioPlayColdParams cold)
+        public AudioHandle Play(string eventPath, in AudioPlayRequest request, AudioPlayColdParams cold)
             => PlayEventPath(eventPath, request, cold);
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private ulong PlayWithRequest(AudioClip clip, in AudioPlayRequest request, AudioPlayColdParams cold)
+        private AudioHandle PlayWithRequest(AudioClip clip, in AudioPlayRequest request, AudioPlayColdParams cold)
             => PlayEventPath(ResolveEventPath(clip), request, cold);
 
         /// <summary>
@@ -743,7 +743,7 @@ namespace Moirai.Atropos.Audio.Middleware
 
         /// <inheritdoc />
         /// <remarks><paramref name="handle"/> 为 0 时作用于工程/全局参数，否则定位到该句柄的原生实例。</remarks>
-        public void SetRtpc(string name, float value, ulong handle = 0UL)
+        public void SetRtpc(string name, float value, AudioHandle handle = default)
         {
             if (string.IsNullOrEmpty(name) || _bridge == null) return;
 
@@ -754,7 +754,7 @@ namespace Moirai.Atropos.Audio.Middleware
             }
 
             ulong instanceId = 0UL;
-            if (handle != 0UL)
+            if (handle != AudioHandle.Invalid)
             {
                 if (!_handles.TryGet(handle, out var voice)) return;
                 instanceId = voice.InstanceId;
@@ -773,7 +773,7 @@ namespace Moirai.Atropos.Audio.Middleware
 
         #endregion 音效师接入面 [AUTHORING APIS]
 
-        private ulong PlayEventPath(string eventPath, in AudioPlayRequest request, AudioPlayColdParams cold)
+        private AudioHandle PlayEventPath(string eventPath, in AudioPlayRequest request, AudioPlayColdParams cold)
         {
             // 声部表与句柄注册表无跨线程保护：后台线程里回调 Play 不会立刻崩，
             // 而是留下偶发错音/失联句柄这类线上无法归因的症状，所以开发期直接断言。
@@ -782,7 +782,7 @@ namespace Moirai.Atropos.Audio.Middleware
             if (_bridge == null || string.IsNullOrEmpty(eventPath))
             {
                 AudioPlayColdParamsPool.Release(cold);
-                return 0UL;
+                return AudioHandle.Invalid;
             }
 
             EnsureTrackArrays();
@@ -790,7 +790,7 @@ namespace Moirai.Atropos.Audio.Middleware
             if (trackIndex < 0 || trackIndex >= _pausedTracks.Length || _pausedTracks[trackIndex])
             {
                 AudioPlayColdParamsPool.Release(cold);
-                return 0UL;
+                return AudioHandle.Invalid;
             }
 
             float fadeInDuration = cold?.FadeInDuration ?? 0f;
@@ -806,7 +806,7 @@ namespace Moirai.Atropos.Audio.Middleware
                 // 路径写错、所在声音库没加载、工程声部到达上限三类原因都落在这里。
                 AudioWarnOnce.Warning($"event:play-failed:{eventPath}",
                     "[Audio] 事件 {0} 播放失败（路径写错、所在声音库未加载，或工程声部已到上限）。", eventPath);
-                return 0UL;
+                return AudioHandle.Invalid;
             }
 
             var voice = RentVoice();
@@ -821,14 +821,14 @@ namespace Moirai.Atropos.Audio.Middleware
             voice.BasePitch = request.Pitch;
             voice.Playing = true;
 
-            // 句柄由注册表分配（低 20 位槽、高位代次），声部侧句柄与槽位都由 Bind 单点写
-            ulong handle = _handles.Bind(voice);
-            if (handle == 0UL)
+            // 句柄由注册表分配（槽号 + 全局代次），声部侧句柄与槽位都由 Bind 单点写
+            AudioHandle handle = _handles.Bind(voice);
+            if (handle == AudioHandle.Invalid)
             {
                 // 槽位用尽（2^20 个并发声部）：这一声宁可不出，也不留一个没有记账的实例
                 _bridge.StopInstance(instanceId);
                 ReturnVoice(voice);
-                return 0UL;
+                return AudioHandle.Invalid;
             }
 
             _handles.RegisterUser(handle, request.Id);
@@ -846,7 +846,7 @@ namespace Moirai.Atropos.Audio.Middleware
         #region 音频控制 [AUDIO CONTROLS]
 
         /// <inheritdoc />
-        public void Pause(ulong handle)
+        public void Pause(AudioHandle handle)
         {
             if (_handles.TryGet(handle, out var voice) && voice.Playing)
             {
@@ -856,7 +856,7 @@ namespace Moirai.Atropos.Audio.Middleware
         }
 
         /// <inheritdoc />
-        public void Unpause(ulong handle)
+        public void Unpause(AudioHandle handle)
         {
             if (_handles.TryGet(handle, out var voice) && voice.Paused)
             {
@@ -866,7 +866,7 @@ namespace Moirai.Atropos.Audio.Middleware
         }
 
         /// <inheritdoc />
-        public void Stop(ulong handle, float fadeoutDuration = 0f)
+        public void Stop(AudioHandle handle, float fadeoutDuration = 0f)
         {
             if (!_handles.TryGet(handle, out var voice)) return;
 
@@ -887,7 +887,7 @@ namespace Moirai.Atropos.Audio.Middleware
         /// 中间件无 Unity Agent，按句柄查声部表后直推原生实例：更新基础音高，并把
         /// 「基础音高 × 当前音轨倍率」经 <see cref="IAudioMiddlewareBridge.SetInstancePitch"/> 写给在播实例。
         /// </remarks>
-        public void SetVoicePitch(ulong handle, float pitch)
+        public void SetVoicePitch(AudioHandle handle, float pitch)
         {
             if (!_handles.TryGet(handle, out var voice)) return;
 
@@ -914,7 +914,7 @@ namespace Moirai.Atropos.Audio.Middleware
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void ForEachHandleByID(int id, Action<ulong> action)
+        public void ForEachHandleByID(int id, Action<AudioHandle> action)
             => _handles.ForEachHandleByUser(id, action);
 
         /// <inheritdoc />
@@ -937,19 +937,19 @@ namespace Moirai.Atropos.Audio.Middleware
         }
 
         /// <inheritdoc />
-        public AudioAgent GetAgentByHandle(ulong handle) => null;
+        public AudioAgent GetAgentByHandle(AudioHandle handle) => null;
 
         /// <inheritdoc />
-        public bool IsPlaying(ulong handle)
+        public bool IsPlaying(AudioHandle handle)
             => _handles.TryGet(handle, out var voice) && voice.Playing && !voice.Paused;
 
         /// <inheritdoc />
-        public bool IsStopped(ulong handle) => !_handles.IsRegistered(handle);
+        public bool IsStopped(AudioHandle handle) => !_handles.IsRegistered(handle);
 
         /// <inheritdoc />
-        public void ReleaseHandle(ulong handle)
+        public void ReleaseHandle(AudioHandle handle)
         {
-            if (handle == 0UL) return;
+            if (handle == AudioHandle.Invalid) return;
 
             if (_handles.Release(handle, out var voice))
             {
@@ -957,7 +957,7 @@ namespace Moirai.Atropos.Audio.Middleware
                 ReturnVoice(voice);
             }
 
-            _fades.Stop(handle);
+            _fades.Stop(handle.ToPacked());
             _pendingStopAt.Remove(handle);
         }
 
@@ -1110,24 +1110,25 @@ namespace Moirai.Atropos.Audio.Middleware
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void StopFadeAudio(ulong handle) => AudioBackendPolicy.StopFadeHandle(_fades, handle);
+        public void StopFadeAudio(AudioHandle handle) => AudioBackendPolicy.StopFadeHandle(_fades, handle);
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool SoundIsFadingOut(ulong handle) => AudioBackendPolicy.SoundIsFadingOut(_fades, handle);
+        public bool SoundIsFadingOut(AudioHandle handle) => AudioBackendPolicy.SoundIsFadingOut(_fades, handle);
 
-public void FadeAudio(ulong handle, float duration, float initialVolume, float finalVolume, TweenEase tweenEase)
+public void FadeAudio(AudioHandle handle, float duration, float initialVolume, float finalVolume, TweenEase tweenEase)
         {
+            ulong fadeKey = handle.ToPacked();
             if (duration <= 0f)
             {
-                ApplyFadeVolume(handle, finalVolume, finished: true);
+                ApplyFadeVolume(fadeKey, finalVolume, finished: true);
                 return;
             }
 
-            _fades.Stop(handle);
+            _fades.Stop(fadeKey);
             _fades.Add(new AudioFadeState
             {
-                Handle = handle,
+                Handle = fadeKey,
                 StartTime = GameTime.unscaledTime,
                 Duration = duration,
                 StartVolume = initialVolume,
@@ -1151,7 +1152,7 @@ public void FadeAudio(ulong handle, float duration, float initialVolume, float f
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void StopFadeByID(int id)
-            => _handles.ForEachHandleByUser(id, _fades.Stop);
+            => _handles.ForEachHandleByUser(id, handle => _fades.Stop(handle.ToPacked()));
 
         /// <summary>
         /// 过渡目标包装：把 <see cref="AudioFadeScheduler"/> 的内部回调面接进本处理器，不外泄到公共基类的基列表。
@@ -1197,7 +1198,7 @@ public void FadeAudio(ulong handle, float duration, float initialVolume, float f
                 return true;
             }
 
-            if (!_handles.TryGet(handle, out var voice)) return false;
+            if (!_handles.TryGet(AudioHandle.FromPacked(handle), out var voice)) return false;
 
             voice.CurrentVolume = volume;
             _bridge?.SetInstanceVolume(voice.InstanceId, volume);

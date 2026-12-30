@@ -167,12 +167,12 @@ namespace Service.Audio
                 options.ID = 70000;
                 options.DoNotAutoRecycleIfNotDonePlaying = false;
 
-                var handles = new List<ulong>(256);
+                var handles = new List<AudioHandle>(256);
                 int played = 0;
                 for (int i = 0; i < 200; i++)
                 {
-                    ulong handle = _handler.Play(clip, options);
-                    if (handle == 0UL) continue;
+                    AudioHandle handle = _handler.Play(clip, options);
+                    if (!handle.IsValid) continue;
                     played++;
                     handles.Add(handle);
                     if ((i & 1) == 1)

@@ -2,7 +2,7 @@
 
 > 基于音轨分组与音频代理池的音频系统：可替换后端（Unity / FMOD / Wwise）、句柄生命周期、淡入淡出、混音快照与空间化遮挡。
 
-`Audio` 服务按用途划分为多条音轨（`EAudioTrack`）。Unity 后端每轨对应一个 `AudioCategory`，内部维护 `AudioAgent`（封装 `AudioSource`）；中间件后端（FMOD / Wwise）走统一的 `MiddlewareAudioBackend`。服务通过 `GameApp.Audio.Xxx()` 静态外观访问，播放返回 `ulong` 句柄用于后续控制，也支持按用户 ID 批量操作（`StopByID` / `PlayFade` 等）。音量设置经 `SettingUtility` 持久化。
+`Audio` 服务按用途划分为多条音轨（`EAudioTrack`）。Unity 后端每轨对应一个 `AudioCategory`，内部维护 `AudioAgent`（封装 `AudioSource`）；中间件后端（FMOD / Wwise）走统一的 `MiddlewareAudioBackend`。服务通过 `GameApp.Audio.Xxx()` 静态外观访问，播放返回 `AudioHandle` 纯值句柄用于后续控制（与 `TimerHandle` 类型隔离，无效值为 `AudioHandle.Invalid`），也支持按用户 ID 批量操作（`StopByID` / `PlayFade` 等）。音量设置经 `SettingUtility` 持久化。
 
 ## 目录结构
 
@@ -67,7 +67,7 @@ Runtime/Services/Audio/
 
 - Unity 后端无概念，`LoadBank` 返回 `false`、`SetRtpc` 空操作。
 - 中间件后端按**能力接口**探测（`IAudioMiddlewareBankControl` / `IAudioMiddlewareRtpcControl`），桥接没实现该能力时提示一次并安全降级——刻意不做进 `IAudioMiddlewareBridge` 主接口，否则未实现它的真 SDK 桥在定义 `FMOD_INSTALLED` 时会直接编译不过。
-- `SetRtpc` 的 `handle` 传 0 表示工程/全局参数，传播放句柄则作用于该实例。
+- `SetRtpc` 的 `handle` 传 `AudioHandle.Invalid` 表示工程/全局参数，传播放句柄则作用于该实例。
 - 插件里的 FMOD / Wwise 真 SDK 桥已按这两个接口写好实现，但**在无 SDK 的机器上无法编译核对**：装完插件必须先过编译（G0），再按真 SDK 契约复测（G1）。
 - `LoadBank` 在桥侧是**三态**（`Loaded` / `AlreadyLoaded` / `Failed`）：幂等命中与「插件启动时自行加载的 master/Init 库」都属正常，只有 `Failed` 会让外观层就该库名提示一次；外观 `GameApp.Audio.LoadBank` 仍是 `bool`，只在真的完成加载时返回 `true`。
 
@@ -110,7 +110,7 @@ Runtime/Services/Audio/
 ```csharp
 // 选项工厂（兼容）
 var options = AudioPlayOptions.Create(EAudioTrack.Sfx);
-ulong h = GameApp.Audio.Play(clip, options);
+AudioHandle h = GameApp.Audio.Play(clip, options);
 
 // 16B 热请求（推荐）：cold 传 null＝零堆对象，且不写 AudioSource 空间整形
 var req = new AudioPlayRequest(id: 1, volume: 1f, pitch: 1f, EAudioTrack.Sfx, 128,
@@ -159,7 +159,7 @@ GameApp.Audio.Stop(h2, fadeoutDuration: 0.2f);
 - 不做「自动回落到 Stub」：Stub 在发行构建里根本不存在（宏未定义时编进来的就是它，而真 SDK 失败时它并不在包里）。
 - 不做「回落到 Unity 后端」：Unity 后端要 clip 资产与 Mixer 分组，与中间件工程共用一套事件/音量数据，回落结果必然是半响不响。
 - 不做重试：`Restart()` 不重开原生引擎，避免健康后端被二次 `Init`；恢复只在重启进程时发生。
-- 框架不另开「音频是否可用」的查询面：游戏侧要判，就看 `Play` 是否为 `0` 句柄（禁用态下恒为 `0`，且不会刷屏）。
+- 框架不另开「音频是否可用」的查询面：游戏侧要判，就看 `Play` 返回的 `AudioHandle.IsValid`（禁用态下恒为 `AudioHandle.Invalid`，且不会刷屏）。
 
 ### Clip 缓存与预加载
 
@@ -181,7 +181,7 @@ GameApp.Audio.ClearClipCache(force: true);                   // 连 Pin 一并�
 ```
 
 - 驱逐门槛是「无人引用且不在加载中且无等待者」；`force` 只放宽 Pin 与等待者两道，**在播/淡出中的引用一律拒绝释放**（否则 AudioSource 会拿到已卸载的 clip）。
-- 条目数达到 `ClipCacheCapacity` 时，最久未用的无引用条目先出局；若全部为 Pin 或全部在用，新地址直接判负（`Play` 返回 `0UL`）而不是无限增长。
+- 条目数达到 `ClipCacheCapacity` 时，最久未用的无引用条目先出局；若全部为 Pin 或全部在用，新地址直接判负（`Play` 返回 `AudioHandle.Invalid`）而不是无限增长。
 - 地址表是**定长槽数组 + 开址桶 + 侵入式索引链**（不是 `Dictionary`）：取用/归还/驱逐都走这张表，字典的按需扩容与 rehash 尖峰就会落在播放那一帧上；容量上调时现存条目按 All 链原地重落新表，不需要临时数组。地址哈希走 Ordinal djb2，不取 `string.GetHashCode`——那个按进程随机化，两次启动的桶分布都不一样，线上冲突链无从复现。
 - `AssetHandlePool` / `PoolReadOnly` 是**现算投影**而不是镜像表：缓存内部不再维护第二份字典，每次取用/归还也不多写一笔状态（漏同步就是"视图里还在、缓存里已无"的残影）。代价是枚举它每次分配一份快照——这条只有调试面板在用，属观测路径。
 - `Application.lowMemory` 触发一次非强制清理（Pin 与在播不受影响）。
@@ -243,7 +243,7 @@ GameApp.Audio.ResetMixSnapshot(0.25f);
 
 ## 注意事项
 
-- `Play` 返回 `0UL` 表示失败（无通道、音轨未配置、音轨暂停中、后端未初始化等）
+- `Play` 返回 `AudioHandle.Invalid` 表示失败（无通道、音轨未配置、音轨暂停中、后端未初始化等）
 - 暂停的音轨会拦截新播放；`MasterVolume` getter 始终返回未静音的设置值（两后端语义一致）
 - 后端整体失效时音量面统一读 0、写无效：Unity 侧指编辑器菜单关掉的音频（`AudioSettings.unityAudioDisabled`，玩家构建恒为 false），中间件侧指桥接 `Initialize` 明确失败（本次运行不自愈，恢复要重启进程）。**「桥接还没建起来」不算失效**——启动中间态里 getter 必须照实报设置值，否则初始化完成前打开设置面板会把滑杆读成 0，用户一动就把 0 写回并持久化。禁用态下 `FadeMasterTrack` / `FadeTrack` 也不排程（`SoundIsFadingOut` 因此不会报着一个正在进行的、永远不会响的过渡）
 - 音轨暂停标记由契约持有（`_pausedTracks`），但**数组的建立与释放仍按后端各自的时机**：Unity 侧在后端 `Initialize` 之前调 `PauseTrack` 不会记上（也不报错），关停后标记全部作废。要在启动期就静音某条音轨，请配 `AudioServiceSettings` 而不是等 `PauseTrack`

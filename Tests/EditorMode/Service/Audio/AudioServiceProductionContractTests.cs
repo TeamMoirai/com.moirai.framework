@@ -87,8 +87,8 @@ namespace Service.Audio
             Moirai.Atropos.Audio.AudioService.Internal_UseHandler(new UnityAudioBackend());
             try
             {
-                Assert.IsFalse(GameApp.Audio.IsPlaying(0));
-                Assert.IsTrue(GameApp.Audio.IsStopped(0));
+                Assert.IsFalse(GameApp.Audio.IsPlaying(AudioHandle.Invalid));
+                Assert.IsTrue(GameApp.Audio.IsStopped(AudioHandle.Invalid));
             }
             finally
             {

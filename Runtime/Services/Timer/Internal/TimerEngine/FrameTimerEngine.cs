@@ -23,7 +23,6 @@ namespace Moirai.Atropos.Timer
 
         private sealed class FramePage
         {
-            public readonly ulong[] Handles = new ulong[PAGE_SIZE];
             public readonly uint[] Versions = new uint[PAGE_SIZE];
             public readonly byte[] States = new byte[PAGE_SIZE];
             public readonly byte[] HandlerTypes = new byte[PAGE_SIZE];
@@ -70,9 +69,9 @@ namespace Moirai.Atropos.Timer
         private List<int> _updateSlots;
         private List<int> _fixedSlots;
         private List<int> _lateSlots;
-        private List<ulong> _scratchUpdate;
-        private List<ulong> _scratchFixed;
-        private List<ulong> _scratchLate;
+        private List<TimerHandle> _scratchUpdate;
+        private List<TimerHandle> _scratchFixed;
+        private List<TimerHandle> _scratchLate;
         // 完成信号延迟唤醒队列 + 快照（在阶段 Tick 末尾排空，避免回调在释放调用栈内同步续跑）。
         private List<UniTaskCompletionSource> _deferredSignals;
         private List<UniTaskCompletionSource> _signalScratch;
@@ -85,9 +84,9 @@ namespace Moirai.Atropos.Timer
             _updateSlots = new List<int>(64);
             _fixedSlots = new List<int>(64);
             _lateSlots = new List<int>(64);
-            _scratchUpdate = new List<ulong>(64);
-            _scratchFixed = new List<ulong>(64);
-            _scratchLate = new List<ulong>(64);
+            _scratchUpdate = new List<TimerHandle>(64);
+            _scratchFixed = new List<TimerHandle>(64);
+            _scratchLate = new List<TimerHandle>(64);
             _deferredSignals = new List<UniTaskCompletionSource>(16);
             _signalScratch = new List<UniTaskCompletionSource>(16);
             _pageCount = 0;
@@ -149,65 +148,65 @@ namespace Moirai.Atropos.Timer
 
         #region 注册 [REGISTER]
 
-        internal ulong WaitFrame(int frames, Action onComplete, bool isLooped, TimerPhase phase)
+        internal TimerHandle WaitFrame(int frames, Action onComplete, bool isLooped, TimerPhase phase)
         {
             if (onComplete == null)
             {
                 WarnScheduleFailed("onComplete is null.");
-                return 0UL;
+                return TimerHandle.Invalid;
             }
 
             if (frames <= 0)
             {
                 WarnScheduleFailed($"frames must be greater than 0 (got {frames}).");
-                return 0UL;
+                return TimerHandle.Invalid;
             }
 
             return RegisterFrameTimer(onComplete, default, frames, isLooped, phase, null);
         }
 
-        internal ulong WaitFrame(int frames, Action<int> onUpdate, bool isLooped, TimerPhase phase)
+        internal TimerHandle WaitFrame(int frames, Action<int> onUpdate, bool isLooped, TimerPhase phase)
         {
             if (onUpdate == null)
             {
                 WarnScheduleFailed("onUpdate is null.");
-                return 0UL;
+                return TimerHandle.Invalid;
             }
 
             if (frames <= 0)
             {
                 WarnScheduleFailed($"frames must be greater than 0 (got {frames}).");
-                return 0UL;
+                return TimerHandle.Invalid;
             }
 
             return RegisterFrameTimer(null, default, frames, isLooped, phase, onUpdate);
         }
 
-        internal unsafe ulong WaitFrameUnsafe(int frames, in TimerUnsafeBinding onComplete, bool isLooped, TimerPhase phase)
+        internal unsafe TimerHandle WaitFrameUnsafe(int frames, in TimerUnsafeBinding onComplete, bool isLooped, TimerPhase phase)
         {
             if (!onComplete.IsValid())
             {
                 WarnScheduleFailed("unsafe binding is invalid.");
-                return 0UL;
+                return TimerHandle.Invalid;
             }
 
             if (frames <= 0)
             {
                 WarnScheduleFailed($"frames must be greater than 0 (got {frames}).");
-                return 0UL;
+                return TimerHandle.Invalid;
             }
 
             return RegisterFrameTimer(null, onComplete, frames, isLooped, phase, null);
         }
 
-        private unsafe ulong RegisterFrameTimer(Action callback, in TimerUnsafeBinding binding, int frames,
+        private unsafe TimerHandle RegisterFrameTimer(Action callback, in TimerUnsafeBinding binding, int frames,
             bool isLooped, TimerPhase phase, Action<int> onFrameUpdate)
         {
             int slotIndex = AcquireSlot();
             if (slotIndex < 0)
             {
                 WarnScheduleFailed("no available timer slot.");
-                return 0UL;
+                return TimerHandle.Invalid;
             }
 
             // 帧计时不占时间轮：duration 记为帧数（供 GetDuration/GetElapsed 使用）。
@@ -265,7 +264,7 @@ namespace Moirai.Atropos.Timer
         /// 采用快照迭代（存句柄而非索引）：回调内取消 / 自释放，或释放槽位被同帧新建计时器复用，
         /// 都因 <see cref="GetSlotIndex"/> 的版本校验而安全，不会索引错乱或重复扣帧。
         /// </remarks>
-        private void ProcessFrameTimers(List<int> live, List<ulong> scratch)
+        private void ProcessFrameTimers(List<int> live, List<TimerHandle> scratch)
         {
             if (live.Count == 0)
             {
@@ -346,7 +345,7 @@ namespace Moirai.Atropos.Timer
 
         #region 句柄控制 [HANDLE CONTROL]
 
-        public void Pause(ulong handle)
+        public void Pause(TimerHandle handle)
         {
             int slotIndex = GetSlotIndex(handle);
             if (slotIndex < 0)
@@ -357,7 +356,7 @@ namespace Moirai.Atropos.Timer
             ClearState(slotIndex, STATE_RUNNING);
         }
 
-        public void Resume(ulong handle)
+        public void Resume(TimerHandle handle)
         {
             int slotIndex = GetSlotIndex(handle);
             if (slotIndex < 0)
@@ -368,7 +367,7 @@ namespace Moirai.Atropos.Timer
             SetState(slotIndex, STATE_RUNNING);
         }
 
-        public void Restart(ulong handle)
+        public void Restart(TimerHandle handle)
         {
             int slotIndex = GetSlotIndex(handle);
             if (slotIndex < 0)
@@ -380,7 +379,7 @@ namespace Moirai.Atropos.Timer
             SetState(slotIndex, STATE_RUNNING);
         }
 
-        public void Cancel(ulong handle)
+        public void Cancel(TimerHandle handle)
         {
             int slotIndex = GetSlotIndex(handle);
             if (slotIndex >= 0)
@@ -413,26 +412,26 @@ namespace Moirai.Atropos.Timer
             _lateSlots.Clear();
         }
 
-        public bool IsRunning(ulong handle)
+        public bool IsRunning(TimerHandle handle)
         {
             int slotIndex = GetSlotIndex(handle);
             return slotIndex >= 0 && (GetState(slotIndex) & STATE_RUNNING) != 0;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool IsDone(ulong handle)
+        public bool IsDone(TimerHandle handle)
         {
-            return handle == 0UL || GetSlotIndex(handle) < 0;
+            return !handle.IsValid || GetSlotIndex(handle) < 0;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public float GetLeftTime(ulong handle)
+        public float GetLeftTime(TimerHandle handle)
         {
             // 帧计时无“剩余秒数”语义。
             return 0f;
         }
 
-        public int GetLeftFrames(ulong handle)
+        public int GetLeftFrames(TimerHandle handle)
         {
             int slotIndex = GetSlotIndex(handle);
             if (slotIndex < 0)
@@ -444,7 +443,7 @@ namespace Moirai.Atropos.Timer
             return remaining > 0 ? remaining : 0;
         }
 
-        public float GetElapsed(ulong handle)
+        public float GetElapsed(TimerHandle handle)
         {
             int slotIndex = GetSlotIndex(handle);
             if (slotIndex < 0)
@@ -456,7 +455,7 @@ namespace Moirai.Atropos.Timer
             return elapsedFrames > 0 ? elapsedFrames : 0f;
         }
 
-        public float GetDuration(ulong handle)
+        public float GetDuration(TimerHandle handle)
         {
             int slotIndex = GetSlotIndex(handle);
             return slotIndex < 0 ? 0f : (float)GetDuration(slotIndex);
@@ -630,10 +629,10 @@ namespace Moirai.Atropos.Timer
         #region 等待信号 [WAIT SIGNAL]
 
         // 轮询谓词按类缓存：多等待者回退路径每次 WaitUntil 不再分配委托实例
-        private static readonly Func<(FrameTimerEngine engine, ulong handle), bool> s_WaitDonePredicate =
+        private static readonly Func<(FrameTimerEngine engine, TimerHandle handle), bool> s_WaitDonePredicate =
             static s => s.engine.IsDone(s.handle);
 
-        public UniTask WaitAsync(ulong handle, CancellationToken cancellationToken)
+        public UniTask WaitAsync(TimerHandle handle, CancellationToken cancellationToken)
         {
             int slotIndex = GetSlotIndex(handle);
             if (slotIndex < 0)
@@ -856,7 +855,6 @@ namespace Moirai.Atropos.Timer
             FramePage page = _pages[pageIndex];
             uint version = page.Versions[offset] + 1U;
             page.Versions[offset] = version == 0U ? 1U : version;
-            page.Handles[offset] = TimerHandleLayout.Compose(version, TimerLaneKinds.Frame, slotIndex);
             page.States[offset] = ComposeState(isLoop);
             page.Durations[offset] = frames;
 #if UNITY_EDITOR
@@ -891,10 +889,11 @@ namespace Moirai.Atropos.Timer
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private int GetSlotIndex(ulong handle)
+        private int GetSlotIndex(TimerHandle handle)
         {
-            int slotIndex = TimerHandleLayout.SlotOf(handle);
-            if ((uint)slotIndex >= (uint)_slotCapacity || GetHandle(slotIndex) != handle ||
+            int slotIndex = handle.Index;
+            if ((uint)slotIndex >= (uint)_slotCapacity || handle.Lane != TimerLaneKinds.Frame ||
+                GetPage(slotIndex).Versions[slotIndex & PAGE_MASK] != handle.Generation ||
                 (GetState(slotIndex) & STATE_ACTIVE) == 0)
             {
                 return INVALID_INDEX;
@@ -949,11 +948,9 @@ namespace Moirai.Atropos.Timer
             SetCreationTime(slotIndex, 0d);
 #endif
 
-            // 句柄须在 SetHandle(0UL) 销毁前用于快照；executing 早返回前必须完成列表归属清理。
             // 释放即唤醒等待者（完成 / 取消 / CancelAll 统一经此）；延后到 Tick 末尾排空，避免同步续跑重入。
+            // 状态清除在 executing 早返回分支之后，GetSlotIndex 的 STATE_ACTIVE 判定即时拒绝陈旧句柄。
             SignalCompletion(slotIndex);
-
-            SetHandle(slotIndex, 0UL);
 
             if (slotIndex == _executingSlotIndex)
             {
@@ -1013,15 +1010,9 @@ namespace Moirai.Atropos.Timer
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private ulong GetHandle(int slotIndex)
+        private TimerHandle GetHandle(int slotIndex)
         {
-            return GetPage(slotIndex).Handles[GetOffset(slotIndex)];
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void SetHandle(int slotIndex, ulong value)
-        {
-            GetPage(slotIndex).Handles[GetOffset(slotIndex)] = value;
+            return new TimerHandle(slotIndex, GetPage(slotIndex).Versions[GetOffset(slotIndex)], TimerLaneKinds.Frame);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

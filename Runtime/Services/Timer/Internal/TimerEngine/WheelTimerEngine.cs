@@ -39,7 +39,6 @@ namespace Moirai.Atropos.Timer
 
         private sealed class WheelPage
         {
-            public readonly ulong[] Handles = new ulong[PAGE_SIZE];
             public readonly uint[] Versions = new uint[PAGE_SIZE];
             public readonly byte[] States = new byte[PAGE_SIZE];
             public readonly byte[] HandlerTypes = new byte[PAGE_SIZE];
@@ -100,11 +99,11 @@ namespace Moirai.Atropos.Timer
 
         // 进度回调列表 + 快照。
         private List<int> _progressSlots;
-        private List<ulong> _progressScratch;
+        private List<TimerHandle> _progressScratch;
         // Fixed/Late 阶段到期的计时延后触发列表（存句柄，规避释放槽位复用误触发）。
-        private List<ulong> _deferredFixedFire;
-        private List<ulong> _deferredLateFire;
-        private List<ulong> _fireScratch;
+        private List<TimerHandle> _deferredFixedFire;
+        private List<TimerHandle> _deferredLateFire;
+        private List<TimerHandle> _fireScratch;
         // 完成信号延迟唤醒队列 + 快照（在阶段 Tick 末尾排空，避免回调在释放调用栈内同步续跑）。
         private List<AutoResetUniTaskCompletionSource> _deferredSignals;
         private List<AutoResetUniTaskCompletionSource> _signalScratch;
@@ -119,10 +118,10 @@ namespace Moirai.Atropos.Timer
             _unscaledWheelHeads = CreateWheelHeads();
             _unscaledWheelTails = CreateWheelHeads();
             _progressSlots = new List<int>(64);
-            _progressScratch = new List<ulong>(64);
-            _deferredFixedFire = new List<ulong>(32);
-            _deferredLateFire = new List<ulong>(32);
-            _fireScratch = new List<ulong>(32);
+            _progressScratch = new List<TimerHandle>(64);
+            _deferredFixedFire = new List<TimerHandle>(32);
+            _deferredLateFire = new List<TimerHandle>(32);
+            _fireScratch = new List<TimerHandle>(32);
             _deferredSignals = new List<AutoResetUniTaskCompletionSource>(16);
             _signalScratch = new List<AutoResetUniTaskCompletionSource>(16);
             _pageCount = 0;
@@ -190,24 +189,24 @@ namespace Moirai.Atropos.Timer
 
         #region 注册 [REGISTER]
 
-        internal ulong Delay(float delaySeconds, Action onComplete, bool isLooped, bool ignoreTimeScale, TimerPhase phase)
+        internal TimerHandle Delay(float delaySeconds, Action onComplete, bool isLooped, bool ignoreTimeScale, TimerPhase phase)
         {
             if (onComplete == null)
             {
                 WarnScheduleFailed("onComplete is null.");
-                return 0UL;
+                return TimerHandle.Invalid;
             }
 
             if (!IsSchedulableDelay(delaySeconds))
             {
-                return 0UL;
+                return TimerHandle.Invalid;
             }
 
             int slotIndex = AcquireSlot();
             if (slotIndex < 0)
             {
                 WarnScheduleFailed("no available timer slot.");
-                return 0UL;
+                return TimerHandle.Invalid;
             }
 
             InitializeSlot(slotIndex, NormalizeDelay(delaySeconds), isLooped, ignoreTimeScale, phase);
@@ -218,25 +217,25 @@ namespace Moirai.Atropos.Timer
             return GetHandle(slotIndex);
         }
 
-        internal ulong Delay<T>(float delaySeconds, Action<T> onComplete, T arg, bool isLooped, bool ignoreTimeScale,
+        internal TimerHandle Delay<T>(float delaySeconds, Action<T> onComplete, T arg, bool isLooped, bool ignoreTimeScale,
             TimerPhase phase) where T : class
         {
             if (onComplete == null)
             {
                 WarnScheduleFailed("onComplete is null.");
-                return 0UL;
+                return TimerHandle.Invalid;
             }
 
             if (!IsSchedulableDelay(delaySeconds))
             {
-                return 0UL;
+                return TimerHandle.Invalid;
             }
 
             int slotIndex = AcquireSlot();
             if (slotIndex < 0)
             {
                 WarnScheduleFailed("no available timer slot.");
-                return 0UL;
+                return TimerHandle.Invalid;
             }
 
             InitializeSlot(slotIndex, NormalizeDelay(delaySeconds), isLooped, ignoreTimeScale, phase);
@@ -249,25 +248,25 @@ namespace Moirai.Atropos.Timer
             return GetHandle(slotIndex);
         }
 
-        internal ulong Delay(float delaySeconds, Action onComplete, Action<float> onUpdate, bool isLooped,
+        internal TimerHandle Delay(float delaySeconds, Action onComplete, Action<float> onUpdate, bool isLooped,
             bool ignoreTimeScale, TimerPhase phase)
         {
             if (onComplete == null && onUpdate == null)
             {
                 WarnScheduleFailed("both onComplete and onUpdate are null.");
-                return 0UL;
+                return TimerHandle.Invalid;
             }
 
             if (!IsSchedulableDelay(delaySeconds))
             {
-                return 0UL;
+                return TimerHandle.Invalid;
             }
 
             int slotIndex = AcquireSlot();
             if (slotIndex < 0)
             {
                 WarnScheduleFailed("no available timer slot.");
-                return 0UL;
+                return TimerHandle.Invalid;
             }
 
             InitializeSlot(slotIndex, NormalizeDelay(delaySeconds), isLooped, ignoreTimeScale, phase);
@@ -286,25 +285,25 @@ namespace Moirai.Atropos.Timer
             return GetHandle(slotIndex);
         }
 
-        internal unsafe ulong DelayUnsafe(float delaySeconds, in TimerUnsafeBinding onComplete, bool isLooped,
+        internal unsafe TimerHandle DelayUnsafe(float delaySeconds, in TimerUnsafeBinding onComplete, bool isLooped,
             bool ignoreTimeScale, TimerPhase phase)
         {
             if (!onComplete.IsValid())
             {
                 WarnScheduleFailed("unsafe binding is invalid.");
-                return 0UL;
+                return TimerHandle.Invalid;
             }
 
             if (!IsSchedulableDelay(delaySeconds))
             {
-                return 0UL;
+                return TimerHandle.Invalid;
             }
 
             int slotIndex = AcquireSlot();
             if (slotIndex < 0)
             {
                 WarnScheduleFailed("no available timer slot.");
-                return 0UL;
+                return TimerHandle.Invalid;
             }
 
             InitializeSlot(slotIndex, NormalizeDelay(delaySeconds), isLooped, ignoreTimeScale, phase);
@@ -480,7 +479,7 @@ namespace Moirai.Atropos.Timer
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void AddDeferredFire(List<ulong> list, int slotIndex, byte deferredBit)
+        private void AddDeferredFire(List<TimerHandle> list, int slotIndex, byte deferredBit)
         {
             if ((GetState(slotIndex) & deferredBit) != 0)
             {
@@ -491,7 +490,7 @@ namespace Moirai.Atropos.Timer
             list.Add(GetHandle(slotIndex));
         }
 
-        private void DrainDeferredFires(List<ulong> list, byte deferredBit)
+        private void DrainDeferredFires(List<TimerHandle> list, byte deferredBit)
         {
             if (list.Count == 0)
             {
@@ -604,7 +603,7 @@ namespace Moirai.Atropos.Timer
 
         #region 句柄控制 [HANDLE CONTROL]
 
-        public void Pause(ulong handle)
+        public void Pause(TimerHandle handle)
         {
             int slotIndex = GetSlotIndex(handle);
             if (slotIndex < 0 || (GetState(slotIndex) & STATE_RUNNING) == 0)
@@ -627,7 +626,7 @@ namespace Moirai.Atropos.Timer
             ClearState(slotIndex, STATE_RUNNING);
         }
 
-        public void Resume(ulong handle)
+        public void Resume(TimerHandle handle)
         {
             int slotIndex = GetSlotIndex(handle);
             if (slotIndex < 0 || (GetState(slotIndex) & STATE_RUNNING) != 0)
@@ -655,7 +654,7 @@ namespace Moirai.Atropos.Timer
             AddToQueue(slotIndex, isUnscaled);
         }
 
-        public void Restart(ulong handle)
+        public void Restart(TimerHandle handle)
         {
             int slotIndex = GetSlotIndex(handle);
             if (slotIndex < 0)
@@ -682,7 +681,7 @@ namespace Moirai.Atropos.Timer
             AddToQueue(slotIndex, isUnscaled);
         }
 
-        public void Cancel(ulong handle)
+        public void Cancel(TimerHandle handle)
         {
             int slotIndex = GetSlotIndex(handle);
             if (slotIndex >= 0)
@@ -715,19 +714,19 @@ namespace Moirai.Atropos.Timer
             _deferredLateFire.Clear();
         }
 
-        public bool IsRunning(ulong handle)
+        public bool IsRunning(TimerHandle handle)
         {
             int slotIndex = GetSlotIndex(handle);
             return slotIndex >= 0 && (GetState(slotIndex) & STATE_RUNNING) != 0;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool IsDone(ulong handle)
+        public bool IsDone(TimerHandle handle)
         {
-            return handle == 0UL || GetSlotIndex(handle) < 0;
+            return !handle.IsValid || GetSlotIndex(handle) < 0;
         }
 
-        public float GetLeftTime(ulong handle)
+        public float GetLeftTime(TimerHandle handle)
         {
             int slotIndex = GetSlotIndex(handle);
             if (slotIndex < 0)
@@ -742,13 +741,13 @@ namespace Moirai.Atropos.Timer
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public int GetLeftFrames(ulong handle)
+        public int GetLeftFrames(TimerHandle handle)
         {
             // 时间轮泳道无“帧”概念。
             return 0;
         }
 
-        public float GetElapsed(ulong handle)
+        public float GetElapsed(TimerHandle handle)
         {
             int slotIndex = GetSlotIndex(handle);
             if (slotIndex < 0)
@@ -764,7 +763,7 @@ namespace Moirai.Atropos.Timer
             return elapsed > 0f ? elapsed : 0f;
         }
 
-        public float GetDuration(ulong handle)
+        public float GetDuration(TimerHandle handle)
         {
             int slotIndex = GetSlotIndex(handle);
             return slotIndex < 0 ? 0f : (float)GetDuration(slotIndex);
@@ -856,10 +855,10 @@ namespace Moirai.Atropos.Timer
         #region 等待信号 [WAIT SIGNAL]
 
         // 轮询谓词按类缓存：多等待者回退路径每次 WaitUntil 不再分配委托实例
-        private static readonly Func<(WheelTimerEngine engine, ulong handle), bool> s_WaitDonePredicate =
+        private static readonly Func<(WheelTimerEngine engine, TimerHandle handle), bool> s_WaitDonePredicate =
             static s => s.engine.IsDone(s.handle);
 
-        public UniTask WaitAsync(ulong handle, CancellationToken cancellationToken)
+        public UniTask WaitAsync(TimerHandle handle, CancellationToken cancellationToken)
         {
             int slotIndex = GetSlotIndex(handle);
             if (slotIndex < 0)
@@ -1308,7 +1307,6 @@ namespace Moirai.Atropos.Timer
             WheelPage page = _pages[pageIndex];
             uint version = page.Versions[offset] + 1U;
             page.Versions[offset] = version == 0U ? 1U : version;
-            page.Handles[offset] = TimerHandleLayout.Compose(version, TimerLaneKinds.Wheel, slotIndex);
             page.States[offset] = ComposeState(isLoop, isUnscaled);
             page.TriggerTimes[offset] = GetCurrentTime(isUnscaled) + duration;
             page.Durations[offset] = duration;
@@ -1352,10 +1350,11 @@ namespace Moirai.Atropos.Timer
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private int GetSlotIndex(ulong handle)
+        private int GetSlotIndex(TimerHandle handle)
         {
-            int slotIndex = TimerHandleLayout.SlotOf(handle);
-            if ((uint)slotIndex >= (uint)_slotCapacity || GetHandle(slotIndex) != handle ||
+            int slotIndex = handle.Index;
+            if ((uint)slotIndex >= (uint)_slotCapacity || handle.Lane != TimerLaneKinds.Wheel ||
+                GetPage(slotIndex).Versions[slotIndex & PAGE_MASK] != handle.Generation ||
                 (GetState(slotIndex) & STATE_ACTIVE) == 0)
             {
                 return INVALID_INDEX;
@@ -1418,14 +1417,12 @@ namespace Moirai.Atropos.Timer
             SetDueTick(slotIndex, 0L);
 
             // 列表归属清理必须在 executing 早返回之前完成——否则自取消的槽位会从列表丢失。
-            // 句柄须在 SetHandle(0UL) 销毁前取出：延迟触发列表以句柄为键。
+            // 句柄须在状态清除前取出：延迟触发列表以句柄为键，且 Versions 是代次唯一真源。
             RemoveProgressSlot(slotIndex);
             RemoveDeferredRef(slotIndex, GetHandle(slotIndex));
 
             // 释放即唤醒等待者（完成 / 取消 / CancelAll 统一经此）；延后到 Tick 末尾排空，避免同步续跑重入。
             SignalCompletion(slotIndex);
-
-            SetHandle(slotIndex, 0UL);
 
             if (slotIndex == _executingSlotIndex)
             {
@@ -1440,7 +1437,7 @@ namespace Moirai.Atropos.Timer
         /// <summary>
         /// 从两条延后触发列表摘除本槽位；不在列的槽位（绝大多数）一次位判即返回。
         /// </summary>
-        private void RemoveDeferredRef(int slotIndex, ulong handle)
+        private void RemoveDeferredRef(int slotIndex, TimerHandle handle)
         {
             byte deferred = (byte)(GetState(slotIndex) & (STATE_DEFERRED_FIXED | STATE_DEFERRED_LATE));
             if (deferred == 0)
@@ -1461,7 +1458,7 @@ namespace Moirai.Atropos.Timer
             ClearState(slotIndex, STATE_DEFERRED_FIXED | STATE_DEFERRED_LATE);
         }
 
-        private static void RemoveFromHandleList(List<ulong> list, ulong value)
+        private static void RemoveFromHandleList(List<TimerHandle> list, TimerHandle value)
         {
             for (int i = 0; i < list.Count; i++)
             {
@@ -1712,15 +1709,9 @@ namespace Moirai.Atropos.Timer
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private ulong GetHandle(int slotIndex)
+        private TimerHandle GetHandle(int slotIndex)
         {
-            return GetPage(slotIndex).Handles[GetOffset(slotIndex)];
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private void SetHandle(int slotIndex, ulong value)
-        {
-            GetPage(slotIndex).Handles[GetOffset(slotIndex)] = value;
+            return new TimerHandle(slotIndex, GetPage(slotIndex).Versions[GetOffset(slotIndex)], TimerLaneKinds.Wheel);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]

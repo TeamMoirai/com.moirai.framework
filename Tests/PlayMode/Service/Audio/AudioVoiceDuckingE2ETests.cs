@@ -112,8 +112,8 @@ namespace Service.Audio
             options.DoNotAutoRecycleIfNotDonePlaying = true;
             options.Loop = true;
 
-            ulong handle = _handler.Play(_voiceClip, options);
-            if (handle == 0UL)
+            AudioHandle handle = _handler.Play(_voiceClip, options);
+            if (!handle.IsValid)
             {
                 Assert.Ignore(VOICE_PLAY_RETURNED_ZERO);
                 yield break;

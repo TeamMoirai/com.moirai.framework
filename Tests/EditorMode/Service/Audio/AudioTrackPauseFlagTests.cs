@@ -69,7 +69,7 @@ namespace Service.Audio
             if (_clip != null) UnityEngine.Object.DestroyImmediate(_clip);
         }
 
-        private ulong PlayOn(EAudioTrack track) => _middleware.Play(_clip, AudioPlayOptions.Create(track));
+        private AudioHandle PlayOn(EAudioTrack track) => _middleware.Play(_clip, AudioPlayOptions.Create(track));
 
         [Test]
         public void PauseTrack_RoundTrips_WithoutBleedingIntoOtherTracks()
@@ -87,15 +87,15 @@ namespace Service.Audio
         [Test]
         public void PausedTrack_RefusesNewPlay_OnTheMiddlewareBackendToo()
         {
-            Assert.AreNotEqual(0UL, PlayOn(EAudioTrack.Music), "前提：未暂停时应能播放");
+            Assert.AreNotEqual(AudioHandle.Invalid, PlayOn(EAudioTrack.Music), "前提：未暂停时应能播放");
 
             _middleware.PauseTrack(EAudioTrack.Music);
-            Assert.AreEqual(0UL, PlayOn(EAudioTrack.Music), "暂停中的音轨必须拦截新播放（契约第 1 条）");
+            Assert.AreEqual(AudioHandle.Invalid, PlayOn(EAudioTrack.Music), "暂停中的音轨必须拦截新播放（契约第 1 条）");
 
-            Assert.AreNotEqual(0UL, PlayOn(EAudioTrack.Sfx), "拦截只该落在被暂停的那条音轨上");
+            Assert.AreNotEqual(AudioHandle.Invalid, PlayOn(EAudioTrack.Sfx), "拦截只该落在被暂停的那条音轨上");
 
             _middleware.UnpauseTrack(EAudioTrack.Music);
-            Assert.AreNotEqual(0UL, PlayOn(EAudioTrack.Music), "恢复后应可正常播放");
+            Assert.AreNotEqual(AudioHandle.Invalid, PlayOn(EAudioTrack.Music), "恢复后应可正常播放");
         }
 
     }

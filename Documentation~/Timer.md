@@ -4,12 +4,12 @@
 
 `Timer` 服务提供延时、按帧等待、暂停、恢复、重启、取消计时器的能力。默认实现 `DefaultTimerBackend` 是**两套独立引擎的复合外观（Composite）**：时间轮引擎 `WheelTimerEngine`（`Delay`，四级时间轮，每级 256 槽、1 毫秒精度、每帧最多推进 64 个 tick）与帧计时引擎 `FrameTimerEngine`（`WaitFrame`，按帧递减），各占一条泳道、自持独立的分页槽位池与句柄命名空间，互不知晓、互不糅合；`DefaultTimerBackend` 只做「创建落到对应引擎、句柄按内嵌泳道号路由、阶段推进与统计跨引擎扇出/聚合」。时间轮引擎同时维护缩放（受 `Time.timeScale` 影响）与非缩放两条轮。对外经 `GameApp.Timer`（`ITimerService`）访问（ProviderHandlerHost 模式：`TimerService` 注册描述符 + `ITimerService` 契约 + `DefaultTimerBackend` 复合后端（`: ServiceBase, IServiceTickable...`）+ `TimerServiceSettings` 配置）。
 
-公开 API 以 `ulong` 句柄驱动：`Delay` / `WaitFrame` / `Cancel` / `Pause` / `Resume` / `IsDone`。句柄可直接调用 `TimerHandleExtensions` 上的扩展方法（`handle.Cancel()` / `handle.Pause()` / `handle.Resume()` / `handle.IsDone()`），无需额外句柄类型。
+公开 API 以 `TimerHandle` 纯值结构体句柄驱动：`Delay` / `WaitFrame` / `Cancel` / `Pause` / `Resume` / `IsDone`。句柄可直接调用 `TimerHandleExtensions` 上的扩展方法（`handle.Cancel()` / `handle.Pause()` / `handle.Resume()` / `handle.IsDone()`）；`TimerHandle.Invalid` 表示无效句柄，`IsValid` 判定结构有效性。
 
 ## 核心特性
 
 - 四级时间轮：4 级 x 256 桶，1ms tick 精度，到期派发无需全量扫描
-- 版本化句柄：句柄为 `(版本号 << 32) | (泳道 << 21) | (槽位 + 1)`，槽位复用后旧句柄自动失效（防 ABA）；泳道号让时间轮与帧计时各用独立句柄命名空间且互不串台；回调内以句柄快照迭代，重入安全
+- 版本化句柄：句柄由 `Index`（泳道内槽位）、`Generation`（槽位代次）与内部 `Lane`（泳道号）三字段组成，槽位复用时代次自增，旧句柄自动失效（防 ABA）；泳道号参与身份判定，让时间轮与帧计时各用独立句柄命名空间且互不串台；页内 `Versions[]` 为代次唯一真源，回调内以句柄快照迭代，重入安全
 - 双时间轮：缩放（`Time.timeAsDouble`）与非缩放（`Time.unscaledTimeAsDouble`）独立推进
 - 两种计时形态：**时间计时器**（`Delay` 系列，按秒走时间轮）与**帧计时器**（`WaitFrame` 系列，按帧逐帧递减，不进入时间轮）
 - 触发阶段：`TimerPhase.Update / FixedUpdate / LateUpdate`——时间计时器在 Fixed/Late 阶段到期会延后到对应 Tick 派发，帧计时器在各自 Tick 内推进
@@ -32,7 +32,7 @@
 | `TimerServiceSettings` | 框架设置，`[ProviderDropdown]` 选择计时器后端实现 |
 | `TimerPhase` | 触发阶段枚举：`Update`（默认）/ `FixedUpdate` / `LateUpdate` |
 | `TimerUnsafeBinding` | 零分配回调绑定结构（函数指针优先，兼容 `Action`）；配 `DelayUnsafe` / `WaitFrameUnsafe` |
-| `TimerHandleExtensions` | `ulong` 句柄扩展：`Cancel` / `Pause` / `Resume` / `IsDone` / `WaitAsync`（UniTask） |
+| `TimerHandleExtensions` | `TimerHandle` 扩展：`Cancel` / `Pause` / `Resume` / `IsDone` / `WaitAsync`（UniTask） |
 | `TimerDebugInfo` | 调试信息结构体：`TimerHandle`、`LeftTime`、`Duration`、`Age`、`Flags` |
 | `TimerDebugFlags` | 调试标志位常量：`RUNNING`、`LOOP`、`UNSCALED` |
 | `TimerServiceDebuggerWindow` | 计时器调试视图（原生 UI Toolkit，继承 `PollingDebuggerWindowBase`）：承载调试内容（统计、采样列表、僵尸检测）；由后端实现 `IServiceDebuggerPanels` 自动登记进游戏内调试器 "Profiler/Timer" |
@@ -41,16 +41,16 @@
 
 ```csharp
 // 1. 延时执行（无参 Action）——3 秒后触发
-ulong id1 = GameApp.Timer.Delay(3f, () => Debug.Log("3 秒后执行"));
+TimerHandle id1 = GameApp.Timer.Delay(3f, () => Debug.Log("3 秒后执行"));
 
 // 2. 循环计时器（受 timeScale 影响）
-ulong id2 = GameApp.Timer.Delay(1f, OnHeartbeat, isLooped: true);
+TimerHandle id2 = GameApp.Timer.Delay(1f, OnHeartbeat, isLooped: true);
 
 // 3. 泛型单参回调，避免闭包分配（T 约束为 class；热路径请使用缓存方法组）
-ulong id3 = GameApp.Timer.Delay<Entity>(5f, OnSkillCdEnd, target);
+TimerHandle id3 = GameApp.Timer.Delay<Entity>(5f, OnSkillCdEnd, target);
 
 // 4. 帧计时器——等待 30 帧后回调
-ulong id4 = GameApp.Timer.WaitFrame(30, OnAfterFrames);
+TimerHandle id4 = GameApp.Timer.WaitFrame(30, OnAfterFrames);
 
 // 暂停 / 恢复 / 重启 / 取消（经句柄扩展，或直接 GameApp.Timer.Pause(id) ...）
 id2.Pause();      // 暂停并记录剩余时间
@@ -71,7 +71,7 @@ float elapsed = GameApp.Timer.GetElapsed(id2);   // 时间计时器为秒，帧�
 
 ```csharp
 // ignoreTimeScale: true 时不受 Time.timeScale 影响（暂停菜单、UI 倒计时等场景）
-ulong id = GameApp.Timer.Delay(1f, OnCountdown, isLooped: true, ignoreTimeScale: true);
+TimerHandle id = GameApp.Timer.Delay(1f, OnCountdown, isLooped: true, ignoreTimeScale: true);
 ```
 
 ### 零分配函数指针绑定（热路径）
@@ -79,8 +79,8 @@ ulong id = GameApp.Timer.Delay(1f, OnCountdown, isLooped: true, ignoreTimeScale:
 ```csharp
 unsafe {
     // delegate* 绑定，注册与触发全程零分配
-    ulong id = GameApp.Timer.DelayUnsafe(1f, new TimerUnsafeBinding(target, &OnCdEnd));
-    ulong frame = GameApp.Timer.WaitFrameUnsafe(10, new TimerUnsafeBinding(&OnFrames));
+    TimerHandle id = GameApp.Timer.DelayUnsafe(1f, new TimerUnsafeBinding(target, &OnCdEnd));
+    TimerHandle frame = GameApp.Timer.WaitFrameUnsafe(10, new TimerUnsafeBinding(&OnFrames));
 }
 // 也可直接传缓存的 Action（隐式转换）
 TimerUnsafeBinding binding = someCachedAction;
@@ -90,16 +90,16 @@ TimerUnsafeBinding binding = someCachedAction;
 
 ```csharp
 // 时间计时器：到期前每帧上报 0..1（onComplete 可为 null）
-ulong id = GameApp.Timer.Delay(2f, OnDone, progress => bar.value = progress);
+TimerHandle id = GameApp.Timer.Delay(2f, OnDone, progress => bar.value = progress);
 // 帧计时器：每帧回调累计帧数（1 起）
-ulong frame = GameApp.Timer.WaitFrame(60, frameCount => text.text = $"{frameCount}/60");
+TimerHandle frame = GameApp.Timer.WaitFrame(60, frameCount => text.text = $"{frameCount}/60");
 ```
 
 ### 触发阶段
 
 ```csharp
 // 在 FixedUpdate / LateUpdate 阶段派发；时间计时器到期落到对应 Tick 延后触发
-ulong id = GameApp.Timer.Delay(1f, OnLogic, phase: TimerPhase.FixedUpdate);
+TimerHandle id = GameApp.Timer.Delay(1f, OnLogic, phase: TimerPhase.FixedUpdate);
 ```
 
 ### 在协程 / async 中等待
@@ -163,9 +163,9 @@ int staleCount = GameApp.Timer.GetStaleOneShotTimers(staleResults);
 
 - 服务访问语义：`GameApp.Timer` 返回 `ITimerService` 契约接口，由 `AppServiceCache<T>` 按容器绑定版本缓存；服务由组合根启动期装配，未绑定/未初始化/关闭中抛 `InvalidOperationException`，不触发懒装配、不做逐方法降级；需要容错读取用 `GameApp.TryGet<ITimerService>` / `GameApp.IsAvailable<ITimerService>()`。
 - 服务由组合根预热装配（`GetHandlerFromSettings() ?? CreateDefaultHandler()`，构建后注册进容器；两厂皆返回 null 时装配期抛 `InvalidOperationException`）。用户面 `GameApp.Timer` 只读已绑定实例，未就绪/关闭中抛 `InvalidOperationException`；句柄扩展（`Cancel`/`Pause`/`Resume`/`IsDone`/`GetLeftTime`/`GetLeftFrames`/`WaitAsync`）经 `GameApp.TryGet<ITimerService>` 容错，清理路径不抛。
-- `Delay` / `WaitFrame` 等返回 `0UL` 表示未登记成功：入参非法（回调为 null、`frames <= 0`、`delaySeconds` 为 `NaN` / `±∞`、Unsafe 绑定无效）或槽位耗尽（后两类由两引擎统一记录 `LogUtility.Warning`，仅编辑器输出——`[Conditional("UNITY_EDITOR")]` 使调用与实参求值在发布构建一并摘除）。有效句柄不会为 0。
+- `Delay` / `WaitFrame` 等返回 `TimerHandle.Invalid` 表示未登记成功：入参非法（回调为 null、`frames <= 0`、`delaySeconds` 为 `NaN` / `±∞`、Unsafe 绑定无效）或槽位耗尽（后两类由两引擎统一记录 `LogUtility.Warning`，仅编辑器输出——`[Conditional("UNITY_EDITOR")]` 使调用与实参求值在发布构建一并摘除）。有效句柄满足 `IsValid`。
 - **被污染的时间输入不会破坏轮结构**：tick 换算一律饱和到 `[0, MAX_TICK]`。有限但足以溢出 `double → long` 的延时代谢（如 `1e30f`）按"极远将来"处理——句柄有效、事实上不会触发，也不连累其它计时器；`GameTime.ScaledNow` / `UnscaledNow` 的读数为 `NaN` / `±∞` / 负值，或大到换算触顶时，该帧整体不推进（游标原地保持），下一帧恢复正常即刻续跑；`Resume` / `Restart` / 循环重排在同一判据下直接拒绝并保持计时器原状态（编辑器记 `LogUtility.Warning`）。时钟合法地把基准换小（换时钟后端、回放）时游标仍跟着落回：已入列计时器的绝对 `DueTicks` 本就无从修复，而把游标钉在原处会让队列永不排空、整轮连同新排的计时器一起报废。
-- 槽位复用带版本号：对已失效句柄调用 `Cancel` / `Pause` / `IsRunning` 等均为安全的空操作或返回默认值。
+- 槽位复用带代次：对已失效句柄调用 `Cancel` / `Pause` / `IsRunning` 等均为安全的空操作或返回默认值。
 - `Cancel` 与一次性的自然到期等价，均会回收槽位；循环计时器必须手动取消，否则持续触发。
 - 帧计时器的 `GetLeftTime` 恒返回 `0`（无秒语义）；剩余帧数用 `GetLeftFrames` 读取，或用 `GetElapsed` / `GetDuration`（单位为帧）。时间计时器的 `GetLeftFrames` 返回 `0`。
 - 回调在主线程（对应阶段的 `Tick`）中同步执行，不要在回调中做耗时阻塞操作。

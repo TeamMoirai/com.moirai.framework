@@ -14,7 +14,8 @@ namespace Moirai.Atropos.Scene
     /// 实现约束：实现类须继承 <see cref="Moirai.Atropos.ServiceBase"/>（绑定即注册进容器，生命周期由容器拓扑驱动）。 <br />
     /// 错误契约：加载失败（资源服务未就绪、后端加载错误、同场景在途/已登记、主场景并发互斥、地址为空）抛出 <see cref="GameException"/>（fail fast）；卸载属可重试的清理操作， <br />
     /// 失败以 <c>false</c> 报告并保留登记供重试，已登记 Loaded 项卸载时句柄失效按失败处理。 <br />
-    /// 取消契约：场景加载一经发起不可中止，<see cref="LoadSceneAsync"/> 的 <see cref="CancellationToken"/> 仅取消等待与进度回调（放弃等待语义），登记与事件由后端在加载真正结束时收尾。
+    /// 取消契约：场景加载一经发起不可中止，<see cref="LoadSceneAsync"/> 的 <see cref="CancellationToken"/> 仅取消等待与进度回调（放弃等待语义），登记与事件由后端在加载真正结束时收尾。 <br />
+    /// 句柄契约：<see cref="SceneHandle"/> 标识一次加载操作，在发起时即分配（挂起加载可先解除挂起再等待完成）；操作结束时代次自增、旧句柄失效，不提供 Cancel/中止语义。
     /// </remarks>
     public interface ISceneService
     {
@@ -37,20 +38,26 @@ namespace Moirai.Atropos.Scene
         #region 场景加载 [SCENE LOADING]
 
         /// <summary>
-        /// 异步加载场景。加载失败抛出 <see cref="GameException"/>。
+        /// 同步发起场景加载并立即返回操作句柄（挂起加载亦可先取得句柄再解除挂起）。加载门禁失败抛出 <see cref="GameException"/>。
+        /// </summary>
+        SceneHandle BeginLoadScene(string location, LoadSceneMode sceneMode = LoadSceneMode.Single, bool suspendLoad = false, uint priority = 100,
+            string packageName = "");
+
+        /// <summary>
+        /// 异步加载场景并等待完成。加载失败抛出 <see cref="GameException"/>；取消令牌仅放弃等待，不中止底层加载。
         /// </summary>
         /// <param name="progressCallBack">进度回调（成功完成时以 1.0 收尾一次；失败不伪报完成进度）。</param>
         /// <param name="cancellationToken">取消令牌——仅取消等待与进度回调，不中止底层加载；加载最终完成后仍会完成登记并触发事件。</param>
-        /// <returns>加载完成的场景。</returns>
-        UniTask<UnityEngine.SceneManagement.Scene> LoadSceneAsync(string location, LoadSceneMode sceneMode = LoadSceneMode.Single, bool suspendLoad = false, uint priority = 100,
+        /// <returns>本次加载的操作句柄；可用 <see cref="SceneHandleState.SceneObject"/> 读取场景对象。</returns>
+        UniTask<SceneHandle> LoadSceneAsync(string location, LoadSceneMode sceneMode = LoadSceneMode.Single, bool suspendLoad = false, uint priority = 100,
             Action<float> progressCallBack = null, string packageName = "", CancellationToken cancellationToken = default);
 
         /// <summary>
-        /// 同步发起场景加载（回调式）。
+        /// 发起场景加载（回调式）。
         /// </summary>
-        /// <remarks>回调契约：无论成败恰好回调一次；失败时以默认场景回调，调用方须检查 <see cref="UnityEngine.SceneManagement.Scene.IsValid"/>。</remarks>
+        /// <remarks>回调契约：无论成败恰好回调一次；失败时以 <see cref="SceneHandle.Invalid"/> 回调，调用方须检查 <see cref="SceneHandle.IsValid"/>。</remarks>
         void LoadScene(string location, string packageName = "", LoadSceneMode sceneMode = LoadSceneMode.Single,
-            bool suspendLoad = false, uint priority = 100, Action<UnityEngine.SceneManagement.Scene> callBack = null, Action<float> progressCallBack = null);
+            bool suspendLoad = false, uint priority = 100, Action<SceneHandle> callBack = null, Action<float> progressCallBack = null);
 
         #endregion
 
@@ -85,6 +92,27 @@ namespace Moirai.Atropos.Scene
         /// 卸载子场景（回调式）。回调契约：卸载发起后无论成败恰好回调一次（参数为是否成功）；无效请求（地址未登记、存在在途操作）不发起亦不回调。
         /// </summary>
         void Unload(string location, Action<bool> callBack = null, Action<float> progressCallBack = null);
+
+        #endregion
+
+        #region 句柄操作 [HANDLE OPERATIONS]
+
+        /// <summary>
+        /// 解析有效句柄并读取当前状态快照；句柄失效或服务未就绪返回 <c>false</c>。
+        /// </summary>
+        bool TryGetSceneState(SceneHandle handle, out SceneHandleState state);
+
+        /// <summary>按句柄激活场景（设为当前活动场景）；仅 Loaded 项生效。</summary>
+        bool ActivateScene(SceneHandle handle);
+
+        /// <summary>按句柄取消挂起，允许场景继续加载并激活；仅 Loading 项生效。</summary>
+        bool UnSuspend(SceneHandle handle);
+
+        /// <summary>按句柄异步卸载子场景；失败返回 <c>false</c> 并保留登记供重试。</summary>
+        UniTask<bool> UnloadAsync(SceneHandle handle, Action<float> progressCallBack = null);
+
+        /// <summary>按句柄卸载子场景（回调式）；无效请求不发起亦不回调。</summary>
+        void Unload(SceneHandle handle, Action<bool> callBack = null, Action<float> progressCallBack = null);
 
         #endregion
 

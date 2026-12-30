@@ -80,8 +80,8 @@ namespace Service.Audio
             // 预热：建立通道、绑定句柄路径
             for (int i = 0; i < 16; i++)
             {
-                ulong h = _handler.Play(_clip, _options);
-                if (h != 0UL)
+                AudioHandle h = _handler.Play(_clip, _options);
+                if (h.IsValid)
                 {
                     _handler.GetAgentByHandle(h);
                     _handler.IsPlaying(h);
@@ -93,8 +93,8 @@ namespace Service.Audio
 
             int allocs = AllocationCapture.MeasureManaged("cached-play-stop", 200, () =>
             {
-                ulong handle = _handler.Play(_clip, _options);
-                if (handle == 0UL) return;
+                AudioHandle handle = _handler.Play(_clip, _options);
+                if (!handle.IsValid) return;
                 _handler.IsPlaying(handle);
                 _handler.Stop(handle, 0f);
             }, b => Assert.AreEqual(0, b, "稳态 Play/IsPlaying/Stop 不得分配"));
@@ -113,16 +113,16 @@ namespace Service.Audio
 
             for (int i = 0; i < 16; i++)
             {
-                ulong h = _handler.Play(_clip, _options);
-                if (h != 0UL) _handler.Stop(h, 0f);
+                AudioHandle h = _handler.Play(_clip, _options);
+                if (h.IsValid) _handler.Stop(h, 0f);
             }
 
             yield return null;
 
             AllocationCapture.MeasureManaged("cached-play-options", 200, () =>
             {
-                ulong handle = _handler.Play(_clip, _options);
-                if (handle != 0UL) _handler.Stop(handle, 0f);
+                AudioHandle handle = _handler.Play(_clip, _options);
+                if (handle.IsValid) _handler.Stop(handle, 0f);
             }, b => Assert.AreEqual(0, b, "Options 路径稳态不得分配"));
         }
 
@@ -161,8 +161,8 @@ namespace Service.Audio
             options.Loop = true;
             options.Persistent = true;
 
-            ulong handle = _handler.Play(_clip, options);
-            if (handle == 0UL)
+            AudioHandle handle = _handler.Play(_clip, options);
+            if (!handle.IsValid)
             {
                 Assert.Ignore("无可用声部");
                 yield break;

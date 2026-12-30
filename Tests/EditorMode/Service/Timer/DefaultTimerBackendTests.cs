@@ -65,7 +65,7 @@ namespace Service.Timer
         {
             var handle = _handler.Delay(2f, Fire);
 
-            Assert.AreNotEqual(0UL, handle, "成功添加应返回非零句柄");
+            Assert.AreNotEqual(TimerHandle.Invalid, handle, "成功添加应返回非零句柄");
             Assert.IsTrue(_handler.IsRunning(handle));
 
             Advance(1.0);
@@ -218,8 +218,8 @@ namespace Service.Timer
         {
             // 回归：进度回调不标记 executing，回调内自取消会立即回收槽位，同帧新建的帧计时器正是复用该索引的接手者。
             int newFired = 0;
-            ulong newHandle = 0UL;
-            ulong handle = 0UL;
+            TimerHandle newHandle = TimerHandle.Invalid;
+            TimerHandle handle = TimerHandle.Invalid;
             handle = _handler.WaitFrame(2, (Action<int>)(frame =>
             {
                 if (frame != 2)

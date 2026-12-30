@@ -52,7 +52,7 @@ namespace Service.Timer
         {
             AllocationCapture.MeasureManaged("timer-schedule-cancel", 200, () =>
             {
-                ulong handle = _handler.Delay(3600f, s_NoOp);
+                TimerHandle handle = _handler.Delay(3600f, s_NoOp);
                 _handler.Cancel(handle);
             }, b => Assert.AreEqual(0, b, "调度+取消热路径不得产生任何托管分配"));
         }

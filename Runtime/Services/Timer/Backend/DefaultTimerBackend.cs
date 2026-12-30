@@ -13,7 +13,7 @@ namespace Moirai.Atropos.Timer
     /// </summary>
     /// <remarks>
     /// 两条泳道各自持有独立的槽位池与句柄命名空间；创建时按语义落到对应引擎，
-    /// 句柄操作按 <see cref="TimerHandleLayout.LaneOf"/> 内嵌泳道号路由，阶段推进与统计调试跨引擎扇出 / 聚合。 <br />
+    /// 句柄操作按 <see cref="TimerHandle.Lane"/> 内嵌泳道号路由，阶段推进与统计调试跨引擎扇出 / 聚合。 <br />
     /// 可在 <see cref="TimerServiceSettings"/> 中替换为自定义实现。
     /// </remarks>
     [Serializable]
@@ -39,7 +39,7 @@ namespace Moirai.Atropos.Timer
         private readonly WheelTimerEngine _wheel = new WheelTimerEngine();
         private readonly FrameTimerEngine _frame = new FrameTimerEngine();
 
-        // 泳道路由表：下标即 TimerLaneKinds.*，OnInit 构造，供句柄按位路由。
+        // 泳道路由表：下标即 TimerLaneKinds.*，OnInit 构造，供句柄按 Lane 路由。
         private ITimerEngine[] _lanes;
 
         // 跨引擎真实并发峰值：活跃总数仅在创建时上升，故每次创建后采样的最大值即真实峰值。
@@ -127,58 +127,58 @@ namespace Moirai.Atropos.Timer
 
         #region 调度注册 [SCHEDULE]
 
-        public ulong Delay(float delaySeconds, Action onComplete, bool isLooped = false,
+        public TimerHandle Delay(float delaySeconds, Action onComplete, bool isLooped = false,
             bool ignoreTimeScale = false, TimerPhase phase = TimerPhase.Update)
         {
-            ulong handle = _wheel.Delay(delaySeconds, onComplete, isLooped, ignoreTimeScale, phase);
+            TimerHandle handle = _wheel.Delay(delaySeconds, onComplete, isLooped, ignoreTimeScale, phase);
             SampleActivePeak();
             return handle;
         }
 
-        public ulong Delay<T>(float delaySeconds, Action<T> onComplete, T arg, bool isLooped = false,
+        public TimerHandle Delay<T>(float delaySeconds, Action<T> onComplete, T arg, bool isLooped = false,
             bool ignoreTimeScale = false, TimerPhase phase = TimerPhase.Update) where T : class
         {
-            ulong handle = _wheel.Delay(delaySeconds, onComplete, arg, isLooped, ignoreTimeScale, phase);
+            TimerHandle handle = _wheel.Delay(delaySeconds, onComplete, arg, isLooped, ignoreTimeScale, phase);
             SampleActivePeak();
             return handle;
         }
 
-        public ulong Delay(float delaySeconds, Action onComplete, Action<float> onUpdate,
+        public TimerHandle Delay(float delaySeconds, Action onComplete, Action<float> onUpdate,
             bool isLooped = false, bool ignoreTimeScale = false, TimerPhase phase = TimerPhase.Update)
         {
-            ulong handle = _wheel.Delay(delaySeconds, onComplete, onUpdate, isLooped, ignoreTimeScale, phase);
+            TimerHandle handle = _wheel.Delay(delaySeconds, onComplete, onUpdate, isLooped, ignoreTimeScale, phase);
             SampleActivePeak();
             return handle;
         }
 
-        public ulong DelayUnsafe(float delaySeconds, in TimerUnsafeBinding onComplete, bool isLooped = false,
+        public TimerHandle DelayUnsafe(float delaySeconds, in TimerUnsafeBinding onComplete, bool isLooped = false,
             bool ignoreTimeScale = false, TimerPhase phase = TimerPhase.Update)
         {
-            ulong handle = _wheel.DelayUnsafe(delaySeconds, onComplete, isLooped, ignoreTimeScale, phase);
+            TimerHandle handle = _wheel.DelayUnsafe(delaySeconds, onComplete, isLooped, ignoreTimeScale, phase);
             SampleActivePeak();
             return handle;
         }
 
-        public ulong WaitFrame(int frames, Action onComplete, bool isLooped = false,
+        public TimerHandle WaitFrame(int frames, Action onComplete, bool isLooped = false,
             TimerPhase phase = TimerPhase.Update)
         {
-            ulong handle = _frame.WaitFrame(frames, onComplete, isLooped, phase);
+            TimerHandle handle = _frame.WaitFrame(frames, onComplete, isLooped, phase);
             SampleActivePeak();
             return handle;
         }
 
-        public ulong WaitFrame(int frames, Action<int> onUpdate, bool isLooped = false,
+        public TimerHandle WaitFrame(int frames, Action<int> onUpdate, bool isLooped = false,
             TimerPhase phase = TimerPhase.Update)
         {
-            ulong handle = _frame.WaitFrame(frames, onUpdate, isLooped, phase);
+            TimerHandle handle = _frame.WaitFrame(frames, onUpdate, isLooped, phase);
             SampleActivePeak();
             return handle;
         }
 
-        public ulong WaitFrameUnsafe(int frames, in TimerUnsafeBinding onComplete, bool isLooped = false,
+        public TimerHandle WaitFrameUnsafe(int frames, in TimerUnsafeBinding onComplete, bool isLooped = false,
             TimerPhase phase = TimerPhase.Update)
         {
-            ulong handle = _frame.WaitFrameUnsafe(frames, onComplete, isLooped, phase);
+            TimerHandle handle = _frame.WaitFrameUnsafe(frames, onComplete, isLooped, phase);
             SampleActivePeak();
             return handle;
         }
@@ -199,38 +199,38 @@ namespace Moirai.Atropos.Timer
         #region 句柄控制 [HANDLE CONTROL]
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private ITimerEngine Lane(ulong timerHandle)
+        private ITimerEngine Lane(TimerHandle timerHandle)
         {
             ITimerEngine[] lanes = _lanes;
-            if (timerHandle == 0UL || lanes == null)
+            if (!timerHandle.IsValid || lanes == null)
             {
                 return null;
             }
 
-            byte lane = TimerHandleLayout.LaneOf(timerHandle);
+            byte lane = timerHandle.Lane;
             return lane < lanes.Length ? lanes[lane] : null;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Pause(ulong timerHandle)
+        public void Pause(TimerHandle timerHandle)
         {
             Lane(timerHandle)?.Pause(timerHandle);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Resume(ulong timerHandle)
+        public void Resume(TimerHandle timerHandle)
         {
             Lane(timerHandle)?.Resume(timerHandle);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Restart(ulong timerHandle)
+        public void Restart(TimerHandle timerHandle)
         {
             Lane(timerHandle)?.Restart(timerHandle);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void Cancel(ulong timerHandle)
+        public void Cancel(TimerHandle timerHandle)
         {
             Lane(timerHandle)?.Cancel(timerHandle);
         }
@@ -268,45 +268,45 @@ namespace Moirai.Atropos.Timer
             _frame.CancelAll();
         }
 
-        public UniTask WaitAsync(ulong timerHandle, CancellationToken cancellationToken = default)
+        public UniTask WaitAsync(TimerHandle timerHandle, CancellationToken cancellationToken = default)
         {
             ITimerEngine lane = Lane(timerHandle);
             return lane != null ? lane.WaitAsync(timerHandle, cancellationToken) : UniTask.CompletedTask;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool IsRunning(ulong timerHandle)
+        public bool IsRunning(TimerHandle timerHandle)
         {
             return Lane(timerHandle)?.IsRunning(timerHandle) ?? false;
         }
 
-        public bool IsDone(ulong timerHandle)
+        public bool IsDone(TimerHandle timerHandle)
         {
             ITimerEngine lane = Lane(timerHandle);
             return lane == null || lane.IsDone(timerHandle);
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public float GetLeftTime(ulong timerHandle)
+        public float GetLeftTime(TimerHandle timerHandle)
         {
             return Lane(timerHandle)?.GetLeftTime(timerHandle) ?? 0f;
         }
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public int GetLeftFrames(ulong timerHandle)
+        public int GetLeftFrames(TimerHandle timerHandle)
         {
             return Lane(timerHandle)?.GetLeftFrames(timerHandle) ?? 0;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public float GetElapsed(ulong timerHandle)
+        public float GetElapsed(TimerHandle timerHandle)
         {
             return Lane(timerHandle)?.GetElapsed(timerHandle) ?? 0f;
         }
 
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public float GetDuration(ulong timerHandle)
+        public float GetDuration(TimerHandle timerHandle)
         {
             return Lane(timerHandle)?.GetDuration(timerHandle) ?? 0f;
         }

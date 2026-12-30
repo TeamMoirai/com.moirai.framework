@@ -67,8 +67,8 @@ namespace Service.Audio
 
             for (int i = 0; i < 32; i++)
             {
-                ulong h = _handler.Play(_clip, options);
-                if (h != 0UL) _handler.Stop(h, 0f);
+                AudioHandle h = _handler.Play(_clip, options);
+                if (h .IsValid) _handler.Stop(h, 0f);
             }
 
             yield return null;
@@ -76,8 +76,8 @@ namespace Service.Audio
             var clock = Stopwatch.StartNew();
             for (int i = 0; i < Iterations; i++)
             {
-                ulong handle = _handler.Play(_clip, options);
-                if (handle != 0UL) _handler.Stop(handle, 0f);
+                AudioHandle handle = _handler.Play(_clip, options);
+                if (handle .IsValid) _handler.Stop(handle, 0f);
             }
 
             clock.Stop();

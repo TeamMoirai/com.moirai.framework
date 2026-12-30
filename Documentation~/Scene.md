@@ -19,31 +19,37 @@
 
 ## 核心类型
 
-命名空间：`Moirai.Atropos.Scene`（场景句柄在 `Moirai.Atropos.Asset`）
+命名空间：`Moirai.Atropos.Scene`（用户面操作句柄为 `SceneHandle`；资源系统底层场景句柄 `AssetSceneHandle` 在 `Moirai.Atropos.Asset`）
 
 | 类/接口 | 说明 |
 |---------|------|
 | `Moirai.Atropos.Scene.SceneService` | 场景服务静态外观（`[ProviderHandlerHost]`）。查询读面未就绪时降级返回默认值；加载/卸载/激活/解除挂起写路径世界存活但未就绪时抛 `GameException`，关停期空操作/返回默认值；`Handler` 属性懒加载从 `SceneServiceSettings` 创建处理器，配置为空时回退默认实现 `DefaultSceneBackend` |
 | `Moirai.Atropos.Scene.ISceneService` | 场景服务契约：后端唯一实现契约（实现类 `: ServiceBase`）；默认实现 `DefaultSceneBackend` 经 `AssetService` 加载并管理主/子场景 |
+| `Moirai.Atropos.Scene.SceneHandle` / `SceneHandleExtensions` | 用户面纯值场景操作句柄（`Id` / `Generation`，`Invalid` 表无效）及 YooAsset 风格能力面：`IsDone` / `Progress` / `Error` / `SceneName` / `SceneObject` / `UnSuspend` / `ActivateScene` / `UnloadAsync` / `Release` / `WaitAsync`；不提供 Cancel，加载一经发起不可中止 |
+| `Moirai.Atropos.Scene.SceneHandleState` | 由 `ISceneService.TryGetSceneState` 产出的只读状态快照 |
 | `Moirai.Atropos.Asset.AssetSceneHandle` | 资源系统场景句柄抽象，由资源后端（内置 YooAsset，或插件提供的 Addressables）适配实现，承载加载进度、激活、解除挂起与卸载 |
 
 ## 快速上手
 
 ```csharp
-// 异步加载主场景（await 用法）
-UnityEngine.SceneManagement.Scene scene =
-    await GameApp.Scene.LoadSceneAsync("GameMain", LoadSceneMode.Single);
+// 异步加载主场景（await 用法；返回操作句柄，经 SceneObject() 取场景对象）
+SceneHandle handle = await GameApp.Scene.LoadSceneAsync("GameMain", LoadSceneMode.Single);
+UnityEngine.SceneManagement.Scene scene = handle.SceneObject();
+
+// 同步发起挂起加载：立即获得句柄，就绪后解除挂起
+SceneHandle suspended = GameApp.Scene.BeginLoadScene("GameMain", suspendLoad: true);
+suspended.UnSuspend();
 
 // 异步加载子场景并监听进度
 await GameApp.Scene.LoadSceneAsync(
     "BattleMap", LoadSceneMode.Additive,
     progressCallBack: p => loadingBar.value = p);
 
-// 回调式加载（可指定资源包名）
+// 回调式加载（可指定资源包名；失败回调 SceneHandle.Invalid）
 GameApp.Scene.LoadScene(
     "GameMain", packageName: "main-package",
     sceneMode: LoadSceneMode.Single,
-    callBack: s => { /* 加载完成，s 为 Scene */ },
+    callBack: h => { /* 加载完成，h.IsValid 为真时可用 h.SceneObject() */ },
     progressCallBack: p => Debug.Log($"进度: {p}"));
 
 // 卸载子场景（失败返回 false 并保留登记，可重试）

@@ -72,7 +72,7 @@ namespace Service.Audio
             return new AudioPlayRequest(id, 1f, 1f, track, 128, flags);
         }
 
-        private ulong PlayClip(int id)
+        private AudioHandle PlayClip(int id)
         {
             return _handler.Play(_clip, MakeRequest(id), null);
         }
@@ -88,8 +88,8 @@ namespace Service.Audio
                 Assert.Ignore(AudioGroupIgnoreReasons.SkipOrTestHost("跳过真实播放集成测试"));
             }
 
-            ulong handle = PlayClip(1001);
-            Assert.AreNotEqual(0UL, handle, "播放应返回有效句柄");
+            AudioHandle handle = PlayClip(1001);
+            Assert.AreNotEqual(AudioHandle.Invalid, handle, "播放应返回有效句柄");
 
             yield return null;
             _handler.Tick(Time.unscaledDeltaTime, Time.unscaledDeltaTime);
@@ -119,8 +119,8 @@ namespace Service.Audio
             }
 
             var flags = EAudioPlayFlags.DoNotAutoRecycle | EAudioPlayFlags.Loop;
-            ulong handle = _handler.Play(_clip, MakeRequest(5001, EAudioTrack.Sfx, flags), null);
-            Assert.AreNotEqual(0UL, handle, "循环音播放应返回有效句柄");
+            AudioHandle handle = _handler.Play(_clip, MakeRequest(5001, EAudioTrack.Sfx, flags), null);
+            Assert.AreNotEqual(AudioHandle.Invalid, handle, "循环音播放应返回有效句柄");
 
             yield return null;
             _handler.Tick(Time.unscaledDeltaTime, Time.unscaledDeltaTime);
@@ -136,7 +136,7 @@ namespace Service.Audio
 
             Assert.IsTrue(_handler.IsStopped(handle), "Stop 应从注册表释放句柄");
             Assert.IsNull(_handler.GetAgentByHandle(handle));
-            Assert.AreEqual(0UL, agent.CurrentHandle, "释放后 Agent 侧句柄应清零");
+            Assert.AreEqual(AudioHandle.Invalid, agent.CurrentHandle, "释放后 Agent 侧句柄应清零");
 
             bool stillPlaying = agent.AudioResource != null && agent.AudioResource.isPlaying;
             Assert.IsFalse(stillPlaying, "Stop 后 AudioSource 不应仍在播（杜绝孤儿循环音）");
@@ -168,8 +168,8 @@ namespace Service.Audio
 
             shortClip.SetData(data, 0);
 
-            ulong handle = _handler.Play(shortClip, MakeRequest(6001), null);
-            Assert.AreNotEqual(0UL, handle, "短音播放应返回有效句柄");
+            AudioHandle handle = _handler.Play(shortClip, MakeRequest(6001), null);
+            Assert.AreNotEqual(AudioHandle.Invalid, handle, "短音播放应返回有效句柄");
 
             // 模拟 timeScale=0：scaled=0 / unscaled 真实推进。修复前 Duration 按第一个参数累加，永不触发结束。
             float realElapsed = 0f;

@@ -121,9 +121,9 @@ namespace Moirai.Atropos.Scene
         /// <param name="progressCallBack">进度回调（成功完成时以 1.0 收尾一次；失败不伪报完成进度）。</param>
         /// <param name="packageName">资源包名称（空串使用默认包）。</param>
         /// <param name="cancellationToken">取消令牌——放弃等待语义，不中止底层加载。</param>
-        /// <returns>加载完成的场景。</returns>
+        /// <returns>本次加载的操作句柄。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public UniTask<UnityEngine.SceneManagement.Scene> LoadSceneAsync(string location, LoadSceneMode sceneMode, bool suspendLoad, uint priority,
+        public UniTask<SceneHandle> LoadSceneAsync(string location, LoadSceneMode sceneMode, bool suspendLoad, uint priority,
             Action<float> progressCallBack, string packageName, CancellationToken cancellationToken)
         {
             // 直通返回内部任务，避免外层 async 多分配一个状态机
@@ -131,10 +131,19 @@ namespace Moirai.Atropos.Scene
         }
 
         /// <summary>
+        /// 同步发起场景加载并立即返回操作句柄（挂起加载亦可先取得句柄再解除挂起）。
+        /// </summary>
+        [MethodImpl(MethodImplOptions.AggressiveInlining)]
+        public SceneHandle BeginLoadScene(string location, LoadSceneMode sceneMode, bool suspendLoad, uint priority, string packageName)
+        {
+            return BeginLoadSceneInternal(location, packageName ?? string.Empty, sceneMode, suspendLoad, priority).Token;
+        }
+
+        /// <summary>
         /// 同步发起场景加载（回调式）。
         /// </summary>
         /// <remarks>
-        /// 回调契约：无论成败恰好回调一次；失败时以默认场景回调，调用方须检查 <see cref="UnityEngine.SceneManagement.Scene.IsValid"/>。
+        /// 回调契约：无论成败恰好回调一次；失败时以 <see cref="SceneHandle.Invalid"/> 回调，调用方须检查 <see cref="SceneHandle.IsValid"/>。
         /// </remarks>
         /// <param name="location">场景资源定位地址。</param>
         /// <param name="packageName">资源包名称。</param>
@@ -145,7 +154,7 @@ namespace Moirai.Atropos.Scene
         /// <param name="progressCallBack">进度回调（成功完成时以 1.0 收尾一次；失败不伪报完成进度）。</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void LoadScene(string location, string packageName, LoadSceneMode sceneMode,
-            bool suspendLoad, uint priority, Action<UnityEngine.SceneManagement.Scene> callBack, Action<float> progressCallBack)
+            bool suspendLoad, uint priority, Action<SceneHandle> callBack, Action<float> progressCallBack)
         {
             LoadSceneCallbackInternal(location, packageName ?? string.Empty, sceneMode, suspendLoad, priority, callBack, progressCallBack).Forget();
         }
@@ -154,12 +163,12 @@ namespace Moirai.Atropos.Scene
         /// 回调式加载包装——复用核心加载流程，无论成败恰好回调一次（回调自身异常被隔离记录）。
         /// </summary>
         private async UniTaskVoid LoadSceneCallbackInternal(string location, string packageName, LoadSceneMode sceneMode,
-            bool suspendLoad, uint priority, Action<UnityEngine.SceneManagement.Scene> callBack, Action<float> progressCallBack)
+            bool suspendLoad, uint priority, Action<SceneHandle> callBack, Action<float> progressCallBack)
         {
-            var scene = default(UnityEngine.SceneManagement.Scene);
+            var token = SceneHandle.Invalid;
             try
             {
-                scene = await LoadSceneInternal(location, packageName, sceneMode, suspendLoad, priority, progressCallBack, CancellationToken.None);
+                token = await LoadSceneInternal(location, packageName, sceneMode, suspendLoad, priority, progressCallBack, CancellationToken.None);
             }
             catch (Exception ex)
             {
@@ -173,7 +182,7 @@ namespace Moirai.Atropos.Scene
 
             try
             {
-                callBack.Invoke(scene);
+                callBack.Invoke(token);
             }
             catch (Exception ex)
             {
@@ -188,8 +197,11 @@ namespace Moirai.Atropos.Scene
         /// 门禁失败、资源后端同步失败、加载错误均抛出 <see cref="GameException"/>； <br />
         /// 等待方取消时由 <see cref="FinalizeLoadDetached"/> 后台收尾后重抛 <see cref="OperationCanceledException"/>。
         /// </remarks>
-        private async UniTask<UnityEngine.SceneManagement.Scene> LoadSceneInternal(string location, string packageName, LoadSceneMode sceneMode,
-            bool suspendLoad, uint priority, Action<float> progressCallBack, CancellationToken cancellationToken)
+        /// <summary>
+        /// 同步发起加载并分配操作句柄；门禁与登记失败抛出 <see cref="GameException"/>。
+        /// </summary>
+        private (SceneHandle Token, AssetSceneHandle Handle) BeginLoadSceneInternal(
+            string location, string packageName, LoadSceneMode sceneMode, bool suspendLoad, uint priority)
         {
             // —— 入参校验 ——
             if (string.IsNullOrEmpty(location))
@@ -227,14 +239,24 @@ namespace Moirai.Atropos.Scene
             }
 
             // —— 登记（句柄只存一处）——
-            if (sceneMode == LoadSceneMode.Single)
-            {
-                _registry.RegisterMainInFlight(location, handle);
-            }
-            else
-            {
-                _registry.RegisterSubInFlight(location, handle);
-            }
+            var token = sceneMode == LoadSceneMode.Single
+                ? _registry.RegisterMainInFlight(location, handle)
+                : _registry.RegisterSubInFlight(location, handle);
+
+            return (token, handle);
+        }
+
+        /// <summary>
+        /// 场景加载核心流程——发起加载并等待完成，返回操作句柄。
+        /// </summary>
+        /// <remarks>
+        /// 门禁失败、资源后端同步失败、加载错误均抛出 <see cref="GameException"/>； <br />
+        /// 等待方取消时由 <see cref="FinalizeLoadDetached"/> 后台收尾后重抛 <see cref="OperationCanceledException"/>。
+        /// </remarks>
+        private async UniTask<SceneHandle> LoadSceneInternal(string location, string packageName, LoadSceneMode sceneMode,
+            bool suspendLoad, uint priority, Action<float> progressCallBack, CancellationToken cancellationToken)
+        {
+            var (token, handle) = BeginLoadSceneInternal(location, packageName, sceneMode, suspendLoad, priority);
 
             // —— 等待完成 ——
             try
@@ -244,7 +266,7 @@ namespace Moirai.Atropos.Scene
             catch (OperationCanceledException)
             {
                 // 放弃等待：底层加载不可中止，登记与事件由后台续体在加载真正结束时收尾
-                FinalizeLoadDetached(location, handle, sceneMode).Forget();
+                FinalizeLoadDetached(location, handle, token, sceneMode).Forget();
                 throw;
             }
             catch (Exception)
@@ -256,7 +278,7 @@ namespace Moirai.Atropos.Scene
                 throw;
             }
 
-            return FinalizeSceneLoad(location, handle, sceneMode);
+            return FinalizeSceneLoad(location, handle, token, sceneMode);
         }
 
         /// <summary>
@@ -335,7 +357,7 @@ namespace Moirai.Atropos.Scene
         /// <remarks>
         /// 加载失败时清理全部登记、释放句柄并抛出 <see cref="GameException"/>。
         /// </remarks>
-        private UnityEngine.SceneManagement.Scene FinalizeSceneLoad(string location, AssetSceneHandle handle, LoadSceneMode sceneMode)
+        private SceneHandle FinalizeSceneLoad(string location, AssetSceneHandle handle, SceneHandle token, LoadSceneMode sceneMode)
         {
             _registry.UnmarkOperation(location);
 
@@ -364,7 +386,7 @@ namespace Moirai.Atropos.Scene
                 }
 
                 RaiseEvent(onSubSceneLoaded, sceneName);
-                return scene;
+                return token;
             }
 
             if (_registry.TryGetSubLocationByName(sceneName, out var collidingSubLocation))
@@ -383,7 +405,7 @@ namespace Moirai.Atropos.Scene
 
             RaiseEvent(onMainSceneChanged, sceneName);
 
-            return scene;
+            return token;
         }
 
         /// <summary>
@@ -392,7 +414,7 @@ namespace Moirai.Atropos.Scene
         /// <remarks>
         /// 处理器已关闭（<see cref="OnShutdown"/> 已排空登记簿）或登记被清理时直接返回，放弃过期收尾。
         /// </remarks>
-        private async UniTaskVoid FinalizeLoadDetached(string location, AssetSceneHandle handle, LoadSceneMode sceneMode)
+        private async UniTaskVoid FinalizeLoadDetached(string location, AssetSceneHandle handle, SceneHandle token, LoadSceneMode sceneMode)
         {
             while (!handle.IsDone)
             {
@@ -413,7 +435,7 @@ namespace Moirai.Atropos.Scene
 
             try
             {
-                FinalizeSceneLoad(location, handle, sceneMode);
+                FinalizeSceneLoad(location, handle, token, sceneMode);
             }
             catch (Exception ex)
             {
@@ -515,7 +537,7 @@ namespace Moirai.Atropos.Scene
                 return UniTask.FromResult(false);
             }
 
-            return UnloadSceneInternal(pending.Location, pending.SceneName, pending.Handle, progressCallBack);
+            return UnloadSceneInternal(pending.Location, pending.SceneName, pending.Handle, pending.Token, progressCallBack);
         }
 
         /// <summary>
@@ -534,7 +556,7 @@ namespace Moirai.Atropos.Scene
                 return;
             }
 
-            UnloadSceneCallbackInternal(pending.Location, pending.SceneName, pending.Handle, callBack, progressCallBack).Forget();
+            UnloadSceneCallbackInternal(pending.Location, pending.SceneName, pending.Handle, pending.Token, callBack, progressCallBack).Forget();
         }
 
         /// <summary>
@@ -565,7 +587,7 @@ namespace Moirai.Atropos.Scene
         /// <remarks>
         /// 卸载失败或句柄已失效时保留登记（场景仍在场）并返回 <c>false</c> 供重试；在途标记由 finally 保证释放。
         /// </remarks>
-        private async UniTask<bool> UnloadSceneInternal(string location, string sceneName, AssetSceneHandle handle, Action<float> progressCallBack)
+        private async UniTask<bool> UnloadSceneInternal(string location, string sceneName, AssetSceneHandle handle, SceneHandle token, Action<float> progressCallBack)
         {
             try
             {
@@ -586,6 +608,8 @@ namespace Moirai.Atropos.Scene
                     LogUtility.Error("Could not unload scene. Scene handle is already invalid. Scene: {0}", location);
                     return false;
                 }
+
+                _registry.SetUnloadOperation(token, operation);
 
                 // 进度判重：卸载与加载同口径，无变化不回报。
                 float lastReported = -1f;
@@ -614,6 +638,7 @@ namespace Moirai.Atropos.Scene
             }
             finally
             {
+                _registry.SetUnloadOperation(token, null);
                 _registry.UnmarkOperation(location);
             }
         }
@@ -621,12 +646,12 @@ namespace Moirai.Atropos.Scene
         /// <summary>
         /// 卸载核心流程（回调式）——发起后无论成败恰好回调一次（参数为是否成功；回调自身异常被隔离记录）。
         /// </summary>
-        private async UniTaskVoid UnloadSceneCallbackInternal(string location, string sceneName, AssetSceneHandle handle, Action<bool> callBack, Action<float> progressCallBack)
+        private async UniTaskVoid UnloadSceneCallbackInternal(string location, string sceneName, AssetSceneHandle handle, SceneHandle token, Action<bool> callBack, Action<float> progressCallBack)
         {
             var success = false;
             try
             {
-                success = await UnloadSceneInternal(location, sceneName, handle, progressCallBack);
+                success = await UnloadSceneInternal(location, sceneName, handle, token, progressCallBack);
             }
             catch (Exception ex)
             {
@@ -646,6 +671,74 @@ namespace Moirai.Atropos.Scene
             {
                 LogUtility.Error("Scene unload callback threw an exception. Scene: {0}, error: {1}", location, ex.Message);
             }
+        }
+
+        #endregion
+
+        #region 句柄操作 [HANDLE OPERATIONS]
+
+        /// <summary>
+        /// 解析有效句柄并读取当前状态快照；句柄失效或操作结束返回 <c>false</c>。
+        /// </summary>
+        public bool TryGetSceneState(SceneHandle handle, out SceneHandleState state)
+        {
+            state = default;
+            if (!_registry.TryResolve(handle, out var slot))
+            {
+                return false;
+            }
+
+            var assetHandle = slot.AssetHandle;
+            state = new SceneHandleState(
+                slot.Location,
+                slot.SceneName,
+                slot.IsMain,
+                slot.State == SceneRegistry.ESubSceneState.Loaded,
+                assetHandle != null && assetHandle.IsDone,
+                assetHandle != null ? assetHandle.Progress : 0f,
+                assetHandle != null ? assetHandle.Error : null,
+                assetHandle != null ? assetHandle.SceneObject : default,
+                assetHandle,
+                slot.UnloadOperation);
+            return true;
+        }
+
+        /// <summary>按句柄激活场景（仅 Loaded 项生效）。</summary>
+        public bool ActivateScene(SceneHandle handle) =>
+            _registry.TryResolve(handle, out var slot) &&
+            slot.State == SceneRegistry.ESubSceneState.Loaded &&
+            slot.AssetHandle != null && slot.AssetHandle.ActivateScene();
+
+        /// <summary>按句柄取消挂起（仅 Loading 项生效）。</summary>
+        public bool UnSuspend(SceneHandle handle) =>
+            _registry.TryResolve(handle, out var slot) &&
+            slot.State == SceneRegistry.ESubSceneState.Loading &&
+            slot.AssetHandle != null && slot.AssetHandle.UnSuspend();
+
+        /// <summary>按句柄异步卸载子场景；失败返回 <c>false</c> 并保留登记供重试。</summary>
+        public UniTask<bool> UnloadAsync(SceneHandle handle, Action<float> progressCallBack)
+        {
+            if (!_registry.TryResolve(handle, out var slot) ||
+                slot.State != SceneRegistry.ESubSceneState.Loaded || slot.IsMain ||
+                !TryBeginUnload(slot.Location, out var pending))
+            {
+                return UniTask.FromResult(false);
+            }
+
+            return UnloadSceneInternal(pending.Location, pending.SceneName, pending.Handle, pending.Token, progressCallBack);
+        }
+
+        /// <summary>按句柄卸载子场景（回调式）；无效请求不发起亦不回调。</summary>
+        public void Unload(SceneHandle handle, Action<bool> callBack, Action<float> progressCallBack)
+        {
+            if (!_registry.TryResolve(handle, out var slot) ||
+                slot.State != SceneRegistry.ESubSceneState.Loaded || slot.IsMain ||
+                !TryBeginUnload(slot.Location, out var pending))
+            {
+                return;
+            }
+
+            UnloadSceneCallbackInternal(pending.Location, pending.SceneName, pending.Handle, pending.Token, callBack, progressCallBack).Forget();
         }
 
         #endregion

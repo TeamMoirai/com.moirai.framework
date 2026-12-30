@@ -70,7 +70,7 @@ namespace Service.Audio
         /// <summary>
         /// 起播一条 Sfx 声部（音量 1、基础音高 <paramref name="pitch"/>），返回句柄。
         /// </summary>
-        private static ulong PlaySfx(MiddlewareAudioBackend handler, float pitch)
+        private static AudioHandle PlaySfx(MiddlewareAudioBackend handler, float pitch)
         {
             var request = new AudioPlayRequest(7, 1f, pitch, EAudioTrack.Sfx, 128, EAudioPlayFlags.None);
             return handler.Play("event:/Sfx/Hit", request, null);
@@ -90,7 +90,7 @@ namespace Service.Audio
             Assert.AreEqual(AudioGroupConfig.DEFAULT_PITCH, handler.GetTrackPitch(EAudioTrack.Sfx), 1e-5f);
 
             handler.SetTrackPitch(EAudioTrack.Sfx, 2f);
-            Assert.AreNotEqual(0UL, PlaySfx(handler, 0.5f));
+            Assert.AreNotEqual(AudioHandle.Invalid, PlaySfx(handler, 0.5f));
             Assert.AreEqual(1f, bridge.Pitches[1], 1e-5f,
                 "起播合成音高必须是 基础音高 × 音轨倍率（0.5 × 2）");
         }
@@ -108,7 +108,7 @@ namespace Service.Audio
 
             PlaySfx(handler, 1f);
             var musicRequest = new AudioPlayRequest(7, 1f, 1f, EAudioTrack.Music, 128, EAudioPlayFlags.None);
-            Assert.AreNotEqual(0UL, handler.Play("event:/Music/Theme", musicRequest, null));
+            Assert.AreNotEqual(AudioHandle.Invalid, handler.Play("event:/Music/Theme", musicRequest, null));
 
             handler.SetTrackPitch(EAudioTrack.Sfx, 1.5f);
             Assert.AreEqual(1.5f, bridge.Pitches[1], 1e-5f, "Sfx 在播声部必须按新倍率重算");
@@ -128,14 +128,14 @@ namespace Service.Audio
             handler.SetBridge(bridge);
 
             handler.SetTrackPitch(EAudioTrack.Sfx, 2f);
-            ulong handle = PlaySfx(handler, 1f);
+            AudioHandle handle = PlaySfx(handler, 1f);
             Assert.AreEqual(2f, bridge.Pitches[1], 1e-5f);
 
             handler.SetVoicePitch(handle, 0.5f);
             Assert.AreEqual(1f, bridge.Pitches[1], 1e-5f, "单声部基础音高改写后必须按当前音轨倍率重算");
             Assert.AreEqual(1, bridge.LivePitchCount);
 
-            handler.SetVoicePitch(999UL, 0.5f);
+            handler.SetVoicePitch(new AudioHandle(999, 1), 0.5f);
             Assert.AreEqual(1, bridge.LivePitchCount, "未知句柄不得触达桥");
         }
 

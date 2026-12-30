@@ -125,15 +125,15 @@ namespace Service.Audio
             }
 
             const int BURST = 200;
-            var handles = new List<ulong>(BURST);
+            var handles = new List<AudioHandle>(BURST);
 
             for (int i = 0; i < BURST; i++)
             {
                 var options = AudioPlayOptions.Create(EAudioTrack.Sfx);
                 options.ID = 10000 + (i % 8);
                 options.DoNotAutoRecycleIfNotDonePlaying = false;
-                ulong h = handler.Play(_clip, options);
-                if (h != 0UL) handles.Add(h);
+                AudioHandle h = handler.Play(_clip, options);
+                if (h.IsValid) handles.Add(h);
 
                 // 交错停止一半
                 if (handles.Count > 0 && (i & 1) == 1)
@@ -181,14 +181,14 @@ namespace Service.Audio
             Assert.AreEqual(0, stub.PlayCount, "桥接起跑前不得有播放记录");
 
             const int BURST = 150;
-            var handles = new List<ulong>(BURST);
+            var handles = new List<AudioHandle>(BURST);
 
             for (int i = 0; i < BURST; i++)
             {
                 var request = new AudioPlayRequest(50000 + (i % 5), 1f, 1f, EAudioTrack.Sfx, 128,
                     EAudioPlayFlags.DoNotAutoRecycle);
-                ulong h = handler.Play("event:/Stress/Hit", request, null);
-                if (h != 0UL) handles.Add(h);
+                AudioHandle h = handler.Play("event:/Stress/Hit", request, null);
+                if (h.IsValid) handles.Add(h);
 
                 if (handles.Count > 10 && (i % 3) == 0)
                 {
@@ -224,13 +224,13 @@ namespace Service.Audio
             const int BURST = 32;
 
             // 第一轮：租满 → 全停归还
-            var handles = new List<ulong>(BURST);
+            var handles = new List<AudioHandle>(BURST);
             for (int i = 0; i < BURST; i++)
             {
                 var request = new AudioPlayRequest(70000 + i, 1f, 1f, EAudioTrack.Sfx, 128,
                     EAudioPlayFlags.DoNotAutoRecycle);
-                ulong h = handler.Play("event:/VoicePool/Hit", request, null);
-                if (h != 0UL) handles.Add(h);
+                AudioHandle h = handler.Play("event:/VoicePool/Hit", request, null);
+                if (h.IsValid) handles.Add(h);
             }
 
             Assert.AreEqual(handles.Count, handler.ActiveHandleCount, "播放中句柄数应与成功播放数一致");
@@ -249,8 +249,8 @@ namespace Service.Audio
             {
                 var request = new AudioPlayRequest(71000 + i, 1f, 1f, EAudioTrack.Sfx, 128,
                     EAudioPlayFlags.DoNotAutoRecycle);
-                ulong h = handler.Play("event:/VoicePool/Hit", request, null);
-                if (h != 0UL) handles.Add(h);
+                AudioHandle h = handler.Play("event:/VoicePool/Hit", request, null);
+                if (h.IsValid) handles.Add(h);
             }
 
             handler.StopAll(0f);

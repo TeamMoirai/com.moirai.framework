@@ -93,7 +93,7 @@ namespace Service.Audio
             second.m_Tracks.Add(dummy);
             second.PlayIndex(0);
 
-            Assert.AreEqual(0UL, second._handle, "冲突实例的播放命令必须被守卫拦截");
+            Assert.AreEqual(AudioHandle.Invalid, second._handle, "冲突实例的播放命令必须被守卫拦截");
             Assert.IsFalse(second.IsPlaying);
 
             UnityEngine.Object.DestroyImmediate(dummy);

@@ -81,7 +81,7 @@ namespace Service.Timer
             _unscaledNow = START_UNSCALED + 1.5;
 
             var later = _handler.Delay(2f, Fire);
-            Assert.AreNotEqual(0UL, later, "污染帧之后新排的计时器应能正常登记");
+            Assert.AreNotEqual(TimerHandle.Invalid, later, "污染帧之后新排的计时器应能正常登记");
 
             Advance(3.0);
             Assert.AreEqual(2, _fired, "时间轮必须能从单帧 NaN 时钟中恢复并照常到期");
@@ -92,7 +92,7 @@ namespace Service.Timer
         public void OverflowDelay_SaturatesWithoutCorruptingWheel()
         {
             var overflowing = _handler.Delay(1e30f, Fire);
-            Assert.AreNotEqual(0UL, overflowing, "有限但溢出 double→long 的延时代谢仍应被接受");
+            Assert.AreNotEqual(TimerHandle.Invalid, overflowing, "有限但溢出 double→long 的延时代谢仍应被接受");
 
             Advance(1.0);
             Assert.AreEqual(0, _fired, "饱和到上限的计时器不应立即触发");

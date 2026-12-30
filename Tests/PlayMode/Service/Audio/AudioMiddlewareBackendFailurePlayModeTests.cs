@@ -116,11 +116,11 @@ namespace Service.Audio
             Assert.AreEqual(1, dead.InitializeCalls);
             Assert.IsNull(handler.Bridge, "初始化失败后不得留下半初始化的桥——保留就是让后续每次调用打到未初始化的原生层");
 
-            Assert.AreEqual(0UL, handler.Play("event:/Anything",
+            Assert.AreEqual(AudioHandle.Invalid, handler.Play("event:/Anything",
                 new AudioPlayRequest(1, 1f, 1f, EAudioTrack.Sfx, 128, EAudioPlayFlags.None), null));
             Assert.IsFalse(handler.LoadBank("Master"));
             Assert.IsFalse(handler.UnloadBank("Master"));
-            handler.SetRtpc("Health", 0.5f, 0UL);
+            handler.SetRtpc("Health", 0.5f, AudioHandle.Invalid);
             handler.MasterVolume = 0.5f;
             handler.SetTrackVolume(EAudioTrack.Music, 0.5f);
             handler.LoadMasterSettings();
@@ -166,7 +166,7 @@ namespace Service.Audio
             handler.FadeTrack(EAudioTrack.Music, 2f, 0f, 1f);
             Assert.IsFalse(handler._fades.IsFading(AudioFadeScheduler.MASTER_FADE_HANDLE));
             Assert.IsFalse(handler._fades.IsFading(AudioFadeScheduler.TrackFadeHandle((int)EAudioTrack.Music)));
-            Assert.IsFalse(handler.SoundIsFadingOut(AudioFadeScheduler.MASTER_FADE_HANDLE));
+            Assert.IsFalse(handler.SoundIsFadingOut(AudioHandle.Invalid));
 
             Assert.IsEmpty(dead.Touched, "音量面转 inert 后仍不得触达原生桥：" + string.Join(", ", dead.Touched.Keys));
 

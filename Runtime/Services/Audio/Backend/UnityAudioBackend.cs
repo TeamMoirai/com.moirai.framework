@@ -680,22 +680,22 @@ namespace Moirai.Atropos.Audio
         #region 播放音频 [PLAY AUDIO]
 
         /// <inheritdoc />
-        public ulong Play(AudioClip clip, in AudioPlayOptions options)
+        public AudioHandle Play(AudioClip clip, in AudioPlayOptions options)
         {
-            if (_unityAudioDisabled || AudioBackendPolicy.IsTrackPaused(_pausedTracks, options.AudioTrack)) return 0UL;
+            if (_unityAudioDisabled || AudioBackendPolicy.IsTrackPaused(_pausedTracks, options.AudioTrack)) return AudioHandle.Invalid;
 
             AudioCategory category = FindCategory(options.AudioTrack);
             if (category == null)
             {
                 LogUtility.Error("{0} is not found in AudioCategories.", options.AudioTrack);
-                return 0UL;
+                return AudioHandle.Invalid;
             }
 
             AudioAgent audioAgent = category.GetAvailableAgent(
                 options.DoNotAutoRecycleIfNotDonePlaying, options.Priority, options.Persistent);
             if (audioAgent == null)
             {
-                return 0UL;
+                return AudioHandle.Invalid;
             }
 
             // 换播前释放旧句柄，防止别名
@@ -703,29 +703,29 @@ namespace Moirai.Atropos.Audio
 
             // 先登记再播放：注册表 Bind 单点写入 Agent 侧句柄与槽位；
             // 立即失败时 EnterEndState → OnAgentPlaybackEnded 能命中映射
-            ulong handle = _handles.Bind(audioAgent);
-            if (handle == 0UL) return 0UL;
+            AudioHandle handle = _handles.Bind(audioAgent);
+            if (handle == AudioHandle.Invalid) return AudioHandle.Invalid;
             _handles.RegisterUser(handle, options.ID);
 
             var request = options.ToRequest();
             var cold = AudioPlayColdParams.FromOptions(options);
             audioAgent.PlayWithRequest(clip, request, cold);
 
-            if (audioAgent.IsFree && audioAgent.CurrentHandle == 0UL)
+            if (audioAgent.IsFree && audioAgent.CurrentHandle == AudioHandle.Invalid)
             {
-                return 0UL;
+                return AudioHandle.Invalid;
             }
 
             return handle;
         }
 
         /// <inheritdoc />
-        public ulong Play(AudioClip clip, in AudioPlayRequest request, AudioPlayColdParams cold)
+        public AudioHandle Play(AudioClip clip, in AudioPlayRequest request, AudioPlayColdParams cold)
         {
             if (_unityAudioDisabled || AudioBackendPolicy.IsTrackPaused(_pausedTracks, request.Track))
             {
                 AudioPlayColdParamsPool.Release(cold);
-                return 0UL;
+                return AudioHandle.Invalid;
             }
 
             AudioCategory category = FindCategory(request.Track);
@@ -733,7 +733,7 @@ namespace Moirai.Atropos.Audio
             {
                 LogUtility.Error("{0} is not found in AudioCategories.", request.Track);
                 AudioPlayColdParamsPool.Release(cold);
-                return 0UL;
+                return AudioHandle.Invalid;
             }
 
             AudioAgent audioAgent = category.GetAvailableAgent(
@@ -741,33 +741,33 @@ namespace Moirai.Atropos.Audio
             if (audioAgent == null)
             {
                 AudioPlayColdParamsPool.Release(cold);
-                return 0UL;
+                return AudioHandle.Invalid;
             }
 
             ReleaseAgentHandle(audioAgent);
 
-            ulong handle = _handles.Bind(audioAgent);
-            if (handle == 0UL)
+            AudioHandle handle = _handles.Bind(audioAgent);
+            if (handle == AudioHandle.Invalid)
             {
                 // 还没交给 Agent，冷参归我们收
                 AudioPlayColdParamsPool.Release(cold);
-                return 0UL;
+                return AudioHandle.Invalid;
             }
             _handles.RegisterUser(handle, request.Id);
             audioAgent.PlayWithRequest(clip, request, cold);
 
-            if (audioAgent.IsFree && audioAgent.CurrentHandle == 0UL)
+            if (audioAgent.IsFree && audioAgent.CurrentHandle == AudioHandle.Invalid)
             {
-                return 0UL;
+                return AudioHandle.Invalid;
             }
 
             return handle;
         }
 
         /// <inheritdoc />
-        public ulong Play(string path, in AudioPlayOptions options, bool bAsync)
+        public AudioHandle Play(string path, in AudioPlayOptions options, bool bAsync)
         {
-            if (_unityAudioDisabled || AudioBackendPolicy.IsTrackPaused(_pausedTracks, options.AudioTrack)) return 0UL;
+            if (_unityAudioDisabled || AudioBackendPolicy.IsTrackPaused(_pausedTracks, options.AudioTrack)) return AudioHandle.Invalid;
 
             // 物理隔离：启动窗口关闭后阻塞加载强制改异步，防止运行时 IO 卡主线程
             if (!bAsync && !AudioBlockingLoadGate.IsOpen)
@@ -782,27 +782,27 @@ namespace Moirai.Atropos.Audio
             if (category == null)
             {
                 LogUtility.Error("{0} is not found in AudioCategories.", options.AudioTrack);
-                return 0UL;
+                return AudioHandle.Invalid;
             }
 
             AudioAgent audioAgent = category.GetAvailableAgent(
                 options.DoNotAutoRecycleIfNotDonePlaying, options.Priority, options.Persistent);
             if (audioAgent == null)
             {
-                return 0UL;
+                return AudioHandle.Invalid;
             }
 
             ReleaseAgentHandle(audioAgent);
 
-            ulong handle = _handles.Bind(audioAgent);
-            if (handle == 0UL) return 0UL;
+            AudioHandle handle = _handles.Bind(audioAgent);
+            if (handle == AudioHandle.Invalid) return AudioHandle.Invalid;
             _handles.RegisterUser(handle, options.ID);
             audioAgent.LoadWithOptions(path, options, bAsync);
 
             // 同步加载失败会立刻 End 并自动释放
-            if (audioAgent.IsFree && audioAgent.CurrentHandle == 0UL)
+            if (audioAgent.IsFree && audioAgent.CurrentHandle == AudioHandle.Invalid)
             {
-                return 0UL;
+                return AudioHandle.Invalid;
             }
 
             return handle;
@@ -813,8 +813,8 @@ namespace Moirai.Atropos.Audio
         /// </summary>
         private void ReleaseAgentHandle(AudioAgent agent)
         {
-            ulong oldHandle = agent.CurrentHandle;
-            if (oldHandle != 0UL)
+            AudioHandle oldHandle = agent.CurrentHandle;
+            if (oldHandle != AudioHandle.Invalid)
             {
                 ReleaseHandle(oldHandle);
             }
@@ -827,8 +827,8 @@ namespace Moirai.Atropos.Audio
         {
             if (agent == null) return;
 
-            ulong handle = agent.CurrentHandle;
-            if (handle != 0UL)
+            AudioHandle handle = agent.CurrentHandle;
+            if (handle != AudioHandle.Invalid)
             {
                 ReleaseHandle(handle);
             }
@@ -839,7 +839,7 @@ namespace Moirai.Atropos.Audio
         #region 音频控制 [AUDIO CONTROLS]
 
         /// <inheritdoc />
-        public void Pause(ulong handle)
+        public void Pause(AudioHandle handle)
         {
             if (_unityAudioDisabled) return;
             if (TryGetBoundAgent(handle, out var agent) && agent.IsPlaying)
@@ -847,7 +847,7 @@ namespace Moirai.Atropos.Audio
         }
 
         /// <inheritdoc />
-        public void Unpause(ulong handle)
+        public void Unpause(AudioHandle handle)
         {
             if (_unityAudioDisabled) return;
             if (TryGetBoundAgent(handle, out var agent) && agent.IsPaused)
@@ -855,7 +855,7 @@ namespace Moirai.Atropos.Audio
         }
 
         /// <inheritdoc />
-        public void Stop(ulong handle, float fadeoutDuration = 0)
+        public void Stop(AudioHandle handle, float fadeoutDuration = 0)
         {
             if (_unityAudioDisabled) return;
 
@@ -873,7 +873,7 @@ namespace Moirai.Atropos.Audio
             }
 
             // Stop 的内部淡出接管音量：先清掉调度器在同句柄上的手动过渡，避免双写
-            _fades.Stop(handle);
+            _fades.Stop(handle.ToPacked());
             agent.Stop(fadeoutDuration);
         }
 
@@ -926,7 +926,7 @@ namespace Moirai.Atropos.Audio
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void ForEachHandleByID(int id, Action<ulong> action)
+        public void ForEachHandleByID(int id, Action<AudioHandle> action)
             => _handles.ForEachHandleByUser(id, action);
 
         /// <inheritdoc />
@@ -958,40 +958,40 @@ namespace Moirai.Atropos.Audio
         }
 
         /// <inheritdoc />
-        public AudioAgent GetAgentByHandle(ulong handle)
+        public AudioAgent GetAgentByHandle(AudioHandle handle)
         {
             // 世代校验：句柄必须仍是 Agent 当前绑定值
             return _handles.TryGet(handle, out var agent) && agent.CurrentHandle == handle ? agent : null;
         }
 
-        private bool TryGetBoundAgent(ulong handle, out AudioAgent agent)
+        private bool TryGetBoundAgent(AudioHandle handle, out AudioAgent agent)
         {
             agent = GetAgentByHandle(handle);
             return agent != null;
         }
 
         /// <inheritdoc />
-        public bool IsPlaying(ulong handle)
+        public bool IsPlaying(AudioHandle handle)
         {
             var agent = GetAgentByHandle(handle);
             return agent != null && agent.IsPlaying;
         }
 
         /// <inheritdoc />
-        public bool IsStopped(ulong handle)
+        public bool IsStopped(AudioHandle handle)
         {
             var agent = GetAgentByHandle(handle);
             return agent == null || agent.IsFree;
         }
 
         /// <inheritdoc />
-        public void ReleaseHandle(ulong handle)
+        public void ReleaseHandle(AudioHandle handle)
         {
-            if (handle == 0UL) return;
+            if (handle == AudioHandle.Invalid) return;
 
             // 注册表 Release 单点解除映射与 Agent 侧绑定
             _handles.Release(handle, out _);
-            _fades.Stop(handle);
+            _fades.Stop(handle.ToPacked());
         }
 
         /// <summary>
@@ -1125,7 +1125,7 @@ namespace Moirai.Atropos.Audio
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void SetVoicePitch(ulong handle, float pitch) => AudioBackendPolicy.SetVoicePitch(this, handle, pitch);
+        public void SetVoicePitch(AudioHandle handle, float pitch) => AudioBackendPolicy.SetVoicePitch(this, handle, pitch);
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1147,13 +1147,13 @@ namespace Moirai.Atropos.Audio
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void StopFadeAudio(ulong handle) => AudioBackendPolicy.StopFadeHandle(_fades, handle);
+        public void StopFadeAudio(AudioHandle handle) => AudioBackendPolicy.StopFadeHandle(_fades, handle);
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public bool SoundIsFadingOut(ulong handle) => AudioBackendPolicy.SoundIsFadingOut(_fades, handle);
+        public bool SoundIsFadingOut(AudioHandle handle) => AudioBackendPolicy.SoundIsFadingOut(_fades, handle);
 
-public void FadeAudio(ulong handle, float duration, float initialVolume, float finalVolume, TweenEase tweenEase)
+public void FadeAudio(AudioHandle handle, float duration, float initialVolume, float finalVolume, TweenEase tweenEase)
         {
             // 调度器接管音量：取消 Agent 内部淡入状态机，避免同句柄双写
             GetAgentByHandle(handle)?.CancelFadeIn();
@@ -1166,10 +1166,11 @@ public void FadeAudio(ulong handle, float duration, float initialVolume, float f
                 return;
             }
 
-            _fades.Stop(handle);
+            ulong fadeKey = handle.ToPacked();
+            _fades.Stop(fadeKey);
             _fades.Add(new AudioFadeState
             {
-                Handle = handle,
+                Handle = fadeKey,
                 StartTime = GameTime.unscaledTime,
                 Duration = duration,
                 StartVolume = initialVolume,
@@ -1196,7 +1197,7 @@ public void FadeAudio(ulong handle, float duration, float initialVolume, float f
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void StopFadeByID(int id)
-            => _handles.ForEachHandleByUser(id, _fades.Stop);
+            => _handles.ForEachHandleByUser(id, handle => _fades.Stop(handle.ToPacked()));
 
         /// <summary>
         /// 过渡应用：总线伪句柄走音量属性（含 Clamp 与 Mixer/总线写入），声部句柄写 AudioSource 音量。
@@ -1215,7 +1216,7 @@ public void FadeAudio(ulong handle, float duration, float initialVolume, float f
                 return true;
             }
 
-            var agent = GetAgentByHandle(handle);
+            var agent = GetAgentByHandle(AudioHandle.FromPacked(handle));
             if (agent == null || agent.AudioResource == null)
             {
                 // 句柄已释放 → 丢弃该过渡

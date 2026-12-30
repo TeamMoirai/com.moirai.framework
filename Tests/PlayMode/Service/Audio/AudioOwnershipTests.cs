@@ -121,7 +121,7 @@ namespace Service.Audio
         private sealed class TestVoice : IAudioVoiceRef
         {
             public int UserId { get; set; }
-            public ulong BoundHandle { get; set; }
+            public AudioHandle BoundHandle { get; set; }
             public int VoiceSlot { get; set; } = -1;
         }
 
@@ -198,11 +198,11 @@ namespace Service.Audio
             var registry = new AudioHandleRegistry<TestVoice>();
             var voice = new TestVoice { UserId = 7 };
 
-            ulong oldHandle = registry.Bind(voice);
+            AudioHandle oldHandle = registry.Bind(voice);
             registry.RegisterUser(oldHandle, 7);
 
             // 同声部重绑：Bind 先整体卸掉旧句柄再占新槽
-            ulong newHandle = registry.Bind(voice);
+            AudioHandle newHandle = registry.Bind(voice);
             Assert.AreNotEqual(oldHandle, newHandle, "代次必须前进，槽位复用也不得吐回同一个句柄");
             registry.RegisterUser(newHandle, 7);
 
@@ -218,7 +218,7 @@ namespace Service.Audio
             Assert.IsTrue(registry.IsRegistered(newHandle), "误用旧句柄不得摘掉新绑定");
             Assert.IsTrue(registry.Release(newHandle, out var released));
             Assert.AreSame(voice, released);
-            Assert.AreEqual(0UL, voice.BoundHandle);
+            Assert.AreEqual(AudioHandle.Invalid, voice.BoundHandle);
         }
 
     }

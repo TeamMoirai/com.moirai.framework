@@ -37,7 +37,7 @@ namespace Service.Timer
         private static readonly Action s_RemoveSelfHandler = OnRemoveSelf;
 
         private static int s_CallbackCount;
-        private static ulong s_RemoveSelfHandle;
+        private static TimerHandle s_RemoveSelfHandle;
 
         // NUnit 每个 [Test] 新建 fixture 实例，跨用例累积只能走 static
         private static BenchmarkReport s_Report;
@@ -73,7 +73,7 @@ namespace Service.Timer
             _ = TimerService.Handler;
             ClearAllTimers();
             s_CallbackCount = 0;
-            s_RemoveSelfHandle = 0UL;
+            s_RemoveSelfHandle = TimerHandle.Invalid;
         }
 
         [TearDown]
@@ -145,7 +145,7 @@ namespace Service.Timer
         public IEnumerator RemoveDuringCallback_LeavesNoActive()
         {
             s_RemoveSelfHandle = GameApp.Timer.Delay(FIRE_DELAY, s_RemoveSelfHandler, true);
-            Assert.AreNotEqual(0UL, s_RemoveSelfHandle, "remove-during-callback add returned invalid handle");
+            Assert.AreNotEqual(TimerHandle.Invalid, s_RemoveSelfHandle, "remove-during-callback add returned invalid handle");
 
             var sw = Stopwatch.StartNew();
             yield return WaitForFire();
@@ -154,7 +154,7 @@ namespace Service.Timer
             GameApp.Timer.GetStatistics(out int active, out _, out _, out _);
             Assert.AreEqual(0, active, "self-removed timer stayed active");
             AddFireCase("Remove During Callback", sw.Elapsed.TotalMilliseconds, "self-removed");
-            s_RemoveSelfHandle = 0UL;
+            s_RemoveSelfHandle = TimerHandle.Invalid;
         }
 
         [UnityTest]
@@ -183,8 +183,8 @@ namespace Service.Timer
             {
                 for (int i = 0; i < BURST_FIRE_COUNT; i++)
                 {
-                    ulong handle = GameApp.Timer.Delay(delay, s_CountHandler, isLoop, true);
-                    Assert.AreNotEqual(0UL, handle, "burst add returned invalid handle");
+                    TimerHandle handle = GameApp.Timer.Delay(delay, s_CountHandler, isLoop, true);
+                    Assert.AreNotEqual(TimerHandle.Invalid, handle, "burst add returned invalid handle");
                 }
 
                 GameApp.Timer.GetStatistics(out int setupActive, out _, out _, out _);

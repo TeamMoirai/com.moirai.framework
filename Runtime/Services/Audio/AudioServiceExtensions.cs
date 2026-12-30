@@ -9,7 +9,7 @@ namespace Moirai.Atropos.Audio
     public static class AudioServiceExtensions
     {
         /// <summary>在指定位置播放音频（常用 3D SFX 入口）。</summary>
-        public static ulong Play(this IAudioService audio, AudioClip clip, EAudioTrack track, Vector3 location, float volume = 1, bool loop = false)
+        public static AudioHandle Play(this IAudioService audio, AudioClip clip, EAudioTrack track, Vector3 location, float volume = 1, bool loop = false)
         {
             AudioPlayOptions options = AudioPlayOptions.Create(track);
             options.Location = location;
@@ -19,7 +19,7 @@ namespace Moirai.Atropos.Audio
         }
 
         /// <summary>在指定位置播放音频（常用 3D SFX 入口）。</summary>
-        public static ulong Play(this IAudioService audio, string path, EAudioTrack track, Vector3 location, float volume = 1, bool loop = false, bool bAsync = true)
+        public static AudioHandle Play(this IAudioService audio, string path, EAudioTrack track, Vector3 location, float volume = 1, bool loop = false, bool bAsync = true)
         {
             AudioPlayOptions options = AudioPlayOptions.Create(track);
             options.Location = location;
@@ -29,7 +29,7 @@ namespace Moirai.Atropos.Audio
         }
 
         /// <summary>设置指定句柄声部的基础音高（不含音轨倍率）。</summary>
-        public static void SetPitch(this IAudioService audio, ulong handle, float pitch) => audio.SetVoicePitch(handle, pitch);
+        public static void SetPitch(this IAudioService audio, AudioHandle handle, float pitch) => audio.SetVoicePitch(handle, pitch);
 
         /// <summary>对指定 ID 的音频进行音量过渡。</summary>
         public static void PlayFade(this IAudioService audio, int id, float duration, float finalVolume, TweenEase ease = default)

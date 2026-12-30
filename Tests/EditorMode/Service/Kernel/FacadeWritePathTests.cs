@@ -13,6 +13,9 @@ namespace Service.Kernel
     /// </summary>
     public sealed class FacadeWritePathTests
     {
+        private static readonly TimerHandle s_Handle123 = new TimerHandle(123, 1, TimerLaneKinds.Wheel);
+        private static readonly TimerHandle s_Handle77 = new TimerHandle(77, 1, TimerLaneKinds.Wheel);
+
         [SetUp]
         public void SetUp()
         {
@@ -64,11 +67,11 @@ namespace Service.Kernel
             {
                 Assert.IsTrue(GameApp.IsAvailable<ITimerService>());
                 Assert.AreSame(backend, GameApp.Timer);
-                Assert.AreEqual(123UL, GameApp.Timer.Delay(1f, static () => { }), "已绑定处理器应直接转发");
+                Assert.AreEqual(s_Handle123, GameApp.Timer.Delay(1f, static () => { }), "已绑定处理器应直接转发");
                 Assert.AreEqual(1, backend.DelayCalls);
 
-                GameApp.Timer.Pause(77UL);
-                Assert.AreEqual(77UL, backend.LastPausedHandle);
+                GameApp.Timer.Pause(s_Handle77);
+                Assert.AreEqual(s_Handle77, backend.LastPausedHandle);
 
                 GameApp.Timer.CancelAll();
                 Assert.AreEqual(1, backend.CancelAllCalls);
@@ -97,51 +100,51 @@ namespace Service.Kernel
         {
             public int DelayCalls;
             public int CancelAllCalls;
-            public ulong LastPausedHandle;
+            public TimerHandle LastPausedHandle;
 
-            public ulong Delay(float delaySeconds, Action onComplete,
+            public TimerHandle Delay(float delaySeconds, Action onComplete,
                 bool isLooped = false, bool ignoreTimeScale = false, TimerPhase phase = TimerPhase.Update)
             {
                 DelayCalls++;
-                return 123UL;
+                return s_Handle123;
             }
 
-            public ulong Delay<T>(float delaySeconds, Action<T> onComplete, T arg,
+            public TimerHandle Delay<T>(float delaySeconds, Action<T> onComplete, T arg,
                 bool isLooped = false, bool ignoreTimeScale = false, TimerPhase phase = TimerPhase.Update) where T : class
-                => 123UL;
+                => s_Handle123;
 
-            public ulong Delay(float delaySeconds, Action onComplete, Action<float> onUpdate,
+            public TimerHandle Delay(float delaySeconds, Action onComplete, Action<float> onUpdate,
                 bool isLooped = false, bool ignoreTimeScale = false, TimerPhase phase = TimerPhase.Update)
-                => 123UL;
+                => s_Handle123;
 
-            public ulong DelayUnsafe(float delaySeconds, in TimerUnsafeBinding onComplete,
+            public TimerHandle DelayUnsafe(float delaySeconds, in TimerUnsafeBinding onComplete,
                 bool isLooped = false, bool ignoreTimeScale = false, TimerPhase phase = TimerPhase.Update)
-                => 123UL;
+                => s_Handle123;
 
-            public ulong WaitFrame(int frames, Action onComplete,
-                bool isLooped = false, TimerPhase phase = TimerPhase.Update) => 0UL;
+            public TimerHandle WaitFrame(int frames, Action onComplete,
+                bool isLooped = false, TimerPhase phase = TimerPhase.Update) => TimerHandle.Invalid;
 
-            public ulong WaitFrame(int frames, Action<int> onUpdate,
-                bool isLooped = false, TimerPhase phase = TimerPhase.Update) => 0UL;
+            public TimerHandle WaitFrame(int frames, Action<int> onUpdate,
+                bool isLooped = false, TimerPhase phase = TimerPhase.Update) => TimerHandle.Invalid;
 
-            public ulong WaitFrameUnsafe(int frames, in TimerUnsafeBinding onComplete,
-                bool isLooped = false, TimerPhase phase = TimerPhase.Update) => 0UL;
+            public TimerHandle WaitFrameUnsafe(int frames, in TimerUnsafeBinding onComplete,
+                bool isLooped = false, TimerPhase phase = TimerPhase.Update) => TimerHandle.Invalid;
 
-            public void Pause(ulong timerHandle) => LastPausedHandle = timerHandle;
+            public void Pause(TimerHandle timerHandle) => LastPausedHandle = timerHandle;
             public void PauseAll() { }
-            public void Resume(ulong timerHandle) { }
+            public void Resume(TimerHandle timerHandle) { }
             public void ResumeAll() { }
-            public void Restart(ulong timerHandle) { }
-            public void Cancel(ulong timerHandle) { }
+            public void Restart(TimerHandle timerHandle) { }
+            public void Cancel(TimerHandle timerHandle) { }
             public void CancelAll() => CancelAllCalls++;
 
-            public bool IsRunning(ulong timerHandle) => false;
-            public float GetLeftTime(ulong timerHandle) => 0f;
-            public int GetLeftFrames(ulong timerHandle) => 0;
-            public bool IsDone(ulong timerHandle) => true;
-            public float GetElapsed(ulong timerHandle) => 0f;
-            public float GetDuration(ulong timerHandle) => 0f;
-            public UniTask WaitAsync(ulong timerHandle, CancellationToken cancellationToken = default) => UniTask.CompletedTask;
+            public bool IsRunning(TimerHandle timerHandle) => false;
+            public float GetLeftTime(TimerHandle timerHandle) => 0f;
+            public int GetLeftFrames(TimerHandle timerHandle) => 0;
+            public bool IsDone(TimerHandle timerHandle) => true;
+            public float GetElapsed(TimerHandle timerHandle) => 0f;
+            public float GetDuration(TimerHandle timerHandle) => 0f;
+            public UniTask WaitAsync(TimerHandle timerHandle, CancellationToken cancellationToken = default) => UniTask.CompletedTask;
 
             public void GetStatistics(out int activeCount, out int poolCapacity, out int peakActiveCount, out int freeCount)
             {

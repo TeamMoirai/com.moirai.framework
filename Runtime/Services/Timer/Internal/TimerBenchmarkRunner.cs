@@ -44,7 +44,7 @@ namespace Moirai.Atropos.Timer
         private static readonly Action<BenchmarkArg> s_GenericHandler = OnGeneric;
 
         private static DefaultTimerBackend s_Handler;
-        private static ulong[] s_Handles;
+        private static TimerHandle[] s_Handles;
         private static TimerDebugInfo[] s_InfoBuffer;
 
         #endregion
@@ -108,8 +108,8 @@ namespace Moirai.Atropos.Timer
         {
             for (int i = 0; i < LOOP_COUNT; i++)
             {
-                ulong handle = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
-                Check(handle != 0UL, "one-shot add returned invalid handle");
+                TimerHandle handle = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
+                Check(handle .IsValid, "one-shot add returned invalid handle");
                 s_Handler.Cancel(handle);
             }
 
@@ -120,8 +120,8 @@ namespace Moirai.Atropos.Timer
         {
             for (int i = 0; i < LOOP_COUNT; i++)
             {
-                ulong handle = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler, true);
-                Check(handle != 0UL, "loop add returned invalid handle");
+                TimerHandle handle = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler, true);
+                Check(handle .IsValid, "loop add returned invalid handle");
                 s_Handler.Cancel(handle);
             }
 
@@ -133,8 +133,8 @@ namespace Moirai.Atropos.Timer
             BenchmarkArg arg = new BenchmarkArg();
             for (int i = 0; i < LOOP_COUNT; i++)
             {
-                ulong handle = s_Handler.Delay(CONTROL_DURATION, s_GenericHandler, arg);
-                Check(handle != 0UL, "generic add returned invalid handle");
+                TimerHandle handle = s_Handler.Delay(CONTROL_DURATION, s_GenericHandler, arg);
+                Check(handle .IsValid, "generic add returned invalid handle");
                 s_Handler.Cancel(handle);
             }
 
@@ -147,7 +147,7 @@ namespace Moirai.Atropos.Timer
             for (int i = 0; i < count; i++)
             {
                 s_Handles[i] = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler, false, true);
-                Check(s_Handles[i] != 0UL, "unscaled add returned invalid handle");
+                Check(s_Handles[i] .IsValid, "unscaled add returned invalid handle");
                 Check(s_Handler.IsRunning(s_Handles[i]), "unscaled timer is not running");
             }
 
@@ -159,7 +159,7 @@ namespace Moirai.Atropos.Timer
 
         private static void RunStopResume()
         {
-            ulong handle = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
+            TimerHandle handle = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
             for (int i = 0; i < LOOP_COUNT; i++)
             {
                 s_Handler.Pause(handle);
@@ -173,7 +173,7 @@ namespace Moirai.Atropos.Timer
 
         private static void RunRestart()
         {
-            ulong handle = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
+            TimerHandle handle = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
             s_Handler.Pause(handle);
             for (int i = 0; i < LOOP_COUNT; i++)
                 s_Handler.Restart(handle);
@@ -185,7 +185,7 @@ namespace Moirai.Atropos.Timer
 
         private static void RunQueryHotLoop()
         {
-            ulong handle = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
+            TimerHandle handle = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
             bool running = false;
             float leftTime = 0f;
             for (int i = 0; i < LOOP_COUNT; i++)
@@ -208,7 +208,7 @@ namespace Moirai.Atropos.Timer
                 bool isLoop = (i & 1) == 0;
                 bool isUnscaled = (i & 2) == 0;
                 s_Handles[i] = s_Handler.Delay(delay, s_NoOpHandler, isLoop, isUnscaled);
-                Check(s_Handles[i] != 0UL, "mixed wheel add returned invalid handle");
+                Check(s_Handles[i] .IsValid, "mixed wheel add returned invalid handle");
             }
 
             AssertActiveCount(count, "mixed wheel insert active count mismatch");
@@ -238,13 +238,13 @@ namespace Moirai.Atropos.Timer
 
         private static void RunInvalidHandleGuards()
         {
-            ulong staleHandle = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
+            TimerHandle staleHandle = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
             s_Handler.Cancel(staleHandle);
 
-            s_Handler.Pause(0UL);
-            s_Handler.Resume(0UL);
-            s_Handler.Restart(0UL);
-            s_Handler.Cancel(0UL);
+            s_Handler.Pause(TimerHandle.Invalid);
+            s_Handler.Resume(TimerHandle.Invalid);
+            s_Handler.Restart(TimerHandle.Invalid);
+            s_Handler.Cancel(TimerHandle.Invalid);
             s_Handler.Pause(staleHandle);
             s_Handler.Resume(staleHandle);
             s_Handler.Restart(staleHandle);
@@ -259,11 +259,11 @@ namespace Moirai.Atropos.Timer
 
         private static void RunNullCallbackGuard()
         {
-            ulong noArgsHandle = s_Handler.Delay(CONTROL_DURATION, (Action)null);
-            ulong genericHandle = s_Handler.Delay<BenchmarkArg>(CONTROL_DURATION, null, new BenchmarkArg());
+            TimerHandle noArgsHandle = s_Handler.Delay(CONTROL_DURATION, (Action)null);
+            TimerHandle genericHandle = s_Handler.Delay<BenchmarkArg>(CONTROL_DURATION, null, new BenchmarkArg());
 
-            Check(noArgsHandle == 0UL, "null no-args callback produced a handle");
-            Check(genericHandle == 0UL, "null generic callback produced a handle");
+            Check(noArgsHandle == TimerHandle.Invalid, "null no-args callback produced a handle");
+            Check(genericHandle == TimerHandle.Invalid, "null generic callback produced a handle");
             AssertActiveCount(0, "null callback created an active timer");
         }
 
@@ -346,10 +346,10 @@ namespace Moirai.Atropos.Timer
 
         private static void RunHandleReuseAfterRemove()
         {
-            ulong first = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
+            TimerHandle first = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
             s_Handler.Cancel(first);
-            ulong second = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
-            Check(first != 0UL && second != 0UL, "handle reuse produced an invalid handle");
+            TimerHandle second = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
+            Check(first .IsValid && second .IsValid, "handle reuse produced an invalid handle");
             Check(first != second, "removed handle was reused without version change");
             Check(!s_Handler.IsRunning(first), "old handle stayed valid after reuse");
             Check(s_Handler.IsRunning(second), "new handle is not running");
@@ -452,7 +452,7 @@ namespace Moirai.Atropos.Timer
         private static void EnsureHandleBuffer(int count)
         {
             if (s_Handles == null || s_Handles.Length < count)
-                s_Handles = new ulong[count];
+                s_Handles = new TimerHandle[count];
         }
 
         private static void EnsureInfoBuffer(int count)

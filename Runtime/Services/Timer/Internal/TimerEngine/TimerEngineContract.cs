@@ -9,7 +9,7 @@ namespace Moirai.Atropos.Timer
     /// 计时器引擎泳道（lane）标识，每个 <see cref="ITimerEngine"/> 占据一条独立泳道。
     /// </summary>
     /// <remarks>
-    /// 泳道号内嵌于不透明句柄，供复合外观 <see cref="DefaultTimerBackend"/> 按位路由，
+    /// 泳道号内嵌于 <see cref="TimerHandle.Lane"/>，供复合外观 <see cref="DefaultTimerBackend"/> 路由，
     /// 使两套引擎各自持有独立的槽位池与句柄命名空间。
     /// </remarks>
     internal static class TimerLaneKinds
@@ -17,39 +17,6 @@ namespace Moirai.Atropos.Timer
         public const byte Wheel = 0;
         public const byte Frame = 1;
         public const byte Count = 2;
-    }
-
-    /// <summary>
-    /// 计时器句柄位布局：<c>[ 版本(32b) | 泳道(3b) | 槽位+1(21b) ]</c>。
-    /// </summary>
-    /// <remarks>
-    /// 低 32 位容纳泳道与槽位，高 32 位为版本号；槽位复用即自增，旧句柄因版本 / 泳道 / 槽位三重不符自动失效（防 ABA）。
-    /// </remarks>
-    internal static class TimerHandleLayout
-    {
-        public const int SLOT_BITS = 21;
-        public const int LANE_BITS = 3;
-        public const int LANE_SHIFT = SLOT_BITS;
-        public const ulong SLOT_MASK = (1UL << SLOT_BITS) - 1UL;
-        public const byte LANE_MASK = (1 << LANE_BITS) - 1;
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static ulong Compose(uint version, byte lane, int slotIndex)
-        {
-            return ((ulong)version << 32) | ((ulong)lane << LANE_SHIFT) | (ulong)((uint)(slotIndex + 1));
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static int SlotOf(ulong handle)
-        {
-            return (int)(handle & SLOT_MASK) - 1;
-        }
-
-        [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static byte LaneOf(ulong handle)
-        {
-            return (byte)((handle >> LANE_SHIFT) & LANE_MASK);
-        }
     }
 
     /// <summary>
@@ -172,13 +139,13 @@ namespace Moirai.Atropos.Timer
 
         void LateTick();
 
-        void Pause(ulong handle);
+        void Pause(TimerHandle handle);
 
-        void Resume(ulong handle);
+        void Resume(TimerHandle handle);
 
-        void Restart(ulong handle);
+        void Restart(TimerHandle handle);
 
-        void Cancel(ulong handle);
+        void Cancel(TimerHandle handle);
 
         void PauseAll();
 
@@ -189,22 +156,22 @@ namespace Moirai.Atropos.Timer
         /// <summary>
         /// 等待该句柄完成：按槽位挂载完成信号（在计时器释放时唤醒），已结束则立即完成。
         /// </summary>
-        UniTask WaitAsync(ulong handle, CancellationToken cancellationToken);
+        UniTask WaitAsync(TimerHandle handle, CancellationToken cancellationToken);
 
-        bool IsRunning(ulong handle);
+        bool IsRunning(TimerHandle handle);
 
-        bool IsDone(ulong handle);
+        bool IsDone(TimerHandle handle);
 
-        float GetLeftTime(ulong handle);
+        float GetLeftTime(TimerHandle handle);
 
         /// <summary>
         /// 剩余帧数：帧引擎返回剩余帧，时间轮引擎返回 0。
         /// </summary>
-        int GetLeftFrames(ulong handle);
+        int GetLeftFrames(TimerHandle handle);
 
-        float GetElapsed(ulong handle);
+        float GetElapsed(TimerHandle handle);
 
-        float GetDuration(ulong handle);
+        float GetDuration(TimerHandle handle);
 
         /// <summary>当前活跃计时器数（供复合层采样真实并发峰值）。</summary>
         int ActiveCount { get; }

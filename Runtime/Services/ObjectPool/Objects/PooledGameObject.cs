@@ -33,7 +33,7 @@ namespace Moirai.Atropos.ObjectPool
         #region 字段 [FIELDS]
 
         private readonly List<IDisposable> _disposables = new List<IDisposable>();
-        private List<ulong> _timerHandles;
+        private List<TimerHandle> _timerHandles;
 
         private RuntimeObjectPool _owner;
         private int _slotIndex = -1;
@@ -235,10 +235,10 @@ namespace Moirai.Atropos.ObjectPool
         /// 记录计时器句柄，Dispose 时自动取消。
         /// </summary>
         /// <param name="handle">计时器句柄。</param>
-        protected void AddTimerHandle(ulong handle)
+        protected void AddTimerHandle(TimerHandle handle)
         {
-            if (handle == 0UL) return;
-            _timerHandles ??= new List<ulong>(4);
+            if (!handle.IsValid) return;
+            _timerHandles ??= new List<TimerHandle>(4);
             _timerHandles.Add(handle);
         }
 

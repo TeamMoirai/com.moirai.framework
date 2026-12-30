@@ -77,14 +77,14 @@ namespace Service.Audio
             }
         }
 
-        private ulong PlayFadeIn(float duration)
+        private AudioHandle PlayFadeIn(float duration)
         {
             var options = AudioPlayOptions.CreateWithFade(EAudioTrack.Sfx, duration);
             options.ID = 7001;
             return _handler.Play(_clip, options);
         }
 
-        private ulong PlayPlain()
+        private AudioHandle PlayPlain()
         {
             return _handler.Play(_clip, new AudioPlayRequest(7002, 1f, 1f, EAudioTrack.Sfx, 128,
                 EAudioPlayFlags.DoNotAutoRecycle), null);
@@ -110,8 +110,8 @@ namespace Service.Audio
         {
             RequireTracks();
 
-            ulong handle = PlayFadeIn(0.6f);
-            Assert.AreNotEqual(0UL, handle, "淡入播放应返回有效句柄");
+            AudioHandle handle = PlayFadeIn(0.6f);
+            Assert.AreNotEqual(AudioHandle.Invalid, handle, "淡入播放应返回有效句柄");
             yield return Advance(0.18f);
 
             var agent = _handler.GetAgentByHandle(handle);
@@ -140,8 +140,8 @@ namespace Service.Audio
         {
             RequireTracks();
 
-            ulong handle = PlayPlain();
-            Assert.AreNotEqual(0UL, handle);
+            AudioHandle handle = PlayPlain();
+            Assert.AreNotEqual(AudioHandle.Invalid, handle);
             yield return Advance(0.05f);
 
             _handler.Stop(handle, 0.5f);
@@ -169,13 +169,13 @@ namespace Service.Audio
 
             _handler.PauseTrack(EAudioTrack.Sfx);
             Assert.IsTrue(_handler.IsPaused(EAudioTrack.Sfx));
-            Assert.AreEqual(0UL, PlayPlain(), "暂停中的音轨必须拦截新播放");
+            Assert.AreEqual(AudioHandle.Invalid, PlayPlain(), "暂停中的音轨必须拦截新播放");
 
             _handler.UnpauseTrack(EAudioTrack.Sfx);
             Assert.IsFalse(_handler.IsPaused(EAudioTrack.Sfx));
 
-            ulong handle = PlayPlain();
-            Assert.AreNotEqual(0UL, handle, "恢复后应可正常播放");
+            AudioHandle handle = PlayPlain();
+            Assert.AreNotEqual(AudioHandle.Invalid, handle, "恢复后应可正常播放");
             yield return Advance(0.05f);
             Assert.IsTrue(_handler.IsPlaying(handle));
             _handler.Stop(handle, 0f);

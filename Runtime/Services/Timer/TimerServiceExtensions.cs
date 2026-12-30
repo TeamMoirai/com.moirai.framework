@@ -16,8 +16,8 @@ namespace Moirai.Atropos.Timer
         /// <param name="isLooped">是否循环。</param>
         /// <param name="ignoreTimeScale">是否忽略时间缩放。</param>
         /// <param name="phase">触发阶段。</param>
-        /// <returns>计时器句柄；无效时为 0。</returns>
-        public static ulong Delay(this ITimerService timer, float delaySeconds, Action<float> onUpdate,
+        /// <returns>计时器句柄；无效时为 <see cref="TimerHandle.Invalid"/>。</returns>
+        public static TimerHandle Delay(this ITimerService timer, float delaySeconds, Action<float> onUpdate,
             bool isLooped = false, bool ignoreTimeScale = false, TimerPhase phase = TimerPhase.Update)
             => timer.Delay(delaySeconds, (Action)null, onUpdate, isLooped, ignoreTimeScale, phase);
     }

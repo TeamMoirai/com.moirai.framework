@@ -87,8 +87,8 @@ namespace Service.Timer
         {
             int wheelFired = 0;
             int frameFired = 0;
-            ulong wheel = _handler.Delay(5f, () => wheelFired++);
-            ulong frame = _handler.WaitFrame(3, () => frameFired++);
+            TimerHandle wheel = _handler.Delay(5f, () => wheelFired++);
+            TimerHandle frame = _handler.WaitFrame(3, () => frameFired++);
 
             // 取消 wheel 不应影响 frame（路由按泳道号，二者互不串台）。
             _handler.Cancel(wheel);
@@ -142,7 +142,7 @@ namespace Service.Timer
         {
             // 先建立 wheel 峰值 3，随后全部取消；再在 frame 建 2。
             // 相加式两引擎峰值会误报 3+2=5，真实并发峰值应为 3。
-            var wheelHandles = new List<ulong>();
+            var wheelHandles = new List<TimerHandle>();
             for (int i = 0; i < 3; i++)
             {
                 wheelHandles.Add(_handler.Delay(100f, () => { }));
@@ -151,7 +151,7 @@ namespace Service.Timer
             _handler.GetStatistics(out _, out _, out int peakAfterWheel, out _);
             Assert.AreEqual(3, peakAfterWheel);
 
-            foreach (ulong h in wheelHandles)
+            foreach (TimerHandle h in wheelHandles)
             {
                 _handler.Cancel(h);
             }
@@ -172,7 +172,7 @@ namespace Service.Timer
         public IEnumerator WaitAsync_OnCompletion_Resolves() => WaitForTask(async () =>
         {
             int fired = 0;
-            ulong handle = _handler.Delay(1f, () => fired++);
+            TimerHandle handle = _handler.Delay(1f, () => fired++);
             // 直接打 _handler 实例：handle.WaitAsync() 扩展走的是静态 GameApp.Timer.s_Handler，
             // 单测里通常为 null → 退化成 CompletedTask，根本测不到信号路径。
             UniTask awaiter = _handler.WaitAsync(handle);
@@ -187,7 +187,7 @@ namespace Service.Timer
         [UnityTest]
         public IEnumerator WaitAsync_Cancellation_Throws() => WaitForTask(async () =>
         {
-            ulong handle = _handler.Delay(100f, () => { });
+            TimerHandle handle = _handler.Delay(100f, () => { });
             using var cts = new CancellationTokenSource();
             UniTask awaiter = _handler.WaitAsync(handle, cts.Token);
 
@@ -220,8 +220,8 @@ namespace Service.Timer
         [Test]
         public void Shutdown_ThenHandleAndScheduleOperations_DegradeSafely()
         {
-            ulong wheelHandle = _handler.Delay(100f, () => { });
-            ulong frameHandle = _handler.WaitFrame(100, () => { });
+            TimerHandle wheelHandle = _handler.Delay(100f, () => { });
+            TimerHandle frameHandle = _handler.WaitFrame(100, () => { });
             Assert.IsFalse(_handler.IsDone(wheelHandle));
             Assert.IsFalse(_handler.IsDone(frameHandle));
 
@@ -233,8 +233,8 @@ namespace Service.Timer
             Assert.IsFalse(_handler.IsRunning(wheelHandle));
             Assert.AreEqual(0, _handler.GetLeftFrames(frameHandle));
             Assert.AreEqual(0f, _handler.GetLeftTime(wheelHandle));
-            Assert.AreEqual(0UL, _handler.Delay(1f, () => { }));
-            Assert.AreEqual(0UL, _handler.WaitFrame(1, () => { }));
+            Assert.AreEqual(TimerHandle.Invalid, _handler.Delay(1f, () => { }));
+            Assert.AreEqual(TimerHandle.Invalid, _handler.WaitFrame(1, () => { }));
 
             Assert.DoesNotThrow(() =>
             {
@@ -267,8 +267,8 @@ namespace Service.Timer
             // 延后触发列表的归属位必须随排空清除，否则循环型 Fixed/Late 计时器只会触发一次。
             int fixedFired = 0;
             int lateFired = 0;
-            ulong fixedHandle = _handler.Delay(0.05f, () => fixedFired++, isLooped: true, phase: TimerPhase.FixedUpdate);
-            ulong lateHandle = _handler.Delay(0.05f, () => lateFired++, isLooped: true, phase: TimerPhase.LateUpdate);
+            TimerHandle fixedHandle = _handler.Delay(0.05f, () => fixedFired++, isLooped: true, phase: TimerPhase.FixedUpdate);
+            TimerHandle lateHandle = _handler.Delay(0.05f, () => lateFired++, isLooped: true, phase: TimerPhase.LateUpdate);
 
             for (int round = 0; round < 3; round++)
             {

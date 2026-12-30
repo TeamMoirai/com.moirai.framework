@@ -131,8 +131,8 @@ namespace Service.Audio
             handler.SetBridge(stub);
 
             var request = new AudioPlayRequest(42, 1f, 1f, EAudioTrack.Sfx, 128, EAudioPlayFlags.Loop);
-            ulong handle = handler.Play("event:/Hit", request, null);
-            Assert.AreNotEqual(0UL, handle);
+            AudioHandle handle = handler.Play("event:/Hit", request, null);
+            Assert.AreNotEqual(AudioHandle.Invalid, handle);
 
             handler.SetRtpc("Intensity", 0.9f, handle);
             Assert.IsTrue(stub.RtpcValues.ContainsKey("1:Intensity"),

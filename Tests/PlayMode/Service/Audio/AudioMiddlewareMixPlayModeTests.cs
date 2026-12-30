@@ -86,8 +86,8 @@ namespace Service.Audio
             handler.SetBridge(stub);
             ((Moirai.Atropos.IServiceLifecycle)handler).Initialize();
 
-            ulong a = handler.Play("event:/M/A", new AudioPlayRequest(10, 1f, 1f, EAudioTrack.Music, 128, EAudioPlayFlags.Loop), null);
-            ulong b = handler.Play("event:/M/B", new AudioPlayRequest(11, 1f, 1f, EAudioTrack.Music, 128, EAudioPlayFlags.Loop), null);
+            AudioHandle a = handler.Play("event:/M/A", new AudioPlayRequest(10, 1f, 1f, EAudioTrack.Music, 128, EAudioPlayFlags.Loop), null);
+            AudioHandle b = handler.Play("event:/M/B", new AudioPlayRequest(11, 1f, 1f, EAudioTrack.Music, 128, EAudioPlayFlags.Loop), null);
             yield return null;
 
             handler.StopByID(10, 0f);

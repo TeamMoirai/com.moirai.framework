@@ -57,7 +57,7 @@ namespace Service.Audio
             yield return null;
 
             Assert.IsTrue(emitter.IsPlaying, "Play 后应在播");
-            Assert.AreNotEqual(0UL, emitter.Handle);
+            Assert.AreNotEqual(AudioHandle.Invalid, emitter.Handle);
 
             emitter.Stop();
             yield return null;
@@ -77,13 +77,13 @@ namespace Service.Audio
 
             playlist.PlayIndex(0);
             yield return null;
-            ulong first = playlist._handle;
-            Assert.AreNotEqual(0UL, first);
+            AudioHandle first = playlist._handle;
+            Assert.AreNotEqual(AudioHandle.Invalid, first);
 
             playlist.PlayIndex(1);
             yield return null;
-            ulong second = playlist._handle;
-            Assert.AreNotEqual(0UL, second);
+            AudioHandle second = playlist._handle;
+            Assert.AreNotEqual(AudioHandle.Invalid, second);
             Assert.AreNotEqual(first, second, "切歌应产生新句柄（同 ID 替换）");
 
             playlist.Stop();

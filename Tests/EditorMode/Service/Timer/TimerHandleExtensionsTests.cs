@@ -13,6 +13,8 @@ namespace Service.Timer
     /// </summary>
     public sealed class TimerHandleExtensionsTests
     {
+        private static readonly TimerHandle s_ValidHandle = new TimerHandle(42, 1, TimerLaneKinds.Wheel);
+
         [SetUp]
         public void SetUp() => GameServices.Shutdown();
 
@@ -24,14 +26,14 @@ namespace Service.Timer
         {
             Assert.IsFalse(GameApp.IsAvailable<ITimerService>(), "前提：计时器服务未绑定");
 
-            Assert.DoesNotThrow(() => 42UL.Cancel());
-            Assert.DoesNotThrow(() => 42UL.Pause());
-            Assert.DoesNotThrow(() => 42UL.Resume());
+            Assert.DoesNotThrow(() => s_ValidHandle.Cancel());
+            Assert.DoesNotThrow(() => s_ValidHandle.Pause());
+            Assert.DoesNotThrow(() => s_ValidHandle.Resume());
 
-            Assert.IsTrue(42UL.IsDone(), "未就绪时句柄按已结束处理");
-            Assert.AreEqual(0f, 42UL.GetLeftTime());
-            Assert.AreEqual(0, 42UL.GetLeftFrames());
-            Assert.IsTrue(42UL.WaitAsync().Status == UniTaskStatus.Succeeded, "未就绪时 WaitAsync 返回已完成任务");
+            Assert.IsTrue(s_ValidHandle.IsDone(), "未就绪时句柄按已结束处理");
+            Assert.AreEqual(0f, s_ValidHandle.GetLeftTime());
+            Assert.AreEqual(0, s_ValidHandle.GetLeftFrames());
+            Assert.IsTrue(s_ValidHandle.WaitAsync().Status == UniTaskStatus.Succeeded, "未就绪时 WaitAsync 返回已完成任务");
         }
 
         [Test]
@@ -45,13 +47,13 @@ namespace Service.Timer
             GameServices.Shutdown();
 
             Assert.IsFalse(GameApp.IsAvailable<ITimerService>());
-            Assert.DoesNotThrow(() => 42UL.Cancel());
-            Assert.DoesNotThrow(() => 42UL.Pause());
-            Assert.DoesNotThrow(() => 42UL.Resume());
-            Assert.IsTrue(42UL.IsDone());
-            Assert.AreEqual(0f, 42UL.GetLeftTime());
-            Assert.AreEqual(0, 42UL.GetLeftFrames());
-            Assert.IsTrue(42UL.WaitAsync().Status == UniTaskStatus.Succeeded);
+            Assert.DoesNotThrow(() => s_ValidHandle.Cancel());
+            Assert.DoesNotThrow(() => s_ValidHandle.Pause());
+            Assert.DoesNotThrow(() => s_ValidHandle.Resume());
+            Assert.IsTrue(s_ValidHandle.IsDone());
+            Assert.AreEqual(0f, s_ValidHandle.GetLeftTime());
+            Assert.AreEqual(0, s_ValidHandle.GetLeftFrames());
+            Assert.IsTrue(s_ValidHandle.WaitAsync().Status == UniTaskStatus.Succeeded);
         }
 
         [Test]
@@ -62,23 +64,23 @@ namespace Service.Timer
             GameServices.Default.Initialize();
             try
             {
-                Assert.IsFalse(42UL.IsDone());
-                Assert.AreEqual(1.5f, 42UL.GetLeftTime());
-                Assert.AreEqual(3, 42UL.GetLeftFrames());
+                Assert.IsFalse(s_ValidHandle.IsDone());
+                Assert.AreEqual(1.5f, s_ValidHandle.GetLeftTime());
+                Assert.AreEqual(3, s_ValidHandle.GetLeftFrames());
 
-                42UL.Pause();
-                Assert.AreEqual(42UL, backend.LastPausedHandle);
-                42UL.Resume();
-                Assert.AreEqual(42UL, backend.LastResumedHandle);
-                42UL.Cancel();
-                Assert.AreEqual(42UL, backend.LastCancelledHandle);
+                s_ValidHandle.Pause();
+                Assert.AreEqual(s_ValidHandle, backend.LastPausedHandle);
+                s_ValidHandle.Resume();
+                Assert.AreEqual(s_ValidHandle, backend.LastResumedHandle);
+                s_ValidHandle.Cancel();
+                Assert.AreEqual(s_ValidHandle, backend.LastCancelledHandle);
 
-                Assert.IsTrue(42UL.WaitAsync().Status == UniTaskStatus.Succeeded, "已绑定：转交服务实现");
+                Assert.IsTrue(s_ValidHandle.WaitAsync().Status == UniTaskStatus.Succeeded, "已绑定：转交服务实现");
                 Assert.AreEqual(1, backend.WaitAsyncCalls);
 
-                0UL.Cancel();
-                0UL.Pause();
-                0UL.Resume();
+                TimerHandle.Invalid.Cancel();
+                TimerHandle.Invalid.Pause();
+                TimerHandle.Invalid.Resume();
                 Assert.AreEqual(0, backend.ZeroHandleCalls, "句柄 0 不转交服务");
             }
             finally
@@ -89,61 +91,61 @@ namespace Service.Timer
 
         private sealed class RecordingTimerHandler : ServiceBase, ITimerService
         {
-            public ulong LastPausedHandle;
-            public ulong LastResumedHandle;
-            public ulong LastCancelledHandle;
+            public TimerHandle LastPausedHandle;
+            public TimerHandle LastResumedHandle;
+            public TimerHandle LastCancelledHandle;
             public int WaitAsyncCalls;
             public int ZeroHandleCalls;
 
-            public ulong Delay(float delaySeconds, Action onComplete,
-                bool isLooped = false, bool ignoreTimeScale = false, TimerPhase phase = TimerPhase.Update) => 0UL;
+            public TimerHandle Delay(float delaySeconds, Action onComplete,
+                bool isLooped = false, bool ignoreTimeScale = false, TimerPhase phase = TimerPhase.Update) => TimerHandle.Invalid;
 
-            public ulong Delay<T>(float delaySeconds, Action<T> onComplete, T arg,
-                bool isLooped = false, bool ignoreTimeScale = false, TimerPhase phase = TimerPhase.Update) where T : class => 0UL;
+            public TimerHandle Delay<T>(float delaySeconds, Action<T> onComplete, T arg,
+                bool isLooped = false, bool ignoreTimeScale = false, TimerPhase phase = TimerPhase.Update) where T : class => TimerHandle.Invalid;
 
-            public ulong Delay(float delaySeconds, Action onComplete, Action<float> onUpdate,
-                bool isLooped = false, bool ignoreTimeScale = false, TimerPhase phase = TimerPhase.Update) => 0UL;
+            public TimerHandle Delay(float delaySeconds, Action onComplete, Action<float> onUpdate,
+                bool isLooped = false, bool ignoreTimeScale = false, TimerPhase phase = TimerPhase.Update) => TimerHandle.Invalid;
 
-            public ulong DelayUnsafe(float delaySeconds, in TimerUnsafeBinding onComplete,
-                bool isLooped = false, bool ignoreTimeScale = false, TimerPhase phase = TimerPhase.Update) => 0UL;
+            public TimerHandle DelayUnsafe(float delaySeconds, in TimerUnsafeBinding onComplete,
+                bool isLooped = false, bool ignoreTimeScale = false, TimerPhase phase = TimerPhase.Update) => TimerHandle.Invalid;
 
-            public ulong WaitFrame(int frames, Action onComplete,
-                bool isLooped = false, TimerPhase phase = TimerPhase.Update) => 0UL;
+            public TimerHandle WaitFrame(int frames, Action onComplete,
+                bool isLooped = false, TimerPhase phase = TimerPhase.Update) => TimerHandle.Invalid;
 
-            public ulong WaitFrame(int frames, Action<int> onUpdate,
-                bool isLooped = false, TimerPhase phase = TimerPhase.Update) => 0UL;
+            public TimerHandle WaitFrame(int frames, Action<int> onUpdate,
+                bool isLooped = false, TimerPhase phase = TimerPhase.Update) => TimerHandle.Invalid;
 
-            public ulong WaitFrameUnsafe(int frames, in TimerUnsafeBinding onComplete,
-                bool isLooped = false, TimerPhase phase = TimerPhase.Update) => 0UL;
+            public TimerHandle WaitFrameUnsafe(int frames, in TimerUnsafeBinding onComplete,
+                bool isLooped = false, TimerPhase phase = TimerPhase.Update) => TimerHandle.Invalid;
 
-            public void Pause(ulong timerHandle)
+            public void Pause(TimerHandle timerHandle)
             {
-                if (timerHandle == 0UL) ZeroHandleCalls++;
+                if (!timerHandle.IsValid) ZeroHandleCalls++;
                 else LastPausedHandle = timerHandle;
             }
 
             public void PauseAll() { }
-            public void Resume(ulong timerHandle)
+            public void Resume(TimerHandle timerHandle)
             {
-                if (timerHandle == 0UL) ZeroHandleCalls++;
+                if (!timerHandle.IsValid) ZeroHandleCalls++;
                 else LastResumedHandle = timerHandle;
             }
             public void ResumeAll() { }
-            public void Restart(ulong timerHandle) { }
-            public void Cancel(ulong timerHandle)
+            public void Restart(TimerHandle timerHandle) { }
+            public void Cancel(TimerHandle timerHandle)
             {
-                if (timerHandle == 0UL) ZeroHandleCalls++;
+                if (!timerHandle.IsValid) ZeroHandleCalls++;
                 else LastCancelledHandle = timerHandle;
             }
             public void CancelAll() { }
 
-            public bool IsRunning(ulong timerHandle) => false;
-            public float GetLeftTime(ulong timerHandle) => 1.5f;
-            public int GetLeftFrames(ulong timerHandle) => 3;
-            public bool IsDone(ulong timerHandle) => false;
-            public float GetElapsed(ulong timerHandle) => 0f;
-            public float GetDuration(ulong timerHandle) => 0f;
-            public UniTask WaitAsync(ulong timerHandle, CancellationToken cancellationToken = default)
+            public bool IsRunning(TimerHandle timerHandle) => false;
+            public float GetLeftTime(TimerHandle timerHandle) => 1.5f;
+            public int GetLeftFrames(TimerHandle timerHandle) => 3;
+            public bool IsDone(TimerHandle timerHandle) => false;
+            public float GetElapsed(TimerHandle timerHandle) => 0f;
+            public float GetDuration(TimerHandle timerHandle) => 0f;
+            public UniTask WaitAsync(TimerHandle timerHandle, CancellationToken cancellationToken = default)
             {
                 WaitAsyncCalls++;
                 return UniTask.CompletedTask;

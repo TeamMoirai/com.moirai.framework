@@ -135,19 +135,19 @@ namespace Moirai.Atropos.Audio
         /// <summary>
         /// 播放音频，返回服务自维护的音频句柄。
         /// </summary>
-        ulong Play(AudioClip clip, in AudioPlayOptions options);
+        AudioHandle Play(AudioClip clip, in AudioPlayOptions options);
 
         /// <summary>
         /// 16 字节热请求 + 冷参数播放（推荐热路径 API）。冷参数所有权转移给本方法：每条早退路径都必须先归还。
         /// </summary>
         /// <remarks><paramref name="cold"/> 为 null 表示本次播放不写 AudioSource 空间整形，语义见 <see cref="AudioPlayColdParams"/>。</remarks>
-        ulong Play(AudioClip clip, in AudioPlayRequest request, AudioPlayColdParams cold);
+        AudioHandle Play(AudioClip clip, in AudioPlayRequest request, AudioPlayColdParams cold);
 
         /// <summary>
         /// 播放音频，返回服务自维护的音频句柄。
         /// </summary>
         /// <remarks>默认异步加载；同步加载（<paramref name="bAsync"/>=false）会阻塞主线程，仅限启动期/预加载场景使用。</remarks>
-        ulong Play(string path, in AudioPlayOptions options, bool bAsync = true);
+        AudioHandle Play(string path, in AudioPlayOptions options, bool bAsync = true);
 
         #endregion 播放音频 [PLAY AUDIO]
 
@@ -156,17 +156,17 @@ namespace Moirai.Atropos.Audio
         /// <summary>
         /// 暂停指定句柄的音频。
         /// </summary>
-        void Pause(ulong handle);
+        void Pause(AudioHandle handle);
 
         /// <summary>
         /// 恢复播放指定句柄的音频。
         /// </summary>
-        void Unpause(ulong handle);
+        void Unpause(AudioHandle handle);
 
         /// <summary>
         /// 停止指定句柄的音频。
         /// </summary>
-        void Stop(ulong handle, float fadeoutDuration = AudioAgent.FADEOUT_DEFAULT_DURATION);
+        void Stop(AudioHandle handle, float fadeoutDuration = AudioAgent.FADEOUT_DEFAULT_DURATION);
 
         /// <summary>
         /// 设置指定句柄声部的基础音高（不含音轨倍率），并按当前音轨倍率重算实际音高。
@@ -175,7 +175,7 @@ namespace Moirai.Atropos.Audio
         /// 默认经 <see cref="GetAgentByHandle"/> 走 Unity Agent；中间件后端覆写为按声部表直推原生实例。 <br />
         /// 未知句柄为空操作；值不夹取，与 <c>AudioAgent.SetPitch</c> 的直通语义一致。共享实现收在 <see cref="AudioBackendPolicy"/>。
         /// </remarks>
-        void SetVoicePitch(ulong handle, float pitch);
+        void SetVoicePitch(AudioHandle handle, float pitch);
 
         #endregion 音频控制 [AUDIO CONTROLS]
 
@@ -194,7 +194,7 @@ namespace Moirai.Atropos.Audio
         /// <summary>
         /// 对每个匹配 ID 的 AudioHandle 执行操作（零分配）。
         /// </summary>
-        void ForEachHandleByID(int id, Action<ulong> action);
+        void ForEachHandleByID(int id, Action<AudioHandle> action);
 
         /// <summary>
         /// 返回当前正在播放的指定 clip 数量。中间件后端按 clip 名映射的事件路径统计。
@@ -204,22 +204,22 @@ namespace Moirai.Atropos.Audio
         /// <summary>
         /// 通过句柄获取 AudioAgent（用于访问 AudioResource 等内部属性）。Unity 专属；中间件后端返回 null。
         /// </summary>
-        AudioAgent GetAgentByHandle(ulong handle);
+        AudioAgent GetAgentByHandle(AudioHandle handle);
 
         /// <summary>
         /// 检查指定句柄的音频是否正在播放。
         /// </summary>
-        bool IsPlaying(ulong handle);
+        bool IsPlaying(AudioHandle handle);
 
         /// <summary>
         /// 检查指定句柄的音频是否已停止。
         /// </summary>
-        bool IsStopped(ulong handle);
+        bool IsStopped(AudioHandle handle);
 
         /// <summary>
         /// 移除已停止音频的句柄映射。
         /// </summary>
-        void ReleaseHandle(ulong handle);
+        void ReleaseHandle(AudioHandle handle);
 
         #endregion 获取 [FIND]
 
@@ -307,17 +307,17 @@ namespace Moirai.Atropos.Audio
         /// <summary>
         /// 对指定句柄的音频进行音量过渡。使用手动过渡系统，完全零 GC；应用 <paramref name="tweenEase"/> 曲线。
         /// </summary>
-        void FadeAudio(ulong handle, float duration, float initialVolume, float finalVolume, TweenEase tweenEase);
+        void FadeAudio(AudioHandle handle, float duration, float initialVolume, float finalVolume, TweenEase tweenEase);
 
         /// <summary>
         /// 停止指定句柄音频上所有当前的淡化（Fade）。
         /// </summary>
-        void StopFadeAudio(ulong handle);
+        void StopFadeAudio(AudioHandle handle);
 
         /// <summary>
         /// 检查指定句柄的音频是否正在过渡中。
         /// </summary>
-        bool SoundIsFadingOut(ulong handle);
+        bool SoundIsFadingOut(AudioHandle handle);
 
         /// <summary>
         /// 对匹配用户 ID 的全部句柄执行淡入/音量过渡（零 lambda 分配）。
@@ -416,7 +416,7 @@ namespace Moirai.Atropos.Audio
         /// <summary>
         /// <see cref="SetRtpc"/> 默认：非中间件后端空操作。
         /// </summary>
-        void SetRtpc(string name, float value, ulong handle = 0UL)
+        void SetRtpc(string name, float value, AudioHandle handle = default)
         {
         }
 

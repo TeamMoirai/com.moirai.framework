@@ -38,7 +38,7 @@ namespace Moirai.Atropos.Audio
         private int _loadGeneration;
 
         // ===== 句柄绑定 =====
-        private ulong _currentHandle;
+        private AudioHandle _currentHandle;
 
         // 句柄注册表槽位（-1 = 未注册）；由 AudioHandleRegistry.Bind/Release 单点写
         private int _voiceSlot = -1;
@@ -53,7 +53,7 @@ namespace Moirai.Atropos.Audio
         private float _pausedAt;
 
         private float _playDuration;
-        private ulong _autoUnSoloOnEnd;
+        private TimerHandle _autoUnSoloOnEnd;
         private UnSoloTimerState _unSoloTimerState;
 
         /// <summary>计时器契约实例：首次注册自动独奏回执时经容器解析一次并缓存（不调静态门面）。</summary>
@@ -100,7 +100,7 @@ namespace Moirai.Atropos.Audio
         public AudioPlayRequest HotRequest => _hot;
 
         /// <summary>当前绑定的服务句柄；0 表示未绑定。</summary>
-        public ulong CurrentHandle => _currentHandle;
+        public AudioHandle CurrentHandle => _currentHandle;
 
         /// <summary>资源操作句柄。</summary>
         public AudioAssetData AudioAssetData => _audioAssetData;
@@ -195,7 +195,7 @@ namespace Moirai.Atropos.Audio
         int IAudioVoiceRef.UserId => ID;
 
         /// <summary>声部侧句柄（由注册表 Bind/Release 单点写入，与 <see cref="CurrentHandle"/> 同源）。</summary>
-        ulong IAudioVoiceRef.BoundHandle
+        AudioHandle IAudioVoiceRef.BoundHandle
         {
             get => _currentHandle;
             set => _currentHandle = value;
@@ -328,7 +328,7 @@ namespace Moirai.Atropos.Audio
                 _audioAssetData = null;
             }
 
-            _currentHandle = 0UL;
+            _currentHandle = AudioHandle.Invalid;
             _recycleSource = null;
             _audioAgentRuntimeState = EAudioAgentRuntimeState.None;
         }
@@ -486,15 +486,15 @@ namespace Moirai.Atropos.Audio
                 return;
             }
 
-            if (_currentHandle != 0)
+            if (_currentHandle.IsValid)
             {
                 _audioHandler?.StopFadeAudio(_currentHandle);
             }
 
-            if (_autoUnSoloOnEnd != 0UL)
+            if (_autoUnSoloOnEnd.IsValid)
             {
                 _autoUnSoloOnEnd.Cancel();
-                _autoUnSoloOnEnd = 0UL;
+                _autoUnSoloOnEnd = TimerHandle.Invalid;
             }
 
             if (_cold != null)
@@ -750,10 +750,10 @@ namespace Moirai.Atropos.Audio
                     source.Stop();
                 }
 
-                if (_autoUnSoloOnEnd != 0UL)
+                if (_autoUnSoloOnEnd.IsValid)
                 {
                     _autoUnSoloOnEnd.Cancel();
-                    _autoUnSoloOnEnd = 0UL;
+                    _autoUnSoloOnEnd = TimerHandle.Invalid;
                 }
 
                 EnterEndState();

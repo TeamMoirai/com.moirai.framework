@@ -161,6 +161,50 @@ namespace Service.Scene
             Assert.AreEqual(0, _registry.SnapshotLoadedSubScenes().Count);
         }
 
+        [Test]
+        public void MainLoadToken_MigratesToCompleted_AndInvalidatesOnReplacement()
+        {
+            var first = new FakeSceneHandle();
+            var token = _registry.RegisterMainInFlight(MAIN_LOCATION, first);
+            Assert.IsTrue(token.IsValid);
+            Assert.IsTrue(_registry.TryResolve(token, out var slot));
+            Assert.AreEqual(Scn.SceneRegistry.ESubSceneState.Loading, slot.State);
+
+            _registry.CompleteMainLoad(MAIN_LOCATION, MAIN_NAME, first);
+            Assert.IsTrue(_registry.TryResolve(token, out slot), "加载完成迁移应保持同一句柄与代次");
+            Assert.AreEqual(Scn.SceneRegistry.ESubSceneState.Loaded, slot.State);
+            Assert.AreEqual(MAIN_NAME, slot.SceneName);
+
+            var second = new FakeSceneHandle();
+            const string nextLocation = "Assets/Scenes/level2.unity";
+            _registry.RegisterMainInFlight(nextLocation, second);
+            _registry.CompleteMainLoad(nextLocation, "level2", second);
+
+            Assert.IsFalse(_registry.TryResolve(token, out _), "被替换的主场景旧句柄必须失效");
+            Assert.IsTrue(_registry.MainSceneToken.IsValid);
+            Assert.AreNotEqual(token, _registry.MainSceneToken);
+        }
+
+        [Test]
+        public void CompleteUnload_InvalidatesToken_AndReRegistrationGetsFreshGeneration()
+        {
+            var first = new FakeSceneHandle();
+            var token = _registry.RegisterSubInFlight(SUB_A, first);
+            _registry.CompleteSubLoad(SUB_A, NAME_A);
+            Assert.AreEqual(Scn.SceneRegistry.EUnloadGate.Allow, _registry.TryBeginUnload(SUB_A, out var pending));
+            Assert.AreEqual(token, pending.Token);
+
+            _registry.CompleteUnload(SUB_A, NAME_A);
+            Assert.IsFalse(_registry.TryResolve(token, out _), "卸载完成后旧句柄必须失效");
+
+            var second = new FakeSceneHandle();
+            var fresh = _registry.RegisterSubInFlight(SUB_A, second);
+            Assert.IsTrue(fresh.IsValid);
+            Assert.AreNotEqual(token, fresh, "同地址重新加载必须分配新代次，防止 ABA");
+            Assert.IsTrue(_registry.TryResolve(fresh, out _));
+            Assert.IsFalse(_registry.TryResolve(token, out _));
+        }
+
         #endregion
     }
 }

@@ -268,7 +268,7 @@ namespace Moirai.Atropos.Audio
         [NonSerialized] private int _currentIndex = 0;
         [NonSerialized] private ShuffleBag<int> _randomUniqueShuffleBag;
         [NonSerialized] private int _randomUniqueShuffleBagSourceLength = -1;
-        [NonSerialized] internal ulong _lastPlayHandle;
+        [NonSerialized] internal AudioHandle _lastPlayHandle;
 
         public void Play(Vector3 location)
         {
@@ -361,10 +361,10 @@ namespace Moirai.Atropos.Audio
                 },
             };
 
-            ulong handle = GameApp.Audio.Play(clip, options);
-            if (handle != 0)
+            AudioHandle handle = GameApp.Audio.Play(clip, options);
+            if (handle.IsValid)
             {
-                // 句柄只跟随成功播放——失败（0）保留旧句柄，重播检查语义不被一次失败清空。
+                // 句柄只跟随成功播放——失败（Invalid）保留旧句柄，重播检查语义不被一次失败清空。
                 _lastPlayHandle = handle;
                 _lastPlayTimestamp = Time.unscaledTime;
             }

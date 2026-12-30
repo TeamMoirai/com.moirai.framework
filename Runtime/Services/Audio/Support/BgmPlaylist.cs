@@ -68,7 +68,7 @@ namespace Moirai.Atropos.Audio
         private readonly ShuffleIndexBag _shuffleBag = new ShuffleIndexBag();
 
         private int _index = -1;
-        internal ulong _handle;
+        internal AudioHandle _handle;
         private bool _playing;
         internal int _id;
         internal bool _layerConflicted;
@@ -208,7 +208,7 @@ namespace Moirai.Atropos.Audio
             if (_id == 0) return;
             if (GameApp.TryGet<IAudioService>(out IAudioService audio)) audio.StopByID(_id, m_Crossfade ? m_CrossfadeSeconds : 0f);
             _playing = false;
-            _handle = 0UL;
+            _handle = AudioHandle.Invalid;
         }
 
         private void PlayNextInternal()
@@ -298,7 +298,7 @@ namespace Moirai.Atropos.Audio
             }
 
             _handle = audio.Play(clip, options);
-            _playing = _handle != 0UL;
+            _playing = _handle.IsValid;
 
             if (!_playing)
             {
@@ -317,7 +317,7 @@ namespace Moirai.Atropos.Audio
             if (!audio.IsPlaying(_handle))
             {
                 _playing = false;
-                _handle = 0UL;
+                _handle = AudioHandle.Invalid;
                 PlayNextInternal();
             }
         }

@@ -58,17 +58,17 @@ namespace Moirai.Atropos.Audio
         [SerializeField] private Color m_MaxDistanceColor = new Color(1f, 0.45f, 0.05f, 0.9f);
 
         private Transform _cachedTransform;
-        internal ulong _handle;
+        internal AudioHandle _handle;
         private bool _insideTriggerRange;
         private AudioListener _listener;
         private float _nextListenerSearchAt;
         private float _nextStartAttemptAt;
 
         /// <summary>当前服务句柄（0 = 未在播）。</summary>
-        public ulong Handle => _handle;
+        public AudioHandle Handle => _handle;
 
         /// <summary>是否正在播放。</summary>
-        public bool IsPlaying => _handle != 0UL && GameApp.TryGet<IAudioService>(out IAudioService audio) && audio.IsPlaying(_handle);
+        public bool IsPlaying => _handle.IsValid && GameApp.TryGet<IAudioService>(out IAudioService audio) && audio.IsPlaying(_handle);
 
         private void Awake() => _cachedTransform = transform;
 
@@ -201,12 +201,12 @@ namespace Moirai.Atropos.Audio
 
         private void StopPlayback()
         {
-            if (_handle != 0UL && GameApp.TryGet<IAudioService>(out IAudioService audio))
+            if (_handle.IsValid && GameApp.TryGet<IAudioService>(out IAudioService audio))
             {
                 audio.Stop(_handle, m_StopWithFadeout ? AudioAgent.FADEOUT_DEFAULT_DURATION : 0f);
             }
 
-            _handle = 0UL;
+            _handle = AudioHandle.Invalid;
         }
 
         private bool HasPlayableAsset()

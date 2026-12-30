@@ -15,7 +15,7 @@ namespace Moirai.Atropos.Audio
 
         /// <summary>声部侧句柄（双向关联的 agent→handle 方向）。</summary>
         /// <remarks>由 <c>AudioHandleRegistry.Bind/Release</c> 单点写入，实现方请勿在绑定生命周期内于其他位置赋值。</remarks>
-        ulong BoundHandle { get; set; }
+        AudioHandle BoundHandle { get; set; }
 
         /// <summary>注册表槽位下标；<c>-1</c> 表示未注册。由注册表单点维护，句柄按它 O(1) 定位声部。</summary>
         int VoiceSlot { get; set; }
@@ -26,14 +26,13 @@ namespace Moirai.Atropos.Audio
     /// </summary>
     /// <remarks>
     /// 职责：句柄生成与解析、句柄 → 声部绑定、用户 ID → 句柄遍历、按 ID 批量操作。 <br />
-    /// 句柄 ↔ 声部为 1:1；<see cref="Bind"/> 重绑前自动卸掉声部旧句柄；句柄低 20 位是槽号、高位是代次，代次不符即判假，槽位复用后旧句柄不会命中。 <br />
-    /// 零分配：声部表为数组 + 自由栈，用户 ID 索引为开址头表，无 <c>Dictionary</c>、无 <c>List&lt;ulong&gt;</c> 池、无遍历快照——播放、停播与每帧扫描都走这张表。
+    /// 句柄 ↔ 声部为 1:1；<see cref="Bind"/> 重绑前自动卸掉声部旧句柄；句柄为 <see cref="AudioHandle"/>（槽号 + 全局代次），代次不符即判假，槽位复用后旧句柄不会命中。 <br />
+    /// 零分配：声部表为数组 + 自由栈，用户 ID 索引为开址头表，无 <c>Dictionary</c>、无 <c>List&lt;AudioHandle&gt;</c> 池、无遍历快照——播放、停播与每帧扫描都走这张表。
     /// </remarks>
     /// <typeparam name="TVoice">后端声部类型（Unity 为 <see cref="AudioAgent"/>，中间件为私有 Voice）。</typeparam>
     internal sealed class AudioHandleRegistry<TVoice> where TVoice : class, IAudioVoiceRef
     {
-        private const int SlotBits = 20;
-        private const int SlotMask = (1 << SlotBits) - 1;
+        private const int SlotMask = (1 << 20) - 1; // 20 位槽号上限，与 AudioHandle 编码一致
         private const int NoSlot = -1;
         private const int NoHead = -1;
 
@@ -67,20 +66,20 @@ namespace Moirai.Atropos.Audio
         /// 绑定声部并返回其服务句柄；声部若已绑在其他槽上会先完整卸绑。
         /// </summary>
         /// <returns>新句柄；槽位无法再扩时返回 <c>0</c>（调用方按播放失败处理）。</returns>
-        public ulong Bind(TVoice voice)
+        public AudioHandle Bind(TVoice voice)
         {
-            if (voice == null) return 0UL;
+            if (voice == null) return AudioHandle.Invalid;
 
             // 同声部双句柄是结构上不允许的：先把它旧的那条整体摘掉
-            if (voice.BoundHandle != 0UL) Release(voice.BoundHandle, out _);
+            if (voice.BoundHandle != AudioHandle.Invalid) Release(voice.BoundHandle, out _);
 
             int slot = AcquireSlot();
-            if (slot < 0) return 0UL;
+            if (slot < 0) return AudioHandle.Invalid;
 
             _generation++;
             if (_generation == 0U) _generation = 1U;   // 0 代次会让句柄退化成"仅槽号"，与未绑定态难分，跳过
 
-            ulong handle = ((ulong)_generation << SlotBits) | (uint)(slot + 1);
+            var handle = new AudioHandle(slot, _generation);
             _voices[slot] = voice;
             voice.VoiceSlot = slot;
             voice.BoundHandle = handle;
@@ -98,7 +97,7 @@ namespace Moirai.Atropos.Audio
         /// <para>只登记一次：重复调用会在自己那条链上自环，所以先看槽位是否已入链。</para>
         /// </remarks>
         /// <returns>成功入链返回 true；句柄无效、或该槽已登记过返回 false。</returns>
-        public bool RegisterUser(ulong handle, int userId)
+        public bool RegisterUser(AudioHandle handle, int userId)
         {
             if (!TryGet(handle, out var voice)) return false;
 
@@ -117,12 +116,12 @@ namespace Moirai.Atropos.Audio
         /// <summary>
         /// 查询句柄绑定的声部（代次不符即为陈旧句柄，返回 false）。
         /// </summary>
-        public bool TryGet(ulong handle, out TVoice voice)
+        public bool TryGet(AudioHandle handle, out TVoice voice)
         {
             voice = null;
-            if (handle == 0UL) return false;
+            if (handle == AudioHandle.Invalid) return false;
 
-            int slot = (int)(handle & SlotMask) - 1;
+            int slot = handle.Index;
             if ((uint)slot >= (uint)_voices.Length) return false;
 
             var candidate = _voices[slot];
@@ -135,20 +134,20 @@ namespace Moirai.Atropos.Audio
         /// <summary>
         /// 句柄是否仍注册在案。
         /// </summary>
-        public bool IsRegistered(ulong handle) => TryGet(handle, out _);
+        public bool IsRegistered(AudioHandle handle) => TryGet(handle, out _);
 
         /// <summary>
         /// 注销句柄：脱离用户 ID 索引、清空槽位并把句柄从声部侧抹掉。
         /// </summary>
         /// <returns>句柄此前是否注册在案。</returns>
-        public bool Release(ulong handle, out TVoice voice)
+        public bool Release(AudioHandle handle, out TVoice voice)
         {
             if (!TryGet(handle, out voice)) return false;
 
             int slot = voice.VoiceSlot;
             UnlinkFromUserIndex(slot);
 
-            voice.BoundHandle = 0UL;
+            voice.BoundHandle = AudioHandle.Invalid;
             voice.VoiceSlot = NoSlot;
             _voices[slot] = null;
             _userNext[slot] = NoSlot;
@@ -160,7 +159,7 @@ namespace Moirai.Atropos.Audio
         /// <summary>
         /// 对注册在指定用户 ID 下的每个句柄执行操作（先摘 next 再回调，回调里 Release 当前句柄不会跳过后续元素）。
         /// </summary>
-        public void ForEachHandleByUser(int userId, Action<ulong> action)
+        public void ForEachHandleByUser(int userId, Action<AudioHandle> action)
         {
             if (action == null || _headKeys.Length == 0) return;
 
@@ -171,7 +170,7 @@ namespace Moirai.Atropos.Audio
             {
                 int next = _userNext[slot];   // 先摘：回调里解绑本条会改写 _userNext[slot]
                 var voice = _voices[slot];
-                if (voice != null && voice.BoundHandle != 0UL && _slotUser[slot] == userId)
+                if (voice != null && voice.BoundHandle != AudioHandle.Invalid && _slotUser[slot] == userId)
                 {
                     action(voice.BoundHandle);
                 }
@@ -188,7 +187,7 @@ namespace Moirai.Atropos.Audio
             {
                 var voice = _voices[i];
                 if (voice == null) continue;
-                voice.BoundHandle = 0UL;
+                voice.BoundHandle = AudioHandle.Invalid;
                 voice.VoiceSlot = NoSlot;
                 _voices[i] = null;
             }
@@ -353,7 +352,7 @@ namespace Moirai.Atropos.Audio
         /// </summary>
         public struct Slot
         {
-            public ulong Handle;
+            public AudioHandle Handle;
             public TVoice Voice;
         }
 
@@ -382,7 +381,7 @@ namespace Moirai.Atropos.Audio
                 while (++_index < voices.Length)
                 {
                     var voice = voices[_index];
-                    if (voice != null && voice.BoundHandle != 0UL)
+                    if (voice != null && voice.BoundHandle != AudioHandle.Invalid)
                     {
                         Current = new Slot { Handle = voice.BoundHandle, Voice = voice };
                         return true;

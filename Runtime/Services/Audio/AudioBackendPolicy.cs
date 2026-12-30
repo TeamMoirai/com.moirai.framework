@@ -67,12 +67,12 @@ namespace Moirai.Atropos.Audio
         /// <summary>
         /// 停止指定声部句柄上的所有淡化。
         /// </summary>
-        internal static void StopFadeHandle(AudioFadeScheduler fades, ulong handle) => fades.Stop(handle);
+        internal static void StopFadeHandle(AudioFadeScheduler fades, AudioHandle handle) => fades.Stop(handle.ToPacked());
 
         /// <summary>
         /// 检查指定句柄的音频是否正在过渡中。
         /// </summary>
-        internal static bool SoundIsFadingOut(AudioFadeScheduler fades, ulong handle) => fades.IsFading(handle);
+        internal static bool SoundIsFadingOut(AudioFadeScheduler fades, AudioHandle handle) => fades.IsFading(handle.ToPacked());
 
         #endregion 过渡 [FADES]
 
@@ -81,7 +81,7 @@ namespace Moirai.Atropos.Audio
         /// <summary>
         /// 设置指定句柄声部的基础音高（不含音轨倍率）。未知句柄为空操作；值不夹取。
         /// </summary>
-        internal static void SetVoicePitch(IAudioService backend, ulong handle, float pitch)
+        internal static void SetVoicePitch(IAudioService backend, AudioHandle handle, float pitch)
             => backend.GetAgentByHandle(handle)?.SetPitch(pitch);
 
         #endregion 声部音高 [VOICE PITCH]

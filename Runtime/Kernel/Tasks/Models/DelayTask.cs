@@ -7,30 +7,30 @@ namespace Moirai.Atropos.Tasks
     /// </summary>
     public class DelayTask : PooledTaskBase<DelayTask>
     {
-        private ulong _handle;
+        private TimerHandle _handle;
 
         [StackTraceFrame]
         public static unsafe DelayTask GetPooled(float delay)
         {
             var task = GetPooled();
-            // 与旧门面降级口径一致：Timer 未就绪/关停时不抛异常、不滞留池对象，句柄保持 0
+            // 与旧门面降级口径一致：Timer 未就绪/关停时不抛异常、不滞留池对象，句柄保持 Invalid
             task._handle = GameApp.TryGet<ITimerService>(out ITimerService timer)
                 ? timer.DelayUnsafe(delay, new TimerUnsafeBinding(task, &StopDelayTask))
-                : 0UL;
+                : TimerHandle.Invalid;
             return task;
         }
 
         protected override void Init()
         {
             base.Init();
-            _handle = 0UL;
+            _handle = TimerHandle.Invalid;
         }
 
         protected override void Reset()
         {
             base.Reset();
             _handle.Cancel();
-            _handle = 0UL;
+            _handle = TimerHandle.Invalid;
         }
 
         private static void StopDelayTask(object instance)

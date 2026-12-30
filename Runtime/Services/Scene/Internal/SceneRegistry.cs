@@ -82,14 +82,18 @@ namespace Moirai.Atropos.Scene
             /// <summary>登记状态。</summary>
             internal readonly ESubSceneState State;
 
+            /// <summary>本登记项对应的场景操作句柄。</summary>
+            internal readonly SceneHandle Token;
+
             /// <summary>
             /// 创建子场景登记项。
             /// </summary>
-            internal SubSceneEntry(AssetSceneHandle handle, string sceneName, ESubSceneState state)
+            internal SubSceneEntry(AssetSceneHandle handle, string sceneName, ESubSceneState state, SceneHandle token = default)
             {
                 Handle = handle;
                 SceneName = sceneName;
                 State = state;
+                Token = token;
             }
         }
 
@@ -110,15 +114,49 @@ namespace Moirai.Atropos.Scene
             /// <summary>资源系统场景句柄。</summary>
             internal readonly AssetSceneHandle Handle;
 
+            /// <summary>本登记项对应的场景操作句柄。</summary>
+            internal readonly SceneHandle Token;
+
             /// <summary>
             /// 创建待执行卸载解析结果。
             /// </summary>
-            internal PendingUnload(string location, string sceneName, AssetSceneHandle handle)
+            internal PendingUnload(string location, string sceneName, AssetSceneHandle handle, SceneHandle token = default)
             {
                 Location = location;
                 SceneName = sceneName;
                 Handle = handle;
+                Token = token;
             }
+        }
+
+        /// <summary>
+        /// 场景操作句柄槽位——承载句柄身份与当前登记快照；操作结束时代次自增并清空引用，旧句柄自动失效（防 ABA）。
+        /// </summary>
+        internal sealed class SceneOperationSlot
+        {
+            internal readonly int Id;
+            internal uint Generation;
+            internal bool IsActive;
+            internal string Location;
+            internal string SceneName;
+            internal bool IsMain;
+            internal ESubSceneState State;
+            internal AssetSceneHandle AssetHandle;
+            internal IAssetOperation UnloadOperation;
+
+            internal SceneOperationSlot(int id, string location, bool isMain, AssetSceneHandle assetHandle)
+            {
+                Id = id;
+                Generation = 1;
+                IsActive = true;
+                Location = location;
+                SceneName = string.Empty;
+                IsMain = isMain;
+                State = ESubSceneState.Loading;
+                AssetHandle = assetHandle;
+            }
+
+            internal SceneHandle Token => new SceneHandle(Id, Generation);
         }
 
         private string _currentMainSceneName = string.Empty;
@@ -126,10 +164,65 @@ namespace Moirai.Atropos.Scene
         private AssetSceneHandle _mainSceneHandle;
         private AssetSceneHandle _mainSceneLoadingHandle;
         private string _mainSceneLoadingLocation = string.Empty;
+        private SceneHandle _mainSceneToken;
+        private SceneHandle _mainLoadingToken;
 
         private readonly Dictionary<string, SubSceneEntry> _subScenes = new Dictionary<string, SubSceneEntry>();
         private readonly Dictionary<string, string> _subSceneNameIndex = new Dictionary<string, string>();
         private readonly HashSet<string> _handlingScene = new HashSet<string>();
+        private readonly Dictionary<int, SceneOperationSlot> _slots = new Dictionary<int, SceneOperationSlot>();
+        private int _nextId;
+
+        /// <summary>当前主场景操作句柄。</summary>
+        internal SceneHandle MainSceneToken => _mainSceneToken;
+
+        /// <summary>主场景在途操作句柄。</summary>
+        internal SceneHandle MainLoadingToken => _mainLoadingToken;
+
+        private SceneHandle AllocateToken(string location, bool isMain, AssetSceneHandle assetHandle)
+        {
+            int id = ++_nextId;
+            var slot = new SceneOperationSlot(id, location, isMain, assetHandle);
+            _slots[id] = slot;
+            return slot.Token;
+        }
+
+        /// <summary>
+        /// 解析有效场景操作句柄，并取出当前登记快照；句柄失效、操作结束或从未分配返回 <c>false</c>。
+        /// </summary>
+        internal bool TryResolve(SceneHandle handle, out SceneOperationSlot slot)
+        {
+            slot = null;
+            return handle.IsValid && _slots.TryGetValue(handle.Id, out slot) &&
+                   slot.IsActive && slot.Generation == handle.Generation;
+        }
+
+        /// <summary>
+        /// 使句柄失效：代次自增并清空引用，后续同编号的新槽位不会与旧句柄碰撞。
+        /// </summary>
+        internal void InvalidateToken(SceneHandle handle)
+        {
+            if (!TryResolve(handle, out var slot))
+            {
+                return;
+            }
+
+            slot.Generation = slot.Generation == uint.MaxValue ? 1U : slot.Generation + 1U;
+            slot.IsActive = false;
+            slot.Location = string.Empty;
+            slot.SceneName = string.Empty;
+            slot.AssetHandle = null;
+            slot.UnloadOperation = null;
+        }
+
+        /// <summary>挂载卸载在途操作（供句柄查询卸载进度）。</summary>
+        internal void SetUnloadOperation(SceneHandle handle, IAssetOperation operation)
+        {
+            if (TryResolve(handle, out var slot))
+            {
+                slot.UnloadOperation = operation;
+            }
+        }
 
         /// <summary>当前主场景短名（<see cref="UnityEngine.SceneManagement.Scene.name"/> 归一化）。</summary>
         internal string CurrentMainSceneName => _currentMainSceneName;
@@ -222,20 +315,24 @@ namespace Moirai.Atropos.Scene
         }
 
         /// <summary>
-        /// 登记主场景在途加载（Single 发起后调用）。
+        /// 登记主场景在途加载（Single 发起后调用），返回本次加载的操作句柄。
         /// </summary>
-        internal void RegisterMainInFlight(string location, AssetSceneHandle handle)
+        internal SceneHandle RegisterMainInFlight(string location, AssetSceneHandle handle)
         {
             _mainSceneLoadingHandle = handle;
             _mainSceneLoadingLocation = location;
+            _mainLoadingToken = AllocateToken(location, true, handle);
+            return _mainLoadingToken;
         }
 
         /// <summary>
-        /// 前置登记子场景在途加载（Additive 发起后调用；挂起加载的场景在 UnSuspend 之后才会完成加载）。
+        /// 前置登记子场景在途加载（Additive 发起后调用；挂起加载的场景在 UnSuspend 之后才会完成加载），返回本次加载的操作句柄。
         /// </summary>
-        internal void RegisterSubInFlight(string location, AssetSceneHandle handle)
+        internal SceneHandle RegisterSubInFlight(string location, AssetSceneHandle handle)
         {
-            _subScenes[location] = new SubSceneEntry(handle, string.Empty, ESubSceneState.Loading);
+            var token = AllocateToken(location, false, handle);
+            _subScenes[location] = new SubSceneEntry(handle, string.Empty, ESubSceneState.Loading, token);
+            return token;
         }
 
         /// <summary>
@@ -245,7 +342,13 @@ namespace Moirai.Atropos.Scene
         internal string CompleteSubLoad(string location, string sceneName)
         {
             // 在途标记由调用方持有至本调用结束，登记项必定存在（卸载门禁拒绝 Loading 项），缺失即逻辑错误，fail fast
-            var handle = _subScenes[location].Handle;
+            var entry = _subScenes[location];
+            var handle = entry.Handle;
+            if (TryResolve(entry.Token, out var slot))
+            {
+                slot.State = ESubSceneState.Loaded;
+                slot.SceneName = sceneName;
+            }
 
             string overwritten = null;
             if (!string.IsNullOrEmpty(sceneName))
@@ -258,7 +361,7 @@ namespace Moirai.Atropos.Scene
                 _subSceneNameIndex[sceneName] = location;
             }
 
-            _subScenes[location] = new SubSceneEntry(handle, sceneName, ESubSceneState.Loaded);
+            _subScenes[location] = new SubSceneEntry(handle, sceneName, ESubSceneState.Loaded, entry.Token);
             return overwritten;
         }
 
@@ -268,9 +371,24 @@ namespace Moirai.Atropos.Scene
         /// <returns>被替换的前一个主场景句柄（调用方负责释放引用计数）；无则返回 <c>null</c>。</returns>
         internal AssetSceneHandle CompleteMainLoad(string location, string sceneName, AssetSceneHandle handle)
         {
-            AbandonLoad(location, LoadSceneMode.Single);
+            // 在途字段直接迁入已完成（不调用 AbandonLoad，避免把本次加载的操作句柄提前失效）
+            if (_mainSceneLoadingHandle != null && location == _mainSceneLoadingLocation)
+            {
+                _mainSceneLoadingHandle = null;
+                _mainSceneLoadingLocation = string.Empty;
+            }
 
             var previousHandle = _mainSceneHandle;
+            InvalidateToken(_mainSceneToken);
+            _mainSceneToken = _mainLoadingToken;
+            _mainLoadingToken = SceneHandle.Invalid;
+            if (TryResolve(_mainSceneToken, out var slot))
+            {
+                slot.State = ESubSceneState.Loaded;
+                slot.SceneName = sceneName;
+                slot.AssetHandle = handle;
+            }
+
             _mainSceneHandle = handle;
             _currentMainSceneLocation = location;
             _currentMainSceneName = sceneName;
@@ -286,12 +404,15 @@ namespace Moirai.Atropos.Scene
             {
                 if (_mainSceneLoadingHandle != null && location == _mainSceneLoadingLocation)
                 {
+                    InvalidateToken(_mainLoadingToken);
+                    _mainLoadingToken = SceneHandle.Invalid;
                     _mainSceneLoadingHandle = null;
                     _mainSceneLoadingLocation = string.Empty;
                 }
             }
-            else
+            else if (_subScenes.TryGetValue(location, out var entry))
             {
+                InvalidateToken(entry.Token);
                 _subScenes.Remove(location);
             }
         }
@@ -314,7 +435,7 @@ namespace Moirai.Atropos.Scene
             }
 
             // 预填 Location 供调用方在拒绝路径输出规范地址日志
-            pending = new PendingUnload(location, entry.SceneName, entry.Handle);
+            pending = new PendingUnload(location, entry.SceneName, entry.Handle, entry.Token);
 
             if (!_handlingScene.Add(location))
             {
@@ -336,10 +457,13 @@ namespace Moirai.Atropos.Scene
         /// <returns>是否移除了登记项。</returns>
         internal bool CompleteUnload(string location, string sceneName)
         {
-            if (!_subScenes.Remove(location))
+            if (!_subScenes.TryGetValue(location, out var entry))
             {
                 return false;
             }
+
+            InvalidateToken(entry.Token);
+            _subScenes.Remove(location);
 
             if (!string.IsNullOrEmpty(sceneName) &&
                 _subSceneNameIndex.TryGetValue(sceneName, out var mappedLocation) && mappedLocation == location)
@@ -479,6 +603,16 @@ namespace Moirai.Atropos.Scene
 
             var subScenes = new List<SubSceneEntry>(_subScenes.Values);
 
+            foreach (var slot in _slots.Values)
+            {
+                if (slot.IsActive)
+                {
+                    InvalidateToken(slot.Token);
+                }
+            }
+
+            _mainLoadingToken = SceneHandle.Invalid;
+            _mainSceneToken = SceneHandle.Invalid;
             _mainSceneLoadingHandle = null;
             _mainSceneLoadingLocation = string.Empty;
             _mainSceneHandle = null;

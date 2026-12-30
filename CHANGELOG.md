@@ -42,9 +42,18 @@
 
 - 服务调试面板改经 `IServiceDebuggerPanels` 能力接口发现：调试器初始化时扫描各作用域已激活服务，并经生命周期拦截器跟进运行期注册、注销与关停；计时器、对象池、流程、资源、音频、本地化、存档与 UI 后端移除 `IDebuggerService` 依赖，注册描述符移除调试器钩子。
 
+#### Timer
+
+- ⚠ `ITimerService` / `TimerHandleExtensions` / `TimerDebugInfo.TimerHandle` 的计时器句柄由 `ulong` 改为纯值结构体 `TimerHandle`（`Index` / `Generation` / 内部 `Lane`，`Invalid` 表无效）；双引擎删除 `ulong[] Handles` 与位打包布局、改以 `Versions[]` 为代次唯一真源，调用侧旧 `0UL` 判定迁移为 `TimerHandle.Invalid` / `IsValid`。
+
 #### Scene / Procedure
 
 - ⚠ `ISceneService` 的 `onMainSceneChanged` / `onSubSceneLoaded` / `onSubSceneUnloaded` 与 `IProcedureService` 的 `onProcedureChanged` 改为后端实例事件（抽象接口成员）：删除 `SceneService` / `ProcedureService` 静态事件与跨世界清空钩子；订阅跟随所属 `ServiceWorld`，世界关停只清理自身订阅、不同世界互不串扰。UI 服务经自身上下文解析场景服务并订阅实例事件。
+- ⚠ 新增纯值 `SceneHandle`（`Id` / `Generation`，`Invalid` 表无效）与 `SceneHandleExtensions`（YooAsset 风格 `IsDone` / `Progress` / `Error` / `SceneName` / `SceneObject` / `UnSuspend` / `ActivateScene` / `UnloadAsync` / `Release` / `WaitAsync`，不提供 Cancel）；`ISceneService.BeginLoadScene` 同步发起即返回句柄以支撑挂起加载，新增句柄版 `ActivateScene` / `UnSuspend` / `UnloadAsync` / `Unload` / `TryGetSceneState`，`LoadSceneAsync` 返回 `UniTask<SceneHandle>`、`LoadScene` 回调改为 `Action<SceneHandle>`（失败回调 `Invalid`），既有 location 查询与事件保留。
+
+#### Audio
+
+- ⚠ `IAudioService` / `AudioServiceExtensions` / `AudioHandleExtensions` 与 `AudioHandleRegistry` 的声部句柄由 `ulong` 改为纯值结构体 `AudioHandle`（`Index` / `Generation`，`Invalid` 表无效，防 ABA 且与 `TimerHandle` 类型隔离）；`AudioFadeScheduler` 内部保留 `ulong` 过渡键以承载总线伪句柄，边界经 `ToPacked()` / `FromPacked()` 转换，调用侧旧 `0UL` 判定迁移为 `AudioHandle.Invalid` / `IsValid`。
 
 #### Input
 

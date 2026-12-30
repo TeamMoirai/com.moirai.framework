@@ -49,8 +49,8 @@ namespace Service.Audio
             so.Play(Vector3.zero);
             yield return null;
 
-            ulong handle = so._lastPlayHandle;
-            Assert.AreNotEqual(0UL, handle, "Play 应产出有效句柄");
+            AudioHandle handle = so._lastPlayHandle;
+            Assert.AreNotEqual(AudioHandle.Invalid, handle, "Play 应产出有效句柄");
 
             AudioAgent agent = GameApp.Audio.GetAgentByHandle(handle);
             Assert.IsNotNull(agent, "句柄应能取回 Agent");
@@ -73,8 +73,8 @@ namespace Service.Audio
             so.Play(Vector3.zero);
             yield return null;
 
-            ulong handle = so._lastPlayHandle;
-            Assert.AreNotEqual(0UL, handle, "Play 应产出有效句柄");
+            AudioHandle handle = so._lastPlayHandle;
+            Assert.AreNotEqual(AudioHandle.Invalid, handle, "Play 应产出有效句柄");
             Assert.IsTrue(GameApp.Audio.IsPlaying(handle), "起播后应立即在播");
 
             // 自定义时长 0.2s + 自然结束淡出 << 1s；3s 整段 clip 若参数丢失此处必然仍在播。

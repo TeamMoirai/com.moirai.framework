@@ -6,13 +6,13 @@ namespace Service.Audio
     /// <summary>
     /// AudioHandleRegistry 单元测试：句柄绑定、代次防伪、用户 ID 链、BoundHandle 单点维护。
     /// </summary>
-    /// <remarks>句柄是打包值（高位代次 + 低位槽号），用例钉的是调用方依赖的四条：非零、不复用、槽位复用后旧句柄判假、遍历与解绑互不破坏。</remarks>
+    /// <remarks>句柄是 <see cref="AudioHandle"/> 纯值结构（槽号 + 全局代次），用例钉的是调用方依赖的四条：有效、不复用、槽位复用后旧句柄判假、遍历与解绑互不破坏。</remarks>
     public sealed class AudioHandleRegistryTests
     {
         private sealed class TestVoice : IAudioVoiceRef
         {
             public int UserId { get; set; }
-            public ulong BoundHandle { get; set; }
+            public AudioHandle BoundHandle { get; set; }
             public int VoiceSlot { get; set; } = -1;
         }
 
@@ -22,9 +22,9 @@ namespace Service.Audio
             var registry = new AudioHandleRegistry<TestVoice>();
             var voice = new TestVoice { UserId = 7 };
 
-            ulong handle = registry.Bind(voice);
+            AudioHandle handle = registry.Bind(voice);
 
-            Assert.AreNotEqual(0UL, handle);
+            Assert.AreNotEqual(AudioHandle.Invalid, handle);
             Assert.IsTrue(registry.TryGet(handle, out var mapped));
             Assert.AreSame(voice, mapped);
             Assert.AreEqual(handle, voice.BoundHandle, "Bind 必须同步声部侧句柄");
@@ -37,11 +37,11 @@ namespace Service.Audio
         {
             var registry = new AudioHandleRegistry<TestVoice>();
             var first = new TestVoice { UserId = 1 };
-            ulong stale = registry.Bind(first);
+            AudioHandle stale = registry.Bind(first);
             Assert.IsTrue(registry.Release(stale, out _));
 
             var second = new TestVoice { UserId = 2 };
-            ulong fresh = registry.Bind(second);
+            AudioHandle fresh = registry.Bind(second);
 
             Assert.AreNotEqual(stale, fresh, "槽位可以复用，句柄不可以——代次必须不同");
             Assert.IsFalse(registry.TryGet(stale, out _), "陈旧句柄不得命中复用后的声部");
@@ -53,9 +53,9 @@ namespace Service.Audio
         public void ForEachHandleByUser_SurvivesReleaseDuringIteration()
         {
             var registry = new AudioHandleRegistry<TestVoice>();
-            ulong h1 = registry.Bind(new TestVoice { UserId = 42 });
-            ulong h2 = registry.Bind(new TestVoice { UserId = 42 });
-            ulong h3 = registry.Bind(new TestVoice { UserId = 42 });
+            AudioHandle h1 = registry.Bind(new TestVoice { UserId = 42 });
+            AudioHandle h2 = registry.Bind(new TestVoice { UserId = 42 });
+            AudioHandle h3 = registry.Bind(new TestVoice { UserId = 42 });
             registry.RegisterUser(h1, 42);
             registry.RegisterUser(h2, 42);
             registry.RegisterUser(h3, 42);
@@ -78,17 +78,17 @@ namespace Service.Audio
             // 别的 key 的位置——第 8 个唯一 userId 起（InitialUserHeads=16 半载即扩）链错位/丢链，
             // StopByID / ForEachHandleByUser / Release 解链全部失效。旧测试只造 7 个唯一 ID，掩护了此路径。
             var registry = new AudioHandleRegistry<TestVoice>();
-            var handlesByUser = new System.Collections.Generic.Dictionary<int, System.Collections.Generic.List<ulong>>();
+            var handlesByUser = new System.Collections.Generic.Dictionary<int, System.Collections.Generic.List<AudioHandle>>();
 
             // 唯一 userId 数越过 InitialUserHeads 的一半，逼出「插入即扩容」与后续的倍增扩容
             for (int userId = 0; userId < 40; userId++)
             {
-                var handles = new System.Collections.Generic.List<ulong>();
+                var handles = new System.Collections.Generic.List<AudioHandle>();
                 for (int dup = 0; dup < 3; dup++)
                 {
                     var voice = new TestVoice { UserId = userId };
-                    ulong handle = registry.Bind(voice);
-                    Assert.AreNotEqual(0UL, handle);
+                    AudioHandle handle = registry.Bind(voice);
+                    Assert.AreNotEqual(AudioHandle.Invalid, handle);
                     Assert.IsTrue(registry.RegisterUser(handle, userId), $"userId={userId} 第 {dup} 条登记应成功");
                     handles.Add(handle);
                 }
