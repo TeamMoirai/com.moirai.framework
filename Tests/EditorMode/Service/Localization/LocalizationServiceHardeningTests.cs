@@ -195,7 +195,7 @@ namespace Service.Localization
                 localizer.Internal_Prepare();
 
                 // 数据未就绪：静默推迟，不得触碰音源
-                localizer.Localize();
+                localizer.InvokeLocalize();
                 Assert.IsNull(audioSource.clip, "数据未就绪时不应注入任何内容");
                 Assert.AreEqual(0, CountWarnings("is missing"), "数据未就绪时的漏 key 不得按缺译告警");
 
@@ -204,7 +204,7 @@ namespace Service.Localization
                 var index = GameApp.Localization.CurrentLanguageIndex;
                 Assert.GreaterOrEqual(index, 0, "首载后当前语言必须落在语言头内");
 
-                localizer.Localize();
+                localizer.InvokeLocalize();
                 var expectedClip = index == 0
                     ? UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>(enPath)
                     : UnityEditor.AssetDatabase.LoadAssetAtPath<AudioClip>(zhPath);

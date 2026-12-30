@@ -137,6 +137,31 @@ namespace Foundation.Utility
             }
         }
 
+        [Test]
+        public void OnAnyMessageLogged_PassesFilter_FiresWithPayload()
+        {
+            var entries = new List<(string Message, Exception Exception)>();
+            Action<string, Exception> callback = (msg, ex) => entries.Add((msg, ex));
+            LogUtility.onAnyMessageLogged += callback;
+
+            try
+            {
+                _handler.MinimumLevel = ELogLevel.Warning;
+                LogUtility.Debug("filtered");
+                Assert.AreEqual(0, entries.Count, "低于最小等级的日志不触发公开正文接缝");
+
+                UtfLogExpect.Warning();
+                LogUtility.Warning("warn-visible");
+                Assert.AreEqual(1, entries.Count, "通过过滤的日志触发公开正文接缝");
+                Assert.AreEqual("warn-visible", entries[0].Message);
+                Assert.IsNull(entries[0].Exception);
+            }
+            finally
+            {
+                LogUtility.onAnyMessageLogged -= callback;
+            }
+        }
+
 
 
         #endregion

@@ -48,6 +48,15 @@ namespace Moirai.Atropos.Asset
         /// <summary>资源包名称，空串使用默认资源包。</summary>
         public string PackageName { get => m_PackageName; internal set => m_PackageName = value ?? string.Empty; }
 
+        /// <summary>重设资源键（GUID + 包名）：先释放现有租约并丢弃已加载/在途结果，避免键变更后残留旧资产。</summary>
+        /// <remarks>供序列化反序列化、克隆与编辑器建引用使用；对已加载引用调用会触发租约释放。</remarks>
+        public void SetKey(string guid, string packageName = "")
+        {
+            ReleaseAsset();
+            m_GUID = guid ?? string.Empty;
+            m_PackageName = packageName ?? string.Empty;
+        }
+
         /// <summary>该引用负责加载的资源类型，由派生类指定。</summary>
         public abstract Type AssetType { get; }
 

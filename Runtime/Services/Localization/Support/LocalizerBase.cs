@@ -77,9 +77,13 @@ namespace Moirai.Atropos.Localization
 		protected abstract void Prepare();
 
 		/// <summary>
-		/// 本地化目标组件。
+		/// 本地化目标组件：由派生类实现语言切换时的文本/资源注入。
 		/// </summary>
-		internal abstract void Localize();
+		/// <remarks>公开为 <c>protected</c> 扩展点，附属包可直接派生 <see cref="LocalizerBase"/> 而无需友元程序集。</remarks>
+		protected abstract void Localize();
+
+		/// <summary>引擎重注入入口：由 <c>LocalizationEngine</c> 统一调度，不对外暴露。</summary>
+		internal void InvokeLocalize() => Localize();
 
 		/// <summary>本地化数据是否就绪。</summary>
 		/// <remarks>未就绪时注入应静默推迟：首次加载成功触发的语言切换会重注入全部已注册本地化器。

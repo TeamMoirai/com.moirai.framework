@@ -55,7 +55,7 @@ namespace Moirai.Atropos.Localization
 			base.OnDestroy();
 		}
 
-		internal override void Localize() => Apply(m_TextId);
+		protected override void Localize() => Apply(m_TextId);
 
 #if UNITY_EDITOR
 		internal override string GetPreviewDescriptor()

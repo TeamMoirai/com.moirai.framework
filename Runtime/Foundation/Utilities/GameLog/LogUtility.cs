@@ -59,6 +59,14 @@ namespace Moirai.Atropos
         /// </remarks>
         public static event Action<string, Exception> onFatalLogged;
 
+        /// <summary>公开日志正文接缝：任意等级日志通过过滤后触发，供宿主与附属包捕获已格式化正文（内嵌控制台、测试断言等）。</summary>
+        /// <remarks>
+        /// 与内部 <see cref="onMessageLogged"/> 同源同判定，但不暴露 <c>LogSink.ELogLevel</c> 内部等级枚举，
+        /// 附属包无需友元程序集即可订阅。订阅方异常由框架就地记录并隔离（坏监听器不得打断日志管线）； <br />
+        /// 订阅方须自行保证线程安全：日志可能来自非主线程（如 <c>Application.logMessageReceivedThreaded</c> 转发链）。
+        /// </remarks>
+        public static event Action<string, Exception> onAnyMessageLogged;
+
         /// <summary>
         /// 触发日志事件回调。由 T4 生成的方法在记录日志后调用。
         /// </summary>
@@ -71,6 +79,19 @@ namespace Moirai.Atropos
             if (Handler.MinimumLevel > logLevel) return;
 
             onMessageLogged?.Invoke(logLevel, message, exception);
+
+            // 公开正文接缝：订阅方异常就地隔离（外部监听器坏了不该让日志管线中断）
+            if (onAnyMessageLogged != null)
+            {
+                try
+                {
+                    onAnyMessageLogged(message, exception);
+                }
+                catch (Exception ex)
+                {
+                    UnityEngine.Debug.unityLogger.LogException(ex);
+                }
+            }
 
             // Fatal 额外走公开遥测面；订阅方异常就地隔离（上报通道坏了不该让游戏跟着坏）。
             // 直写 UnityEngine.Debug（不能走 LogUtility.Fatal——遥测面坏循环重入），
@@ -158,6 +179,7 @@ namespace Moirai.Atropos
         {
             DisableGlobalInterception();
             onMessageLogged = null;
+            onAnyMessageLogged = null;
             onFatalLogged = null;
         }
 

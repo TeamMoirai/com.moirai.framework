@@ -37,7 +37,7 @@ namespace Moirai.Atropos.Localization
 		}
 #endif
 
-		internal override void Localize()
+		protected override void Localize()
 		{
 			if (_injector == null)
 			{

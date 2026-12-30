@@ -578,7 +578,7 @@ namespace Moirai.Atropos.Localization
 
                             try
                             {
-                                localizer.Localize();
+                                localizer.InvokeLocalize();
                             }
                             catch (Exception ex)
                             {

@@ -439,7 +439,7 @@ namespace Service.Localization
         {
         }
 
-        internal override void Localize()
+        protected override void Localize()
         {
             LocalizeCount++;
             if (ThrowOnLocalize) throw new InvalidOperationException("probe localizer failed");

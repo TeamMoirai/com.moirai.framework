@@ -44,7 +44,7 @@ namespace Moirai.Atropos.Audio
         public bool Persistent { get; set; }
 
         /// <summary>置位则未完成播放时不自动回收该音频源，留给自己用到播完。</summary>
-        public bool DoNotAutoRecycleIfNotDonePlaying { get; internal set; }
+        public bool DoNotAutoRecycleIfNotDonePlaying { get; set; }
 
         /// <summary>路径播放的 Clip 缓存策略；Default 回落到服务设置。</summary>
         public EAudioCachePolicy CachePolicy { get; set; }
@@ -85,7 +85,7 @@ namespace Moirai.Atropos.Audio
         public AudioSpatialOptions Spatial;
 
         /// <summary>此音频可以“附加”到该 Transform 并在播放时跟随它。</summary>
-        public Transform AttachToTransform { get; internal set; }
+        public Transform AttachToTransform { get; set; }
 
         /// <summary>播放优先级，0 最高、255 最低；可用硬件声道不足时，Unity 先虚拟化处理优先级（和可听度）最低的 AudioSource。</summary>
         public int Priority { get; set; }
