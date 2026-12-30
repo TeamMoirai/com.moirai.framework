@@ -20,8 +20,10 @@ namespace Moirai.Atropos.ConfigTable
         public static string GetUIWindowLocation(this IConfigTableService configTable, string id)
             => ConfigTableService.GetUIWindowLocation(id);
 
+#if UNITY_EDITOR
         /// <summary>编辑器用：取指定语言的词条表。</summary>
         public static Dictionary<string, string> GetLocalizedStringsByLanguageForEditor(this IConfigTableService configTable, string languageCode)
             => ConfigTableService.GetLocalizedStringsByLanguageForEditor(languageCode);
+#endif
     }
 }
