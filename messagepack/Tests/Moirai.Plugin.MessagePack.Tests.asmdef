@@ -16,7 +16,7 @@
     "precompiledReferences": [
         "nunit.framework.dll",
         "MessagePack.dll",
-        "MessagePack.Annotations.dll"
+        "SerializerFoundation.dll"
     ],
     "autoReferenced": false,
     "defineConstraints": [

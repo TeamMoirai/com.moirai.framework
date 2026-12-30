@@ -12,10 +12,10 @@ namespace Service.Save
     /// 用例自 <c>Moirai.Atropos</c> 的 <c>SaveMigrationAndBackendTests</c> 拆出：容器级（真实文件 IO）通路要走框架 internal 管线， <br />
     /// 插件测试装配够不着（也不为它开 <c>InternalsVisibleTo</c>），故本夹具只按公开面验「注册表按自述标识有主 + 序列化器往返」。
     /// </remarks>
-    public class MessagePackBackendTests
+    public partial class MessagePackBackendTests
     {
         [MessagePackObject(true, AllowPrivate = true)]
-        internal sealed class MpData
+        internal sealed partial class MpData
         {
             public int Hp;
             public string Name;
