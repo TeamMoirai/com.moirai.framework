@@ -17,7 +17,7 @@ namespace Moirai.Atropos.Asset
     /// 各成员的语义文档与 <see cref="AssetService"/> 门面对应 API 同源；internal 诊断面（<c>GetLeaseSourceInfos</c>）在附属接口 <br />
     /// <see cref="IAssetLeaseDiagnostics"/>，租约窄缝在 <see cref="IAssetLeaseSource"/>。 <br />
     /// 资产引用生命周期：需跨帧/长期持有必须走 <see cref="LoadLease{T}(string, string)"/> 并保有 <see cref="AssetLease{T}"/>；
-    /// <c>TryLoadAsset*</c> 扩展与 <see cref="AssetAccess"/> 返回的是保活窗口内的借用引用，不可跨帧长期持有。
+    /// <c>TryLoadAsset*</c> 扩展（经 <see cref="GameApp.Asset"/> 调用）返回的是保活窗口内的借用引用，不可跨帧长期持有。
     /// </remarks>
     public interface IAssetService
     {

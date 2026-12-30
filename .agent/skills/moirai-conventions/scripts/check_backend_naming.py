@@ -54,6 +54,9 @@ EXEMPT_HANDLERS = {
 INTERNAL_SERVICE_IMPLS = {
     "RemoteService", "UINavigationService", "UIDialogService",
     "UILoadingService", "UIToastService",
+    # 编辑态无服务世界时的只读直读兜底：仅作为 GameApp.Asset 的哨兵实例，
+    # 不经 settings 选型、不注册进容器，不是可替换后端。
+    "EditorAssetDirectReadFallback",
 }
 EXEMPT_SUFFIXES = ("Descriptor", "Settings", "Attribute", "EventArgs", "Bridge")
 

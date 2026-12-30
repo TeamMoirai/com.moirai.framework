@@ -36,7 +36,7 @@ namespace Moirai.GameProto.Config
 		private static byte[] LoadConfigBytes(string file)
 		{
 			string location = CONFIG_PATH + file;
-			if (!AssetAccess.TryLoad<TextAsset>(location, out TextAsset asset) || asset == null)
+			if (!GameApp.Asset.TryLoadAsset<TextAsset>(location, out TextAsset asset) || asset == null)
 			{
 				throw new GameException(StringUtility.Format(
 					"Config asset is missing or not loadable yet: '{0}'. Generate config first, or make sure the resource service is ready.",

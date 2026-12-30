@@ -10,7 +10,7 @@
 
 #### Service Access
 
-- ⚠ 新增用户面服务入口 `GameApp` 属性（`Timer` / `Audio` / `Asset` / `UI` / `Scene` / `ObjectPool` / `Procedure` / `Localization` / `Input` / `Save` / `ConfigTable` / `Debugger`）与 `Get<T>` / `TryGet<T>` / `IsAvailable<T>`：直接返回契约接口，缓存按容器绑定版本失效，未就绪抛 `InvalidOperationException`，不做懒装配与逐方法降级。
+- ⚠ 新增用户面服务入口 `GameApp` 属性（`Timer` / `Audio` / `Asset` / `UI` / `Scene` / `ObjectPool` / `Procedure` / `Localization` / `Input` / `Save` / `ConfigTable` / `Debugger`）与 `Get<T>` / `TryGet<T>` / `IsAvailable<T>`：直接返回契约接口，缓存按容器绑定版本失效，未就绪抛 `InvalidOperationException`，不做懒装配与逐方法降级；`Asset` 例外为编辑器非播放态返回只读直读兜底实例，供预览与编辑器工具共用同一 API。
 - ⚠ 移除服务静态门面的公开调用面与源生成契约转发、`WritePathAttribute`、`ServiceInternalAttribute`、`Internal_LiveHandler` 与 `GameServices.IsFacadeTeardownWindow`；`XxxService` 收敛为 internal 注册描述符（只保留 settings 解析、预热与测试接缝），框架内部服务互调改用 `Context.GetRequiredService<T>()` 字段缓存，用户面统一走 `GameApp.Xxx`。
 
 #### Debugger
@@ -19,8 +19,8 @@
 
 #### Asset
 
-- 取用族（`TryLoadAsset*` / `TryGetLocationFromGuid` / `TryGetAssetPathFromGuid`）改为 `IAssetService` 实例扩展方法实现；运行时经 `GameApp.Asset`。
-- 新增公开 `AssetAccess`（`TryLoad*` / `TryLoadByNameAsync`）：编辑器非播放态直读 `AssetDatabase`、不要求 ServiceWorld 启动，运行期自动走当前 `IAssetService`；随包模板与编辑器工具统一改用它，不再依赖内部 `AssetService` 或友元程序集放行。
+- 取用族（`TryLoadAsset*` / `TryGetLocationFromGuid` / `TryGetAssetPathFromGuid`）改为 `IAssetService` 实例扩展方法实现；编辑器预览与运行时统一经 `GameApp.Asset`。
+- ⚠ `GameApp.Asset` 在编辑器非播放态无服务世界时返回只读直读兜底实例，取用族自动分流到 `AssetDatabase`，调用方无需判断播放态或写 `#if UNITY_EDITOR`；随包模板与编辑器工具统一经 `GameApp.Asset.XX`，不再依赖内部 `AssetService` 或友元程序集放行。
 - 新增编辑态资源直读安全入口：`TryLoadAssetByGuid<T>`（及按类型、按名子资产重载）、`TryLoadAssetByName<T>` / `TryLoadAssetByNameAsync<T>`、`TryGetAssetPathFromGuid`，调用方无需判断播放或初始化状态，编辑态统一经 GUID/路径直读 `AssetDatabase`。
 - 新增编辑器资源地址索引（`Editor/Services/Asset/EditorAssetAddressIndex`）：按包从 YooAsset 收集器配置构建 location ↔ GUID 缓存，收集器设置变更、撤销重做与 `projectChanged` 时失效。
 
@@ -33,9 +33,9 @@
 
 #### Asset
 
-- `TryLoadAsset` / `TryLoadAssetAsync` 编辑态改为优先经 `AssetService` 直读 `AssetDatabase`（地址经编辑器地址索引换算 GUID，完整资产路径直通）；⚠ Play 中服务未初始化时返回 `false` / `null`，与真机行为一致，不再从 `AssetDatabase` 偷读。
+- `TryLoadAsset` / `TryLoadAssetAsync` 编辑态改为优先直读 `AssetDatabase`（地址经编辑器地址索引换算 GUID，完整资产路径直通）；⚠ Play 中服务未初始化时返回 `false` / `null`，与真机行为一致，不再从 `AssetDatabase` 偷读。
 - ⚠ `TryGetLocationFromGuid` 编辑器非播放态改为经收集器地址索引解析（可寻址包返回寻址地址、非可寻址包返回资产路径）；未收录的 GUID 返回 `false`，不再回退资产路径。
-- `AssetReference` / `SpriteReference` / `LocalizerBase` 的编辑器预览加载统一委托 `AssetService`（`SpriteReference.LoadEditorSubSprite` 保留签名改为委托）。
+- `AssetReference` / `SpriteReference` / `LocalizerBase` 的编辑器预览加载统一委托 `GameApp.Asset`（`SpriteReference.LoadEditorSubSprite` 保留签名改为委托）。
 - `IAssetService.PlayMode` 改为显式实例成员（`AssetBackend` 映射设置资产，不再由接口默认成员暗写全局设置）；`IsInitialized` 默认只依赖 `IAssetServiceBackend.IsInitialized`。
 
 #### Debugger

@@ -14,7 +14,8 @@ namespace Moirai.Atropos.Asset
     /// <b>借用引用警示</b>：运行期 <c>TryLoadAsset*</c> 族方法内部取租约、读出对象后即刻归还，
     /// 返回的资产引用仅在 <see cref="EAssetLeaseOption.KeepAliveOnRelease"/> 保活窗口内有效；
     /// 保活窗口过后资产可能已被卸载。跨帧/长期持有请改用 <see cref="IAssetService.LoadLease{T}(string, string)"/> 并保有 <see cref="AssetLease{T}"/>。 <br />
-    /// 实例可为 <c>null</c>：编辑器直读分支不依赖实例，运行期分支按未就绪返回 <c>false</c> / <c>null</c>。
+    /// 实例可为 <c>null</c> 或编辑态直读兜底实例：<see cref="GameApp.Asset"/> 在无服务世界的编辑态返回兜底实例，
+    /// 编辑器直读分支不依赖实例，运行期分支按未就绪返回 <c>false</c> / <c>null</c>。
     /// </remarks>
     public static class AssetServiceExtensions
     {

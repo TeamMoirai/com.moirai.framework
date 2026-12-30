@@ -30,6 +30,9 @@ namespace Moirai.Atropos
         /// <summary>默认服务世界（首次访问时创建）。</summary>
         public static ServiceWorld Default => s_World ??= new ServiceWorld();
 
+        /// <summary>默认服务世界是否正处于关闭中（只读，不触发世界创建）。</summary>
+        internal static bool IsDefaultWorldShuttingDown => s_World?.IsShuttingDown ?? false;
+
         /// <summary>App 作用域是否活跃。</summary>
         public static bool HasApp => s_World?.HasScope(EServiceScopeKind.App) ?? false;
 

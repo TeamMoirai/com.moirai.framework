@@ -68,7 +68,7 @@ Resource 服务（`AssetService`）对 [YooAsset](https://github.com/tuyoogame/Y
 ### 取用族 TryLoadAsset（不想管租约时用）
 
 只想要对象、不接管所有权时用这一族：编辑器非播放态经内部 `AssetService` 直读 `AssetDatabase`（地址经编辑器地址索引换算 GUID，完整资产路径直通）；运行期走租约，内部取租约 → 读出对象 → 即刻归还，归还时按 `IdleAssetExpireTime`（默认 60 秒）保活。Play 中服务未初始化时返回 `false` / `null`，与真机一致；调用方不必再写 `#if UNITY_EDITOR` 分支。 <br />
-运行时用户面经 `GameApp.Asset`（契约实例的取用族扩展方法 `AssetServiceExtensions`）；编辑器预览与编辑器工具走公开入口 `Moirai.Atropos.Asset.AssetAccess`（服务世界未启动也可用，`GameApp.Asset` 访问器此时会抛 `InvalidOperationException`）。两种入口返回的都是保活窗口内的借用引用，跨帧/长期持有请改用 `LoadLease`。
+运行时与编辑器预览统一经 `GameApp.Asset`（契约实例的取用族扩展方法 `AssetServiceExtensions`）：编辑器非播放态没有服务世界时访问器返回只读直读兜底实例，取用族自动分流到 `AssetDatabase`，调用方无需判断播放态或写 `#if UNITY_EDITOR`。两种状态下返回的都是保活窗口内的借用引用，跨帧/长期持有请改用 `LoadLease`。
 
 ```csharp
 if (GameApp.Asset.TryLoadAsset("Assets/AssetRaw/UI/icon.png", out Sprite icon))
@@ -82,7 +82,7 @@ Texture2D tex = await GameApp.Asset.TryLoadAssetAsync<Texture2D>("Assets/AssetRa
 
 编辑器预览与工具面统一使用预览安全入口（调用方不判断播放/初始化状态）：`TryLoadAssetByGuid<T>` / `TryLoadAssetByGuid(guid, assetType, ...)`、`TryLoadAssetByName<T>` / `TryLoadAssetByNameAsync<T>`、`TryGetAssetPathFromGuid`。编辑态按 GUID/路径直读；播放态经 GUID 解析 location 后走运行时加载与子资产管线。
 
-模板与编辑器工具在无 `ServiceWorld` 时使用公开的 `Moirai.Atropos.Asset.AssetAccess`（`TryLoad*` / `TryLoadByNameAsync`）：编辑器非播放态直读 `AssetDatabase`，运行期自动走当前 `IAssetService`；与 `GameApp.Asset` 不同，未就绪时返回 `false`/`null` 而不抛异常。实例字段 `IAssetService.PlayMode` 由后端显式实现（`AssetBackend` 映射设置资产），`IsInitialized` 默认只依赖 `IAssetServiceBackend.IsInitialized`。
+模板与编辑器工具在无 `ServiceWorld` 时同样调用 `GameApp.Asset.TryLoadAsset*` / `TryLoadAssetByNameAsync`：编辑器非播放态直读 `AssetDatabase`，运行期自动走当前 `IAssetService`；取用族在未就绪时返回 `false`/`null`，而租约、绑定、卸载等非预览成员仍 fail-fast。实例字段 `IAssetService.PlayMode` 由后端显式实现（`AssetBackend` 映射设置资产），`IsInitialized` 默认只依赖 `IAssetServiceBackend.IsInitialized`。
 
 需要自己掌握引用计数生命周期时，改用下面的 Lease API。
 
@@ -301,13 +301,13 @@ public readonly struct AssetKey
 
 ### 编辑器预览取资产（仅编辑器）
 
-编辑器非播放态没有可用的后端运行时（服务世界没起来、包没初始化），预览因此不走租约：经 `AssetAccess` 内部直读 `AssetDatabase`，取到的对象不建记录、不进引用计数，避免 Inspector 每次重绘白租一份。
+编辑器非播放态没有可用的后端运行时（服务世界没起来、包没初始化），预览因此不走租约：`GameApp.Asset` 返回只读直读兜底实例，由 `AssetServiceExtensions` 直读 `AssetDatabase`，取到的对象不建记录、不进引用计数，避免 Inspector 每次重绘白租一份。
 
-- **单一判定**：`AssetAccess` 内部以 `AssetService.IsEditorDirectReadAvailable`（`!Application.isPlaying && !EditorApplication.isPlayingOrWillChangePlaymode`）为唯一判据；Play 中与真机走同一运行时路径，服务未初始化时 `TryLoad*` 返回 `false` / `null`。
-- **入口分工**：编辑器预览、编辑器工具与游戏侧工具统一调用公开入口 `AssetAccess.TryLoad*`（不依赖服务世界、无需友元程序集）；运行时业务代码调用 `GameApp.Asset`（未绑定即抛 `InvalidOperationException`）。
+- **单一判定**：`AssetService.IsEditorDirectReadAvailable`（`!Application.isPlaying && !EditorApplication.isPlayingOrWillChangePlaymode`）是编辑态直读的唯一判据；Play 中与真机走同一运行时路径，服务未初始化时 `TryLoadAsset*` 返回 `false` / `null`。
+- **入口分工**：编辑器预览、编辑器工具、游戏侧工具与运行时业务统一调用 `GameApp.Asset.XX`；编辑态无 App 绑定时返回只读直读兜底（`IsInitialized == false`），服务世界关闭中与运行期未绑定仍 fail-fast 抛 `InvalidOperationException`。
 - **编辑器地址索引**：`EditorAssetAddressIndex` 按包从 YooAsset 收集器配置延迟构建 location ↔ GUID 缓存：可寻址包按寻址规则产出地址，非可寻址包沿用资产路径（与运行时清单口径一致）；收集器设置变更、`projectChanged` 与撤销重做时失效。非播放态按 location 取资产时，完整资产路径（`Assets/` / `Packages/`）直通，否则走地址 → 索引 → GUID → 路径 → `AssetDatabase`。
-- **预览安全入口**（`Moirai.Atropos.Asset.AssetAccess`，调用方不判断播放/初始化状态）：`TryLoad<T>` / `TryLoad`（按类型）、`TryLoadAsync<T>`、`TryLoadByName<T>` / `TryLoadByNameAsync<T>`；按 GUID 取路径与解析定位地址可经 `IAssetService` 扩展 `TryGetAssetPathFromGuid` / `TryGetLocationFromGuid`。
-- **调用方收口**：`AssetReference`、`SpriteReference`（`LoadEditorSubSprite` 保留签名改为委托）、`LocalizerBase`、配置表图标入口及游戏侧编辑器工具统一委托 `AssetAccess`；编辑器预览失败时 `out` 参数归一为 `null`。
+- **预览安全入口**（`GameApp.Asset` 上的 `IAssetService` 扩展，调用方不判断播放/初始化状态、不写 `#if UNITY_EDITOR`）：`TryLoadAsset<T>` / `TryLoadAsset`（按类型）、`TryLoadAssetAsync<T>`、`TryLoadAssetByName<T>` / `TryLoadAssetByNameAsync<T>`；按 GUID 取路径与解析定位地址可经 `TryGetAssetPathFromGuid` / `TryGetLocationFromGuid`。
+- **调用方收口**：`AssetReference`、`SpriteReference`（`LoadEditorSubSprite` 保留签名改为委托）、`LocalizerBase`、配置表图标入口及游戏侧编辑器工具统一委托 `GameApp.Asset`；编辑器预览失败时 `out` 参数归一为 `null`。
 
 ## Binding API 参考
 
