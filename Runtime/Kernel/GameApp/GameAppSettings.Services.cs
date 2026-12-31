@@ -8,7 +8,7 @@ namespace Moirai.Atropos
         /// 注册 App 作用域服务并启动游戏流程（Composition Root）。
         /// </summary>
         /// <remarks>
-        /// 三步固定序：内置清单入图（生成器按 <see cref="ProviderHandlerHostAttribute"/> 发射 <c>WarmHandler</c> 预热） <br />
+        /// 三步固定序：内置清单入图（生成器按 <see cref="ProviderHandlerHostAttribute"/> 发射 <c>WarmBackend</c> 预热） <br />
         /// → <see cref="GameApp.onServicesComposing"/> 交回项目侧注册 → 提交 <see cref="ServiceWorld"/> 的第二阶段。 <br />
         /// 初始化顺序由 <see cref="ServiceDependencyAttribute"/> 拓扑决定、与注册顺序无关，缺失与循环依赖 fail-fast。
         /// </remarks>

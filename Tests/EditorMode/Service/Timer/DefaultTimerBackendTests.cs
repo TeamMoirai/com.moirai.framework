@@ -9,7 +9,7 @@ namespace Service.Timer
     /// <summary>
     /// 四级时间轮（<see cref="DefaultTimerBackend"/>）行为测试。
     /// </summary>
-    /// <remarks>经 <see cref="GameTime.Handler"/> 注入虚拟时钟处理器，以 50ms 步进推进；对外 API 为 <c>Delay</c> / <c>Pause</c> / <br />
+    /// <remarks>经 <see cref="GameTime.Backend"/> 注入虚拟时钟处理器，以 50ms 步进推进；对外 API 为 <c>Delay</c> / <c>Pause</c> / <br />
     /// <c>Cancel</c>。 <br />
     /// </remarks>
     public class DefaultTimerBackendTests
@@ -26,9 +26,9 @@ namespace Service.Timer
             _now = 100.0;
             _unscaledNow = 50.0;
             _fired = 0;
-            // 记下夹具进入时的全局时钟后端，TearDown 原样归还（GameTime.Handler 是进程级 static）。
-            _originalGameTimeHandler = GameTime.Handler;
-            GameTime.Handler = new VirtualClockHandler(() => _now, () => _unscaledNow);
+            // 记下夹具进入时的全局时钟后端，TearDown 原样归还（GameTime.Backend 是进程级 static）。
+            _originalGameTimeHandler = GameTime.Backend;
+            GameTime.Backend = new VirtualClockHandler(() => _now, () => _unscaledNow);
             _handler = new DefaultTimerBackend();
             ((Moirai.Atropos.IServiceLifecycle)_handler).Initialize();
         }
@@ -44,7 +44,7 @@ namespace Service.Timer
             finally
             {
                 _handler = null;
-                GameTime.Handler = _originalGameTimeHandler;
+                GameTime.Backend = _originalGameTimeHandler;
             }
         }
 

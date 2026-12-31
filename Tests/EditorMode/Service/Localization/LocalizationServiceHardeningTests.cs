@@ -18,7 +18,7 @@ namespace Service.Localization
     /// 本地化商业化加固测试：数据未就绪时的本地化器静默延迟、缺译告警、格式化文化跟随游戏语言。
     /// </summary>
     /// <remarks>后端级用例直接构造桩数据源（复用 <see cref="L10nProbeHandler"/>）； <br />
-    /// 外观级用例走生成的 <c>Internal_PeekHandler()</c> / <c>Internal_UseHandler(next)</c> 换入换出，不反射私有字段，也不污染跨夹具的静态状态。</remarks>
+    /// 外观级用例走生成的 <c>Internal_PeekBackend()</c> / <c>Internal_UseBackend(next)</c> 换入换出，不反射私有字段，也不污染跨夹具的静态状态。</remarks>
     [TestFixture]
     public sealed class LocalizationServiceHardeningTests
     {
@@ -37,7 +37,7 @@ namespace Service.Localization
             // 探针的首启语言由夹具钉在批内首列的英语
             _handler = new L10nProbeHandler().PinnedTo(English);
             ((IServiceLifecycle)_handler).Initialize();
-            _originalFacadeHandler = LocalizationService.Internal_PeekHandler();
+            _originalFacadeHandler = LocalizationService.Internal_PeekBackend();
 
             _logs = new List<(ELogLevel, string)>();
             _logCallback = (level, message, _) => _logs.Add((level, message));
@@ -55,7 +55,7 @@ namespace Service.Localization
                 _gameObject = null;
             }
 
-            LocalizationService.Internal_UseHandler(_originalFacadeHandler);
+            LocalizationService.Internal_UseBackend(_originalFacadeHandler);
             _originalFacadeHandler = null;
 
             ((IServiceLifecycle)_handler)?.Destroy();
@@ -114,7 +114,7 @@ namespace Service.Localization
         /// </summary>
         private void InstallFacadeHandler()
         {
-            LocalizationService.Internal_UseHandler(_handler);
+            LocalizationService.Internal_UseBackend(_handler);
         }
 
         /// <summary>

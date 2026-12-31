@@ -20,7 +20,7 @@ namespace Moirai.Atropos
         #region 同步生命周期 [SYNC LIFECYCLE]
 
         /// <summary>
-        /// 初始化处理器（幂等）。生成的 <c>Handler</c> 属性 setter 在共享冷路径锁内调用，新实例发布成功后才关旧。
+        /// 初始化处理器（幂等）。生成的 <c>Backend</c> 属性 setter 在共享冷路径锁内调用，新实例发布成功后才关旧。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public void Internal_Init() => DriveInitialize();

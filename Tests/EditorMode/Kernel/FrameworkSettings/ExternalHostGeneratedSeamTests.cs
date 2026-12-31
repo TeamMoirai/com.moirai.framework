@@ -17,18 +17,18 @@ namespace Kernel.FrameworkSettings
         public void SetUp()
         {
             // 清槽兜底：样例宿主静态槽不跨用例携带状态
-            SampleToolHost.Internal_UseHandler(null);
+            SampleToolHost.Internal_UseBackend(null);
         }
 
         [Test]
         public void ExternalServiceHost_PeekBeforeWarm_CacheReadReturnsNull()
         {
-            Assert.IsNull(SampleMagicService.Internal_PeekHandler());
+            Assert.IsNull(SampleMagicService.Internal_PeekBackend());
             Assert.IsFalse(SampleMagicService.IsValid);
 
-            SampleMagicService.InvalidateHandler(null);
+            SampleMagicService.InvalidateBackend(null);
 
-            Assert.IsNull(SampleMagicService.Internal_PeekHandler());
+            Assert.IsNull(SampleMagicService.Internal_PeekBackend());
             Assert.IsFalse(SampleMagicService.IsValid);
         }
 
@@ -38,19 +38,19 @@ namespace Kernel.FrameworkSettings
             Assert.IsFalse(SampleToolHost.IsValid);
 
             // 懒装配：共享初始化锁 + 直驱初始化
-            var first = SampleToolHost.Handler;
+            var first = SampleToolHost.Backend;
             Assert.IsNotNull(first);
             Assert.IsTrue(SampleToolHost.IsValid);
             Assert.AreEqual(1, first.InitCount);
 
             // 换入：旧实例直驱关停
             var second = new SampleToolHandler();
-            SampleToolHost.Handler = second;
+            SampleToolHost.Backend = second;
             Assert.IsTrue(SampleToolHost.IsValid);
             Assert.AreEqual(1, second.InitCount);
             Assert.AreEqual(1, first.ShutdownCount);
 
-            SampleToolHost.InvalidateHandler(second);
+            SampleToolHost.InvalidateBackend(second);
             Assert.IsFalse(SampleToolHost.IsValid);
         }
     }

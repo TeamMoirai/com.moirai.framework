@@ -53,7 +53,7 @@ namespace Moirai.Atropos.ObjectPool
             {
                 if (_asset == null)
                 {
-                    _asset = AssetService.Handler;
+                    _asset = AssetService.Backend;
                 }
 
                 return _asset;

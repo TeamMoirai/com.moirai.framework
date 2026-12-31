@@ -86,122 +86,122 @@ namespace Moirai.Atropos
         public const string GAME_VERSION_KEY = "GameVersion";
 
         /// <summary>获取当前配置项数量。</summary>
-        public static int Count => Handler.Count;
+        public static int Count => Backend.Count;
 
         /// <summary>加载游戏配置。</summary>
-        public static bool Load() => Handler.Load();
+        public static bool Load() => Backend.Load();
 
         /// <summary>保存游戏配置。</summary>
-        public static bool Save() => Handler.Save();
+        public static bool Save() => Backend.Save();
 
         /// <summary>获取所有游戏配置项的名称。</summary>
-        public static string[] GetAllSettingNames() => Handler.GetAllSettingNames();
+        public static string[] GetAllSettingNames() => Backend.GetAllSettingNames();
 
         /// <summary>获取所有游戏配置项的名称。</summary>
-        public static void GetAllSettingNames(List<string> results) => Handler.GetAllSettingNames(results);
+        public static void GetAllSettingNames(List<string> results) => Backend.GetAllSettingNames(results);
 
         /// <summary>检查是否存在指定配置项。</summary>
         public static bool HasSetting(string settingName)
         {
             ValidateName(settingName);
-            return Handler.HasSetting(settingName);
+            return Backend.HasSetting(settingName);
         }
 
         /// <summary>移除指定配置项。</summary>
         public static bool RemoveSetting(string settingName)
         {
             ValidateName(settingName);
-            return Handler.RemoveSetting(settingName);
+            return Backend.RemoveSetting(settingName);
         }
 
         /// <summary>清空所有配置项。</summary>
-        public static void RemoveAllSettings() => Handler.RemoveAllSettings();
+        public static void RemoveAllSettings() => Backend.RemoveAllSettings();
 
         /// <summary>读取布尔值。</summary>
         public static bool GetBool(string settingName)
         {
             ValidateName(settingName);
-            return Handler.GetBool(settingName);
+            return Backend.GetBool(settingName);
         }
 
         /// <summary>读取布尔值（带默认值）。</summary>
         public static bool GetBool(string settingName, bool defaultValue)
         {
             ValidateName(settingName);
-            return Handler.GetBool(settingName, defaultValue);
+            return Backend.GetBool(settingName, defaultValue);
         }
 
         /// <summary>写入布尔值。</summary>
         public static void SetBool(string settingName, bool value)
         {
             ValidateName(settingName);
-            Handler.SetBool(settingName, value);
+            Backend.SetBool(settingName, value);
         }
 
         /// <summary>读取整数值。</summary>
         public static int GetInt(string settingName)
         {
             ValidateName(settingName);
-            return Handler.GetInt(settingName);
+            return Backend.GetInt(settingName);
         }
 
         /// <summary>读取整数值（带默认值）。</summary>
         public static int GetInt(string settingName, int defaultValue)
         {
             ValidateName(settingName);
-            return Handler.GetInt(settingName, defaultValue);
+            return Backend.GetInt(settingName, defaultValue);
         }
 
         /// <summary>写入整数值。</summary>
         public static void SetInt(string settingName, int value)
         {
             ValidateName(settingName);
-            Handler.SetInt(settingName, value);
+            Backend.SetInt(settingName, value);
         }
 
         /// <summary>读取浮点值。</summary>
         public static float GetFloat(string settingName)
         {
             ValidateName(settingName);
-            return Handler.GetFloat(settingName);
+            return Backend.GetFloat(settingName);
         }
 
         /// <summary>读取浮点值（带默认值）。</summary>
         public static float GetFloat(string settingName, float defaultValue)
         {
             ValidateName(settingName);
-            return Handler.GetFloat(settingName, defaultValue);
+            return Backend.GetFloat(settingName, defaultValue);
         }
 
         /// <summary>写入浮点值。</summary>
         public static void SetFloat(string settingName, float value)
         {
             ValidateName(settingName);
-            Handler.SetFloat(settingName, value);
+            Backend.SetFloat(settingName, value);
         }
 
         /// <summary>读取字符串值。</summary>
         public static string GetString(string settingName)
         {
             ValidateName(settingName);
-            return Handler.GetString(settingName);
+            return Backend.GetString(settingName);
         }
 
         /// <summary>读取字符串值（带默认值）。</summary>
         public static string GetString(string settingName, string defaultValue)
         {
             ValidateName(settingName);
-            return Handler.GetString(settingName, defaultValue);
+            return Backend.GetString(settingName, defaultValue);
         }
 
         /// <summary>写入字符串值。</summary>
         public static void SetString(string settingName, string value)
         {
             ValidateName(settingName);
-            Handler.SetString(settingName, value);
+            Backend.SetString(settingName, value);
         }
 
-        private static GameSettingStore GetHandlerFromSettings() => GameAppSettings.SettingHandler;
+        private static GameSettingStore GetBackendFromSettings() => GameAppSettings.SettingBackend;
 
         private static void ValidateName(string settingName)
         {

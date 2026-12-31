@@ -139,7 +139,7 @@ namespace Moirai.Atropos
                 _switchedToManual = true;
             }
 
-            _baseClockTime = GameTime.Handler.UnscaledNow;
+            _baseClockTime = GameTime.Backend.UnscaledNow;
             _inputs.Clear();
             _keyframes.Clear();
             _currentStep = 0;
@@ -183,7 +183,7 @@ namespace Moirai.Atropos
             object[] states = participantCount > 0 ? new object[participantCount] : Array.Empty<object>();
             for (int i = 0; i < participantCount; i++) states[i] = _participants[i].CaptureState();
 
-            _keyframes.Add(new Keyframe { Step = step, ClockTime = GameTime.Handler.UnscaledNow, States = states });
+            _keyframes.Add(new Keyframe { Step = step, ClockTime = GameTime.Backend.UnscaledNow, States = states });
         }
 
         #endregion

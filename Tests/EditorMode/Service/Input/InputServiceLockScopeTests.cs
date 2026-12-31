@@ -19,10 +19,10 @@ namespace Service.Input
         [SetUp]
         public void SetUp()
         {
-            _savedHandler = InputService.Internal_PeekHandler();
+            _savedHandler = InputService.Internal_PeekBackend();
             _handler = new UIMobileInputBackend();
             ((IServiceLifecycle)_handler).Initialize();
-            InputService.Internal_UseHandler(_handler);
+            InputService.Internal_UseBackend(_handler);
         }
 
         [TearDown]
@@ -34,7 +34,7 @@ namespace Service.Input
                 _handler = null;
             }
 
-            InputService.Internal_UseHandler(_savedHandler);
+            InputService.Internal_UseBackend(_savedHandler);
         }
 
         [Test]
@@ -54,7 +54,7 @@ namespace Service.Input
         [Test]
         public void HandlerNotReady_AccessorThrowsInvalidOperation()
         {
-            InputService.Internal_UseHandler(null);
+            InputService.Internal_UseBackend(null);
             Assert.IsFalse(GameApp.IsAvailable<IInputService>());
             Assert.Throws<InvalidOperationException>(() => GameApp.Input.AcquireUILock());
         }

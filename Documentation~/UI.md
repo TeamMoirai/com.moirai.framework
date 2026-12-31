@@ -98,8 +98,8 @@ UI 源码位于 `Runtime/Services/UI`，全部并入主程序集 `Moirai.Atropos
 |---------|------|
 | `DefaultUIBackend` | 服务后端（`ServiceBase` + `IUIService` + `IServiceTickable`）：开/关窗、查询、系统返回、导航、诊断、后端生命周期 |
 | `UIService` | internal 注册描述符（`static partial class`，`Moirai.Atropos.UI`）；用户面为 `GameApp.UI`（`IUIService`），未就绪/关停中抛 `InvalidOperationException` |
-| `UIServiceBuilder` | 组装构建器：`WithUGUI()`/`WithUITK()`/`WithBackend(factory)`/`WithFakeBackend(capabilities)`/`WithSettings(settings)`/`WithEnabledHandlers(handlers)`/`WithDefaultBackendId(id)`/`WithBindingScopeFactory(factory)`/`WithCollectionDispatcher(dispatcher)` → `Build()` |
-| `UIBackendRegistration` | 可序列化的「启用哪支后端」配置项（内置 `UGUIBackendRegistration`（含 `HostMode`）/`UITKBackendRegistration`，插件各自提供具体子类）：封装 `BackendId` / `Descriptor` / `CreateFactory()` / `CreateCollectionDispatcher()`；由 `UIServiceSettings.EnabledHandlers` 消费，**首项即默认后端** |
+| `UIServiceBuilder` | 组装构建器：`WithUGUI()`/`WithUITK()`/`WithBackend(factory)`/`WithFakeBackend(capabilities)`/`WithSettings(settings)`/`WithEnabledBackends(handlers)`/`WithDefaultBackendId(id)`/`WithBindingScopeFactory(factory)`/`WithCollectionDispatcher(dispatcher)` → `Build()` |
+| `UIBackendRegistration` | 可序列化的「启用哪支后端」配置项（内置 `UGUIBackendRegistration`（含 `HostMode`）/`UITKBackendRegistration`，插件各自提供具体子类）：封装 `BackendId` / `Descriptor` / `CreateFactory()` / `CreateCollectionDispatcher()`；由 `UIServiceSettings.EnabledBackends` 消费，**首项即默认后端** |
 | `UIServiceSettings` | 框架配置资产（`FrameworkSettings<UIServiceSettings>`，统一由 `Assets/Settings/Framework/Resources/UIServiceSettings.asset` 加载）：启用清单（同一后端标识至多一项，重复项装配时抬错；编辑器新增菜单不提供已在清单中的类型）、内置资源窗父目录、统一 UI 层（`UILayer`，默认 UI(5)）；不另设默认后端字段 |
 | `UIFakeBackend` / `UIFakeBackendFactory` / `UIFakeView` | 假后端测试替身：可注入能力矩阵与装载失败 |
 
@@ -187,7 +187,7 @@ var service = new UIServiceBuilder()
 
 - `WithBackend(IUIBackendFactory)`：登记任意后端（含第三方）。
 - `WithFakeBackend(EUIBackendCapability)`：登记测试替身后端，可注入能力矩阵与装载失败。
-- `WithDefaultBackendId(string)`：仅供隔离测试/代码装配显式覆盖默认后端；配置路径不设该字段，默认后端取 `m_EnabledHandlers` 首项。
+- `WithDefaultBackendId(string)`：仅供隔离测试/代码装配显式覆盖默认后端；配置路径不设该字段，默认后端取 `m_EnabledBackends` 首项。
 - `WithCollectionDispatcher(dispatcher)`：仅供隔离测试/代码装配显式覆盖集合落地器；配置路径的落地器由启用清单中的 `UIBackendRegistration.CreateCollectionDispatcher()` 提供，宿主不再关心具体后端。
 - 后端启用清单为空、含空项或重复标识时构建当场抬错；后端初始化失败返回 `BackendUnavailable` 并关停失败实例。
 

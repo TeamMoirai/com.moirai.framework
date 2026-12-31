@@ -89,14 +89,21 @@
 - ⚠ `ConfigTableService` 移除 `GetAllLocalizedStrings` / `GetLocalizationLanguageCodes` / `SupportsPerLanguageLocalizationLoad` / `GetLocalizedStringsByLanguage` 与编辑器入口 `GetAllLocalizedStringsForEditor`：编辑器直读改用 `GetLocalizationLanguageCodesForEditor` / `GetLocalizedStringsByLanguageForEditor`，运行期取数经容器按能力接口协商。
 - `DefaultConfigTableBackend` 不再实现任何查表方法、不再声明 `IAssetService` 依赖：它不提供任何能力，查询返回 `null` 并只提示一次（原每次调用一条 `Generate Config first!` Error），带能力的后端接管后提示闸门复位。
 - 配置表后端不提供窗口地址能力时，UI 开窗回退窗口自身地址并提示一次原因，不再按「窗口不存在」处理。
-- 转表模板与产物 `LubanHandler` 删除整批多语言形态（`GetAllLocalizedStrings` / `BuildAllLocalizedStrings` / `SupportsPerLanguageLocalizationLoad`），改为实现 `IConfigTableService` 与三个能力接口。
-- 转表模板 `tables.sbn` 生成框架装载入口 `FromByteSource`（把带扩展名的数据文件名交给字节来源取原始字节构造，路线与扩展名封在模板里）：`LubanHandler_Init` 不再按构造器反射建表，读表不再逐张打 Info 日志；多语言表按语言各建一份 `L10nTables`（懒加载，只装用到的表）。
+- 转表模板与产物 `LubanBackend` 删除整批多语言形态（`GetAllLocalizedStrings` / `BuildAllLocalizedStrings` / `SupportsPerLanguageLocalizationLoad`），改为实现 `IConfigTableService` 与三个能力接口。
+- 转表模板 `tables.sbn` 生成框架装载入口 `FromByteSource`（把带扩展名的数据文件名交给字节来源取原始字节构造，路线与扩展名封在模板里）：`LubanBackend` 不再按构造器反射建表，读表不再逐张打 Info 日志；多语言表按语言各建一份 `L10nTables`（懒加载，只装用到的表）。
 - ⚠ `--load=eager` / `LAZY_LOAD=false` 改用 `Templates/Client_Eager/<codeTarget>/tables.sbn`（与懒加载版同一装载入口 `FromByteSource`），`gen.sh` 缺加载类型模板时直接失败而不再静默退回内置模板：已有配置工程从 `Templates~/Config/Templates/Client_Eager` 补拷两份模板。
 - 转表模板分两层：新增 `Templates/Shared`（`bean` / `table` / `enum`，按 code target 分目录）接管 Luban 内置模板，`Client_<加载类型>` 只保留 `tables.sbn`；`gen.sh` 把两层都经 `--customTemplateDir` 传入，任一模板缺失即失败：已有配置工程从 `Templates~/Config/Templates/Shared` 补拷后整批重新转表。
 - 生成代码在 `namespace` 下缩进 4 格并去掉首尾多余空行，成员注释按框架注释规范收为单行内联（类型与方法仍为三行式），逻辑与标识符不变；语言常量 `L10nLanguages.cs` 与同批生成码同编码同行尾（UTF-8 无 BOM、行尾取 `code.lineEnding`），重新转表后产物的差异只有空白、注释形状与 BOM。
 - ⚠ Luban 钉到 v5.3.0：表定义 `__tables__.xlsx` 的 `input` 指定 sheet 时须写 `Sheet@目录/File.xlsx`，旧的 `目录/Sheet@File.xlsx` 会被判未找到输入文件；改写后重新转表，数据不变。
 - 编辑态 `ConfigTableService.LoadSpriteByID` 在服务未注册时改走设置配置的后端预览（`PreviewHandler`），可返回图标；⚠ 非播放态不再因服务未初始化直接返回 `null`。
-- 转表模板与产物 `LubanHandler.LoadSpriteByID` 改走 `AssetService.TryLoadAssetByNameAsync<T>`，编辑器预览与运行时同一入口（WebGL 不再走单独租约分支）。
+- 转表模板与产物 `LubanBackend.LoadSpriteByID` 改走 `GameApp.Asset.TryLoadAssetByNameAsync<T>`，编辑器预览与运行时同一入口（WebGL 不再走单独租约分支）。
+
+#### Naming
+
+- ⚠ 转表模板与产物 `LubanHandler` / `LubanHandler_Init` 合并为单文件 `LubanBackend`（同命名空间 `Moirai.GameProto.Config`，保留 `[MovedFrom]`）：`config.ini` 的 `CONFIG_SCRIPT_SOURCE/TARGET` 指向 `Templates/LubanBackend.cs`，`CONFIGINIT_SCRIPT_SOURCE/TARGET` 移除，`gen.sh` 只拷这一份；已有配置工程与序列化基线须同步改名并重新转表。
+- ⚠ `[ProviderHandlerHost]` 生成成员改用 `Backend` 词：自取用属性 `Handler` 改为 `Backend`、静态槽 `s_Handler` 改为 `s_Backend`、`RequireHandler` 改为 `RequireBackend`、`CreateDefaultHandler` 改为 `CreateDefaultBackend`、`GetHandlerFromSettings` 改为 `GetBackendFromSettings`、`WarmHandler` 改为 `WarmBackend`、`InvalidateHandler` 改为 `InvalidateBackend`、`Internal_PeekHandler` 改为 `Internal_PeekBackend`、`Internal_UseHandler` 改为 `Internal_UseBackend`；调用点随生成代码更新，手写 `GetHandlerFromSettings` 改为 `GetBackendFromSettings`。
+- ⚠ 设置槽字段与只读出口统一 `Backend` 词：`m_AssetServiceHandler` / `m_AudioServiceHandler` / `m_ConfigTableServiceHandler` / `m_DebuggerServiceHandler` / `m_InputServiceHandler` / `m_LocalizationServiceHandler` / `m_ObjectPoolServiceHandler` / `m_ProcedureServiceHandler` / `m_SaveServiceHandler` / `m_SceneServiceHandler` / `m_TimerServiceHandler` 改为 `m_*Backend`，`m_EnabledHandlers` 改为 `m_EnabledBackends`，`GameAppSettings` 七个工具槽同步改名；只读出口 `*ServiceHandler` 改为 `*Backend`，`EnabledHandlers` / `WithEnabledHandlers` / `OverrideEnabledHandlersForTests` / `InjectConfigTableHandler` 同步改名；已有设置资产须同步改 YAML 键名（`m_*Handler` 改为 `m_*Backend`），否则槽位反序列化为空、回退默认后端。
+- 命名守卫 `check_backend_naming.py` 增加 A11–A16：settings 槽不得以 `Handler` 结尾、`Handle` 结尾类型必须是 struct、`public enum` 以 `E` 开头、`internal`/`private` 静态字段以 `s_` 开头、生成器不得发射 `Handler` 词成员、文件名与主类型名一致；存量债务按 warning 列示（当前 42 项），新增违规为 error。
 
 ### Fixed
 
@@ -150,7 +157,7 @@
 #### ConfigTable
 
 - `ConfigTableServiceSettings` 在设置资产未就绪时读取后端不再空引用：返回 `null`，由外观回退默认后端（与本地化设置同口径）。
-- 配置表缺失或资源系统未就绪时，`LubanHandler` 抛带完整路径的 `GameException`（`Config asset is missing or not loadable yet`），不再空引用。
+- 配置表缺失或资源系统未就绪时，`LubanBackend` 抛带完整路径的 `GameException`（`Config asset is missing or not loadable yet`），不再空引用。
 - 多语言插件工程文件 `Extensions/Moirai.Luban.Localization/Moirai.Luban.Localization.csproj` 随 `Templates~/Config` 交付（此前缺失且被 `.gitignore` 的 `*.csproj` 规则吞掉，`build-luban` 产不出插件 dll）。
 - 懒加载表的 getter 在解引用依赖表失败时撤掉未完成解引用的缓存再抛出，下次访问照常重试，不再把半初始化表留在缓存里。
 

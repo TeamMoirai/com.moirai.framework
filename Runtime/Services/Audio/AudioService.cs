@@ -9,7 +9,7 @@ namespace Moirai.Atropos.Audio
         /// <summary>
         /// 从 <see cref="AudioServiceSettings"/> 解析音频处理器。
         /// </summary>
-        /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultHandler"/>。</returns>
-        private static IAudioService GetHandlerFromSettings() => AudioServiceSettings.AudioServiceHandler;
+        /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultBackend"/>。</returns>
+        private static IAudioService GetBackendFromSettings() => AudioServiceSettings.AudioBackend;
     }
 }

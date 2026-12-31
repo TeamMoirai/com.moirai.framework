@@ -48,7 +48,7 @@ namespace Service.Audio
             Assert.IsNotNull(categories, "最小配置初始化后 AudioCategories 不得为 null");
             Assert.IsNotEmpty(categories, "最小 AudioGroupConfigs 应至少产出一个 AudioCategory");
 
-            _previousHandler = AudioService.Internal_UseHandler(Handler);
+            _previousHandler = AudioService.Internal_UseBackend(Handler);
         }
 
         public void Dispose()
@@ -57,7 +57,7 @@ namespace Service.Audio
             _disposed = true;
 
             // 换回原绑定：测试 handler 由容器注销并关闭
-            AudioService.Internal_UseHandler(_previousHandler);
+            AudioService.Internal_UseBackend(_previousHandler);
         }
 
         private static AudioGroupConfig CreateGroup(EAudioTrack track)

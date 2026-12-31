@@ -11,15 +11,15 @@ namespace Moirai.Atropos.Audio
     {
         [InfoBox("默认使用内置音频后端。可替换为自定义音频后端。", InfoMessageType.None)]
         [ProviderDropdown]
-        [SerializeReference] private IAudioService m_AudioServiceHandler = AudioService.CreateDefaultHandler();
+        [SerializeReference] private IAudioService m_AudioBackend = AudioService.CreateDefaultBackend();
         /// <summary>音频处理器（后端）。</summary>
-        internal static IAudioService AudioServiceHandler => Instance.m_AudioServiceHandler;
+        internal static IAudioService AudioBackend => Instance.m_AudioBackend;
 
         /// <summary>配置自检：当前序列化后端自报的播放能力快照。</summary>
         /// <remarks>
         /// 实例成员，不经 <see cref="FrameworkSettings{T}.Instance"/> 取用：构建期校验器缺资产时只读不新建。
         /// </remarks>
-        internal AudioBackendCapabilities BackendCapabilities => AudioBackendCapabilities.From(m_AudioServiceHandler);
+        internal AudioBackendCapabilities BackendCapabilities => AudioBackendCapabilities.From(m_AudioBackend);
 
         [Tooltip("如果不配置 AudioGroupConfigs，则会从 AudioMixer 读取音轨配置")]
         [SerializeField] private AudioMixer m_AudioMixer;

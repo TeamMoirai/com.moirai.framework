@@ -49,7 +49,7 @@ namespace Moirai.Atropos.Debugger
 
         private static void UnloadUnusedAssets(bool garbageCollect)
         {
-            IAssetService resourceService = AssetService.Handler;
+            IAssetService resourceService = AssetService.Backend;
             if (resourceService == null)
             {
                 LogUtility.Warning("AssetService is not initialized.");

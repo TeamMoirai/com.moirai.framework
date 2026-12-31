@@ -3,7 +3,7 @@ using UnityEngine.SceneManagement;
 namespace Moirai.Atropos.Audio
 {
     /// <summary>
-    /// 音频后端共享语义的实现收纳处（原 <c>AudioServiceHandler</c> 抽象基类的 virtual 默认实现落点）。
+    /// 音频后端共享语义的实现收纳处（原 <c>AudioBackend</c> 抽象基类的 virtual 默认实现落点）。
     /// </summary>
     /// <remarks>
     /// 契约接口 <see cref="IAudioService"/> 不携带状态，依赖过渡调度器（internal 类型）的共享实现收在这里， <br />

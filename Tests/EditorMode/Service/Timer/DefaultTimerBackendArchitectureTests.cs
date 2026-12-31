@@ -15,7 +15,7 @@ namespace Service.Timer
     /// <summary>
     /// 复合路由 + 双引擎架构测试：跨泳道隔离、句柄复用 ABA、Fixed/Late 延后派发、Unsafe 绑定、进度回调、All 系列、GetLeftFrames、复合真实并发峰值、WaitAsync 完成/取消/已结束。
     /// </summary>
-    /// <remarks>经 <see cref="GameTime.Handler"/> 注入虚拟时钟，手动驱动 <c>Tick/FixedTick/LateTick</c>。</remarks>
+    /// <remarks>经 <see cref="GameTime.Backend"/> 注入虚拟时钟，手动驱动 <c>Tick/FixedTick/LateTick</c>。</remarks>
     public class DefaultTimerBackendArchitectureTests
     {
         private DefaultTimerBackend _handler;
@@ -29,9 +29,9 @@ namespace Service.Timer
             _now = 1000.0;
             _unscaledNow = 1000.0;
             // 记下夹具进入时的全局时钟后端，TearDown 原样归还——覆盖成 DefaultGameTimeSource
-            // 会把别的用例依赖的实现改掉（GameTime.Handler 是进程级 static）。
-            _originalGameTimeHandler = GameTime.Handler;
-            GameTime.Handler = new VirtualClockHandler(() => _now, () => _unscaledNow);
+            // 会把别的用例依赖的实现改掉（GameTime.Backend 是进程级 static）。
+            _originalGameTimeHandler = GameTime.Backend;
+            GameTime.Backend = new VirtualClockHandler(() => _now, () => _unscaledNow);
             _handler = new DefaultTimerBackend();
             ((Moirai.Atropos.IServiceLifecycle)_handler).Initialize();
         }
@@ -47,7 +47,7 @@ namespace Service.Timer
             finally
             {
                 _handler = null;
-                GameTime.Handler = _originalGameTimeHandler;
+                GameTime.Backend = _originalGameTimeHandler;
             }
         }
 

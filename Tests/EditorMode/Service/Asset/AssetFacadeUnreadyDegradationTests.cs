@@ -16,10 +16,10 @@ namespace Service.Asset
         private const string FRAMEWORK_SCRIPT_PATH = "Packages/com.moirai.framework/Runtime/Services/Asset/AssetService.cs";
 
         [SetUp]
-        public void SetUp() => AssetService.Internal_UseHandler(null);
+        public void SetUp() => AssetService.Internal_UseBackend(null);
 
         [TearDown]
-        public void TearDown() => AssetService.Internal_UseHandler(null);
+        public void TearDown() => AssetService.Internal_UseBackend(null);
 
         /// <summary>
         /// 未绑定服务时容器读面保持未绑定；编辑态资源入口直读成功，但非预览成员不得静默返回半装配实例。

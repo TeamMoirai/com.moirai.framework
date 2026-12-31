@@ -25,7 +25,7 @@ namespace Service.Localization
         public void SetUp()
         {
             _savedEditorLanguage = LocalizationServiceSettings.EditorLanguage;
-            _savedFacadeHandler = LocalizationService.Internal_PeekHandler();
+            _savedFacadeHandler = LocalizationService.Internal_PeekBackend();
             _hadSavedLanguage = LocalizationSettingsPolicy.TryLoad(out _savedLanguageCode);
             LocalizationSettingsPolicy.Remove();
         }
@@ -34,7 +34,7 @@ namespace Service.Localization
         public void TearDown()
         {
             LocalizationServiceSettings.EditorLanguage = _savedEditorLanguage;
-            LocalizationService.Internal_UseHandler(_savedFacadeHandler);
+            LocalizationService.Internal_UseBackend(_savedFacadeHandler);
             LocalizationSettingsPolicy.Remove();
             if (_hadSavedLanguage) LocalizationSettingsPolicy.Save(_savedLanguageCode);
         }
@@ -83,7 +83,7 @@ namespace Service.Localization
 
             var probe = CreateJaEnProbe();
             ((IServiceLifecycle)probe).Initialize();
-            LocalizationService.Internal_UseHandler(probe);
+            LocalizationService.Internal_UseBackend(probe);
             try
             {
                 GameApp.Localization.ReloadTexts();
@@ -94,7 +94,7 @@ namespace Service.Localization
             }
             finally
             {
-                LocalizationService.Internal_UseHandler(_savedFacadeHandler);
+                LocalizationService.Internal_UseBackend(_savedFacadeHandler);
                 ((IServiceLifecycle)probe).Destroy();
             }
         }

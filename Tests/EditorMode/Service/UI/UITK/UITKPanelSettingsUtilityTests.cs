@@ -38,7 +38,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UITK
             CreateTempFolder();
             var settings = ScriptableObject.CreateInstance<UIServiceSettings>();
             var uitkRegistration = new UITKBackendRegistration();
-            settings.OverrideEnabledHandlersForTests(new UIBackendRegistration[]
+            settings.OverrideEnabledBackendsForTests(new UIBackendRegistration[]
             {
                 new UGUIBackendRegistration(),
                 uitkRegistration,
@@ -54,8 +54,8 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.UITK
                 AssetDatabase.GetAssetPath(uitkRegistration.m_PanelSettings));
             var reloaded = AssetDatabase.LoadAssetAtPath<UIServiceSettings>(settingsPath);
             Assert.IsNotNull(reloaded);
-            Assert.AreEqual(2, reloaded.EnabledHandlers.Count);
-            var reloadedRegistration = reloaded.EnabledHandlers[1] as UITKBackendRegistration;
+            Assert.AreEqual(2, reloaded.EnabledBackends.Count);
+            var reloadedRegistration = reloaded.EnabledBackends[1] as UITKBackendRegistration;
             Assert.IsNotNull(reloadedRegistration);
             Assert.IsNotNull(reloadedRegistration.m_PanelSettings);
             Assert.IsNotNull(reloadedRegistration.m_PanelSettings.themeStyleSheet);

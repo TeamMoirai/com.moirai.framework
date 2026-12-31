@@ -24,8 +24,8 @@ namespace Moirai.Atropos
         /// <summary>是否运行在编辑态：没有 PlayerLoop，由编辑器更新泵推进。</summary>
         internal static bool IsEditorDriven => s_IsEditorDriven;
 
-        /// <summary>可控时钟是否正占着 <see cref="GameTime.Handler"/>。</summary>
-        internal static bool HasControllableClock => ReferenceEquals(GameTime.Handler, s_ManualClock);
+        /// <summary>可控时钟是否正占着 <see cref="GameTime.Backend"/>。</summary>
+        internal static bool HasControllableClock => ReferenceEquals(GameTime.Backend, s_ManualClock);
 
         #endregion
 
@@ -80,25 +80,25 @@ namespace Moirai.Atropos
         /// 按驱动模式选定时间源：手动驱动或编辑态驱动用可控时钟，其余用引擎时间源。
         /// </summary>
         /// <remarks>
-        /// 是否已换入以 <see cref="GameTime.Handler"/> 的实况为准而不另存标志：时间源可被外部整体替换，存下来的标志会脱节。 <br />
-        /// 读取 <see cref="GameTime.Handler"/> 会在未装配时懒建默认时间源，保证换入前有可归还的实例。 <br />
+        /// 是否已换入以 <see cref="GameTime.Backend"/> 的实况为准而不另存标志：时间源可被外部整体替换，存下来的标志会脱节。 <br />
+        /// 读取 <see cref="GameTime.Backend"/> 会在未装配时懒建默认时间源，保证换入前有可归还的实例。 <br />
         /// 只在驱动器在线时调用：离线切手动模式不动时间源。
         /// </remarks>
         private static void RefreshClock()
         {
             bool needsControllable = s_IsManualDrive || s_IsEditorDriven;
-            GameTimeSource current = GameTime.Handler;
+            GameTimeSource current = GameTime.Backend;
             if (needsControllable == ReferenceEquals(current, s_ManualClock)) return;
 
             if (needsControllable)
             {
                 s_EngineClock = current;
                 s_ManualClock.SyncTo(current);
-                GameTime.Handler = s_ManualClock;
+                GameTime.Backend = s_ManualClock;
             }
             else
             {
-                GameTime.Handler = s_EngineClock ?? GameTime.CreateDefaultHandler();
+                GameTime.Backend = s_EngineClock ?? GameTime.CreateDefaultBackend();
                 s_EngineClock = null;
             }
         }
@@ -108,7 +108,7 @@ namespace Moirai.Atropos
         /// </summary>
         internal static void SeekControllableClock(double unscaledTime)
         {
-            if (ReferenceEquals(GameTime.Handler, s_ManualClock)) s_ManualClock.Seek(unscaledTime);
+            if (ReferenceEquals(GameTime.Backend, s_ManualClock)) s_ManualClock.Seek(unscaledTime);
         }
 
         #endregion

@@ -23,7 +23,7 @@ namespace Moirai.Atropos
     {
         #region 处理器 [HANDLER]
 
-        private static TweenEngine GetHandlerFromSettings() => GameAppSettings.TweenEngine;
+        private static TweenEngine GetBackendFromSettings() => GameAppSettings.TweenEngine;
 
         #endregion
 
@@ -32,37 +32,37 @@ namespace Moirai.Atropos
         // ReSharper disable once IdentifierTypo
         public static bool IsTweening(object onTarget)
         {
-            return Handler.IsTweening(onTarget);
+            return Backend.IsTweening(onTarget);
         }
 
         public static int GetTweenCount(object onTarget)
         {
-            return Handler.GetTweenCount(onTarget);
+            return Backend.GetTweenCount(onTarget);
         }
 
         public static bool IsAlive(long tweenId)
         {
-            return Handler.IsAlive(tweenId);
+            return Backend.IsAlive(tweenId);
         }
 
         public static void Stop(long tweenId)
         {
-            Handler.Stop(tweenId);
+            Backend.Stop(tweenId);
         }
 
         public static void Complete(long tweenId)
         {
-            Handler.Complete(tweenId);
+            Backend.Complete(tweenId);
         }
 
         public static int StopAll(object onTarget = null)
         {
-            return Handler.StopAll(onTarget);
+            return Backend.StopAll(onTarget);
         }
 
         public static int CompleteAll(object onTarget = null)
         {
-            return Handler.CompleteAll(onTarget);
+            return Backend.CompleteAll(onTarget);
         }
 
         /// <summary>
@@ -70,7 +70,7 @@ namespace Moirai.Atropos
         /// </summary>
         public static void Pause(long tweenId)
         {
-            Handler.Pause(tweenId);
+            Backend.Pause(tweenId);
         }
 
         /// <summary>
@@ -78,7 +78,7 @@ namespace Moirai.Atropos
         /// </summary>
         public static void Resume(long tweenId)
         {
-            Handler.Resume(tweenId);
+            Backend.Resume(tweenId);
         }
 
         /// <summary>
@@ -88,469 +88,469 @@ namespace Moirai.Atropos
         /// 仅外部 CancellationToken 取消抛 <see cref="OperationCanceledException"/>（放弃等待，tween 不被停止）。</remarks>
         public static UniTask WaitAsync(long tweenId, CancellationToken cancellationToken = default)
         {
-            return Handler.WaitAsync(tweenId, cancellationToken);
+            return Backend.WaitAsync(tweenId, cancellationToken);
         }
 
         public static long Delay(float duration, Action onComplete = null, bool useUnscaledTime = false, bool warnIfTargetDestroyed = true)
         {
-            return Handler.Delay(duration, onComplete, useUnscaledTime, warnIfTargetDestroyed);
+            return Backend.Delay(duration, onComplete, useUnscaledTime, warnIfTargetDestroyed);
         }
 
         public static long Delay(object target, float duration, Action onComplete = null, bool useUnscaledTime = false, bool warnIfTargetDestroyed = true)
         {
-            return Handler.Delay(target, duration, onComplete, useUnscaledTime, warnIfTargetDestroyed);
+            return Backend.Delay(target, duration, onComplete, useUnscaledTime, warnIfTargetDestroyed);
         }
 
         public static long LocalRotation(Transform target, Vector3 endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.LocalRotation(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.LocalRotation(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long LocalRotation(Transform target, Vector3 startValue, Vector3 endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.LocalRotation(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.LocalRotation(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long Scale(Transform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Scale(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Scale(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long Scale(Transform target, float startValue, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Scale(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Scale(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long Rotation(Transform target, Vector3 endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Rotation(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Rotation(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long Rotation(Transform target, Vector3 startValue, Vector3 endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Rotation(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Rotation(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long Position(Transform target, Vector3 endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Position(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Position(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long Position(Transform target, Vector3 startValue, Vector3 endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Position(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Position(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long PositionX(Transform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.PositionX(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.PositionX(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long PositionX(Transform target, float startValue, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.PositionX(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.PositionX(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long PositionY(Transform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.PositionY(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.PositionY(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long PositionY(Transform target, float startValue, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.PositionY(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.PositionY(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long PositionZ(Transform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.PositionZ(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.PositionZ(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long PositionZ(Transform target, float startValue, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.PositionZ(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.PositionZ(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long LocalPosition(Transform target, Vector3 endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.LocalPosition(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.LocalPosition(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long LocalPosition(Transform target, Vector3 startValue, Vector3 endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.LocalPosition(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.LocalPosition(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long LocalPositionX(Transform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.LocalPositionX(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.LocalPositionX(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long LocalPositionX(Transform target, float startValue, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.LocalPositionX(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.LocalPositionX(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long LocalPositionY(Transform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.LocalPositionY(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.LocalPositionY(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long LocalPositionY(Transform target, float startValue, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.LocalPositionY(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.LocalPositionY(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long LocalPositionZ(Transform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.LocalPositionZ(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.LocalPositionZ(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long LocalPositionZ(Transform target, float startValue, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.LocalPositionZ(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.LocalPositionZ(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long Rotation(Transform target, Quaternion endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Rotation(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Rotation(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long Rotation(Transform target, Quaternion startValue, Quaternion endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Rotation(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Rotation(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long LocalRotation(Transform target, Quaternion endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.LocalRotation(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.LocalRotation(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long LocalRotation(Transform target, Quaternion startValue, Quaternion endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.LocalRotation(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.LocalRotation(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long Scale(Transform target, Vector3 endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Scale(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Scale(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long Scale(Transform target, Vector3 startValue, Vector3 endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Scale(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Scale(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long ScaleX(Transform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.ScaleX(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.ScaleX(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long ScaleX(Transform target, float startValue, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.ScaleX(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.ScaleX(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long ScaleY(Transform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.ScaleY(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.ScaleY(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long ScaleY(Transform target, float startValue, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.ScaleY(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.ScaleY(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long ScaleZ(Transform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.ScaleZ(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.ScaleZ(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long ScaleZ(Transform target, float startValue, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.ScaleZ(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.ScaleZ(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long Color(SpriteRenderer target, Color endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Color(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Color(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long Color(SpriteRenderer target, Color startValue, Color endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Color(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Color(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long Alpha(SpriteRenderer target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Alpha(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Alpha(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long Alpha(SpriteRenderer target, float startValue, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Alpha(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Alpha(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long UISliderValue(Slider target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UISliderValue(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UISliderValue(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long UISliderValue(Slider target, float startValue, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UISliderValue(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UISliderValue(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long UINormalizedPosition(ScrollRect target, Vector2 endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UINormalizedPosition(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UINormalizedPosition(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long UINormalizedPosition(ScrollRect target, Vector2 startValue, Vector2 endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UINormalizedPosition(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UINormalizedPosition(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long UIHorizontalNormalizedPosition(ScrollRect target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UIHorizontalNormalizedPosition(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UIHorizontalNormalizedPosition(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long UIHorizontalNormalizedPosition(ScrollRect target, float startValue, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UIHorizontalNormalizedPosition(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UIHorizontalNormalizedPosition(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long UIAnchoredPosition(RectTransform target, Vector2 endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UIAnchoredPosition(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UIAnchoredPosition(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long UIAnchoredPosition(RectTransform target, Vector2 startValue, Vector2 endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UIAnchoredPosition(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UIAnchoredPosition(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long UIAnchoredPositionX(RectTransform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UIAnchoredPositionX(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UIAnchoredPositionX(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long UIAnchoredPositionX(RectTransform target, float startValue, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UIAnchoredPositionX(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UIAnchoredPositionX(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long UIAnchoredPositionY(RectTransform target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UIAnchoredPositionY(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UIAnchoredPositionY(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long UIAnchoredPositionY(RectTransform target, float startValue, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UIAnchoredPositionY(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UIAnchoredPositionY(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long UIVerticalNormalizedPosition(ScrollRect target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UIVerticalNormalizedPosition(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UIVerticalNormalizedPosition(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long UIVerticalNormalizedPosition(ScrollRect target, float startValue, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UIVerticalNormalizedPosition(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UIVerticalNormalizedPosition(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long UIAnchoredPosition3D(RectTransform target, Vector3 endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UIAnchoredPosition3D(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UIAnchoredPosition3D(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long UIAnchoredPosition3D(RectTransform target, Vector3 startValue, Vector3 endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UIAnchoredPosition3D(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UIAnchoredPosition3D(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long UISizeDelta(RectTransform target, Vector2 endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UISizeDelta(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UISizeDelta(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long UISizeDelta(RectTransform target, Vector2 startValue, Vector2 endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UISizeDelta(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UISizeDelta(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long Color(Graphic target, Color endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Color(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Color(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long Color(Graphic target, Color startValue, Color endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Color(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Color(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long Alpha(CanvasGroup target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Alpha(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Alpha(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long Alpha(CanvasGroup target, float startValue, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Alpha(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Alpha(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long Alpha(Graphic target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Alpha(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Alpha(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long Alpha(Graphic target, float startValue, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Alpha(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Alpha(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
 
         public static long UIFillAmount(Image target, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UIFillAmount(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UIFillAmount(target, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long UIFillAmount(Image target, float startValue, float endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.UIFillAmount(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.UIFillAmount(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long MaterialColor(Material target, Color startValue, Color endValue, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.MaterialColor(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.MaterialColor(target, startValue, endValue, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long MoveBezierPath(Transform target, Vector3[] path, float duration, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.MoveBezierPath(target, path, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.MoveBezierPath(target, path, duration, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long Custom<T>(T target, Vector3 startValue, Vector3 endValue, float duration, Action<T, Vector3> onValueChange, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
             where T : class
         {
-            return Handler.Custom(target, startValue, endValue, duration, onValueChange, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Custom(target, startValue, endValue, duration, onValueChange, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long Custom<T>(T target, long startValue, long endValue, float duration, Action<T, long> onValueChange, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
             where T : class
         {
-            return Handler.Custom(target, startValue, endValue, duration, onValueChange, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Custom(target, startValue, endValue, duration, onValueChange, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long Custom<T>(T target, int startValue, int endValue, float duration, Action<T, int> onValueChange, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
             where T : class
         {
-            return Handler.Custom(target, startValue, endValue, duration, onValueChange, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Custom(target, startValue, endValue, duration, onValueChange, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         public static long Custom<T>(T target, float startValue, float endValue, float duration, Action<T, float> onValueChange, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
             where T : class
         {
-            return Handler.Custom(target, startValue, endValue, duration, onValueChange, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Custom(target, startValue, endValue, duration, onValueChange, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         /// <summary>
@@ -565,7 +565,7 @@ namespace Moirai.Atropos
         public static long Custom(object target, float startValue, float endValue, float duration, Action<object, float> onValueChange, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Custom(target, startValue, endValue, duration, onValueChange, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Custom(target, startValue, endValue, duration, onValueChange, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         /// <summary>
@@ -574,7 +574,7 @@ namespace Moirai.Atropos
         public static long Custom(object target, Vector3 startValue, Vector3 endValue, float duration, Action<object, Vector3> onValueChange, TweenEase ease = default,
             int cycles = 1, ECycleMode cycleMode = ECycleMode.Restart, float startDelay = 0, bool useUnscaledTime = false, Action onComplete = null)
         {
-            return Handler.Custom(target, startValue, endValue, duration, onValueChange, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
+            return Backend.Custom(target, startValue, endValue, duration, onValueChange, ease, cycles, cycleMode, startDelay, useUnscaledTime, onComplete);
         }
 
         #endregion
@@ -594,7 +594,7 @@ namespace Moirai.Atropos
         /// </example>
         public static TweenSequenceBuilder Sequence()
         {
-            return new TweenSequenceBuilder(Handler);
+            return new TweenSequenceBuilder(Backend);
         }
 
         /// <summary>
@@ -607,7 +607,7 @@ namespace Moirai.Atropos
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void Seek(long tweenId, float time)
         {
-            Handler.Seek(tweenId, time);
+            Backend.Seek(tweenId, time);
         }
 
         /// <summary>
@@ -616,7 +616,7 @@ namespace Moirai.Atropos
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static float GetTotalDuration(long tweenId)
         {
-            return Handler.GetTotalDuration(tweenId);
+            return Backend.GetTotalDuration(tweenId);
         }
 
         #endregion

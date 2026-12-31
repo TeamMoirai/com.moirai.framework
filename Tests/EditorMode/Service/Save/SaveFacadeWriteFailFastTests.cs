@@ -15,13 +15,13 @@ namespace Service.Save
         public void SetUp()
         {
             GameServices.Shutdown();
-            SaveService.Internal_UseHandler(null);
+            SaveService.Internal_UseBackend(null);
         }
 
         [TearDown]
         public void TearDown()
         {
-            SaveService.Internal_UseHandler(null);
+            SaveService.Internal_UseBackend(null);
             GameServices.Shutdown();
         }
 

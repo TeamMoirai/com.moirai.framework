@@ -10,10 +10,10 @@ namespace Moirai.Atropos.ObjectPool
         /// <summary>
         /// 从 <see cref="ObjectPoolServiceSettings"/> 解析对象池处理器。
         /// </summary>
-        /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultHandler"/>。</returns>
-        private static IObjectPoolService GetHandlerFromSettings()
+        /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultBackend"/>。</returns>
+        private static IObjectPoolService GetBackendFromSettings()
         {
-            return ObjectPoolServiceSettings.ObjectPoolServiceHandler;
+            return ObjectPoolServiceSettings.ObjectPoolBackend;
         }
 
         /// <summary>
@@ -23,7 +23,7 @@ namespace Moirai.Atropos.ObjectPool
         {
             pool = null;
             slotIndex = -1;
-            return Internal_PeekHandler() is IObjectPoolInternals internals && internals.TryResolveInstance(instance, out pool, out slotIndex);
+            return Internal_PeekBackend() is IObjectPoolInternals internals && internals.TryResolveInstance(instance, out pool, out slotIndex);
         }
     }
 }

@@ -43,10 +43,10 @@
 
 - **A=1 ProviderHandlerHost**
   - `MA1001` 工厂全缺（懒加载无来源，Warning）
-  - `MA1002` 仅声明 GetHandlerFromSettings（settings-only，Info）
+  - `MA1002` 仅声明 GetBackendFromSettings（settings-only，Info）
   - `MA1003` 声明的默认处理器不可实例化（Error）
   - `MA1004` 声明默认与手写工厂并存（Info）
-  - `MA1005` 静态门面引用具体 Handler/Settings 类型（Warning）：`XxxService` 静态门面只面向契约接口；按设计豁免 [ProviderHandlerHost] 特性参数、CreateDefaultHandler/GetHandlerFromSettings 工厂体与 XML 文档注释里的 cref/name。（历史注记：该号位曾由其他规则迁移复用；自当前版本起严格执行号位冻结，后续不再复用已发布 ID。）
+  - `MA1005` 静态门面引用具体 Handler/Settings 类型（Warning）：`XxxService` 静态门面只面向契约接口；按设计豁免 [ProviderHandlerHost] 特性参数、CreateDefaultBackend/GetBackendFromSettings 工厂体与 XML 文档注释里的 cref/name。（历史注记：该号位曾由其他规则迁移复用；自当前版本起严格执行号位冻结，后续不再复用已发布 ID。）
   - `MA1006` Service 后缀保留给静态门面（Warning）：`*Service` 后缀只留给带 `[ProviderHandlerHost]`（接口契约）的 `static partial class` 门面；机制类改用 `Registry`/`Controller`/`StateMachine`/`Utility` 等既有词汇
 - **A=2 ServiceDependency**
   - `MA2001` 依赖类型未实现 IService/契约接口（Error）

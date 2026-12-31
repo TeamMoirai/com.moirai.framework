@@ -43,17 +43,17 @@ namespace Service.Kernel
             // 回摆后门面缓存槽是跨夹具共享的静态态（BuiltinRegistration 预热等夹具会合法地填槽）：
             // 显式清空已迁移模块的槽位（随迁移批次扩展，与 FrameworkServices 清单同步）。
             // Shutdown 已销毁槽内实例，这里只摘引用，无生命周期遗漏。
-            Aud.AudioService.Internal_UseHandler(null);
-            Scn.SceneService.Internal_UseHandler(null);
-            Cfg.ConfigTableService.Internal_UseHandler(null);
-            Dbg.DebuggerService.Internal_UseHandler(null);
-            Loc.LocalizationService.Internal_UseHandler(null);
-            Inp.InputService.Internal_UseHandler(null);
-            Sav.SaveService.Internal_UseHandler(null);
-            Res.AssetService.Internal_UseHandler(null);
-            Tim.TimerService.Internal_UseHandler(null);
-            Proc.ProcedureService.Internal_UseHandler(null);
-            OPo.ObjectPoolService.Internal_UseHandler(null);
+            Aud.AudioService.Internal_UseBackend(null);
+            Scn.SceneService.Internal_UseBackend(null);
+            Cfg.ConfigTableService.Internal_UseBackend(null);
+            Dbg.DebuggerService.Internal_UseBackend(null);
+            Loc.LocalizationService.Internal_UseBackend(null);
+            Inp.InputService.Internal_UseBackend(null);
+            Sav.SaveService.Internal_UseBackend(null);
+            Res.AssetService.Internal_UseBackend(null);
+            Tim.TimerService.Internal_UseBackend(null);
+            Proc.ProcedureService.Internal_UseBackend(null);
+            OPo.ObjectPoolService.Internal_UseBackend(null);
             GameServices.SetAppServiceForTests(typeof(Moirai.Atropos.UI.Core.IUIService), null);
         }
 
@@ -203,7 +203,7 @@ namespace Service.Kernel
             GameServices.RegisterService(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), handler);
             GameServices.Default.Initialize();
             // 预热门面缓存：容器初始化期间首次 Handler 访问经懒链回填注册结果（同实例幂等）
-            Dbg.DebuggerService.WarmHandler();
+            Dbg.DebuggerService.WarmBackend();
 
             Assert.IsTrue(Moirai.Atropos.GameApp.IsAvailable<IDebuggerService>(), "初始化后外观应可用");
 

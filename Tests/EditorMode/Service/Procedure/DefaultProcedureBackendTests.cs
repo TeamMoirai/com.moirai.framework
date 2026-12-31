@@ -13,7 +13,7 @@ namespace Service.Procedure
     /// 默认流程处理器（<see cref="DefaultProcedureBackend"/>）行为测试：生命周期时序、切换语义、重入深度防护、运行中重初始化防护、切换历史与广播、重启链路、外观未就绪诊断。
     /// </summary>
     /// <remarks>处理器级用例直接构造（与 <c>DefaultTimerHandlerTests</c> 同约定）； <br />
-    /// 外观级用例经 <c>ProcedureService.Handler</c> 属性注入真实链路（setter 同步 Internal_Init，无需拉起服务世界）。</remarks>
+    /// 外观级用例经 <c>ProcedureService.Backend</c> 属性注入真实链路（setter 同步 Internal_Init，无需拉起服务世界）。</remarks>
     [TestFixture]
     public sealed class DefaultProcedureBackendTests
     {
@@ -167,13 +167,13 @@ namespace Service.Procedure
 
         #region 外观级 [FACADE]
 
-        // 经生成的 Internal_PeekHandler / Internal_UseHandler 存取，实现与执行顺序无关的静态态隔离，
+        // 经生成的 Internal_PeekBackend / Internal_UseBackend 存取，实现与执行顺序无关的静态态隔离，
         // 避免直接赋值 Handler 后无法复原未就绪态而破坏 ServiceContractTests 的降级契约断言
 
         [Test]
         public void Facade_ProcedureChanged_BroadcastsAndIsolatesSubscriberExceptions()
         {
-            var savedHandler = ProcedureService.Internal_PeekHandler();
+            var savedHandler = ProcedureService.Internal_PeekBackend();
             var handler = new DefaultProcedureBackend();
             int fired = 0;
             ProcedureTransitionRecord lastRecord = default;
@@ -191,7 +191,7 @@ namespace Service.Procedure
                 // 生成的 setter 现在带容器注册副作用（RegisterRuntime → OnInit 编排），测试沙盒不得走它：
                 // 直驱初始化 + 无注册语义的槽位换入，与旧 setter 语义（Internal_Init + CAS 交换）一致
                 ((Moirai.Atropos.IServiceLifecycle)handler).Initialize();
-                ProcedureService.Internal_UseHandler(handler);
+                ProcedureService.Internal_UseBackend(handler);
 
                 // 事件挂在契约实例上：处理器绑入 App 作用域后才能经 GameApp.Procedure 取到
                 GameApp.Procedure.onProcedureChanged += throwingSubscriber;
@@ -224,20 +224,20 @@ namespace Service.Procedure
                 GameApp.Procedure.onProcedureChanged -= throwingSubscriber;
                 GameApp.Procedure.onProcedureChanged -= countingSubscriber;
                 ((Moirai.Atropos.IServiceLifecycle)handler).Destroy();
-                ProcedureService.Internal_UseHandler(savedHandler);
+                ProcedureService.Internal_UseBackend(savedHandler);
             }
         }
 
         [Test]
         public void Facade_WhenHandlerNotReady_AccessorThrowsInvalidOperation()
         {
-            var savedHandler = ProcedureService.Internal_PeekHandler();
+            var savedHandler = ProcedureService.Internal_PeekBackend();
 
             try
             {
                 // 强制未就绪态：GameApp 访问器不做懒装配与逐方法降级，未绑定即抛 InvalidOperationException；
                 // 容错读取走 TryGet / IsAvailable
-                ProcedureService.Internal_UseHandler(null);
+                ProcedureService.Internal_UseBackend(null);
                 Assert.IsFalse(GameApp.IsAvailable<IProcedureService>());
                 Assert.IsFalse(GameApp.TryGet<IProcedureService>(out _));
                 Assert.Throws<InvalidOperationException>(() => GameApp.Procedure.Initialize(_a, _b));
@@ -246,7 +246,7 @@ namespace Service.Procedure
             }
             finally
             {
-                ProcedureService.Internal_UseHandler(savedHandler);
+                ProcedureService.Internal_UseBackend(savedHandler);
             }
         }
 

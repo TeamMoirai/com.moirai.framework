@@ -23,14 +23,14 @@ namespace Service.Asset
         [SetUp]
         public void SetUp()
         {
-            _savedHandler = AssetService.Internal_PeekHandler();
-            AssetService.Internal_UseHandler(null);
+            _savedHandler = AssetService.Internal_PeekBackend();
+            AssetService.Internal_UseBackend(null);
         }
 
         [TearDown]
         public void TearDown()
         {
-            AssetService.Internal_UseHandler(_savedHandler);
+            AssetService.Internal_UseBackend(_savedHandler);
         }
 
         [Test]

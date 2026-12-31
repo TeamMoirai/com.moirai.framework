@@ -76,9 +76,9 @@ namespace Service.Save
         private void OnScreenshotCaptured(SaveScreenshotEvent evt) => _screenshotEvents.Add(evt);
 
         /// <summary>
-        /// 直设外观处理器（生成的 Handler 属性 setter 拒绝 null，降级注入走 <c>Internal_UseHandler</c>）。
+        /// 直设外观处理器（生成的 Handler 属性 setter 拒绝 null，降级注入走 <c>Internal_UseBackend</c>）。
         /// </summary>
-        private static void SetFacadeHandler(SaveBackend handler) => SaveService.Internal_UseHandler(handler);
+        private static void SetFacadeHandler(SaveBackend handler) => SaveService.Internal_UseBackend(handler);
 
 
         #region 命名 [NAMING]

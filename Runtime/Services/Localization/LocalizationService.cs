@@ -27,8 +27,8 @@ namespace Moirai.Atropos.Localization
         /// <summary>
         /// 从 <see cref="LocalizationServiceSettings"/> 解析本地化处理器。
         /// </summary>
-        /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <c>CreateDefaultHandler</c>。</returns>
-        private static ILocalizationService GetHandlerFromSettings() => LocalizationSettingsPolicy.ConfiguredHandler;
+        /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <c>CreateDefaultBackend</c>。</returns>
+        private static ILocalizationService GetBackendFromSettings() => LocalizationSettingsPolicy.ConfiguredHandler;
 
         /// <summary>
         /// 容器编排（后端 OnInit 经钩子调用）：语言事件中继、挂起本地化器回灌。
@@ -89,7 +89,7 @@ namespace Moirai.Atropos.Localization
         #region 引擎访问 [ENGINE ACCESS]
 
         /// <summary>当前处理器的引擎（能力协商，不强转）；未注册或后端不带引擎时为 <c>null</c>。</summary>
-        internal static LocalizationEngine ActiveEngine => Internal_PeekHandler() is ILocalizationEngineAccess access ? access.Engine : null;
+        internal static LocalizationEngine ActiveEngine => Internal_PeekBackend() is ILocalizationEngineAccess access ? access.Engine : null;
 
         /// <summary>读数用的引擎：已注册的处理器优先；没有注册那份时直读 Settings 里配置的实例的引擎（不装进容器、不触发初始化）。</summary>
         private static LocalizationEngine ReadEngine
@@ -114,7 +114,7 @@ namespace Moirai.Atropos.Localization
         public static int LoadedLanguageCount => ActiveEngine?.LanguageCount ?? 0;
 
         /// <summary>当前语言头内收录的语言，列序即语言列下标顺序；未就绪时为空。</summary>
-        public static IReadOnlyList<Language> LoadedLanguages => Internal_PeekHandler()?.LoadedLanguages ?? Array.Empty<Language>();
+        public static IReadOnlyList<Language> LoadedLanguages => Internal_PeekBackend()?.LoadedLanguages ?? Array.Empty<Language>();
 
         /// <summary>常驻译文总字符数（未就绪时为 0）。</summary>
         public static long ResidentChars => ActiveEngine?.ResidentChars ?? 0;
@@ -190,7 +190,7 @@ namespace Moirai.Atropos.Localization
         {
             if (localizer == null) return;
 
-            var handler = Internal_PeekHandler();
+            var handler = Internal_PeekBackend();
             if (handler != null)
             {
                 handler.AddLocalizer(localizer);
@@ -206,12 +206,12 @@ namespace Moirai.Atropos.Localization
             if (localizer == null) return;
             if (LocalizerBase.UnregisterPendingLocalizer(localizer)) return;
 
-            Internal_PeekHandler()?.RemoveLocalizer(localizer);
+            Internal_PeekBackend()?.RemoveLocalizer(localizer);
         }
 
         /// <summary>回灌挂起队列中的本地化器。</summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        internal static void Internal_ReplayPendingLocalizers() => LocalizerBase.DrainPendingLocalizers(Internal_PeekHandler());
+        internal static void Internal_ReplayPendingLocalizers() => LocalizerBase.DrainPendingLocalizers(Internal_PeekBackend());
 
         #endregion
     }

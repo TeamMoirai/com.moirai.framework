@@ -64,7 +64,7 @@ namespace Moirai.Atropos.<Module>
     /// <Module> 服务外观（Facade）：全框架统一的静态访问入口。
     /// </summary>
     /// <remarks>
-    /// 读面 ≡ 容器登记实例（绑定即注册，经生成的 <c>Internal_PeekHandler()</c> 读默认世界的 App 绑定）；读成员容忍未就绪，写成员走 <c>RequireHandler()</c> fail-fast。
+    /// 读面 ≡ 容器登记实例（绑定即注册，经生成的 <c>Internal_PeekBackend()</c> 读默认世界的 App 绑定）；读成员容忍未就绪，写成员走 <c>RequireBackend()</c> fail-fast。
     /// </remarks>
     [ProviderHandlerHost(typeof(I<Module>Service), typeof(Default<Module>Backend))]
     [UnityEngine.Scripting.Preserve]
@@ -75,10 +75,10 @@ namespace Moirai.Atropos.<Module>
         /// </summary>
         /// <remarks>由生成的懒装配链调用（预热在入图期、懒加载在世界就绪后）；返回 null 时回退声明默认工厂。</remarks>
         /// <returns>settings 中配置的后端；未配置时为 <c>null</c>。</returns>
-        private static I<Module>Service GetHandlerFromSettings() => <Module>ServiceSettings.<Module>Backend;
+        private static I<Module>Service GetBackendFromSettings() => <Module>ServiceSettings.<Module>Backend;
 
         /// <summary>静态 API：转发到就绪后端，未就绪返回安全默认值。</summary>
-        public static Result DoSomething(Input arg) => Internal_PeekHandler()?.DoSomething(arg) ?? default;
+        public static Result DoSomething(Input arg) => Internal_PeekBackend()?.DoSomething(arg) ?? default;
     }
 }
 ```
@@ -111,7 +111,7 @@ namespace Moirai.Atropos.<Module>
             // 缓存定点失效只在真实容器拆除时发生（State 门）：内部复用 OnShutdown 做引导重置时不失效
             if (State >= EServiceState.ShuttingDown)
             {
-                <Module>Service.InvalidateHandler(this);
+                <Module>Service.InvalidateBackend(this);
             }
         }
 
@@ -129,23 +129,23 @@ namespace Moirai.Atropos.<Module>
     public sealed class <Module>ServiceSettings : FrameworkSettings<<Module>ServiceSettings>
     {
         [ProviderDropdown]
-        [SerializeReference] private I<Module>Service m_<Module>Backend = <Module>Service.CreateDefaultHandler();
+        [SerializeReference] private I<Module>Service m_<Module>Backend = <Module>Service.CreateDefaultBackend();
         /// <summary><Module> 后端。</summary>
         public static I<Module>Service <Module>Backend => Instance.m_<Module>Backend;
     }
 }
 ```
 
-设置侧槽位用 `[SerializeReference]` 持有**契约接口**、配 `[ProviderDropdown]` 出候选，默认值取生成的 `CreateDefaultHandler()`。
+设置侧槽位用 `[SerializeReference]` 持有**契约接口**、配 `[ProviderDropdown]` 出候选，默认值取生成的 `CreateDefaultBackend()`。
 
 ## 要点
 
 - **静态门面不派生任何基座**：只是绑定声明 + API 面，不是注册实体，`ServiceBase` 由后端继承。
-  入图来路是组合根的 `BuiltinServiceRegistration.RegisterAll` 逐宿主发射 `WarmHandler()`（settings 解析 → 注册，读面经 `AppServiceCache` 可见）。
-- 生成成员**不要手写**（写了就是重复定义）：`Handler()` / `IsValid()` / `RequireHandler()` /
-  `CreateDefaultHandler()` / `WarmHandler()` / `InvalidateHandler()` /
-  `Internal_PeekHandler()`（读侧窥视，只读缓存、不触发装配；服务门面不再有未就绪读告警——
-  门面读路径的降级站点请走它）/ `Internal_UseHandler(next)`（换后端的测试接缝）都由 `ProviderHandlerHostGenerator` 发出。
+  入图来路是组合根的 `BuiltinServiceRegistration.RegisterAll` 逐宿主发射 `WarmBackend()`（settings 解析 → 注册，读面经 `AppServiceCache` 可见）。
+- 生成成员**不要手写**（写了就是重复定义）：`Handler()` / `IsValid()` / `RequireBackend()` /
+  `CreateDefaultBackend()` / `WarmBackend()` / `InvalidateBackend()` /
+  `Internal_PeekBackend()`（读侧窥视，只读缓存、不触发装配；服务门面不再有未就绪读告警——
+  门面读路径的降级站点请走它）/ `Internal_UseBackend(next)`（换后端的测试接缝）都由 `ProviderHandlerHostGenerator` 发出。
 - `[ServiceDependency]` 声明的是**契约接口**（`typeof(IAssetService)`），不是具体门面类：static 门面既不实现 `IService`
   也不是自报的契约接口，编译期 MA2001 判红（空参数表另有 MA2002）。
 - 后端钩子只有 `protected override OnInit()`/`OnShutdown()`：装配与释放由容器经 `IServiceLifecycle` 转 `LifecycleMachine` 单点驱动。

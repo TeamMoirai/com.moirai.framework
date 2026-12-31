@@ -6,7 +6,7 @@ using static Moirai.Atropos.LogSink;
 namespace Moirai.Atropos
 {
     /// <summary>
-    /// 游戏框架日志外观：统一的静态日志入口，后端由 <see cref="Handler"/> 替换。
+    /// 游戏框架日志外观：统一的静态日志入口，后端由 <see cref="Backend"/> 替换。
     /// </summary>
     /// <remarks>
     /// 等级过滤在各 <see cref="LogSink"/> 的 <see cref="LogSink.Log"/> 入口按 <see cref="LogSink.MinimumLevel"/> <br />
@@ -20,7 +20,7 @@ namespace Moirai.Atropos
     {
         #region 处理器 [HANDLER]
 
-        private static LogSink GetHandlerFromSettings() => GameAppSettings.LogSink;
+        private static LogSink GetBackendFromSettings() => GameAppSettings.LogSink;
 
         /// <summary>
         /// 判定指定日志等级当前是否会被实际记录（含 <see cref="onMessageLogged"/> 事件）。
@@ -34,7 +34,7 @@ namespace Moirai.Atropos
         /// <returns>等级未被过滤时返回 <see langword="true"/>。</returns>
         internal static bool IsEnabled(ELogLevel logLevel)
         {
-            return Handler.MinimumLevel <= logLevel;
+            return Backend.MinimumLevel <= logLevel;
         }
 
         #endregion
@@ -76,7 +76,7 @@ namespace Moirai.Atropos
         internal static void RaiseMessageLogged(ELogLevel logLevel, string message, Exception exception)
         {
             // 事件契约：与各 Handler 内部过滤同判定——低于 MinimumLevel 的日志不触发事件
-            if (Handler.MinimumLevel > logLevel) return;
+            if (Backend.MinimumLevel > logLevel) return;
 
             onMessageLogged?.Invoke(logLevel, message, exception);
 
@@ -150,7 +150,7 @@ namespace Moirai.Atropos
         {
             if (!IsEnabled(ELogLevel.Error)) return;
             var msg = exception?.ToString() ?? string.Empty;
-            Handler.Log(ELogLevel.Error, msg, exception, context);
+            Backend.Log(ELogLevel.Error, msg, exception, context);
             RaiseMessageLogged(ELogLevel.Error, msg, exception);
         }
 
@@ -164,7 +164,7 @@ namespace Moirai.Atropos
         {
             if (!IsEnabled(ELogLevel.Fatal)) return;
             var msg = exception?.ToString() ?? string.Empty;
-            Handler.Log(ELogLevel.Fatal, msg, exception, context);
+            Backend.Log(ELogLevel.Fatal, msg, exception, context);
             RaiseMessageLogged(ELogLevel.Fatal, msg, exception);
         }
 
@@ -196,7 +196,7 @@ namespace Moirai.Atropos
         /// <summary>
         /// 启用全局日志拦截：替换 <c>UnityEngine.Debug.unityLogger.logHandler</c>，使所有 Unity 日志（含第三方插件）经过框架日志管线。
         /// </summary>
-        /// <remarks>启用后第三方插件的 <c>Debug.Log</c> 转发到当前 <see cref="Handler"/>；重复调用幂等。</remarks>
+        /// <remarks>启用后第三方插件的 <c>Debug.Log</c> 转发到当前 <see cref="Backend"/>；重复调用幂等。</remarks>
         [HideInCallstack]
         public static void EnableGlobalInterception()
         {

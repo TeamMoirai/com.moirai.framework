@@ -10,7 +10,7 @@ namespace Moirai.Atropos
     {
         #region 处理器 [HANDLER]
 
-        private static JsonSerializer GetHandlerFromSettings() => GameAppSettings.JsonSerializer;
+        private static JsonSerializer GetBackendFromSettings() => GameAppSettings.JsonSerializer;
 
         #endregion
 
@@ -26,7 +26,7 @@ namespace Moirai.Atropos
         {
             try
             {
-                return Handler.ToJson(obj, prettyPrint);
+                return Backend.ToJson(obj, prettyPrint);
             }
             catch (Exception exception)
             {
@@ -49,7 +49,7 @@ namespace Moirai.Atropos
         {
             try
             {
-                return Handler.ToObject<T>(json);
+                return Backend.ToObject<T>(json);
             }
             catch (Exception exception)
             {
@@ -77,7 +77,7 @@ namespace Moirai.Atropos
 
             try
             {
-                return Handler.ToObject(objectType, json);
+                return Backend.ToObject(objectType, json);
             }
             catch (Exception exception)
             {
@@ -103,9 +103,9 @@ namespace Moirai.Atropos
         {
             try
             {
-                return Handler is IJsonBufferCapability buffer
+                return Backend is IJsonBufferCapability buffer
                     ? buffer.ToJsonBytes(obj)
-                    : System.Text.Encoding.UTF8.GetBytes(Handler.ToJson(obj));
+                    : System.Text.Encoding.UTF8.GetBytes(Backend.ToJson(obj));
             }
             catch (Exception exception)
             {
@@ -128,9 +128,9 @@ namespace Moirai.Atropos
         {
             try
             {
-                return Handler is IJsonBufferCapability buffer
+                return Backend is IJsonBufferCapability buffer
                     ? buffer.ToObject<T>(json)
-                    : Handler.ToObject<T>(System.Text.Encoding.UTF8.GetString(json));
+                    : Backend.ToObject<T>(System.Text.Encoding.UTF8.GetString(json));
             }
             catch (Exception exception)
             {
@@ -158,9 +158,9 @@ namespace Moirai.Atropos
 
             try
             {
-                return Handler is IJsonBufferCapability buffer
+                return Backend is IJsonBufferCapability buffer
                     ? buffer.ToObject(objectType, json)
-                    : Handler.ToObject(objectType, System.Text.Encoding.UTF8.GetString(json));
+                    : Backend.ToObject(objectType, System.Text.Encoding.UTF8.GetString(json));
             }
             catch (Exception exception)
             {
@@ -182,7 +182,7 @@ namespace Moirai.Atropos
         {
             try
             {
-                Handler.FromJsonOverwrite(json, objectToOverwrite);
+                Backend.FromJsonOverwrite(json, objectToOverwrite);
             }
             catch (Exception exception)
             {

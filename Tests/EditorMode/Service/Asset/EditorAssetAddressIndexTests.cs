@@ -18,8 +18,8 @@ namespace Service.Asset
         [SetUp]
         public void SetUp()
         {
-            _savedHandler = AssetService.Internal_PeekHandler();
-            AssetService.Internal_UseHandler(null);
+            _savedHandler = AssetService.Internal_PeekBackend();
+            AssetService.Internal_UseBackend(null);
             EditorAssetAddressIndex.Internal_ResetForTests();
         }
 
@@ -27,7 +27,7 @@ namespace Service.Asset
         public void TearDown()
         {
             EditorAssetAddressIndex.Internal_ResetForTests();
-            AssetService.Internal_UseHandler(_savedHandler);
+            AssetService.Internal_UseBackend(_savedHandler);
         }
 
         [Test]

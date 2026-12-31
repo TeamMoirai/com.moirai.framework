@@ -150,7 +150,7 @@ namespace Moirai.Atropos.Audio
 
         private void OnEnable()
         {
-            if (AudioService.Handler == null)
+            if (AudioService.Backend == null)
             {
                 LogUtility.Error($"{nameof(AudioService)} is null");
                 return;
@@ -187,7 +187,7 @@ namespace Moirai.Atropos.Audio
         {
             EnsureTrackState();
 
-            var audioService = AudioService.Handler;
+            var audioService = AudioService.Backend;
             _masterVolume = audioService.MasterVolume;
             _masterMute = audioService.MasterMute;
 
@@ -208,7 +208,7 @@ namespace Moirai.Atropos.Audio
                 m_MasterSliderValue.text = newVolume.ToString("f0");
 #endif
 
-            var audioService = AudioService.Handler;
+            var audioService = AudioService.Backend;
             if (audioService != null)
                 audioService.MasterVolume = MathsUtility.Remap(newVolume, 0f, MULTIPLE, 0f, 1f);
             HandleSettingChange();
@@ -221,7 +221,7 @@ namespace Moirai.Atropos.Audio
             if (m_MasterSlider != null)
                 m_MasterSlider.interactable = !isMute;
 
-            var audioService = AudioService.Handler;
+            var audioService = AudioService.Backend;
             if (audioService != null)
                 audioService.MasterMute = isMute;
             HandleSettingChange();
@@ -240,7 +240,7 @@ namespace Moirai.Atropos.Audio
 #endif
 
             EAudioTrack track = (EAudioTrack)index;
-            var audioService = AudioService.Handler;
+            var audioService = AudioService.Backend;
             audioService?.SetTrackVolume(track, MathsUtility.Remap(newVolume, 0f, MULTIPLE, 0f, 1f));
             HandleSettingChange(track);
         }
@@ -256,7 +256,7 @@ namespace Moirai.Atropos.Audio
                 widget.Slider.interactable = !isMute;
 
             EAudioTrack track = (EAudioTrack)index;
-            var audioService = AudioService.Handler;
+            var audioService = AudioService.Backend;
             audioService?.SetTrackMute(track, isMute);
             HandleSettingChange(track);
         }
@@ -267,7 +267,7 @@ namespace Moirai.Atropos.Audio
         /// <param name="changedTrack">用户刚操作的音轨，仅检测该音轨；null 表示检测 master。</param>
         private void HandleSettingChange(EAudioTrack? changedTrack = null)
         {
-            var audioService = AudioService.Handler;
+            var audioService = AudioService.Backend;
             if (audioService == null) return;
 
             bool hasChanged;
@@ -294,7 +294,7 @@ namespace Moirai.Atropos.Audio
         {
             EnsureTrackState();
 
-            var audioService = AudioService.Handler;
+            var audioService = AudioService.Backend;
 
             // 主音量
             bool masterMute = (audioService != null) && audioService.MasterMute;

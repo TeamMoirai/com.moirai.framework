@@ -28,7 +28,7 @@ Debugger 服务由 `DebuggerService` 静态外观负责窗口注册表与轮询�
 | `DebuggerService` | internal 注册描述符（`[ProviderHandlerHost]`）；用户面经 `GameApp.Debugger` 取 `IDebuggerService`：`ActiveWindow` / `ShowFullWindow` / `WindowRegistry` / `LogCapture` / `RegisterDebuggerWindow` / `UnregisterDebuggerWindow` / `GetDebuggerWindow` / `SelectDebuggerWindow`，`RegisterPanel` / `RegisterDebugView` / `GetRecentLogs` 由 `DebuggerServiceExtensions` 提供；未绑定抛 `InvalidOperationException` |
 | `IDebuggerService` | 调试器服务契约：`ActiveWindow` / `ShowFullWindow` / `WindowRegistry` / `LogCapture` / 注册族四方法；轮询由后端的 `IServiceTickable` 承接（`Tick` 不在契约上） |
 | `DefaultDebuggerBackend` | 内置后端：持有窗口注册表与日志捕获器，按激活策略解析可见性，首个 Tick 懒建运行时宿主；序列化字段 `ConsoleCapacity`（环形缓冲容量，默认 256）/ `FpsUpdateInterval` / `StatsOverlayVisible` / `WindowOpacity` |
-| `DebuggerServiceSettings` | 设置资产（`[FrameworkSetting]`）：`ActiveWindowType` 激活策略 + `m_DebuggerServiceHandler` 处理器 |
+| `DebuggerServiceSettings` | 设置资产（`[FrameworkSetting]`）：`ActiveWindowType` 激活策略 + `m_DebuggerBackend` 后端 |
 | `IDebuggerWindow` | 窗口接口：`Initialize(params object[])` / `Shutdown()` / `OnEnter()` / `OnLeave()` / `OnUpdate(float, float)` / **`CreateView()` → `VisualElement`** |
 | `DebuggerWindowRegistry` | 窗口注册表（纯数据）：扁平字典 O(1) 检索 + 路径树导航模型（`DebuggerWindowNode`），结构版本号驱动侧边栏重建 |
 | `DebuggerLogCapture` | 日志捕获器：线程安全入队 + 主线程 `Drain()` 排空的池化环形缓冲；增量分级计数 + 内容版本号 |
@@ -206,7 +206,7 @@ GameApp.Debugger.RegisterDebugView("My/IMGUI View", new MyIMGUIDebugView());
 - 悬浮入口拖拽松手后自动吸附最近屏幕边缘；布局经 `SettingUtility` 持久化，标题栏 Reset 按钮还原默认
 - 控制台筛选状态（分级 + 锁定滚动）同样持久化，键见 `Constant.Debug`
 - `GetRecentLogs` 返回的 `LogNode` 为池化对象，由捕获器持有——仅读取，勿长期保存（环形淘汰后结点被复用）
-- 后端 opt-in 装配：`WarmHandler` 预热把它注册进容器；未装配时 `GameApp.Debugger` 抛 `InvalidOperationException`（容错读走 `GameApp.TryGet<IDebuggerService>`）
+- 后端 opt-in 装配：`WarmBackend` 预热把它注册进容器；未装配时 `GameApp.Debugger` 抛 `InvalidOperationException`（容错读走 `GameApp.TryGet<IDebuggerService>`）
 
 ---
 [« 返回文档索引](Index.md) · [主 README](../README.md) · [Kernel](Kernel.md)

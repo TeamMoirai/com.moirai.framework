@@ -12,7 +12,7 @@ using Microsoft.CodeAnalysis.Editing;
 namespace Moirai.Atropos.SourceGenerators
 {
     /// <summary>
-    /// 为 MA1001 / MA1002 诊断提供快速修复：生成 <c>CreateDefaultHandler</c> 方法。
+    /// 为 MA1001 / MA1002 诊断提供快速修复：生成 <c>CreateDefaultBackend</c> 方法。
     /// </summary>
     /// <remarks>
     /// 对 MA1002（settings-only）补充代码兜底工厂后转为「settings 优先 / 代码兜底」契约。
@@ -20,7 +20,7 @@ namespace Moirai.Atropos.SourceGenerators
     [ExportCodeFixProvider(LanguageNames.CSharp, Name = nameof(ProviderHandlerHostCodeFixProvider))]
     public class ProviderHandlerHostCodeFixProvider : CodeFixProvider
     {
-        private const string Title = "生成 CreateDefaultHandler()";
+        private const string Title = "生成 CreateDefaultBackend()";
 
         public sealed override ImmutableArray<string> FixableDiagnosticIds
             => ImmutableArray.Create("MA1001", "MA1002");
@@ -60,7 +60,7 @@ namespace Moirai.Atropos.SourceGenerators
 
             var method = SyntaxFactory.MethodDeclaration(
                 SyntaxFactory.ParseTypeName(handlerTypeName),
-                SyntaxFactory.Identifier(Constants.CreateDefaultHandlerMethodName))
+                SyntaxFactory.Identifier(Constants.CreateDefaultBackendMethodName))
                 .WithModifiers(SyntaxFactory.TokenList(
                     SyntaxFactory.Token(SyntaxKind.PrivateKeyword),
                     SyntaxFactory.Token(SyntaxKind.StaticKeyword)))
@@ -75,7 +75,7 @@ namespace Moirai.Atropos.SourceGenerators
                     SyntaxFactory.Comment("/// <summary>"),
                     SyntaxFactory.Comment("/// 创建默认处理器。"),
                     SyntaxFactory.Comment("/// </summary>"),
-                    SyntaxFactory.Comment("/// <returns>默认处理器实例。</returns>"),
+                    SyntaxFactory.Comment("/// <returns>默认后端实例。</returns>"),
                     SyntaxFactory.CarriageReturnLineFeed);
 
             editor.AddMember(classDecl, method);

@@ -332,7 +332,7 @@ await GameApp.Save.RestoreEntitiesAsync("slot1");
 
 | 字段 | 说明 |
 |---|---|
-| `m_SaveServiceHandler` | 存储管线处理器（PlainSaveBackend / AESEncryptedSaveBackend；存储后端/压缩提供方/迁移回写与密钥提供方均内嵌在处理器上配置——见下表） |
+| `m_SaveBackend` | 存储管线处理器（PlainSaveBackend / AESEncryptedSaveBackend；存储后端/压缩提供方/迁移回写与密钥提供方均内嵌在处理器上配置——见下表） |
 | `m_DefaultSerializer` | 默认序列化后端（未声明 `[SaveData]` 的块）：ProviderDropdown 引用直选，资产直接持有 `ISaveSerializer` 实现实例，不存类型名、不按名解析；容器逐块记录其 2 字节 `BackendId`；引用为 null 时取用即抛 `GameException` 并指出该字段，不静默回退；其 ID 尚未注册时由设置自行登记该实例，已被别的实现占用则记 Warning、以在册实现为准 |
 | `m_SaveFileExtension` | 存档文件扩展名（默认 `.sav`） |
 | `m_AssetCatalog` | 资产引用目录（SaveAssetCatalog SO）：无代码保存的资产引用字段经目录双向解析定位串；空 = 资产引用字段捕获恒写 Null |

@@ -13,7 +13,7 @@ namespace Moirai.Atropos.Save
     /// 存档为「单文件多数据块」容器：块级 API（<c>SaveBlockAsync</c>/<c>LoadBlockAsync</c>/…）为主体， <br />
     /// 便捷单对象 API（<c>SaveAsync</c>/<c>LoadAsync</c>/…）映射到保留块 <see cref="MAIN_BLOCK_KEY"/>。 <br />
     /// 序列化后端（JSON/MessagePack/MemoryPack/protobuf-net）与存储管线（明文/AES 加密）两轴可插拔，经 <see cref="SaveServiceSettings"/> 配置。 <br />
-    /// 懒装配经 <c>GetHandlerFromSettings</c> 解析，settings 未配置则回退 <see cref="CreateDefaultHandler"/>； <br />
+    /// 懒装配经 <c>GetBackendFromSettings</c> 解析，settings 未配置则回退 <see cref="CreateDefaultBackend"/>； <br />
     /// <see cref="Handler"/> 由 <c>ProviderHandlerHostGenerator</c> 源生成器生成（线程安全懒加载）。
     /// </remarks>
     /// <example>
@@ -36,8 +36,8 @@ namespace Moirai.Atropos.Save
         /// <remarks>
         /// 由生成的懒装配链调用（预热在入图期、懒加载在世界就绪后）；解析出的实例经容器登记契约绑定。
         /// </remarks>
-        /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultHandler"/>。</returns>
-        private static ISaveService GetHandlerFromSettings()
+        /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultBackend"/>。</returns>
+        private static ISaveService GetBackendFromSettings()
         {
             return SaveServiceSettings.SaveBackend;
         }
@@ -87,7 +87,7 @@ namespace Moirai.Atropos.Save
         private static TCapability RequireCapability<TCapability>(string apiName)
             where TCapability : class
         {
-            return RequireCapability<TCapability>(RequireHandler(), apiName);
+            return RequireCapability<TCapability>(RequireBackend(), apiName);
         }
 
         /// <summary>
@@ -136,7 +136,7 @@ namespace Moirai.Atropos.Save
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         private static void WarnSyncMirrorReadOnce()
         {
-            WarnSyncMirrorReadOnce(Internal_PeekHandler());
+            WarnSyncMirrorReadOnce(Internal_PeekBackend());
         }
 
         /// <summary>
@@ -185,7 +185,7 @@ namespace Moirai.Atropos.Save
         /// <returns>写入完成的异步任务。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask SaveBlockAsync<T>(T data, string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
-            SaveBlockAsync(RequireHandler(), data, fileName, key, folderName, cancellationToken);
+            SaveBlockAsync(RequireBackend(), data, fileName, key, folderName, cancellationToken);
 
         /// <summary>
         /// 实例版块写入（门面/接口默认重载共用）：解析 <see cref="SaveDataAttribute"/> 后端与版本并执行截图联动。
@@ -212,7 +212,7 @@ namespace Moirai.Atropos.Save
         /// <returns>反序列化后的块数据；失败返回默认值。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<T> LoadBlockAsync<T>(string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
-            Internal_PeekHandler()?.LoadBlockAsync<T>(fileName, key, folderName, cancellationToken) ?? UniTask.FromResult<T>(default);
+            Internal_PeekBackend()?.LoadBlockAsync<T>(fileName, key, folderName, cancellationToken) ?? UniTask.FromResult<T>(default);
 
         /// <summary>
         /// 从存档文件异步加载指定数据块，返回带错误类别的结果。
@@ -229,7 +229,7 @@ namespace Moirai.Atropos.Save
         /// <returns>加载结果（区分无档/无块/损坏/解密失败等错误类别）。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<SaveResult<T>> TryLoadBlockAsync<T>(string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
-            Internal_PeekHandler()?.TryLoadBlockAsync<T>(fileName, key, folderName, cancellationToken) ?? UniTask.FromResult(SaveResult<T>.Failure(SaveError.HandlerNotReady));
+            Internal_PeekBackend()?.TryLoadBlockAsync<T>(fileName, key, folderName, cancellationToken) ?? UniTask.FromResult(SaveResult<T>.Failure(SaveError.HandlerNotReady));
 
         /// <summary>
         /// 将数据块同步写入存档文件（在调用线程执行完整管线，阻塞至完成）。
@@ -263,7 +263,7 @@ namespace Moirai.Atropos.Save
         public static T LoadBlock<T>(string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME)
         {
             WarnSyncMirrorReadOnce();
-            return Internal_PeekHandler() != null ? Internal_PeekHandler().LoadBlock<T>(fileName, key, folderName) : default;
+            return Internal_PeekBackend() != null ? Internal_PeekBackend().LoadBlock<T>(fileName, key, folderName) : default;
         }
 
         /// <summary>
@@ -281,7 +281,7 @@ namespace Moirai.Atropos.Save
         public static SaveResult<T> TryLoadBlock<T>(string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME)
         {
             WarnSyncMirrorReadOnce();
-            return Internal_PeekHandler()?.TryLoadBlock<T>(fileName, key, folderName) ?? SaveResult<T>.Failure(SaveError.HandlerNotReady);
+            return Internal_PeekBackend()?.TryLoadBlock<T>(fileName, key, folderName) ?? SaveResult<T>.Failure(SaveError.HandlerNotReady);
         }
 
         /// <summary>
@@ -297,7 +297,7 @@ namespace Moirai.Atropos.Save
         /// <returns>删除完成的异步任务；处理器未就绪时任务以 <see cref="GameException"/> 失败。</returns>
         public static async UniTask DeleteBlockAsync(string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default)
         {
-            await RequireHandler().DeleteBlockAsync(fileName, key, folderName, cancellationToken);
+            await RequireBackend().DeleteBlockAsync(fileName, key, folderName, cancellationToken);
         }
 
         /// <summary>
@@ -308,7 +308,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void DeleteBlock(string fileName, string key, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
-            RequireHandler().DeleteBlock(fileName, key, folderName);
+            RequireBackend().DeleteBlock(fileName, key, folderName);
 
         /// <summary>
         /// 同步枚举存档文件内的全部数据块（含保留块）。
@@ -323,7 +323,7 @@ namespace Moirai.Atropos.Save
         public static SaveBlockInfo[] GetBlockInfos(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME)
         {
             WarnSyncMirrorReadOnce();
-            return Internal_PeekHandler()?.GetBlockInfos(fileName, folderName) ?? Array.Empty<SaveBlockInfo>();
+            return Internal_PeekBackend()?.GetBlockInfos(fileName, folderName) ?? Array.Empty<SaveBlockInfo>();
         }
 
         #endregion
@@ -436,7 +436,7 @@ namespace Moirai.Atropos.Save
         /// <returns>写入完成的异步任务。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask SaveComponentsAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
-            SaveComponentsAsync(RequireHandler(), fileName, folderName, cancellationToken);
+            SaveComponentsAsync(RequireBackend(), fileName, folderName, cancellationToken);
 
         /// <summary>
         /// 实例版组件保存：能力协商、写回与截图联动均作用于传入的存档实例。
@@ -470,7 +470,7 @@ namespace Moirai.Atropos.Save
         /// <returns>恢复完成的异步任务。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask LoadComponentsAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
-            LoadComponentsAsync(Internal_PeekHandler(), fileName, folderName, cancellationToken);
+            LoadComponentsAsync(Internal_PeekBackend(), fileName, folderName, cancellationToken);
 
         /// <summary>
         /// 实例版组件加载：存储后端取自传入的存档实例，默认世界未启动不影响隔离实例。
@@ -612,7 +612,7 @@ namespace Moirai.Atropos.Save
         /// <returns>写入完成的异步任务。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask SaveMetadataAsync(SaveMetadata metadata, string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
-            RequireHandler().SaveBlockAsync(metadata, fileName, SaveServiceDefaults.META_BLOCK_KEY, folderName, SaveBackendIds.JSON, 1, cancellationToken);
+            RequireBackend().SaveBlockAsync(metadata, fileName, SaveServiceDefaults.META_BLOCK_KEY, folderName, SaveBackendIds.JSON, 1, cancellationToken);
 
         /// <summary>
         /// 从存档文件异步读取槽位元数据（保留块 <c>__meta</c>）。
@@ -626,7 +626,7 @@ namespace Moirai.Atropos.Save
         /// <returns>元数据加载结果。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<SaveResult<SaveMetadata>> TryLoadMetadataAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
-            Internal_PeekHandler()?.TryLoadBlockAsync<SaveMetadata>(fileName, SaveServiceDefaults.META_BLOCK_KEY, folderName, cancellationToken)
+            Internal_PeekBackend()?.TryLoadBlockAsync<SaveMetadata>(fileName, SaveServiceDefaults.META_BLOCK_KEY, folderName, cancellationToken)
                 ?? UniTask.FromResult(SaveResult<SaveMetadata>.Failure(SaveError.HandlerNotReady));
 
         /// <summary>
@@ -649,7 +649,7 @@ namespace Moirai.Atropos.Save
         public static SaveResult<SaveMetadata> TryLoadMetadata(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME)
         {
             WarnSyncMirrorReadOnce();
-            return Internal_PeekHandler()?.TryLoadBlock<SaveMetadata>(fileName, SaveServiceDefaults.META_BLOCK_KEY, folderName)
+            return Internal_PeekBackend()?.TryLoadBlock<SaveMetadata>(fileName, SaveServiceDefaults.META_BLOCK_KEY, folderName)
                 ?? SaveResult<SaveMetadata>.Failure(SaveError.HandlerNotReady);
         }
 
@@ -664,7 +664,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void DeleteSave(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
-            RequireHandler().DeleteSave(fileName, folderName);
+            RequireBackend().DeleteSave(fileName, folderName);
 
         /// <summary>
         /// 删除整个存档文件夹。
@@ -672,14 +672,14 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void DeleteSaveFolder(string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
-            RequireHandler().DeleteSaveFolder(folderName);
+            RequireBackend().DeleteSaveFolder(folderName);
 
         /// <summary>
         /// 删除存档数据根目录及其下所有存档。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void DeleteAllSaveFiles() =>
-            RequireHandler().DeleteAllSaveFiles();
+            RequireBackend().DeleteAllSaveFiles();
 
         /// <summary>
         /// 从磁盘中异步删除单个存档（含全部数据块，删除退避重试在工作线程执行）。
@@ -690,7 +690,7 @@ namespace Moirai.Atropos.Save
         /// <returns>删除完成的异步任务。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask DeleteSaveAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
-            RequireHandler().DeleteSaveAsync(fileName, folderName, cancellationToken);
+            RequireBackend().DeleteSaveAsync(fileName, folderName, cancellationToken);
 
         /// <summary>
         /// 异步删除整个存档文件夹。
@@ -700,7 +700,7 @@ namespace Moirai.Atropos.Save
         /// <returns>删除完成的异步任务。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask DeleteSaveFolderAsync(string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
-            RequireHandler().DeleteSaveFolderAsync(folderName, cancellationToken);
+            RequireBackend().DeleteSaveFolderAsync(folderName, cancellationToken);
 
         /// <summary>
         /// 异步删除存档数据根目录及其下所有存档。
@@ -709,7 +709,7 @@ namespace Moirai.Atropos.Save
         /// <returns>删除完成的异步任务。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask DeleteAllSaveFilesAsync(CancellationToken cancellationToken = default) =>
-            RequireHandler().DeleteAllSaveFilesAsync(cancellationToken);
+            RequireBackend().DeleteAllSaveFilesAsync(cancellationToken);
 
         /// <summary>
         /// 异步删除单个存档并返回目标先前的存在性（幂等语义与 <see cref="DeleteSaveAsync"/> 一致；<c>false</c> = 目标本不存在）。
@@ -720,7 +720,7 @@ namespace Moirai.Atropos.Save
         /// <returns>存在并已删除返回 <c>true</c>；本不存在或处理器未就绪（未发生删除）返回 <c>false</c>。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<bool> TryDeleteSaveAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
-            Internal_PeekHandler()?.TryDeleteSaveAsync(fileName, folderName, cancellationToken) ?? UniTask.FromResult(false);
+            Internal_PeekBackend()?.TryDeleteSaveAsync(fileName, folderName, cancellationToken) ?? UniTask.FromResult(false);
 
         /// <summary>
         /// 异步删除整个存档文件夹并返回目录先前的存在性（事件行为与 <see cref="DeleteSaveFolderAsync"/> 一致；<c>false</c> = 目录本不存在）。
@@ -730,7 +730,7 @@ namespace Moirai.Atropos.Save
         /// <returns>存在并已删除返回 <c>true</c>；本不存在或处理器未就绪（未发生删除）返回 <c>false</c>。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<bool> TryDeleteSaveFolderAsync(string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
-            Internal_PeekHandler()?.TryDeleteSaveFolderAsync(folderName, cancellationToken) ?? UniTask.FromResult(false);
+            Internal_PeekBackend()?.TryDeleteSaveFolderAsync(folderName, cancellationToken) ?? UniTask.FromResult(false);
 
         /// <summary>
         /// 异步删除存档数据根目录并返回目录先前的存在性（事件行为与 <see cref="DeleteAllSaveFilesAsync"/> 一致；<c>false</c> = 根目录本不存在）。
@@ -739,7 +739,7 @@ namespace Moirai.Atropos.Save
         /// <returns>存在并已删除返回 <c>true</c>；本不存在或处理器未就绪（未发生删除）返回 <c>false</c>。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<bool> TryDeleteAllSaveFilesAsync(CancellationToken cancellationToken = default) =>
-            Internal_PeekHandler()?.TryDeleteAllSaveFilesAsync(cancellationToken) ?? UniTask.FromResult(false);
+            Internal_PeekBackend()?.TryDeleteAllSaveFilesAsync(cancellationToken) ?? UniTask.FromResult(false);
 
         #endregion
 
@@ -752,7 +752,7 @@ namespace Moirai.Atropos.Save
         /// <returns>存档元数据数组；处理器未就绪时降级为空数组。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static SaveFileInfo[] GetSaveFiles(string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
-            Internal_PeekHandler()?.GetSaveFiles(folderName) ?? Array.Empty<SaveFileInfo>();
+            Internal_PeekBackend()?.GetSaveFiles(folderName) ?? Array.Empty<SaveFileInfo>();
 
         /// <summary>
         /// 异步枚举指定文件夹内的全部存档槽位（枚举与排序在工作线程执行）。
@@ -762,7 +762,7 @@ namespace Moirai.Atropos.Save
         /// <returns>存档元数据数组（按最后写入时间倒序）；缺目录/处理器未就绪时为空数组。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<SaveFileInfo[]> GetSaveFilesAsync(string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
-            Internal_PeekHandler()?.GetSaveFilesAsync(folderName, cancellationToken) ?? UniTask.FromResult(Array.Empty<SaveFileInfo>());
+            Internal_PeekBackend()?.GetSaveFilesAsync(folderName, cancellationToken) ?? UniTask.FromResult(Array.Empty<SaveFileInfo>());
 
         /// <summary>
         /// 创建存档的单槽备份（<c>.bak</c> 后缀，覆盖旧备份；存档缺失时抛出 <see cref="GameException"/>）。
@@ -771,7 +771,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void CreateBackup(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
-            RequireHandler().CreateBackup(fileName, folderName);
+            RequireBackend().CreateBackup(fileName, folderName);
 
         /// <summary>
         /// 从单槽备份恢复存档（备份缺失或处理器未就绪时抛出 <see cref="GameException"/>）。
@@ -780,7 +780,7 @@ namespace Moirai.Atropos.Save
         /// <param name="folderName">文件夹名称。</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void RestoreBackup(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME) =>
-            RequireHandler().RestoreBackup(fileName, folderName);
+            RequireBackend().RestoreBackup(fileName, folderName);
 
         #endregion
 

@@ -8,8 +8,8 @@ namespace Moirai.Atropos.Scene
     {
         [InfoBox("默认场景加载处理器后端。可替换为自定义场景管理实现。", InfoMessageType.None)]
         [ProviderDropdown]
-        [SerializeReference] private ISceneService m_SceneServiceHandler = SceneService.CreateDefaultHandler();
+        [SerializeReference] private ISceneService m_SceneBackend = SceneService.CreateDefaultBackend();
         /// <summary>默认场景加载处理器后端。</summary>
-        public static ISceneService SceneServiceHandler => Instance.m_SceneServiceHandler;
+        public static ISceneService SceneBackend => Instance.m_SceneBackend;
     }
 }

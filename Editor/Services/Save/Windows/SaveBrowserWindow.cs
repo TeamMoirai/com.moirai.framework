@@ -652,7 +652,7 @@ namespace Moirai.Atropos.Save
         {
             base.OnEnable();
             // 读取走设置配置的处理器（含解密链/存储后端/压缩配置，与运行时一致）——明文回退仅在未配置时兜底；加密档须用同一密钥材料方能预览
-            _handler = (SaveServiceSettings.SaveBackend ?? SaveService.CreateDefaultHandler()) as SaveBackend;
+            _handler = (SaveServiceSettings.SaveBackend ?? SaveService.CreateDefaultBackend()) as SaveBackend;
             _autoRefresh = SessionState.GetBool(SESSION_AUTO_REFRESH, false);
             _sortMode = (SlotSortMode)SessionState.GetInt(SESSION_SORT_MODE, (int)SlotSortMode.TimeDesc);
             _prettyJson = SessionState.GetBool(SESSION_PRETTY_JSON, true);

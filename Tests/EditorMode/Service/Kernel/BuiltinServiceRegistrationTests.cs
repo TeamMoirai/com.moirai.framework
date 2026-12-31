@@ -11,7 +11,7 @@ namespace Service.Kernel
     /// 组合根注册清单（BuiltinServiceRegistrationGenerator）的契约守卫。
     /// </summary>
     /// <remarks>
-    /// 清单形态 = 纯服务后端预热：RegisterAll 只发射 <c>WarmHandler</c>（[AutoRegisterService] 实例注册已整体退役删除）。 <br />
+    /// 清单形态 = 纯服务后端预热：RegisterAll 只发射 <c>WarmBackend</c>（[AutoRegisterService] 实例注册已整体退役删除）。 <br />
     /// ① RegisterAll 注册的契约键恰好覆盖全部 [ProviderHandlerHost] 接口契约宿主，实现都是 ServiceBase 派生后端； <br />
     /// ② 漏注册审计——程序集内全部可实例化非 MonoBehaviour 服务必须落在服务后端豁免面内。
     /// </remarks>

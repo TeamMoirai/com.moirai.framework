@@ -61,7 +61,7 @@ namespace Service.Input
             var handler = new CountingInputBackend();
             var lifecycle = (IServiceLifecycle)handler;
             lifecycle.Initialize();
-            IInputService previous = InputService.Internal_UseHandler(handler);
+            IInputService previous = InputService.Internal_UseBackend(handler);
             try
             {
                 Assert.IsTrue(GameApp.IsAvailable<IInputService>(), "绑定测试替身后门面槽位应有效");
@@ -72,7 +72,7 @@ namespace Service.Input
             }
             finally
             {
-                InputService.Internal_UseHandler(previous);
+                InputService.Internal_UseBackend(previous);
             }
         }
 

@@ -48,7 +48,7 @@ namespace Kernel.GameApp
         [SetUp]
         public void SetUp()
         {
-            _originalClock = GameTime.Handler;
+            _originalClock = GameTime.Backend;
             PlayerLoopDriver.ResetForTests(true);
             _mover = new Mover();
             _timeline = new ReplayTimeline(STEP, snapshotInterval: 3);
@@ -62,7 +62,7 @@ namespace Kernel.GameApp
             _timeline.Dispose();
             App.RemoveUpdateHandler(_mover);
             PlayerLoopDriver.ResetForTests(false);
-            GameTime.Handler = _originalClock;
+            GameTime.Backend = _originalClock;
         }
 
         /// <summary>录制 10 步：速度按步取 [1,2,3,4] 循环，返回每步结束时的位置。</summary>

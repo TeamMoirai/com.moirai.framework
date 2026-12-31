@@ -171,7 +171,7 @@ namespace Moirai.Atropos.Debugger
             // 槽位失效只在真实容器拆除时发生（State 门）：handler 内部复用 OnShutdown 做引导重置时不清槽
             if (State >= EServiceState.ShuttingDown)
             {
-                DebuggerService.InvalidateHandler(this);
+                DebuggerService.InvalidateBackend(this);
             }
 
             if (_registryAccess != null && _panelInterceptor != null)

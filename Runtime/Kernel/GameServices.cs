@@ -267,7 +267,7 @@ namespace Moirai.Atropos
         /// 测试接缝：替换默认世界 App 作用域上的单个契约绑定，返回替换前的绑定实例。
         /// </summary>
         /// <remarks>
-        /// 只由生成的 <c>Internal_UseHandler</c> 委托调用；生产代码不得调用（守卫扫描 Runtime/ 引用）。 <br />
+        /// 只由生成的 <c>Internal_UseBackend</c> 委托调用；生产代码不得调用（守卫扫描 Runtime/ 引用）。 <br />
         /// <paramref name="next"/> 为 null 时按旧实例条件注销（<c>UnregisterIfBound</c>），该契约上无绑定； <br />
         /// 非 null 时先摘旧绑定（已初始化世界会驱动旧实例 OnShutdown）再注册新实例，注册/注销都会递增 <see cref="ServiceWorld.AppBindingVersion"/>，门面缓存自动失效。 <br />
         /// 非 <c>ServiceBase</c> 派生的测试桩无法进容器，直接判红并提示改造。

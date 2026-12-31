@@ -274,7 +274,7 @@ namespace Moirai.Atropos.Audio
         {
             if (!Application.isPlaying) return;
 
-            var audioService = AudioService.Handler;
+            var audioService = AudioService.Backend;
 
             // 先选出本次候选 clip 再做重播/并发检查——检查若先于选曲执行，
             // 随机曲集下作用的是上一曲而非即将播放的候选，并发上限会被错误放行或错误拦截。

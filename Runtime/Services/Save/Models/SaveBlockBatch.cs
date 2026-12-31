@@ -47,7 +47,7 @@ namespace Moirai.Atropos.Save
         {
             if (_pending.Count == 0) return;
 
-            ISaveBackend handler = SaveService.Internal_PeekHandler() as ISaveBackend;
+            ISaveBackend handler = SaveService.Internal_PeekBackend() as ISaveBackend;
             if (handler == null) throw new GameException("SaveBlockBatch: SaveService handler is not ready or lacks ISaveBackend capability.");
 
             List<SaveBlockEntry> entries = await UniTask.RunOnThreadPool(BuildEntries, cancellationToken: cancellationToken);

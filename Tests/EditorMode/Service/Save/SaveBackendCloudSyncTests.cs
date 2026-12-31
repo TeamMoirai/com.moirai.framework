@@ -64,7 +64,7 @@ namespace Service.Save
             GameAppSettings.s_ServiceShutdownTimeoutForTests = null;
             // 尽力关停：取消泵的服务令牌，避免在途回传与临时目录清理竞争
             _handler?.ShutdownCoordinatorForTests.RequestShutdown();
-            SaveService.Internal_UseHandler(null);
+            SaveService.Internal_UseBackend(null);
             try
             {
                 if (Directory.Exists(_rootPath))

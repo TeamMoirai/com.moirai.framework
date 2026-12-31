@@ -57,38 +57,38 @@ namespace Moirai.Atropos
 
         [BoxGroup(HELPER_GROUP), DisableInPlayMode]
         [ProviderDropdown]
-        [SerializeReference] private StringPolicy m_StringHandler = StringUtility.CreateDefaultHandler();
-        internal static StringPolicy StringPolicy => Instance.m_StringHandler;
+        [SerializeReference] private StringPolicy m_StringBackend = StringUtility.CreateDefaultBackend();
+        internal static StringPolicy StringPolicy => Instance.m_StringBackend;
 
         [BoxGroup(HELPER_GROUP), DisableInPlayMode]
         [ProviderDropdown]
-        [SerializeReference] private GameVersionProvider m_VersionHandler = VersionUtility.CreateDefaultHandler();
-        internal static GameVersionProvider GameVersionProvider => Instance.m_VersionHandler;
+        [SerializeReference] private GameVersionProvider m_VersionBackend = VersionUtility.CreateDefaultBackend();
+        internal static GameVersionProvider GameVersionProvider => Instance.m_VersionBackend;
 
         [BoxGroup(HELPER_GROUP), DisableInPlayMode]
         [ProviderDropdown]
-        [SerializeReference] private GameSettingStore m_SettingHandler = GameSettings.CreateDefaultHandler();
-        internal static GameSettingStore SettingHandler => Instance.m_SettingHandler;
+        [SerializeReference] private GameSettingStore m_SettingBackend = GameSettings.CreateDefaultBackend();
+        internal static GameSettingStore SettingBackend => Instance.m_SettingBackend;
 
         [BoxGroup(HELPER_GROUP), DisableInPlayMode]
         [ProviderDropdown]
-        [SerializeReference] private LogSink m_LogHandler = LogUtility.CreateDefaultHandler();
-        internal static LogSink LogSink => Instance.m_LogHandler;
+        [SerializeReference] private LogSink m_LogBackend = LogUtility.CreateDefaultBackend();
+        internal static LogSink LogSink => Instance.m_LogBackend;
 
         [BoxGroup(HELPER_GROUP), DisableInPlayMode]
         [ProviderDropdown]
-        [SerializeReference] private ObjectPolicy m_ObjectHandler = ObjectUtility.CreateDefaultHandler();
-        internal static ObjectPolicy ObjectPolicy => Instance.m_ObjectHandler;
+        [SerializeReference] private ObjectPolicy m_ObjectBackend = ObjectUtility.CreateDefaultBackend();
+        internal static ObjectPolicy ObjectPolicy => Instance.m_ObjectBackend;
 
         [BoxGroup(HELPER_GROUP), DisableInPlayMode]
         [ProviderDropdown]
-        [SerializeReference] private JsonSerializer m_JsonHandler = JsonUtility.CreateDefaultHandler();
-        internal static JsonSerializer JsonSerializer => Instance.m_JsonHandler;
+        [SerializeReference] private JsonSerializer m_JsonBackend = JsonUtility.CreateDefaultBackend();
+        internal static JsonSerializer JsonSerializer => Instance.m_JsonBackend;
 
         [BoxGroup(HELPER_GROUP), DisableInPlayMode]
         [ProviderDropdown]
-        [SerializeReference] private TweenEngine m_TweenHandler = TweenUtility.CreateDefaultHandler();
-        internal static TweenEngine TweenEngine => Instance.m_TweenHandler;
+        [SerializeReference] private TweenEngine m_TweenBackend = TweenUtility.CreateDefaultBackend();
+        internal static TweenEngine TweenEngine => Instance.m_TweenBackend;
 
         /// <summary>
         /// 游戏设置初始化。

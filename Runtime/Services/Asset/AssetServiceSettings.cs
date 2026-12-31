@@ -32,9 +32,9 @@ namespace Moirai.Atropos.Asset
         [BoxGroup(BASE_GROUP)]
         [InfoBox("默认使用内置资源后端。可替换为自定义资源后端。", InfoMessageType.None)]
         [ProviderDropdown]
-        [SerializeReference] private IAssetService m_AssetServiceHandler = AssetService.CreateDefaultHandler();
+        [SerializeReference] private IAssetService m_AssetBackend = AssetService.CreateDefaultBackend();
         /// <summary>资源处理器（后端）。</summary>
-        public static IAssetService AssetBackend => Instance.m_AssetServiceHandler;
+        public static IAssetService AssetBackend => Instance.m_AssetBackend;
         
         #region GC 与卸载 [GC AND UNLOAD]
 

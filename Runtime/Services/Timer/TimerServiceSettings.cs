@@ -8,8 +8,8 @@ namespace Moirai.Atropos.Timer
     {
         [InfoBox("默认使用四级时间轮实现。可替换为自定义计时器后端。", InfoMessageType.None)]
         [ProviderDropdown]
-        [SerializeReference] private ITimerService m_TimerServiceHandler = TimerService.CreateDefaultHandler();
+        [SerializeReference] private ITimerService m_TimerBackend = TimerService.CreateDefaultBackend();
         /// <summary>默认计时器处理器后端。</summary>
-        public static ITimerService TimerServiceHandler => Instance.m_TimerServiceHandler;
+        public static ITimerService TimerBackend => Instance.m_TimerBackend;
     }
 }

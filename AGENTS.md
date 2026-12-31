@@ -62,7 +62,7 @@ com.moirai.framework/
 - 设置资产统一继承 `FrameworkSettings<T>` + `[FrameworkSetting(title, description, order)]`，只经基类 `Instance` 加载；不另造 `Resources.Load`、静态缓存或 `ResetForTests`。缺资产由基类在编辑器自动创建到 `Assets/Settings/Framework/Resources/`，Player 回退代码默认值。
 - 可插拔后端/策略用 `[SerializeReference]` 持有 `[Serializable]` 契约基类 + `[ProviderDropdown]`，Inspector 直选具体实现类；不引入按字符串 ID 查目录或额外登记层（插件提供具体子类，参照 `FairyGUIBackend`）。
 - 配置项封装完整装配细节（`BackendId` / `Descriptor` / `CreateFactory()` / `CreateCollectionDispatcher()`）。`XxxServiceHost` 只做「读设置 → 构建 → 注册」，不引用具体后端命名空间；无专属落地器返回 `null`，由生成代码回退到 `IListView.SetItemCount` 水位语义。
-- 按配置装配的服务同样走 `static partial class XxxService` + `[ProviderHandlerHost]`：装配决策在 `GetHandlerFromSettings`（复用已登记实例 → 否则按 settings 构建），注册由生成宿主 `WarmHandler` 完成并进入 `BuiltinServiceRegistration` 预热清单。
+- 按配置装配的服务同样走 `static partial class XxxService` + `[ProviderHandlerHost]`：装配决策在 `GetBackendFromSettings`（复用已登记实例 → 否则按 settings 构建），注册由生成宿主 `WarmBackend` 完成并进入 `BuiltinServiceRegistration` 预热清单。
 - 用户面服务入口统一为 `GameApp.Xxx`（返回契约接口，`AppServiceCache<T>` 按容器绑定版本失效，未就绪抛 `InvalidOperationException`，不做懒装配与逐方法降级）；`GameApp.Get<T>/TryGet<T>/IsAvailable<T>` 供动态/容错读取。`XxxService` 收敛为 internal 注册描述符（settings 解析、预热、测试接缝），源生成器只发射装配/缓存/测试接缝，不再生成契约转发或读写路径语义。框架内部服务互调经 `Context.GetRequiredService<T>()` 字段缓存，不调用 `GameApp.Xxx`。服务调试面板由后端实现 `IServiceDebuggerPanels` 声明、调试器按作用域自动发现，后端不依赖 `IDebuggerService`。
 - 默认实现取启用清单首项，不在设置里另设「默认后端 ID / 默认策略 ID」；显式覆盖只放构建器或测试入口（如 `WithDefaultBackendId`）。
 
@@ -168,10 +168,10 @@ com.moirai.framework/
 
 ## 世界隔离（硬规则）
 
-1. 服务注册描述符（`XxxService`）不持有静态槽：读面只认默认世界的 App 绑定（生成的 `Internal_PeekHandler()` → `AppServiceCache<T>`，按 `ServiceWorld.AppBindingVersion` 判失效）。`AppServiceCache<T>` 只由 `GameServices` 与生成代码使用，手写代码不得直接引用，也不得另造描述符级静态缓存。
-2. 注册描述符只面向契约接口：描述符文件引用具体 `XxxBackend` / `XxxSettings` 类型报 MA1005（`[ProviderHandlerHost]` 特性参数、`CreateDefaultHandler` / `GetHandlerFromSettings` 工厂体与 XML 文档注释豁免）；读设置经 `GetHandlerFromSettings`（复杂取数可收进各域 `XxxSettingsPolicy` 静态政策容器）。
+1. 服务注册描述符（`XxxService`）不持有静态槽：读面只认默认世界的 App 绑定（生成的 `Internal_PeekBackend()` → `AppServiceCache<T>`，按 `ServiceWorld.AppBindingVersion` 判失效）。`AppServiceCache<T>` 只由 `GameServices` 与生成代码使用，手写代码不得直接引用，也不得另造描述符级静态缓存。
+2. 注册描述符只面向契约接口：描述符文件引用具体 `XxxBackend` / `XxxSettings` 类型报 MA1005（`[ProviderHandlerHost]` 特性参数、`CreateDefaultBackend` / `GetBackendFromSettings` 工厂体与 XML 文档注释豁免）；读设置经 `GetBackendFromSettings`（复杂取数可收进各域 `XxxSettingsPolicy` 静态政策容器）。
 3. 框架内部服务互调走 `Context.GetRequiredService<T>()`：后端不得调用兄弟服务的 `GameApp.Xxx` 入口，也不得经 `GameServices.GetService` 解析。守卫：`BackendDependencyGuardTests`。
-4. 换服务后端只走生成的 `Internal_UseHandler(next)`（替换默认世界 App 绑定、返回旧绑定，桩须派生 `ServiceBase`）；`GameServices.SetAppServiceForTests` 不得手写调用。守卫：`FacadeTestSeamTests`。
+4. 换服务后端只走生成的 `Internal_UseBackend(next)`（替换默认世界 App 绑定、返回旧绑定，桩须派生 `ServiceBase`）；`GameServices.SetAppServiceForTests` 不得手写调用。守卫：`FacadeTestSeamTests`。
 5. 作用域订阅用 `EventBus.SubscribeScoped`：台账随世界实例化，世界销毁只清理本世界登记；多世界共存必须用带 `ServiceWorld` 的重载以避免误删对方订阅，但事件通道仍是进程全局静态单例，台账**不隔离消息投递**——需要消息级隔离须另用实例事件通道或按世界路由。守卫：`ScopedEventIsolationTests`。
 6. 注册描述符文件不得声明业务静态字段（`s_Warned*` 一次性诊断闩与 `static readonly` 除外）：运行态归描述符外的域内容器（如 `AssetMaintenanceState`、`LocalizationPreviewState`）。守卫：`BackendDependencyGuardTests`。
 7. 世界关闭中（`ServiceWorld.IsShuttingDown`）`GameApp.Xxx` 读面降级为未绑定（抛 `InvalidOperationException`），清理路径经 `GameApp.TryGet<T>` 容错；容器拒绝关闭中注册。守卫：`FacadeAppScopeTests`、`AppServiceCacheTests`。

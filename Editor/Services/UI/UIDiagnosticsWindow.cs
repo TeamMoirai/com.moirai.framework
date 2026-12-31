@@ -40,7 +40,7 @@ namespace Moirai.Atropos.UI.Editor.Diagnostics
             IUIService service;
             try
             {
-                service = UIService.Internal_PeekHandler();
+                service = UIService.Internal_PeekBackend();
             }
             catch (System.Exception exception)
             {

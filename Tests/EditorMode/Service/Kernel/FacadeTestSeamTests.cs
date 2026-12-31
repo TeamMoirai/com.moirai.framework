@@ -30,16 +30,16 @@ namespace Service.Kernel
         {
             var original = new StubConfigTableHandler();
             GameServices.RegisterService(EServiceScopeKind.App, typeof(IConfigTableService), original);
-            Assert.AreSame(original, ConfigTableService.Internal_PeekHandler(), "前提：原绑定已可经门面读到");
+            Assert.AreSame(original, ConfigTableService.Internal_PeekBackend(), "前提：原绑定已可经门面读到");
 
             var replacement = new StubConfigTableHandler();
             using (new ServiceHostFixture().WithAppService<IConfigTableService>(replacement))
             {
-                Assert.AreSame(replacement, ConfigTableService.Internal_PeekHandler(),
+                Assert.AreSame(replacement, ConfigTableService.Internal_PeekBackend(),
                     "接缝换入后门面应读到新实例（AppBindingVersion 递增，缓存重绑）");
             }
 
-            Assert.AreSame(original, ConfigTableService.Internal_PeekHandler(),
+            Assert.AreSame(original, ConfigTableService.Internal_PeekBackend(),
                 "夹具恢复后门面应重新读到原实例");
         }
 
@@ -59,7 +59,7 @@ namespace Service.Kernel
                 {
                     lineNo++;
                     string line = raw;
-                    int idx = line.IndexOf(".Internal_UseHandler(", StringComparison.Ordinal);
+                    int idx = line.IndexOf(".Internal_UseBackend(", StringComparison.Ordinal);
                     if (idx < 0) continue;
 
                     int comment = line.IndexOf("//", StringComparison.Ordinal);
@@ -70,7 +70,7 @@ namespace Service.Kernel
             }
 
             Assert.IsEmpty(offenders,
-                "生产程序集不得调用测试接缝 Internal_UseHandler："
+                "生产程序集不得调用测试接缝 Internal_UseBackend："
                 + Environment.NewLine + string.Join(Environment.NewLine, offenders));
         }
 

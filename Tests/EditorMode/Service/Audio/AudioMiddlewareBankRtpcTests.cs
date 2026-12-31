@@ -144,11 +144,11 @@ namespace Service.Audio
         public void AudioService_LoadBank_UnloadBank_SetRtpc_DispatchesToHandler()
         {
             // 走生成器发的内部接缝做无副作用换入换出：getter 会懒加载、setter 会 Internal_Init 且拒收 null
-            IAudioService previous = AudioService.Internal_PeekHandler();
+            IAudioService previous = AudioService.Internal_PeekBackend();
             var stub = new ContractBridge();
             var handler = new ContractHandler();
             handler.SetBridge(stub);
-            AudioService.Internal_UseHandler(handler);
+            AudioService.Internal_UseBackend(handler);
             try
             {
                 Assert.IsTrue(GameApp.Audio.LoadBank("Init"));
@@ -161,7 +161,7 @@ namespace Service.Audio
             }
             finally
             {
-                AudioService.Internal_UseHandler(previous);
+                AudioService.Internal_UseBackend(previous);
             }
         }
 

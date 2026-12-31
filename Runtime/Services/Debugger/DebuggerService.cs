@@ -11,9 +11,9 @@ namespace Moirai.Atropos.Debugger
     /// 容器是唯一事实源：settings 选出的后端 handler（<see cref="DefaultDebuggerBackend"/>）作为 <see cref="IDebuggerService"/> <br />
     /// 契约服务注册进 <see cref="GameServices"/>， <br />
     /// 读面经 <c>AppServiceCache</c> 读该实例的 App 级绑定；服务互调经容器上下文按契约解析。 <br />
-    /// 懒装配优先经 <c>GetHandlerFromSettings</c> 解析； <br />
-    /// settings 未配置则回退 <see cref="CreateDefaultHandler"/>。 <br />
-    /// 外观方法经 <c>Internal_PeekHandler</c> 缓存读转发，未注册时静默降级为默认值；<c>Handler</c> 属性由 <c>ProviderHandlerHostGenerator</c> 源生成器生成（懒加载 + 绑定即注册）。
+    /// 懒装配优先经 <c>GetBackendFromSettings</c> 解析； <br />
+    /// settings 未配置则回退 <see cref="CreateDefaultBackend"/>。 <br />
+    /// 外观方法经 <c>Internal_PeekBackend</c> 缓存读转发，未注册时静默降级为默认值；<c>Handler</c> 属性由 <c>ProviderHandlerHostGenerator</c> 源生成器生成（懒加载 + 绑定即注册）。
     /// </remarks>
     [ProviderHandlerHost(typeof(IDebuggerService), typeof(DefaultDebuggerBackend))]
     internal static partial class DebuggerService
@@ -23,10 +23,10 @@ namespace Moirai.Atropos.Debugger
         /// <summary>
         /// 从 <see cref="DebuggerServiceSettings"/> 解析调试器处理器（懒链 settings 来源；注册与缓存回填由生成代码完成）。
         /// </summary>
-        /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultHandler"/>。</returns>
-        private static IDebuggerService GetHandlerFromSettings()
+        /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultBackend"/>。</returns>
+        private static IDebuggerService GetBackendFromSettings()
         {
-            return DebuggerServiceSettings.DebuggerServiceHandler;
+            return DebuggerServiceSettings.DebuggerBackend;
         }
 
         #endregion
@@ -36,22 +36,22 @@ namespace Moirai.Atropos.Debugger
         /// <summary>获取或设置调试器是否激活（悬浮入口可见）。</summary>
         public static bool ActiveWindow
         {
-            get => Internal_PeekHandler()?.ActiveWindow ?? false;
+            get => Internal_PeekBackend()?.ActiveWindow ?? false;
             set
             {
-                if (Internal_PeekHandler() == null) return;
-                Internal_PeekHandler().ActiveWindow = value;
+                if (Internal_PeekBackend() == null) return;
+                Internal_PeekBackend().ActiveWindow = value;
             }
         }
 
         /// <summary>获取或设置完整调试器窗口是否展开。</summary>
         public static bool ShowFullWindow
         {
-            get => Internal_PeekHandler()?.ShowFullWindow ?? false;
+            get => Internal_PeekBackend()?.ShowFullWindow ?? false;
             set
             {
-                if (Internal_PeekHandler() == null) return;
-                Internal_PeekHandler().ShowFullWindow = value;
+                if (Internal_PeekBackend() == null) return;
+                Internal_PeekBackend().ShowFullWindow = value;
             }
         }
 
@@ -59,10 +59,10 @@ namespace Moirai.Atropos.Debugger
         public static DebuggerActiveWindowType ActiveWindowType => DebuggerSettingsPolicy.ActiveWindowType;
 
         /// <summary>获取调试器窗口注册表（路径树导航模型；服务未注册时为 null）。</summary>
-        public static DebuggerWindowRegistry WindowRegistry => Internal_PeekHandler()?.WindowRegistry;
+        public static DebuggerWindowRegistry WindowRegistry => Internal_PeekBackend()?.WindowRegistry;
 
         /// <summary>获取日志捕获器（服务未注册时为 null）。</summary>
-        public static DebuggerLogCapture LogCapture => Internal_PeekHandler()?.LogCapture;
+        public static DebuggerLogCapture LogCapture => Internal_PeekBackend()?.LogCapture;
 
         #endregion
 
@@ -75,7 +75,7 @@ namespace Moirai.Atropos.Debugger
         /// <returns>是否解除注册调试器窗口成功。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool UnregisterDebuggerWindow(string path) =>
-            Internal_PeekHandler()?.UnregisterDebuggerWindow(path) ?? true;
+            Internal_PeekBackend()?.UnregisterDebuggerWindow(path) ?? true;
 
         /// <summary>
         /// 以流式构建器注册自定义调试面板。
@@ -92,7 +92,7 @@ namespace Moirai.Atropos.Debugger
                 throw new GameException("Panel configure delegate is invalid.");
             }
 
-            Internal_PeekHandler()?.RegisterDebuggerWindow(path, new DebugPanel(path), configure);
+            Internal_PeekBackend()?.RegisterDebuggerWindow(path, new DebugPanel(path), configure);
         }
 
         /// <summary>
@@ -107,7 +107,7 @@ namespace Moirai.Atropos.Debugger
                 throw new GameException("Service debug view is invalid.");
             }
 
-            Internal_PeekHandler()?.RegisterDebuggerWindow(path, new IMGUIDebuggerWindow(view));
+            Internal_PeekBackend()?.RegisterDebuggerWindow(path, new IMGUIDebuggerWindow(view));
         }
 
         #endregion
@@ -120,7 +120,7 @@ namespace Moirai.Atropos.Debugger
         /// <param name="results">要获取的日志。</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void GetRecentLogs(List<LogNode> results) =>
-            Internal_PeekHandler()?.LogCapture?.GetRecentLogs(results);
+            Internal_PeekBackend()?.LogCapture?.GetRecentLogs(results);
 
         /// <summary>
         /// 获取记录的最近日志。
@@ -129,7 +129,7 @@ namespace Moirai.Atropos.Debugger
         /// <param name="count">要获取最近日志的数量。</param>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void GetRecentLogs(List<LogNode> results, int count) =>
-            Internal_PeekHandler()?.LogCapture?.GetRecentLogs(results, count);
+            Internal_PeekBackend()?.LogCapture?.GetRecentLogs(results, count);
 
         #endregion
 

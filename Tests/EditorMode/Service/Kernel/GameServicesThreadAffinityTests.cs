@@ -68,7 +68,7 @@ namespace Service.Kernel
                     break;
                 case "FacadeRead":
                     // 业务门面读路径（生成的 Handler → AppServiceCache）也须 fail-fast
-                    _ = Moirai.Atropos.ConfigTable.ConfigTableService.Internal_PeekHandler();
+                    _ = Moirai.Atropos.ConfigTable.ConfigTableService.Internal_PeekBackend();
                     break;
                 default:
                     throw new ArgumentOutOfRangeException(nameof(entry));

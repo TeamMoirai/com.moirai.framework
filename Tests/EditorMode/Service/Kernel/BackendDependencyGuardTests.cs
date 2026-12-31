@@ -15,9 +15,9 @@ namespace Service.Kernel
     /// ③ 门面不得经 GameServices.GetService/GetRequiredService 解析（装配面归 UIBackendAssembly，门面只转发）。
     /// </summary>
     /// <remarks>
-    /// 「门面文件不得引用具体 Backend 类型或 settings 类型」一条需要方法级作用域（宿主工厂 GetHandlerFromSettings 按设计引用 settings），
+    /// 「门面文件不得引用具体 Backend 类型或 settings 类型」一条需要方法级作用域（宿主工厂 GetBackendFromSettings 按设计引用 settings），
     /// 源码行级扫描无法可靠圈定，随 W8 分析器规则补齐（编译期限定到非工厂方法）。 <br />
-    /// 生产程序集禁调 Internal_UseHandler 的守卫在 <see cref="FacadeTestSeamTests"/>。
+    /// 生产程序集禁调 Internal_UseBackend 的守卫在 <see cref="FacadeTestSeamTests"/>。
     /// </remarks>
     public class BackendDependencyGuardTests
     {

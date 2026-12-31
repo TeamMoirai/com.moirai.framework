@@ -169,7 +169,7 @@ namespace Moirai.Atropos.Audio
         {
             if (_failureCooldown <= 0f) return false;
             if (string.IsNullOrEmpty(address) || !_failedUntil.TryGetValue(address, out var until)) return false;
-            if ((float)GameTime.Handler.RealtimeNow < until) return true;
+            if ((float)GameTime.Backend.RealtimeNow < until) return true;
 
             _failedUntil.Remove(address);
             return false;
@@ -182,7 +182,7 @@ namespace Moirai.Atropos.Audio
             // 上限用容量本身兜住：错误地址理论上无上限（每条玩法数据都可能写错一个字符串），
             // 不能让这个冷却字典长成第二个泄漏源。到顶就整表重来，最坏是提前允许重试一次。
             if (_failedUntil.Count >= _capacity) _failedUntil.Clear();
-            _failedUntil[address] = (float)GameTime.Handler.RealtimeNow + _failureCooldown;
+            _failedUntil[address] = (float)GameTime.Backend.RealtimeNow + _failureCooldown;
         }
 
         /// <summary>
@@ -368,7 +368,7 @@ namespace Moirai.Atropos.Audio
         {
             if (_disposed || _ttl <= 0f) return;
 
-            float now = (float)GameTime.Handler.RealtimeNow;
+            float now = (float)GameTime.Backend.RealtimeNow;
             while (_lruHead != null && now - _lruHead.LastUseTime >= _ttl)
             {
                 RemoveEntry(_lruHead);
@@ -405,7 +405,7 @@ namespace Moirai.Atropos.Audio
                 return;
             }
 
-            entry.LastUseTime = (float)GameTime.Handler.RealtimeNow;
+            entry.LastUseTime = (float)GameTime.Backend.RealtimeNow;
             if (!entry.Pinned)
             {
                 AddToLruTail(entry);
@@ -803,7 +803,7 @@ namespace Moirai.Atropos.Audio
 
         private void Touch(AudioClipCacheEntry entry)
         {
-            entry.LastUseTime = (float)GameTime.Handler.RealtimeNow;
+            entry.LastUseTime = (float)GameTime.Backend.RealtimeNow;
             MoveLruToTail(entry);
         }
 

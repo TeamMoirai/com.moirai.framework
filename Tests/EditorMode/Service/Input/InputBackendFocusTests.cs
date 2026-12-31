@@ -23,10 +23,10 @@ namespace Service.Input
         [SetUp]
         public void SetUp()
         {
-            _savedHandler = InputService.Internal_PeekHandler();
+            _savedHandler = InputService.Internal_PeekBackend();
             _handler = new UIMobileInputBackend();
             ((IServiceLifecycle)_handler).Initialize();
-            InputService.Internal_UseHandler(_handler);
+            InputService.Internal_UseBackend(_handler);
         }
 
         [TearDown]
@@ -36,7 +36,7 @@ namespace Service.Input
             RaiseFocus(true);
             ((IServiceLifecycle)_handler).Destroy();
             _handler = null;
-            InputService.Internal_UseHandler(_savedHandler);
+            InputService.Internal_UseBackend(_savedHandler);
         }
 
         // 经 GameApp 的 internal 触发器派发（IVT 可见）：event 不可在声明类外直接 Invoke

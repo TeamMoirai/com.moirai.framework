@@ -114,7 +114,7 @@ namespace Moirai.Atropos.Save
         /// <returns>写入完成的异步任务。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask SaveEntitiesAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
-            SaveEntitiesAsync(RequireHandler(), fileName, folderName, cancellationToken);
+            SaveEntitiesAsync(RequireBackend(), fileName, folderName, cancellationToken);
 
         /// <summary>
         /// 实例版实体保存：能力协商与写入均作用于传入的存档实例。
@@ -163,7 +163,7 @@ namespace Moirai.Atropos.Save
         /// <returns>恢复完成的异步任务。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask RestoreEntitiesAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
-            RestoreEntitiesAsync(Internal_PeekHandler(), fileName, folderName, cancellationToken);
+            RestoreEntitiesAsync(Internal_PeekBackend(), fileName, folderName, cancellationToken);
 
         /// <summary>
         /// 实例版实体恢复：能力协商与分段兜底均作用于传入的存档实例。

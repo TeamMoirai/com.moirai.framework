@@ -11,10 +11,10 @@ namespace Moirai.Atropos.Procedure
         /// <summary>
         /// 从 <see cref="ProcedureServiceSettings"/> 解析流程处理器。
         /// </summary>
-        /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultHandler"/>。</returns>
-        private static IProcedureService GetHandlerFromSettings()
+        /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultBackend"/>。</returns>
+        private static IProcedureService GetBackendFromSettings()
         {
-            return ProcedureServiceSettings.ProcedureServiceHandler;
+            return ProcedureServiceSettings.ProcedureBackend;
         }
 
         #endregion

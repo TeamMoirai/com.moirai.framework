@@ -70,7 +70,7 @@ namespace Moirai.Atropos.Scene
             // 槽位失效只在真实容器拆除时发生（State 门）：handler 内部复用 OnShutdown 做引导重置时不清槽
             if (State >= EServiceState.ShuttingDown)
             {
-                SceneService.InvalidateHandler(this);
+                SceneService.InvalidateBackend(this);
             }
 
             // 实例事件随本后端关停摘除订阅；不触碰其他世界的后端事件表

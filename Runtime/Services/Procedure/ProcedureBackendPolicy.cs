@@ -4,7 +4,7 @@ using System.Collections.Generic;
 namespace Moirai.Atropos.Procedure
 {
     /// <summary>
-    /// 流程后端共享语义的实现收纳处（原 <c>ProcedureServiceHandler</c> 抽象基类的切换记录/广播承载落点）。
+    /// 流程后端共享语义的实现收纳处（原 <c>ProcedureBackend</c> 抽象基类的切换记录/广播承载落点）。
     /// </summary>
     /// <remarks>
     /// 契约接口 <see cref="IProcedureService"/> 不携带状态，切换历史与广播标志由各后端自持（[SerializeReference] 重建不运行字段初始化器，须懒初始化）， <br />

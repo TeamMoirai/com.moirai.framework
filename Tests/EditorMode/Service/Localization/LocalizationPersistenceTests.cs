@@ -27,17 +27,17 @@ namespace Service.Localization
         public void SetUp()
         {
             _savedEditorLanguage = LocalizationServiceSettings.EditorLanguage;
-            _savedSettingHandler = GameSettings.Internal_PeekHandler();
-            _savedL10nHandler = LocalizationService.Internal_PeekHandler();
+            _savedSettingHandler = GameSettings.Internal_PeekBackend();
+            _savedL10nHandler = LocalizationService.Internal_PeekBackend();
             _recording = new RecordingSettingHandler();
-            GameSettings.Internal_UseHandler(_recording);
+            GameSettings.Internal_UseBackend(_recording);
         }
 
         [TearDown]
         public void TearDown()
         {
-            LocalizationService.Internal_UseHandler(_savedL10nHandler);
-            GameSettings.Internal_UseHandler(_savedSettingHandler);
+            LocalizationService.Internal_UseBackend(_savedL10nHandler);
+            GameSettings.Internal_UseBackend(_savedSettingHandler);
             LocalizationServiceSettings.EditorLanguage = _savedEditorLanguage;
         }
 
@@ -62,7 +62,7 @@ namespace Service.Localization
         public void ExplicitLanguageSwitchWritesCodeWithoutFlushing()
         {
             var probe = NewEnglishFirstProbe();
-            LocalizationService.Internal_UseHandler(probe);
+            LocalizationService.Internal_UseBackend(probe);
             try
             {
                 GameApp.Localization.ChangeLanguage(Language.Japanese);

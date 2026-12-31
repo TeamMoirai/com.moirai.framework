@@ -67,6 +67,52 @@ ROLE_SUFFIXES = (
 
 EXCLUDED_DIRS = ("obj", "bin", ".git")
 
+# A12 存量债务：以 Handle 结尾但不是 struct 的类型（Phase 4 迁移后清空）。
+# 新类型命中即判红；存量只警告。
+HANDLE_NON_STRUCT_DEBT = {"AssetSceneHandle"}
+
+# A13 存量债务：无 E 前缀的 public enum（Phase 5 迁移后清空）。
+ENUM_PREFIX_DEBT = {
+    "ConditionType", "VisibilityType", "Option", "InformationType", "ColoringMode",
+    "TaskStatus", "DebuggerActiveWindowType", "InputDeviceType", "ProcedureTransitionKind",
+    "SaveError", "TimerPhase", "BindingMode", "UIInputDirection",
+}
+
+# A14 存量债务：internal/private 静态非 const 字段缺 s_ 前缀（Phase 5 迁移后清空）。
+STATIC_PREFIX_DEBT = {
+    "maxDepth", "t_Buffer", "EnablePollSampling", "LowMemorySubscribed", "Instance",
+    "_ducked", "_beforeDuck", "DeviceNames", "DefaultLanguage", "EmptyProcedures",
+    "Shared", "HasAttribute", "Key", "Version", "Backend", "IsMigrationAware", "Default",
+}
+
+# A16 存量债务：文件名与主类型名不一致（Phase 5 迁移后清空）。
+FILE_NAME_DEBT = {
+    "Runtime/Foundation/Extensions/TypeExtensions.cs",
+    "Runtime/Services/Asset/Attributes/PackageDropdownAttribute.cs",
+    "Runtime/Services/Asset/Backend/YooAsset/YooAssetServices.cs",
+    "Runtime/Services/Asset/Backend/YooAsset/AlipayFileSystem/AlipayFileSystem.cs",
+    "Runtime/Services/Asset/Backend/YooAsset/KuaiShouFileSystem/KuaiShouFileSystem.cs",
+    "Runtime/Services/Asset/Backend/YooAsset/OppoFileSystem/OppoFileSystem.cs",
+    "Runtime/Services/Asset/Backend/YooAsset/TaptapFileSystem/TaptapFileSystem.cs",
+    "Runtime/Services/Asset/Backend/YooAsset/TiktokFileSystem/TiktokFileSystem.cs",
+    "Runtime/Services/Asset/Backend/YooAsset/VivoFileSystem/VivoFileSystem.cs",
+    "Runtime/Services/Asset/Backend/YooAsset/WechatFileSystem/WechatFileSystem.cs",
+    "Runtime/Services/Asset/Backend/YooAsset/GooglePlayFileSystem/GooglePlayFileSystem.cs",
+    "Runtime/Services/Asset/Models/AssetReferenceT.cs",
+    "Runtime/Services/Localization/LocalizationServiceDebuggerWindow.cs",
+}
+
+# A15：生成器发射的成员名不得含 Handler（Phase 1 迁移后清空）。
+GENERATOR_SOURCE_REL = "SourceGenerators/Source~/ProviderHandlerHost/ProviderHandlerHostGenerator.cs"
+GENERATOR_HANDLER_TOKENS = (
+    "RequireHandler", "WarmHandler", "Internal_PeekHandler", "Internal_UseHandler",
+    "InvalidateHandler", "CreateDefaultHandler", "GetHandlerFromSettings", "s_Handler",
+    "AssignHandler", "ResolveHandler",
+)
+
+# A12/A13/A14 豁免：嵌套在 Attribute 内的枚举、单例 Instance、线程静态 t_ 前缀
+ENUM_PREFIX_EXEMPT_CONTAINERS = {"ConditionAttribute", "InformationAttribute", "ColorExtensions"}
+
 
 def iter_sources(root):
     """返回 (相对路径, 绝对路径) 列表；Runtime 目录不存在返回 None。"""
@@ -223,8 +269,159 @@ def check(types, settings_texts, baseline):
     return violations
 
 
+ENUM_DECL_RE = re.compile(
+    r"^([ \t]*)(public|internal|private|protected)?\s*"
+    r"(?:(?:sealed|abstract|static|partial|readonly)\s+)*"
+    r"enum\s+(\w+)\b",
+)
+CLASS_DECL_RE = re.compile(
+    r"^([ \t]*)(?:(?:public|internal|private|protected)\s+)?"
+    r"(?:(?:sealed|abstract|static|partial|readonly|ref|unsafe)\s+)*"
+    r"(?:class|struct|interface|record)\s+(\w+)\b",
+)
+SETTINGS_SLOT_RE = re.compile(
+    r"\[SerializeReference\][^\n]*?\b(?:private|internal|protected)\s+[\w<>\[\],.?]+\s+(m_\w+)\s*(?:=|;)",
+)
+STATIC_FIELD_RE = re.compile(
+    r"^(public|internal|private|protected)\s+((?:static\s+|readonly\s+|volatile\s+|new\s+)*)"
+    r"([\w<>\[\],.?]+)\s+(\w+)\s*(=(?!>)|;)"
+)
+
+
+def _nested_enum_enclosing_class(text, line_index):
+    """按缩进/花括号粗略判断枚举所在的外层 class 名；顶层返回空串。"""
+    lines = text.splitlines()
+    enclosing = []
+    depth = 0
+    for i, line in enumerate(lines):
+        if i == line_index:
+            return enclosing[-1] if enclosing else ""
+        stripped = line.strip()
+        if stripped.startswith("//") or stripped.startswith("*") or stripped.startswith("///"):
+            continue
+        cls = CLASS_DECL_RE.match(line)
+        if cls and "{" in line:
+            enclosing.append((depth, cls.group(2)))
+        depth += line.count("{") - line.count("}")
+        while enclosing and depth <= enclosing[-1][0]:
+            enclosing.pop()
+    return ""
+
+
+def check_extra(root, types, settings_texts):
+    """A11–A16 命名守卫；返回 (violations, warnings)。存量债务按 warnings 列示、不判红。"""
+    violations = []
+    warnings = []
+
+    # A11：settings 的 [SerializeReference] 字段名不得以 Handler 结尾
+    for relative, text in settings_texts:
+        for match in SETTINGS_SLOT_RE.finditer(text):
+            field_name = match.group(1)
+            if field_name.endswith("Handler") or field_name.endswith("Handlers"):
+                violations.append(("A11", field_name, relative,
+                                   "配置槽字段仍以 Handler 结尾，应为 m_<Xxx>Backend"))
+
+    # A12：Handle 结尾类型必须是 struct（嵌套同名槽位类 MemoryPoolRegistry.MemoryPoolHandle 记存量债务）
+    for item in types:
+        name, kind = item["name"], item["kind"]
+        if name.endswith("Handle") and kind != "struct":
+            if name in HANDLE_NON_STRUCT_DEBT or item["file"].endswith("MemoryPoolRegistry.cs"):
+                warnings.append(("A12", name, item["file"], "存量非 struct 句柄（待 Phase 4 迁移）"))
+            else:
+                violations.append(("A12", name, item["file"], "以 Handle 结尾的类型必须是 struct"))
+
+    # A13：public enum 以 E 开头
+    sources = iter_sources(root) or []
+    for relative, absolute in sources:
+        try:
+            with open(absolute, "r", encoding="utf-8-sig") as handle:
+                text = handle.read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        lines = text.splitlines()
+        for i, line in enumerate(lines):
+            match = ENUM_DECL_RE.match(line)
+            if not match:
+                continue
+            visibility = match.group(2) or "internal"
+            name = match.group(3)
+            if visibility != "public" or name.startswith("E"):
+                continue
+            enclosing = _nested_enum_enclosing_class(text, i)
+            if enclosing in ENUM_PREFIX_EXEMPT_CONTAINERS:
+                continue
+            if name in ENUM_PREFIX_DEBT:
+                warnings.append(("A13", name, relative, "存量无 E 前缀 public enum（待 Phase 5 迁移）"))
+            else:
+                violations.append(("A13", name, relative, "public enum 应以 E 开头"))
+
+    # A14：internal/private 静态非 const 字段以 s_ 开头
+    for relative, absolute in sources:
+        try:
+            with open(absolute, "r", encoding="utf-8-sig") as handle:
+                text = handle.read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        for line in text.splitlines():
+            stripped = line.strip()
+            if stripped.startswith("//") or stripped.startswith("*"):
+                continue
+            if "const " in line or "=>" in stripped or "{ get" in stripped:
+                continue
+            match = STATIC_FIELD_RE.match(stripped)
+            if not match:
+                continue
+            visibility, mods, _typ, name = match.group(1), match.group(2), match.group(3), match.group(4)
+            if visibility not in ("private", "internal", "protected"):
+                continue
+            if "static" not in mods:
+                continue
+            if name.startswith("s_") or re.fullmatch(r"[A-Z0-9_]+", name):
+                continue
+            if name in STATIC_PREFIX_DEBT:
+                warnings.append(("A14", name, relative, "存量静态字段缺 s_ 前缀（待 Phase 5 迁移）"))
+            else:
+                violations.append(("A14", name, relative, "internal/private 静态字段应以 s_ 开头"))
+
+    # A15：生成器发射成员名不得含 Handler
+    gen_path = os.path.join(root, GENERATOR_SOURCE_REL)
+    if os.path.isfile(gen_path):
+        try:
+            with open(gen_path, "r", encoding="utf-8-sig") as handle:
+                gen_text = handle.read()
+        except (OSError, UnicodeDecodeError):
+            gen_text = ""
+        for token in GENERATOR_HANDLER_TOKENS:
+            if token in gen_text:
+                violations.append(("A15", token, GENERATOR_SOURCE_REL,
+                                   "源生成器仍发射 Handler 词成员名，应改为 Backend 词"))
+
+    # A16：文件名与主类型名一致（单类型文件；partial 拆分文件除外）
+    for relative, absolute in sources:
+        stem = os.path.splitext(os.path.basename(relative))[0]
+        try:
+            with open(absolute, "r", encoding="utf-8-sig") as handle:
+                text = handle.read()
+        except (OSError, UnicodeDecodeError):
+            continue
+        names = re.findall(r"\b(?:class|struct|interface|enum|record)\s+(\w+)", text)
+        distinct = sorted(set(names))
+        if len(distinct) != 1:
+            continue
+        type_name = distinct[0]
+        if type_name == stem or stem.startswith(type_name + "."):
+            continue
+        if relative in FILE_NAME_DEBT:
+            warnings.append(("A16", type_name, relative, "存量文件名与类型名不一致（待 Phase 5 迁移）"))
+        else:
+            violations.append(("A16", type_name, relative,
+                               "文件名 {} 与主类型名 {} 不一致".format(stem, type_name)))
+
+    return violations, warnings
+
+
 def main():
-    parser = argparse.ArgumentParser(description="检查可替换后端命名规范 A1–A10")
+    parser = argparse.ArgumentParser(description="检查可替换后端命名规范 A1–A16")
     parser.add_argument("--root", default=os.getcwd(), help="包根目录")
     args = parser.parse_args()
     root = os.path.abspath(args.root)
@@ -237,8 +434,14 @@ def main():
 
     types, settings_texts = scan_result
     violations = check(types, settings_texts, baseline)
+    extra_violations, warnings = check_extra(root, types, settings_texts)
+    violations.extend(extra_violations)
 
-    print("可替换后端命名守卫：扫描 {} 个类型声明，基线 {} 项".format(len(types), len(baseline)))
+    print("可替换后端命名守卫：扫描 {} 个类型声明，基线 {} 项，存量债务警告 {} 项".format(
+        len(types), len(baseline), len(warnings)))
+    if warnings:
+        for rule, name, file, reason in warnings:
+            print("  [warn {}] {} @ {} — {}".format(rule, name, file, reason))
     if not violations:
         print("通过：无新增违规（存量按 P0 基线豁免）")
         return EXIT_PASS

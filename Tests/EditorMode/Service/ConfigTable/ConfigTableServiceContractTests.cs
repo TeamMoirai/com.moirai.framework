@@ -26,8 +26,8 @@ namespace Service.ConfigTable
         [SetUp]
         public void SetUp()
         {
-            _savedHandler = ConfigTableService.Internal_PeekHandler();
-            ConfigTableService.Internal_UseHandler(null);
+            _savedHandler = ConfigTableService.Internal_PeekBackend();
+            ConfigTableService.Internal_UseBackend(null);
         }
 
         [TearDown]
@@ -40,7 +40,7 @@ namespace Service.ConfigTable
             }
             finally
             {
-                ConfigTableService.Internal_UseHandler(_savedHandler);
+                ConfigTableService.Internal_UseBackend(_savedHandler);
             }
         }
 
@@ -82,7 +82,7 @@ namespace Service.ConfigTable
         public void MissingCapability_HintsOncePerCapability_AndResetsWhenACapableBackendTakesOver()
         {
             // 先让带能力的后端走一趟成功路径：闸门复位，断言不依赖前序用例留下的闸门状态
-            ConfigTableService.Internal_UseHandler(ConfigTableCapabilityStub.CreateBilingual());
+            ConfigTableService.Internal_UseBackend(ConfigTableCapabilityStub.CreateBilingual());
             _ = GameApp.ConfigTable.LoadSpriteByID("icon.sword").GetAwaiter().GetResult();
             Assert.IsNotNull(GameApp.ConfigTable.GetUIWindowLocation("MainWindow"));
 
@@ -110,11 +110,11 @@ namespace Service.ConfigTable
             InstallDefaultHandler();
 
             // 回摆后后端即注册实体：容器销毁路径（OnShutdown 失效钩子）承担「关闭后摘引用」契约
-            var handler = (DefaultConfigTableBackend)ConfigTableService.Internal_PeekHandler();
+            var handler = (DefaultConfigTableBackend)ConfigTableService.Internal_PeekBackend();
             ((Moirai.Atropos.IServiceLifecycle)handler).Initialize();
             ((Moirai.Atropos.IServiceLifecycle)handler).Destroy();
 
-            Assert.IsNull(ConfigTableService.Internal_PeekHandler(), "关闭后必须摘掉后端引用。");
+            Assert.IsNull(ConfigTableService.Internal_PeekBackend(), "关闭后必须摘掉后端引用。");
             Assert.IsFalse(GameApp.IsAvailable<IConfigTableService>(), "关闭后外观应失效，不得继续投影已关闭的后端。");
             Assert.Throws<InvalidOperationException>(() => GameApp.ConfigTable.GetUIWindowLocation("any"));
         }
@@ -126,7 +126,7 @@ namespace Service.ConfigTable
         [Test]
         public void Service_IsRegisteredViaBinding()
         {
-            // 注册路径 = [ProviderHandlerHost] 契约绑定（WarmHandler 预热 + 懒链注册）
+            // 注册路径 = [ProviderHandlerHost] 契约绑定（WarmBackend 预热 + 懒链注册）
             var host = typeof(ConfigTableService).GetCustomAttribute<ProviderHandlerHostAttribute>();
             Assert.IsNotNull(host, "门面必须保留 [ProviderHandlerHost]（契约绑定即注册的声明源）");
             Assert.IsTrue(typeof(Moirai.Atropos.IService).IsAssignableFrom(typeof(DefaultConfigTableBackend)),
@@ -139,7 +139,7 @@ namespace Service.ConfigTable
 
         private static void InstallDefaultHandler()
         {
-            ConfigTableService.Internal_UseHandler(new DefaultConfigTableBackend());
+            ConfigTableService.Internal_UseBackend(new DefaultConfigTableBackend());
         }
 
         /// <summary>

@@ -29,7 +29,7 @@ namespace Moirai.Atropos.Procedure
     /// </summary>
     /// <remarks>
     /// 既作为 <see cref="GameApp.Procedure.onProcedureChanged"/> 的广播载荷， <br />
-    /// 也作为 <see cref="ProcedureServiceHandler.TransitionHistory"/> 的历史条目。
+    /// 也作为 <see cref="ProcedureBackend.TransitionHistory"/> 的历史条目。
     /// </remarks>
     public readonly struct ProcedureTransitionRecord
     {

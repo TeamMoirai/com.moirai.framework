@@ -5,7 +5,7 @@ using UnityEngine;
 namespace Moirai.Atropos
 {
     /// <summary>
-    /// 默认游戏时间处理器：直读 <see cref="Time"/> 引擎时钟，作为 <see cref="GameTime.Handler"/> 的缺省后端。
+    /// 默认游戏时间处理器：直读 <see cref="Time"/> 引擎时钟，作为 <see cref="GameTime.Backend"/> 的缺省后端。
     /// </summary>
     /// <remarks>
     /// 全部时间读取经 <see cref="GameTimeSource.ScaledNow"/>/<see cref="GameTimeSource.UnscaledNow"/> 双精度入口统一供出。 <br />

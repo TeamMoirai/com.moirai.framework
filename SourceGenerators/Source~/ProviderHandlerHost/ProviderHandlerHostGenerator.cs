@@ -8,21 +8,21 @@ namespace Moirai.Atropos.SourceGenerators
     /// <summary>
     /// 为标记 <c>[ProviderHandlerHost(typeof(THandler))]</c> 的 partial class 生成处理器装配成员。 <br />
     /// 服务契约（接口）：读面走 <c>AppServiceCache&lt;T&gt;</c> + 懒装配冷路径，装配即容器注册； <br />
-    /// 类契约（工具处理器）：沿用 <c>s_Handler</c> 静态槽与直驱生命周期（Internal_Init/Internal_Shutdown）。
+    /// 类契约（工具处理器）：沿用 <c>s_Backend</c> 静态槽与直驱生命周期（Internal_Init/Internal_Shutdown）。
     /// </summary>
     /// <remarks>
     /// 生成的成员均为 static，但类声明沿用源类的修饰符（static 或非 static）。 <br />
-    /// 默认工厂三档：声明默认处理器且结构合法时生成 <c>CreateDefaultHandler</c>（宿主手写工厂存在时跳过生成——手写生效，MA1004 提示冗余）； <br />
-    /// 非法声明（未继承契约/抽象/无可访问无参构造）不生成工厂（MA1003 由分析器报告）；懒加载先调 <c>GetHandlerFromSettings</c>、返回 null 回退默认工厂； <br />
-    /// 工厂链末端 null 抛 <see cref="System.InvalidOperationException"/>；工厂全缺（MA1001）时 <c>Handler.get</c> 抛该异常； <br />
-    /// 仅声明 <c>GetHandlerFromSettings</c>（MA1002）时要求返回非空值。 <br />
+    /// 默认工厂三档：声明默认处理器且结构合法时生成 <c>CreateDefaultBackend</c>（宿主手写工厂存在时跳过生成——手写生效，MA1004 提示冗余）； <br />
+    /// 非法声明（未继承契约/抽象/无可访问无参构造）不生成工厂（MA1003 由分析器报告）；懒加载先调 <c>GetBackendFromSettings</c>、返回 null 回退默认工厂； <br />
+    /// 工厂链末端 null 抛 <see cref="System.InvalidOperationException"/>；工厂全缺（MA1001）时 <c>Backend.get</c> 抛该异常； <br />
+    /// 仅声明 <c>GetBackendFromSettings</c>（MA1002）时要求返回非空值。 <br />
     /// <see cref="Moirai.Atropos.ServiceBase"/> 后端（接口契约）：绑定即注册——冷路径构建实例后注册进 <br />
     /// <see cref="Moirai.Atropos.GameServices"/>（契约绑定）， <br />
     /// 读面只认 <c>AppServiceCache&lt;T&gt;</c>（默认世界引用 + <c>AppBindingVersion</c> 判失效），服务门面不再持有任何静态槽； <br />
     /// 服务门面的懒装配受 <c>GameServices.EnsureFacadeAssemblyAllowed</c> 约束（世界关闭中拒绝）， <br />
-    /// <c>WarmHandler</c> 为免闸的组合根入口，只构建 + 注册、不回填槽。 <br />
-    /// FrameworkHandler 后端（类契约，工具处理器）：不进容器，槽位一致性由 <c>Internal_UseHandler</c> 换入换出与 <c>ResetGeneratedStatics</c> 兜底。 <br />
-    /// <c>Internal_UseHandler</c>（两族签名一致）：服务契约委托 <c>GameServices.SetAppServiceForTests</c>（默认世界 App 单契约替换）；类契约仍是纯槽位交换。
+    /// <c>WarmBackend</c> 为免闸的组合根入口，只构建 + 注册、不回填槽。 <br />
+    /// FrameworkHandler 后端（类契约，工具处理器）：不进容器，槽位一致性由 <c>Internal_UseBackend</c> 换入换出与 <c>ResetGeneratedStatics</c> 兜底。 <br />
+    /// <c>Internal_UseBackend</c>（两族签名一致）：服务契约委托 <c>GameServices.SetAppServiceForTests</c>（默认世界 App 单契约替换）；类契约仍是纯槽位交换。
     /// </remarks>
     [Generator]
     public class ProviderHandlerHostGenerator : IIncrementalGenerator
@@ -47,8 +47,8 @@ namespace Moirai.Atropos.SourceGenerators
                         var attributeData = ctx.Attributes[0];
                         var handlerType = (INamedTypeSymbol)attributeData.ConstructorArguments[0].Value!;
 
-                        var hasUserCreateDefaultHandler = HasHandlerFactoryMethod(classSymbol, Constants.CreateDefaultHandlerMethodName, handlerType);
-                        var hasGetHandlerFromSettings = HasHandlerFactoryMethod(classSymbol, Constants.GetHandlerFromSettingsMethodName, handlerType);
+                        var hasUserCreateDefaultBackend = HasHandlerFactoryMethod(classSymbol, Constants.CreateDefaultBackendMethodName, handlerType);
+                        var hasGetBackendFromSettings = HasHandlerFactoryMethod(classSymbol, Constants.GetBackendFromSettingsMethodName, handlerType);
                         var declaredDefaultFqn = GetValidDeclaredDefaultFqn(attributeData, classSymbol, handlerType);
 
                         return new ProviderHandlerHostInfo(
@@ -57,9 +57,9 @@ namespace Moirai.Atropos.SourceGenerators
                             handlerType.Name,
                             handlerType.ToDisplayString(GlobalQualifiedNameFormat),
                             handlerType.TypeKind == TypeKind.Interface,
-                            hasUserCreateDefaultHandler,
+                            hasUserCreateDefaultBackend,
                             declaredDefaultFqn,
-                            hasGetHandlerFromSettings,
+                            hasGetBackendFromSettings,
                             classSymbol.IsStatic);
                     });
 
@@ -133,17 +133,17 @@ namespace Moirai.Atropos.SourceGenerators
         }
 
         /// <summary>
-        /// 声明默认处理器合法且宿主未手写工厂时，发射 CreateDefaultHandler（两族共用）。
+        /// 声明默认处理器合法且宿主未手写工厂时，发射 CreateDefaultBackend（两族共用）。
         /// </summary>
-        private static void AppendCreateDefaultHandler(StringBuilder sb, in ProviderHandlerHostInfo info)
+        private static void AppendCreateDefaultBackend(StringBuilder sb, in ProviderHandlerHostInfo info)
         {
-            if (info.DeclaredDefaultFqn == null || info.HasUserCreateDefaultHandler) return;
+            if (info.DeclaredDefaultFqn == null || info.HasUserCreateDefaultBackend) return;
 
             sb.AppendLine("        /// <summary>");
             sb.AppendLine("        /// 创建默认处理器（settings 未配置时的代码兜底）。");
             sb.AppendLine("        /// </summary>");
             sb.AppendLine("        [MethodImpl(MethodImplOptions.AggressiveInlining)]");
-            sb.AppendLine($"        internal static {info.HandlerTypeFqn} CreateDefaultHandler() => new {info.DeclaredDefaultFqn}();");
+            sb.AppendLine($"        internal static {info.HandlerTypeFqn} CreateDefaultBackend() => new {info.DeclaredDefaultFqn}();");
             sb.AppendLine();
         }
 
@@ -156,7 +156,7 @@ namespace Moirai.Atropos.SourceGenerators
             sb.AppendLine("        /// 缓存失效钩子：处理器注销/销毁时由其 OnShutdown 调用（仅当缓存仍持该实例时定点失效）。");
             sb.AppendLine("        /// </summary>");
             sb.AppendLine("        [MethodImpl(MethodImplOptions.AggressiveInlining)]");
-            sb.AppendLine($"        public static void InvalidateHandler({info.HandlerTypeFqn} handler)");
+            sb.AppendLine($"        public static void InvalidateBackend({info.HandlerTypeFqn} handler)");
             sb.AppendLine($"            => global::Moirai.Atropos.AppServiceCache<{info.HandlerTypeFqn}>.InvalidateIf(handler);");
             sb.AppendLine();
             sb.AppendLine("        /// <summary>");
@@ -184,7 +184,7 @@ namespace Moirai.Atropos.SourceGenerators
             sb.AppendLine("        /// 读当前处理器：只读缓存、不触发装配——诊断与降级判据入口。");
             sb.AppendLine("        /// </summary>");
             sb.AppendLine("        [MethodImpl(MethodImplOptions.AggressiveInlining)]");
-            sb.AppendLine($"        internal static {info.HandlerTypeFqn} Internal_PeekHandler()");
+            sb.AppendLine($"        internal static {info.HandlerTypeFqn} Internal_PeekBackend()");
             sb.AppendLine($"            => global::Moirai.Atropos.AppServiceCache<{info.HandlerTypeFqn}>.GetOrNull();");
             sb.AppendLine();
             sb.AppendLine("        /// <summary>");
@@ -192,30 +192,30 @@ namespace Moirai.Atropos.SourceGenerators
             sb.AppendLine("        /// <para>注册/注销都会递增 AppBindingVersion，缓存自动失效；生产代码禁止调用。</para>");
             sb.AppendLine("        /// </summary>");
             sb.AppendLine("        [MethodImpl(MethodImplOptions.AggressiveInlining)]");
-            sb.AppendLine($"        internal static {info.HandlerTypeFqn} Internal_UseHandler({info.HandlerTypeFqn} next)");
+            sb.AppendLine($"        internal static {info.HandlerTypeFqn} Internal_UseBackend({info.HandlerTypeFqn} next)");
             sb.AppendLine($"            => ({info.HandlerTypeFqn})global::Moirai.Atropos.GameServices.SetAppServiceForTests(typeof({info.HandlerTypeFqn}), next);");
         }
 
         /// <summary>
-        /// 服务宿主装配体：工厂解析 + 服务基座守卫 + 容器注册（WarmHandler 与 LazyAssemble 共用的唯一装配路径）。
+        /// 服务宿主装配体：工厂解析 + 服务基座守卫 + 容器注册（WarmBackend 与 LazyAssemble 共用的唯一装配路径）。
         /// </summary>
         private static void AppendAssembleBody(StringBuilder sb, in ProviderHandlerHostInfo info, bool hasFactory)
         {
-            if (info.HasGetHandlerFromSettings)
+            if (info.HasGetBackendFromSettings)
             {
-                sb.AppendLine("            var created = GetHandlerFromSettings();");
+                sb.AppendLine("            var created = GetBackendFromSettings();");
                 sb.AppendLine($"            var preBound = global::Moirai.Atropos.AppServiceCache<{info.HandlerTypeFqn}>.GetOrNull();");
                 sb.AppendLine("            if (preBound != null) return;");
                 if (hasFactory)
                 {
                     sb.AppendLine("            if (created == null)");
                     sb.AppendLine("            {");
-                    sb.AppendLine("                created = CreateDefaultHandler();");
+                    sb.AppendLine("                created = CreateDefaultBackend();");
                     sb.AppendLine("            }");
                     sb.AppendLine("            if (created == null)");
                     sb.AppendLine("            {");
                     sb.AppendLine("                throw new InvalidOperationException(");
-                    sb.AppendLine($"                    \"ProviderHandlerHost: '{info.ClassName}' GetHandlerFromSettings returned null and CreateDefaultHandler returned null.\");");
+                    sb.AppendLine($"                    \"ProviderHandlerHost: '{info.ClassName}' GetBackendFromSettings returned null and CreateDefaultBackend returned null.\");");
                     sb.AppendLine("            }");
                 }
                 else
@@ -223,17 +223,17 @@ namespace Moirai.Atropos.SourceGenerators
                     sb.AppendLine("            if (created == null)");
                     sb.AppendLine("            {");
                     sb.AppendLine("                throw new InvalidOperationException(");
-                    sb.AppendLine($"                    \"ProviderHandlerHost: '{info.ClassName}' has no CreateDefaultHandler and GetHandlerFromSettings returned null. Configure the settings source.\");");
+                    sb.AppendLine($"                    \"ProviderHandlerHost: '{info.ClassName}' has no CreateDefaultBackend and GetBackendFromSettings returned null. Configure the settings source.\");");
                     sb.AppendLine("            }");
                 }
             }
             else
             {
-                sb.AppendLine("            var created = CreateDefaultHandler();");
+                sb.AppendLine("            var created = CreateDefaultBackend();");
                 sb.AppendLine("            if (created == null)");
                 sb.AppendLine("            {");
                 sb.AppendLine("                throw new InvalidOperationException(");
-                sb.AppendLine($"                    \"ProviderHandlerHost: '{info.ClassName}' CreateDefaultHandler returned null.\");");
+                sb.AppendLine($"                    \"ProviderHandlerHost: '{info.ClassName}' CreateDefaultBackend returned null.\");");
                 sb.AppendLine("            }");
             }
 
@@ -250,14 +250,14 @@ namespace Moirai.Atropos.SourceGenerators
 
         private static string GenerateServiceHostCode(in ProviderHandlerHostInfo info)
         {
-            var hasFactory = info.HasUserCreateDefaultHandler || info.DeclaredDefaultFqn != null;
+            var hasFactory = info.HasUserCreateDefaultBackend || info.DeclaredDefaultFqn != null;
             var sb = new StringBuilder(4096);
             AppendHeader(sb, in info, info.IsStatic ? "static partial class" : "partial class");
-            AppendCreateDefaultHandler(sb, in info);
+            AppendCreateDefaultBackend(sb, in info);
 
             // 读面只认 AppServiceCache：门面不再持有任何静态槽
             sb.AppendLine("        /// <summary>");
-            sb.AppendLine("        /// Handler 是否可用。只读缓存，不触发装配。");
+            sb.AppendLine("        /// Backend 是否可用。只读缓存，不触发装配。");
             sb.AppendLine("        /// </summary>");
             sb.AppendLine("        public static bool IsValid");
             sb.AppendLine("        {");
@@ -270,45 +270,45 @@ namespace Moirai.Atropos.SourceGenerators
             sb.AppendLine("        /// </summary>");
             sb.AppendLine("        /// <returns>当前绑定的处理器实例。</returns>");
             sb.AppendLine("        [MethodImpl(MethodImplOptions.AggressiveInlining)]");
-            sb.AppendLine($"        private static {info.HandlerTypeFqn} RequireHandler()");
+            sb.AppendLine($"        private static {info.HandlerTypeFqn} RequireBackend()");
             sb.AppendLine($"            => global::Moirai.Atropos.AppServiceCache<{info.HandlerTypeFqn}>.GetOrNull() ?? LazyAssemble();");
             sb.AppendLine();
             sb.AppendLine("        /// <summary>");
             sb.AppendLine("        /// 取当前处理器；缓存落空时经懒装配按 settings 构建并注册。");
             sb.AppendLine("        /// </summary>");
-            sb.AppendLine($"        internal static {info.HandlerTypeFqn} Handler");
+            sb.AppendLine($"        internal static {info.HandlerTypeFqn} Backend");
             sb.AppendLine("        {");
             sb.AppendLine("            [MethodImpl(MethodImplOptions.AggressiveInlining)]");
             sb.AppendLine($"            get => global::Moirai.Atropos.AppServiceCache<{info.HandlerTypeFqn}>.GetOrNull() ?? LazyAssemble();");
             sb.AppendLine("        }");
             sb.AppendLine();
             sb.AppendLine("        /// <summary>");
-            sb.AppendLine("        /// 冷路径：过懒装配闸（世界关闭中/未就绪判红）→ WarmHandler（构建 + 注册）→ 重读缓存。");
+            sb.AppendLine("        /// 冷路径：过懒装配闸（世界关闭中/未就绪判红）→ WarmBackend（构建 + 注册）→ 重读缓存。");
             sb.AppendLine("        /// </summary>");
             sb.AppendLine($"        private static {info.HandlerTypeFqn} LazyAssemble()");
             sb.AppendLine("        {");
             sb.AppendLine($"            global::Moirai.Atropos.GameServices.EnsureFacadeAssemblyAllowed(\"{info.ClassName}\");");
-            sb.AppendLine("            WarmHandler();");
+            sb.AppendLine("            WarmBackend();");
             sb.AppendLine($"            var assembled = global::Moirai.Atropos.AppServiceCache<{info.HandlerTypeFqn}>.GetOrNull();");
             sb.AppendLine("            if (assembled != null) return assembled;");
             sb.AppendLine();
             sb.AppendLine("            throw new InvalidOperationException(");
-            sb.AppendLine($"                \"ProviderHandlerHost: '{info.ClassName}' lazy assembly did not register a handler for '{info.HandlerTypeName}'.\");");
+            sb.AppendLine($"                \"ProviderHandlerHost: '{info.ClassName}' lazy assembly did not register a backend for '{info.HandlerTypeName}'.\");");
             sb.AppendLine("        }");
             sb.AppendLine();
             sb.AppendLine("        /// <summary>");
             sb.AppendLine("        /// 按 settings 构建（null 回退默认工厂）并注册为 App 服务；不回填任何静态槽。组合根在入图期调用（免闸）。");
             sb.AppendLine("        /// </summary>");
-            sb.AppendLine("        internal static void WarmHandler()");
+            sb.AppendLine("        internal static void WarmBackend()");
             sb.AppendLine("        {");
-            if (info.HasGetHandlerFromSettings || hasFactory)
+            if (info.HasGetBackendFromSettings || hasFactory)
             {
                 AppendAssembleBody(sb, in info, hasFactory);
             }
             else
             {
                 sb.AppendLine("            throw new InvalidOperationException(");
-                sb.AppendLine($"                \"ProviderHandlerHost: '{info.ClassName}' has no CreateDefaultHandler or GetHandlerFromSettings, configure the settings source before use.\");");
+                sb.AppendLine($"                \"ProviderHandlerHost: '{info.ClassName}' has no CreateDefaultBackend or GetBackendFromSettings, configure the settings source before use.\");");
             }
 
             sb.AppendLine("        }");
@@ -327,54 +327,54 @@ namespace Moirai.Atropos.SourceGenerators
 
         private static string GenerateUtilityHostCode(in ProviderHandlerHostInfo info)
         {
-            var hasFactory = info.HasUserCreateDefaultHandler || info.DeclaredDefaultFqn != null;
+            var hasFactory = info.HasUserCreateDefaultBackend || info.DeclaredDefaultFqn != null;
             var sb = new StringBuilder(4096);
             AppendHeader(sb, in info, info.IsStatic ? "static partial class" : "partial class");
-            AppendCreateDefaultHandler(sb, in info);
+            AppendCreateDefaultBackend(sb, in info);
 
-            sb.AppendLine($"        private static volatile {info.HandlerTypeFqn} s_Handler;");
+            sb.AppendLine($"        private static volatile {info.HandlerTypeFqn} s_Backend;");
             sb.AppendLine("        // 仅在共享初始化锁内访问；工厂阶段不置位，允许重入装配；注册阶段置位（容器 OnInit 重入即抛）。");
-            sb.AppendLine("        private static bool s_InitializingHandler;");
+            sb.AppendLine("        private static bool s_InitializingBackend;");
             sb.AppendLine("        // 开发期「未就绪读」一次性告警闸：Peek 落空时置位；仅编辑器/开发构建参与读写（Release 无此字段）。");
             sb.AppendLine("        private static volatile bool s_UnreadyReadReported;");
             sb.AppendLine();
             sb.AppendLine("        /// <summary>");
-            sb.AppendLine("        /// Handler 是否可用。");
+            sb.AppendLine("        /// Backend 是否可用。");
             sb.AppendLine("        /// </summary>");
             sb.AppendLine("        public static bool IsValid");
             sb.AppendLine("        {");
             sb.AppendLine("            [MethodImpl(MethodImplOptions.AggressiveInlining)]");
-            sb.AppendLine("            get => s_Handler != null;");
+            sb.AppendLine("            get => s_Backend != null;");
             sb.AppendLine("        }");
             sb.AppendLine();
             sb.AppendLine("        /// <summary>");
             sb.AppendLine("        /// 取就绪处理器；未就绪时抛 <see cref=\"Moirai.Atropos.GameException\"/>（写路径 fail-fast——禁止静默降级）。");
-            sb.AppendLine("        /// <para>读 <c>s_Handler</c> 不触发懒加载：处理器未装配时立即失败，避免写操作静默丢档。</para>");
+            sb.AppendLine("        /// <para>读 <c>s_Backend</c> 不触发懒加载：处理器未装配时立即失败，避免写操作静默丢档。</para>");
             sb.AppendLine("        /// </summary>");
             sb.AppendLine("        /// <returns>已就绪的处理器实例。</returns>");
             sb.AppendLine("        [MethodImpl(MethodImplOptions.AggressiveInlining)]");
-            sb.AppendLine($"        private static {info.HandlerTypeFqn} RequireHandler()");
+            sb.AppendLine($"        private static {info.HandlerTypeFqn} RequireBackend()");
             sb.AppendLine("        {");
-            sb.AppendLine("            var handler = s_Handler;");
+            sb.AppendLine("            var handler = s_Backend;");
             sb.AppendLine("            if (handler == null)");
             sb.AppendLine("            {");
             sb.AppendLine("                throw new Moirai.Atropos.GameException(");
-            sb.AppendLine($"                    \"ProviderHandlerHost: '{info.ClassName}' handler is not ready. Register and initialize the service before writing.\");");
+            sb.AppendLine($"                    \"ProviderHandlerHost: '{info.ClassName}' backend is not ready. Register and initialize the service before writing.\");");
             sb.AppendLine("            }");
             sb.AppendLine();
             sb.AppendLine("            return handler;");
             sb.AppendLine("        }");
             sb.AppendLine();
-            sb.AppendLine($"        internal static {info.HandlerTypeFqn} Handler");
+            sb.AppendLine($"        internal static {info.HandlerTypeFqn} Backend");
             sb.AppendLine("        {");
             sb.AppendLine("            [MethodImpl(MethodImplOptions.AggressiveInlining)]");
-            sb.AppendLine("            get => ResolveHandler(false);");
-            sb.AppendLine("            set => AssignHandler(value);");
+            sb.AppendLine("            get => ResolveBackend(false);");
+            sb.AppendLine("            set => AssignBackend(value);");
             sb.AppendLine("        }");
             sb.AppendLine();
-            sb.AppendLine("        private static " + info.HandlerTypeFqn + " ResolveHandler(bool preInitAllowed)");
+            sb.AppendLine("        private static " + info.HandlerTypeFqn + " ResolveBackend(bool preInitAllowed)");
             sb.AppendLine("        {");
-            sb.AppendLine("            var handler = s_Handler;");
+            sb.AppendLine("            var handler = s_Backend;");
             sb.AppendLine("            if (handler != null)");
             sb.AppendLine("            {");
             sb.AppendLine("                return handler;");
@@ -383,28 +383,28 @@ namespace Moirai.Atropos.SourceGenerators
             sb.AppendLine("            // 两族宿主共用 HandlerBase 上的一把可重入锁，避免跨宿主同步依赖导致宿主锁逆序。");
             sb.AppendLine("            lock (global::Moirai.Atropos.HandlerBase.InitializationLock)");
             sb.AppendLine("            {");
-            sb.AppendLine("                handler = s_Handler;");
+            sb.AppendLine("                handler = s_Backend;");
             sb.AppendLine("                if (handler != null) return handler;");
-            sb.AppendLine("                if (s_InitializingHandler)");
+            sb.AppendLine("                if (s_InitializingBackend)");
             sb.AppendLine("                {");
             sb.AppendLine("                    throw new InvalidOperationException(");
-            sb.AppendLine($"                        \"ProviderHandlerHost: '{info.ClassName}' recursive handler initialization is not allowed.\");");
+            sb.AppendLine($"                        \"ProviderHandlerHost: '{info.ClassName}' recursive backend initialization is not allowed.\");");
             sb.AppendLine("                }");
             sb.AppendLine();
 
-            if (hasFactory || info.HasGetHandlerFromSettings)
+            if (hasFactory || info.HasGetBackendFromSettings)
             {
-                sb.AppendLine(info.HasGetHandlerFromSettings
-                    ? "                var created = GetHandlerFromSettings();"
-                    : "                var created = CreateDefaultHandler();");
-                sb.AppendLine("                handler = s_Handler;");
+                sb.AppendLine(info.HasGetBackendFromSettings
+                    ? "                var created = GetBackendFromSettings();"
+                    : "                var created = CreateDefaultBackend();");
+                sb.AppendLine("                handler = s_Backend;");
                 sb.AppendLine("                if (handler != null) return handler;");
-                if (hasFactory && info.HasGetHandlerFromSettings)
+                if (hasFactory && info.HasGetBackendFromSettings)
                 {
                     sb.AppendLine("                if (created == null)");
                     sb.AppendLine("                {");
-                    sb.AppendLine("                    created = CreateDefaultHandler();");
-                    sb.AppendLine("                    handler = s_Handler;");
+                    sb.AppendLine("                    created = CreateDefaultBackend();");
+                    sb.AppendLine("                    handler = s_Backend;");
                     sb.AppendLine("                    if (handler != null) return handler;");
                     sb.AppendLine("                }");
                 }
@@ -414,39 +414,39 @@ namespace Moirai.Atropos.SourceGenerators
                 sb.AppendLine("                    throw new InvalidOperationException(");
                 if (!hasFactory)
                 {
-                    sb.AppendLine($"                            \"ProviderHandlerHost: '{info.ClassName}' has no CreateDefaultHandler and GetHandlerFromSettings returned null. Set Handler manually or configure the settings source.\");");
+                    sb.AppendLine($"                            \"ProviderHandlerHost: '{info.ClassName}' has no CreateDefaultBackend and GetBackendFromSettings returned null. Set Handler manually or configure the settings source.\");");
                 }
                 else
                 {
-                    sb.AppendLine(info.HasGetHandlerFromSettings
-                        ? $"                            \"ProviderHandlerHost: '{info.ClassName}' GetHandlerFromSettings returned null and CreateDefaultHandler returned null.\");"
-                        : $"                            \"ProviderHandlerHost: '{info.ClassName}' CreateDefaultHandler returned null.\");");
+                    sb.AppendLine(info.HasGetBackendFromSettings
+                        ? $"                            \"ProviderHandlerHost: '{info.ClassName}' GetBackendFromSettings returned null and CreateDefaultBackend returned null.\");"
+                        : $"                            \"ProviderHandlerHost: '{info.ClassName}' CreateDefaultBackend returned null.\");");
                 }
 
                 sb.AppendLine("                }");
                 sb.AppendLine();
-                sb.AppendLine("                s_InitializingHandler = true;");
+                sb.AppendLine("                s_InitializingBackend = true;");
                 sb.AppendLine("                try");
                 sb.AppendLine("                {");
                 sb.AppendLine("                    ((global::Moirai.Atropos.FrameworkHandler)created).Internal_Init();");
-                sb.AppendLine("                    s_Handler = created;");
+                sb.AppendLine("                    s_Backend = created;");
                 sb.AppendLine("                    return created;");
                 sb.AppendLine("                }");
                 sb.AppendLine("                finally");
                 sb.AppendLine("                {");
-                sb.AppendLine("                    s_InitializingHandler = false;");
+                sb.AppendLine("                    s_InitializingBackend = false;");
                 sb.AppendLine("                }");
             }
             else
             {
                 sb.AppendLine("                throw new InvalidOperationException(");
-                sb.AppendLine($"                    \"ProviderHandlerHost: '{info.ClassName}' has no CreateDefaultHandler or GetHandlerFromSettings, set Handler manually before use.\");");
+                sb.AppendLine($"                    \"ProviderHandlerHost: '{info.ClassName}' has no CreateDefaultBackend or GetBackendFromSettings, set Handler manually before use.\");");
             }
 
             sb.AppendLine("            }");
             sb.AppendLine("        }");
             sb.AppendLine();
-            sb.AppendLine("        private static void AssignHandler(" + info.HandlerTypeFqn + " value)");
+            sb.AppendLine("        private static void AssignBackend(" + info.HandlerTypeFqn + " value)");
             sb.AppendLine("        {");
             sb.AppendLine("            if (value == null)");
             sb.AppendLine("            {");
@@ -455,23 +455,23 @@ namespace Moirai.Atropos.SourceGenerators
             sb.AppendLine();
             sb.AppendLine("            lock (global::Moirai.Atropos.HandlerBase.InitializationLock)");
             sb.AppendLine("            {");
-            sb.AppendLine("                var previous = s_Handler;");
+            sb.AppendLine("                var previous = s_Backend;");
             sb.AppendLine("                if (ReferenceEquals(previous, value)) return;");
-            sb.AppendLine("                if (s_InitializingHandler)");
+            sb.AppendLine("                if (s_InitializingBackend)");
             sb.AppendLine("                {");
             sb.AppendLine("                    throw new InvalidOperationException(");
-            sb.AppendLine($"                        \"ProviderHandlerHost: '{info.ClassName}' recursive handler initialization is not allowed.\");");
+            sb.AppendLine($"                        \"ProviderHandlerHost: '{info.ClassName}' recursive backend initialization is not allowed.\");");
             sb.AppendLine("                }");
             sb.AppendLine();
-            sb.AppendLine("                s_InitializingHandler = true;");
+            sb.AppendLine("                s_InitializingBackend = true;");
             sb.AppendLine("                try");
             sb.AppendLine("                {");
             sb.AppendLine("                    ((global::Moirai.Atropos.FrameworkHandler)value).Internal_Init();");
-            sb.AppendLine("                    s_Handler = value;");
+            sb.AppendLine("                    s_Backend = value;");
             sb.AppendLine("                }");
             sb.AppendLine("                finally");
             sb.AppendLine("                {");
-            sb.AppendLine("                    s_InitializingHandler = false;");
+            sb.AppendLine("                    s_InitializingBackend = false;");
             sb.AppendLine("                }");
             sb.AppendLine("                ((global::Moirai.Atropos.FrameworkHandler)previous)?.Internal_Shutdown();");
             sb.AppendLine("            }");
@@ -482,25 +482,25 @@ namespace Moirai.Atropos.SourceGenerators
             sb.AppendLine("        /// <para>仅当槽位仍持该实例时清槽——先换新后关旧的替换序里，旧实例的失效不会误清后继缓存。</para>");
             sb.AppendLine("        /// </summary>");
             sb.AppendLine("        [MethodImpl(MethodImplOptions.AggressiveInlining)]");
-            sb.AppendLine($"        public static void InvalidateHandler({info.HandlerTypeFqn} handler)");
+            sb.AppendLine($"        public static void InvalidateBackend({info.HandlerTypeFqn} handler)");
             sb.AppendLine("        {");
-            sb.AppendLine("            if (ReferenceEquals(s_Handler, handler))");
+            sb.AppendLine("            if (ReferenceEquals(s_Backend, handler))");
             sb.AppendLine("            {");
-            sb.AppendLine("                s_Handler = null;");
+            sb.AppendLine("                s_Backend = null;");
             sb.AppendLine("            }");
             sb.AppendLine("        }");
             sb.AppendLine();
             sb.AppendLine("        /// <summary>读当前处理器：不触发懒加载；未就绪即读在编辑器/开发构建一次性告警（聚合去重，Release 静默）。</summary>");
             sb.AppendLine("        [MethodImpl(MethodImplOptions.AggressiveInlining)]");
-            sb.AppendLine($"        internal static {info.HandlerTypeFqn} Internal_PeekHandler()");
+            sb.AppendLine($"        internal static {info.HandlerTypeFqn} Internal_PeekBackend()");
             sb.AppendLine("        {");
-            sb.AppendLine("            var handler = s_Handler;");
+            sb.AppendLine("            var handler = s_Backend;");
             sb.AppendLine("#if UNITY_EDITOR || DEVELOPMENT_BUILD");
             sb.AppendLine("            if (handler == null && !s_UnreadyReadReported)");
             sb.AppendLine("            {");
             sb.AppendLine("                s_UnreadyReadReported = true;");
             sb.AppendLine("                global::Moirai.Atropos.LogUtility.Warning(");
-            sb.AppendLine($"                    \"Facade unready read: '{info.ClassName}' handler accessed before registration/initialization - read degraded to null/default. (reported once per facade)\");");
+            sb.AppendLine($"                    \"Facade unready read: '{info.ClassName}' backend accessed before registration/initialization - read degraded to null/default. (reported once per facade)\");");
             sb.AppendLine("            }");
             sb.AppendLine("#endif");
             sb.AppendLine("            return handler;");
@@ -511,9 +511,9 @@ namespace Moirai.Atropos.SourceGenerators
             sb.AppendLine("        /// <para>框架内部门面与测试用它做无损换入换出，用完请把原值换回去。</para>");
             sb.AppendLine("        /// </summary>");
             sb.AppendLine("        [MethodImpl(MethodImplOptions.AggressiveInlining)]");
-            sb.AppendLine($"        internal static {info.HandlerTypeFqn} Internal_UseHandler({info.HandlerTypeFqn} next) => Interlocked.Exchange(ref s_Handler, next);");
+            sb.AppendLine($"        internal static {info.HandlerTypeFqn} Internal_UseBackend({info.HandlerTypeFqn} next) => Interlocked.Exchange(ref s_Backend, next);");
             sb.AppendLine();
-            sb.AppendLine("        // 关闭 Domain Reload 的编辑器工作流下，静态 s_Handler 会跨 Play 会话残留并指向上一局已销毁的");
+            sb.AppendLine("        // 关闭 Domain Reload 的编辑器工作流下，静态 s_Backend 会跨 Play 会话残留并指向上一局已销毁的");
             sb.AppendLine("        // Unity 对象；优雅退出路径由各服务 OnShutdown 置空兜底，这里覆盖异常退出等未经关停的场景。");
             sb.AppendLine("        // 仅编辑器生效：Player 构建进程生命周期与会话一致，不存在残留窗口。");
             sb.AppendLine();
@@ -524,8 +524,8 @@ namespace Moirai.Atropos.SourceGenerators
             sb.AppendLine("        [global::UnityEngine.RuntimeInitializeOnLoadMethod(global::UnityEngine.RuntimeInitializeLoadType.SubsystemRegistration)]");
             sb.AppendLine("        private static void ResetGeneratedStatics()");
             sb.AppendLine("        {");
-            sb.AppendLine("            s_Handler = null;");
-            sb.AppendLine("            s_InitializingHandler = false;");
+            sb.AppendLine("            s_Backend = null;");
+            sb.AppendLine("            s_InitializingBackend = false;");
             sb.AppendLine("            s_UnreadyReadReported = false;");
             sb.AppendLine("        }");
             sb.AppendLine("#endif");
@@ -558,27 +558,27 @@ namespace Moirai.Atropos.SourceGenerators
             public readonly bool IsServiceContract;
 
             /// <summary>宿主是否自带手写兜底工厂。</summary>
-            public readonly bool HasUserCreateDefaultHandler;
+            public readonly bool HasUserCreateDefaultBackend;
 
             /// <summary>声明默认的合法全限定名；不可用工厂时为 null。</summary>
             public readonly string? DeclaredDefaultFqn;
 
             /// <summary>宿主是否提供 settings 来源工厂。</summary>
-            public readonly bool HasGetHandlerFromSettings;
+            public readonly bool HasGetBackendFromSettings;
 
-            /// <summary>宿主是否为 static 类（决定 WarmHandler 预热入口是否发射）。</summary>
+            /// <summary>宿主是否为 static 类（决定 WarmBackend 预热入口是否发射）。</summary>
             public readonly bool IsStatic;
 
-            public ProviderHandlerHostInfo(string className, string @namespace, string handlerTypeName, string handlerTypeFqn, bool isServiceContract, bool hasUserCreateDefaultHandler, string? declaredDefaultFqn, bool hasGetHandlerFromSettings, bool isStatic)
+            public ProviderHandlerHostInfo(string className, string @namespace, string handlerTypeName, string handlerTypeFqn, bool isServiceContract, bool hasUserCreateDefaultBackend, string? declaredDefaultFqn, bool hasGetBackendFromSettings, bool isStatic)
             {
                 ClassName = className;
                 Namespace = @namespace;
                 HandlerTypeName = handlerTypeName;
                 HandlerTypeFqn = handlerTypeFqn;
                 IsServiceContract = isServiceContract;
-                HasUserCreateDefaultHandler = hasUserCreateDefaultHandler;
+                HasUserCreateDefaultBackend = hasUserCreateDefaultBackend;
                 DeclaredDefaultFqn = declaredDefaultFqn;
-                HasGetHandlerFromSettings = hasGetHandlerFromSettings;
+                HasGetBackendFromSettings = hasGetBackendFromSettings;
                 IsStatic = isStatic;
             }
         }

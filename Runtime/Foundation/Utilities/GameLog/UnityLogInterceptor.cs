@@ -43,7 +43,7 @@ namespace Moirai.Atropos
             {
                 ELogLevel level = ToLogLevel(logType);
 
-                var handler = LogUtility.Handler;
+                var handler = LogUtility.Backend;
 
                 string message = FormatMessage(format, args);
                 s_Reentering = true;
@@ -74,7 +74,7 @@ namespace Moirai.Atropos
 
             try
             {
-                var handler = LogUtility.Handler;
+                var handler = LogUtility.Backend;
 
                 string message = exception != null ? exception.ToString() : string.Empty;
                 s_Reentering = true;

@@ -81,7 +81,7 @@ namespace Moirai.Atropos.UI.UITK
             if (settings != null)
             {
                 EnsureSettingsConfigured(settings);
-                var handlers = settings.EnabledHandlers;
+                var handlers = settings.EnabledBackends;
                 for (var i = 0; i < handlers.Count; i++)
                 {
                     if (handlers[i] is UITKBackendRegistration registration
@@ -143,7 +143,7 @@ namespace Moirai.Atropos.UI.UITK
                 return;
             }
 
-            var handlers = settings.EnabledHandlers;
+            var handlers = settings.EnabledBackends;
             var isSettingsChanged = false;
             for (var i = 0; i < handlers.Count; i++)
             {
@@ -335,7 +335,7 @@ namespace Moirai.Atropos.UI.UITK
         /// <returns>属于该设置为真。</returns>
         private static bool ContainsRegistration(UIServiceSettings settings, UITKBackendRegistration registration)
         {
-            var handlers = settings.EnabledHandlers;
+            var handlers = settings.EnabledBackends;
             for (var i = 0; i < handlers.Count; i++)
             {
                 if (ReferenceEquals(handlers[i], registration))

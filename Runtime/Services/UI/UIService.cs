@@ -15,6 +15,6 @@ namespace Moirai.Atropos.UI
         /// </summary>
         /// <returns>待注册的 UI 服务实例；不为 <c>null</c>。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        private static IUIService GetHandlerFromSettings() => UIBackendAssembly.Resolve();
+        private static IUIService GetBackendFromSettings() => UIBackendAssembly.Resolve();
     }
 }

@@ -227,7 +227,7 @@ string line  = GameApp.Localization.GetTextFromId("Log.Buy.Confirmed", item, cou
 
 - 本地化数据来自 Luban 配置表：必须先在 `Tools/Framework Settings` 的 `LubanSettings`（「[框架]Luban 配置」）中生成并转表，否则装载失败并提示 `Failed to load localization language header, generate config first!`（该错误只打一次；未就绪期间查询返回 ID 原文，重试按 1 秒节流）
 - 本地化数据为懒式初始化：首次访问多语言 API（查询/切换）时才从配置表加载——届时 `Resource` 服务必然已就绪；启动期想避开首查询的装载可用 `PreloadAsync()`
-- 可用语言由数据源自报：多语言按语言分份导出后，语言取自转表期生成的 `L10nLanguages.Codes`，由游戏侧配置表后端（`LubanHandler`）经 `IConfigTableLocalizationCapability` 交给 `ConfigTableLocalizationBackend`；配置表后端不提供该能力（兜底后端）即数据未就绪。外观侧 `GameApp.Localization.ExportedLanguages` 给出解析后的语言序列（已去空码与去重码），不触发词条装载、非播放态也读得到，**要列语言选项而词条还没装载时取它**；装载后 `LoadedLanguages` 答的是同一份语言头。`ChangeLanguage` 传入未收录语言时保持原语言不变并告警（每种语言只警告一次），不抛异常
+- 可用语言由数据源自报：多语言按语言分份导出后，语言取自转表期生成的 `L10nLanguages.Codes`，由游戏侧配置表后端（`LubanBackend`）经 `IConfigTableLocalizationCapability` 交给 `ConfigTableLocalizationBackend`；配置表后端不提供该能力（兜底后端）即数据未就绪。外观侧 `GameApp.Localization.ExportedLanguages` 给出解析后的语言序列（已去空码与去重码），不触发词条装载、非播放态也读得到，**要列语言选项而词条还没装载时取它**；装载后 `LoadedLanguages` 答的是同一份语言头。`ChangeLanguage` 传入未收录语言时保持原语言不变并告警（每种语言只警告一次），不抛异常
 - 编辑器非运行模式下 `TextLocalizer.ChangeID` / `ImageLocalizer.ChangeID` 直接返回 `false`（编辑态没有后端可取资产，写进组件还会把场景标脏）；要看效果用组件 Inspector 的预览行
 - 数据未就绪（表未加载完）时，各 Localizer **静默推迟注入**——不按缺译刷错误日志；首次加载成功触发的语言切换会把全部已注册本地化器重注入一遍。可用 `GameApp.Localization.IsDataLoaded`（不触发加载）区分「未就绪」与「真缺失」——它表示当前语言的列已落实，语言头就位但列取不到或异步装载在途时均为 `false`
 - 编辑器预览的资源加载统一委托 `AssetService`：非播放态按 GUID/路径直读 `AssetDatabase`，不要求服务已初始化或资产已收录；播放态走与运行期一致的加载路径

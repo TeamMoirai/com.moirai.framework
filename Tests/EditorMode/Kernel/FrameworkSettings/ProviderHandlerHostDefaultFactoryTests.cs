@@ -50,9 +50,9 @@ namespace Kernel.FrameworkSettings
     {
         internal static Func<ProbeHandler> SettingsFactory { get; set; }
 
-        private static ProbeHandler GetHandlerFromSettings() => SettingsFactory?.Invoke();
+        private static ProbeHandler GetBackendFromSettings() => SettingsFactory?.Invoke();
 
-        internal static ProbeHandler RequireReadyHandler() => RequireHandler();
+        internal static ProbeHandler RequireReadyHandler() => RequireBackend();
     }
 
     /// <summary>
@@ -63,11 +63,11 @@ namespace Kernel.FrameworkSettings
     {
         internal static Func<ProbeHandler> SettingsFactory { get; set; }
 
-        private static ProbeHandler GetHandlerFromSettings() => SettingsFactory?.Invoke();
+        private static ProbeHandler GetBackendFromSettings() => SettingsFactory?.Invoke();
     }
 
     /// <summary>
-    /// ProviderHandlerHost 声明默认处理器的行为契约：生成器生成的 <c>CreateDefaultHandler</c> 实例化声明类型，且懒加载在 settings 空档时回退到它。
+    /// ProviderHandlerHost 声明默认处理器的行为契约：生成器生成的 <c>CreateDefaultBackend</c> 实例化声明类型，且懒加载在 settings 空档时回退到它。
     /// </summary>
     /// <remarks>探针宿主住测试程序集，生成的工厂与接缝同程序集可见，无需 InternalsVisibleTo。</remarks>
     [TestFixture]
@@ -81,9 +81,9 @@ namespace Kernel.FrameworkSettings
         [SetUp]
         public void SetUp()
         {
-            Assert.IsNull(ProbeHost.Internal_PeekHandler(), "上个用例未还原探针槽");
+            Assert.IsNull(ProbeHost.Internal_PeekBackend(), "上个用例未还原探针槽");
             Assert.IsNull(ProbeHost.SettingsFactory, "上个用例未还原工厂");
-            Assert.IsNull(ProbeSettingsOnlyHost.Internal_PeekHandler());
+            Assert.IsNull(ProbeSettingsOnlyHost.Internal_PeekBackend());
             Assert.IsNull(ProbeSettingsOnlyHost.SettingsFactory);
         }
 
@@ -97,18 +97,18 @@ namespace Kernel.FrameworkSettings
             {
                 try
                 {
-                    ProbeHost.Internal_PeekHandler()?.Internal_Shutdown();
+                    ProbeHost.Internal_PeekBackend()?.Internal_Shutdown();
                 }
                 finally
                 {
-                    ProbeSettingsOnlyHost.Internal_PeekHandler()?.Internal_Shutdown();
+                    ProbeSettingsOnlyHost.Internal_PeekBackend()?.Internal_Shutdown();
                 }
             }
             finally
             {
-                ProbeHost.Internal_UseHandler(null);
+                ProbeHost.Internal_UseBackend(null);
                 ProbeHost.SettingsFactory = null;
-                ProbeSettingsOnlyHost.Internal_UseHandler(null);
+                ProbeSettingsOnlyHost.Internal_UseBackend(null);
                 ProbeSettingsOnlyHost.SettingsFactory = null;
             }
         }
@@ -117,9 +117,9 @@ namespace Kernel.FrameworkSettings
         /// 生成的兜底工厂必须实例化声明默认类型。
         /// </summary>
         [Test]
-        public void CreateDefaultHandler_DeclaredDefault_InstantiatesDeclaredType()
+        public void CreateDefaultBackend_DeclaredDefault_InstantiatesDeclaredType()
         {
-            ProbeHandler created = ProbeHost.CreateDefaultHandler();
+            ProbeHandler created = ProbeHost.CreateDefaultBackend();
 
             Assert.IsInstanceOf<ProbeDeclaredDefaultHandler>(created, "兜底工厂应实例化 [ProviderHandlerHost] 声明的默认处理器");
             Assert.IsFalse(created.IsInitialized, "工厂只创建不初始化，初始化由懒加载链路负责");
@@ -131,12 +131,12 @@ namespace Kernel.FrameworkSettings
         [Test]
         public void Handler_SettingsSourceNull_FallsBackToDeclaredDefault()
         {
-            ProbeHandler resolved = ProbeHost.Handler;
+            ProbeHandler resolved = ProbeHost.Backend;
 
             Assert.IsInstanceOf<ProbeDeclaredDefaultHandler>(resolved, "settings 空档应回退到声明默认");
             Assert.IsTrue(ProbeHost.IsValid);
             Assert.IsTrue(resolved.IsInitialized, "懒加载返回时应完成 Internal_Init");
-            Assert.AreSame(resolved, ProbeHost.Handler, "已就位处理器应稳定复用，不重复实例化");
+            Assert.AreSame(resolved, ProbeHost.Backend, "已就位处理器应稳定复用，不重复实例化");
         }
 
 

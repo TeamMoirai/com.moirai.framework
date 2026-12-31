@@ -26,7 +26,7 @@ namespace Foundation.Utility
         {
             _entries = new();
             _handler = new DefaultLogSink { MinimumLevel = ELogLevel.Debug };
-            LogUtility.Handler = _handler;
+            LogUtility.Backend = _handler;
 
             _callback = (level, msg, ex) => _entries.Add((level, msg, ex));
             LogUtility.onMessageLogged += _callback;
@@ -37,7 +37,7 @@ namespace Foundation.Utility
         {
             LogUtility.onMessageLogged -= _callback;
             LogUtility.ResetStatics();
-            LogUtility.Handler = new DefaultLogSink();
+            LogUtility.Backend = new DefaultLogSink();
         }
 
         #region 处理器 [HANDLER]

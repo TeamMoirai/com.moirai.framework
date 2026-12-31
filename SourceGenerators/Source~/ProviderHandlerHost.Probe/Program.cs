@@ -12,21 +12,21 @@ using Microsoft.CodeAnalysis.Diagnostics;
 namespace Moirai.Atropos.SourceGenerators.Probe;
 
 /// <summary>
-/// ProviderHandlerHost 发射形状自检：服务契约读面只认 AppServiceCache（缓存 → 懒装配 → WarmHandler 注册即绑定）、
+/// ProviderHandlerHost 发射形状自检：服务契约读面只认 AppServiceCache（缓存 → 懒装配 → WarmBackend 注册即绑定）、
 /// 类契约仍走直驱槽位、初始化监视器唯一、MA1005 复用为静态门面收口。
 /// </summary>
 /// <remarks>
-/// 通过标准：全部断言为真且进程退出码 0。断言含正反两面——把静态槽（s_Handler）、清槽登记或第二把锁
+/// 通过标准：全部断言为真且进程退出码 0。断言含正反两面——把静态槽（s_Backend）、清槽登记或第二把锁
 /// 重新引回服务路径，都会在此判红，不等 Unity 编译。
 /// </remarks>
 internal static class Program
 {
     private const string CacheRef = "AppServiceCache<global::Moirai.Atropos.IAudioService>";
-    private const string RequireHandlerDecl = "private static global::Moirai.Atropos.IAudioService RequireHandler()";
+    private const string RequireBackendDecl = "private static global::Moirai.Atropos.IAudioService RequireBackend()";
     private const string LazyAssembleDecl = "private static global::Moirai.Atropos.IAudioService LazyAssemble()";
-    private const string WarmHandlerDecl = "internal static void WarmHandler()";
+    private const string WarmBackendDecl = "internal static void WarmBackend()";
     private const string AssembleGate = "EnsureFacadeAssemblyAllowed(";
-    private const string UseHandlerSeam = "GameServices.SetAppServiceForTests(typeof(global::Moirai.Atropos.IAudioService), next)";
+    private const string UseBackendSeam = "GameServices.SetAppServiceForTests(typeof(global::Moirai.Atropos.IAudioService), next)";
     private const string InvalidateSeam = "InvalidateIf(handler)";
     private const string SharedLock = "global::Moirai.Atropos.HandlerBase.InitializationLock";
     private const string LegacyLock = "global::Moirai.Atropos.FrameworkHandler.s_InitializationLock";
@@ -37,7 +37,7 @@ internal static class Program
     private const string BackendGuardCall = "RequireServiceBackend(";
     private const string BackendGuardThrow = "backend must derive from ServiceBase, got ";
     private const string UnreadyWarning = "Facade unready read";
-    private const string InterlockedSeam = "Interlocked.Exchange(ref s_Handler, next)";
+    private const string InterlockedSeam = "Interlocked.Exchange(ref s_Backend, next)";
 
     /// <summary>契约桩：只提供分析器与契约校验要绑定的类型与特性，不含生成产物。</summary>
     private const string ContractStubSource = @"
@@ -69,7 +69,7 @@ namespace Moirai.Atropos
     public static partial class ProbeDocFacadeService
     {
         /// <remarks>工厂体按设计豁免：<see cref=""ProbeServiceSettings"" />。</remarks>
-        private static IProbeService GetHandlerFromSettings()
+        private static IProbeService GetBackendFromSettings()
         {
             _ = new ProbeServiceSettings();
             return null;
@@ -112,34 +112,34 @@ namespace Moirai.Atropos
 
         // —— 服务契约：读面只认缓存，无静态槽、无锁、无直驱生命周期 ——
         Record(failures, Count(serviceText, CacheRef) == 7,
-            "服务宿主读面应恰有 7 处缓存引用（IsValid/RequireHandler/Handler/LazyAssemble 重读/preBound/Peek/Invalidate），实际 "
+            "服务宿主读面应恰有 7 处缓存引用（IsValid/RequireBackend/Backend/LazyAssemble 重读/preBound/Peek/Invalidate），实际 "
             + Count(serviceText, CacheRef) + " 处");
-        Record(failures, Count(serviceText, "s_Handler") == 0,
-            "服务宿主不得再发射静态槽 s_Handler");
-        Record(failures, Count(serviceText, "s_InitializingHandler") == 0,
+        Record(failures, Count(serviceText, "s_Backend") == 0,
+            "服务宿主不得再发射静态槽 s_Backend");
+        Record(failures, Count(serviceText, "s_InitializingBackend") == 0,
             "服务宿主不得再发射初始化在途标志（重入安全由注册即绑定保证）");
         Record(failures, Count(serviceText, SharedLock) == 0 && Count(serviceText, LegacyLock) == 0,
             "服务宿主不得引用任何初始化锁（读面无锁）");
         Record(failures, Count(serviceText, InitCall) == 0 && Count(serviceText, ShutdownCall) == 0,
             "服务契约宿主不得再发射直驱生命周期调用");
-        Record(failures, Count(serviceText, "AssignHandler") == 0,
-            "服务宿主不得再发射 AssignHandler（替换走 Internal_UseHandler → SetAppServiceForTests）");
+        Record(failures, Count(serviceText, "AssignBackend") == 0,
+            "服务宿主不得再发射 AssignBackend（替换走 Internal_UseBackend → SetAppServiceForTests）");
         Record(failures, Count(serviceText, "ResetGeneratedStatics") == 0,
             "服务宿主不得再发射编辑器静态清空钩子（缓存随世界引用与版本失效）");
         Record(failures, Count(serviceText, UnreadyWarning) == 0,
             "服务宿主不得再发射未就绪读告警（缓存读面静默降级）");
         Record(failures, Count(serviceText, "set =>") == 0,
-            "服务宿主 Handler 只读，不得发射 setter");
+            "服务宿主 Backend 只读，不得发射 setter");
 
-        // —— 服务契约：缓存 → 懒装配 → WarmHandler（注册即绑定）唯一装配路径 ——
-        Record(failures, Count(serviceText, RequireHandlerDecl) == 1,
-            "RequireHandler 应只发射一份，实际 " + Count(serviceText, RequireHandlerDecl) + " 处");
+        // —— 服务契约：缓存 → 懒装配 → WarmBackend（注册即绑定）唯一装配路径 ——
+        Record(failures, Count(serviceText, RequireBackendDecl) == 1,
+            "RequireBackend 应只发射一份，实际 " + Count(serviceText, RequireBackendDecl) + " 处");
         Record(failures, Count(serviceText, LazyAssembleDecl) == 1
                 && Count(serviceText, "?? LazyAssemble();") == 2,
-            "LazyAssemble 应一份定义 + RequireHandler/Handler 两处 ?? 调用，实际 "
+            "LazyAssemble 应一份定义 + RequireBackend/Backend 两处 ?? 调用，实际 "
             + Count(serviceText, LazyAssembleDecl) + "/" + Count(serviceText, "?? LazyAssemble();"));
-        Record(failures, Count(serviceText, WarmHandlerDecl) == 1,
-            "WarmHandler 预热入口应只发射一份，实际 " + Count(serviceText, WarmHandlerDecl) + " 处");
+        Record(failures, Count(serviceText, WarmBackendDecl) == 1,
+            "WarmBackend 预热入口应只发射一份，实际 " + Count(serviceText, WarmBackendDecl) + " 处");
         Record(failures, Count(serviceText, AssembleGate) == 1
                 && serviceText.Contains("EnsureFacadeAssemblyAllowed(\"AudioService\")", StringComparison.Ordinal),
             "懒装配必须先过 EnsureFacadeAssemblyAllowed 闸（带宿主名）");
@@ -150,25 +150,25 @@ namespace Moirai.Atropos
                 && serviceText.Contains(BackendGuardThrow, StringComparison.Ordinal),
             "服务基座守卫应 1 定义 + 1 调用且带宿主名与契约名判错，实际 "
             + Count(serviceText, BackendGuardCall) + " 处");
-        Record(failures, Count(serviceText, "CreateDefaultHandler();") == 1
-                && Count(serviceText, "GetHandlerFromSettings();") == 1,
-            "WarmHandler 装配体应 settings 优先、默认工厂兜底（各恰 1 处调用），实际 "
-            + Count(serviceText, "GetHandlerFromSettings();") + "/" + Count(serviceText, "CreateDefaultHandler();"));
-        Record(failures, Ordered(serviceText, RequireHandlerDecl, LazyAssembleDecl, WarmHandlerDecl),
-            "发射次序必须是：RequireHandler → LazyAssemble → WarmHandler");
-        Record(failures, Ordered(serviceText, AssembleGate, "WarmHandler();", "var assembled =", "lazy assembly did not register"),
-            "LazyAssemble 次序必须是：过闸 → WarmHandler → 重读缓存 → 落空抛错");
-        Record(failures, Ordered(serviceText, "var created = GetHandlerFromSettings();", "var preBound =",
-                "created = CreateDefaultHandler();", "RequireServiceBackend(created)", RegisterCall),
-            "WarmHandler 次序必须是：读 settings → 防重入 → 兜底工厂 → 基座守卫 → 注册进容器");
+        Record(failures, Count(serviceText, "CreateDefaultBackend();") == 1
+                && Count(serviceText, "GetBackendFromSettings();") == 1,
+            "WarmBackend 装配体应 settings 优先、默认工厂兜底（各恰 1 处调用），实际 "
+            + Count(serviceText, "GetBackendFromSettings();") + "/" + Count(serviceText, "CreateDefaultBackend();"));
+        Record(failures, Ordered(serviceText, RequireBackendDecl, LazyAssembleDecl, WarmBackendDecl),
+            "发射次序必须是：RequireBackend → LazyAssemble → WarmBackend");
+        Record(failures, Ordered(serviceText, AssembleGate, "WarmBackend();", "var assembled =", "lazy assembly did not register"),
+            "LazyAssemble 次序必须是：过闸 → WarmBackend → 重读缓存 → 落空抛错");
+        Record(failures, Ordered(serviceText, "var created = GetBackendFromSettings();", "var preBound =",
+                "created = CreateDefaultBackend();", "RequireServiceBackend(created)", RegisterCall),
+            "WarmBackend 次序必须是：读 settings → 防重入 → 兜底工厂 → 基座守卫 → 注册进容器");
 
         // —— 服务契约：测试接缝与失效钩子委托内核 ——
-        Record(failures, Count(serviceText, UseHandlerSeam) == 1,
-            "Internal_UseHandler 必须委托 GameServices.SetAppServiceForTests（默认世界 App 单契约替换）");
+        Record(failures, Count(serviceText, UseBackendSeam) == 1,
+            "Internal_UseBackend 必须委托 GameServices.SetAppServiceForTests（默认世界 App 单契约替换）");
         Record(failures, Count(serviceText, InvalidateSeam) == 1,
-            "InvalidateHandler 必须委托 AppServiceCache.InvalidateIf（定点失效）");
-        Record(failures, Count(serviceText, "internal static global::Moirai.Atropos.IAudioService Internal_PeekHandler()") == 1,
-            "Internal_PeekHandler 只读缓存入口应发射一份");
+            "InvalidateBackend 必须委托 AppServiceCache.InvalidateIf（定点失效）");
+        Record(failures, Count(serviceText, "internal static global::Moirai.Atropos.IAudioService Internal_PeekBackend()") == 1,
+            "Internal_PeekBackend 只读缓存入口应发射一份");
 
         // —— 类契约：直驱生命周期保持原样，不进容器也不走缓存 ——
         Record(failures, Count(utilityText, InitCall) == 2 && Count(utilityText, ShutdownCall) == 1,
@@ -179,10 +179,10 @@ namespace Moirai.Atropos
             + Count(utilityText, SharedLock) + " 处");
         Record(failures, Count(utilityText, RegisterCall) == 0 && Count(utilityText, BackendGuardCall) == 0,
             "类契约（工具宿主）不进容器，也不发射服务基座守卫");
-        Record(failures, Count(utilityText, "WarmHandler") == 0 && Count(utilityText, "AppServiceCache") == 0,
-            "类契约宿主不发射 WarmHandler 预热，也不走 AppServiceCache 缓存");
+        Record(failures, Count(utilityText, "WarmBackend") == 0 && Count(utilityText, "AppServiceCache") == 0,
+            "类契约宿主不发射 WarmBackend 预热，也不走 AppServiceCache 缓存");
         Record(failures, Count(utilityText, InterlockedSeam) == 1,
-            "类契约 Internal_UseHandler 保持纯槽位交换（Interlocked.Exchange）");
+            "类契约 Internal_UseBackend 保持纯槽位交换（Interlocked.Exchange）");
         Record(failures, Count(utilityText, UnreadyWarning) == 1,
             "类契约保留未就绪读一次性告警（开发期降级诊断）");
 
@@ -215,32 +215,32 @@ namespace Moirai.Atropos
         Console.WriteLine("==== ProviderHandlerHost.Probe 全部通过 ====");
         Console.WriteLine("服务宿主：缓存引用=" + Count(serviceText, CacheRef)
             + "，注册/注销=" + Count(serviceText, RegisterCall) + "/" + Count(serviceText, UnregisterCall)
-            + "，WarmHandler/LazyAssemble=" + Count(serviceText, WarmHandlerDecl) + "/" + Count(serviceText, LazyAssembleDecl)
-            + "，静态槽=" + Count(serviceText, "s_Handler") + "，共享锁引用=" + Count(serviceText, SharedLock));
+            + "，WarmBackend/LazyAssemble=" + Count(serviceText, WarmBackendDecl) + "/" + Count(serviceText, LazyAssembleDecl)
+            + "，静态槽=" + Count(serviceText, "s_Backend") + "，共享锁引用=" + Count(serviceText, SharedLock));
         Console.WriteLine("类契约宿主：直驱装配/关停=" + Count(utilityText, InitCall) + "/" + Count(utilityText, ShutdownCall)
             + "，共享锁引用=" + Count(utilityText, SharedLock)
             + "，Interlocked 接缝=" + Count(utilityText, InterlockedSeam));
         Console.WriteLine("分析器支持集：" + string.Join(",", analyzerIds) + "（MA1005 复用为静态门面收口）");
-        Console.WriteLine("—— 服务契约装配段实发文本（WarmHandler 体）——");
-        Console.WriteLine(Between(serviceText, WarmHandlerDecl, "        /// <summary>").TrimEnd());
+        Console.WriteLine("—— 服务契约装配段实发文本（WarmBackend 体）——");
+        Console.WriteLine(Between(serviceText, WarmBackendDecl, "        /// <summary>").TrimEnd());
         Console.WriteLine("—— 服务契约测试接缝实发文本 ——");
-        Console.WriteLine(Between(serviceText, "internal static global::Moirai.Atropos.IAudioService Internal_UseHandler", ");").TrimEnd());
+        Console.WriteLine(Between(serviceText, "internal static global::Moirai.Atropos.IAudioService Internal_UseBackend", ");").TrimEnd());
         return 0;
     }
 
     /// <summary>服务契约宿主的合成输入（settings 优先 + 声明默认兜底的量产形状）。</summary>
     private static ProviderHandlerHostGenerator.ProviderHandlerHostInfo ServiceHostInfo { get; } =
         new("AudioService", "Moirai.Atropos", "IAudioService", "global::Moirai.Atropos.IAudioService",
-            isServiceContract: true, hasUserCreateDefaultHandler: false,
+            isServiceContract: true, hasUserCreateDefaultBackend: false,
             declaredDefaultFqn: "global::Moirai.Atropos.UnityAudioBackend",
-            hasGetHandlerFromSettings: true, isStatic: true);
+            hasGetBackendFromSettings: true, isStatic: true);
 
     /// <summary>类契约工具宿主的合成输入（直驱生命周期的 Utility 族形状）。</summary>
     private static ProviderHandlerHostGenerator.ProviderHandlerHostInfo UtilityHostInfo { get; } =
         new("LogUtility", "Moirai.Atropos", "LogSink", "global::Moirai.Atropos.LogSink",
-            isServiceContract: false, hasUserCreateDefaultHandler: false,
+            isServiceContract: false, hasUserCreateDefaultBackend: false,
             declaredDefaultFqn: "global::Moirai.Atropos.DefaultLogSink",
-            hasGetHandlerFromSettings: true, isStatic: true);
+            hasGetBackendFromSettings: true, isStatic: true);
 
     /// <summary>
     /// 默认声明的合法性判据：接口契约只认 ServiceBase 派生，类契约只认 FrameworkHandler 派生。

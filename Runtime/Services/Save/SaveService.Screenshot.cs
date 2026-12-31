@@ -36,7 +36,7 @@ namespace Moirai.Atropos.Save
         /// <returns>错误码（<see cref="SaveError.None"/> = 截图与元数据镜像完成）。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<SaveError> CaptureScreenshotAsync(string fileName, string folderName = SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken cancellationToken = default) =>
-            CaptureScreenshotAsync(Internal_PeekHandler(), fileName, folderName, cancellationToken);
+            CaptureScreenshotAsync(Internal_PeekBackend(), fileName, folderName, cancellationToken);
 
         /// <summary>
         /// 实例版截图捕获：能力协商、sidecar 写入与元数据镜像均作用于传入的存档实例。

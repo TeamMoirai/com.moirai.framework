@@ -387,7 +387,7 @@ namespace Service.Localization
 
         #region 外观注册挂起 [FACADE PENDING]
 
-        // 外观静态状态跨用例共享：经生成的 Internal_PeekHandler / Internal_UseHandler 快照与复位，
+        // 外观静态状态跨用例共享：经生成的 Internal_PeekBackend / Internal_UseBackend 快照与复位，
         // 保证 ServiceContractTests 的降级断言不受执行顺序影响
 
         private int CountRegistrationOf(LocalizerBase localizer) => _handler.Engine.IsRegistered(localizer) ? 1 : 0;
@@ -396,7 +396,7 @@ namespace Service.Localization
         public void AddLocalizer_BeforeHandlerReady_PendsAndReplaysOnce()
         {
             // 场景物体的 Awake 可能早于世界初始化：注册先挂起，就绪后回放且仅回放一次
-            var original = LocalizationService.Internal_UseHandler(null);
+            var original = LocalizationService.Internal_UseBackend(null);
             var container = new GameObject(nameof(AddLocalizer_BeforeHandlerReady_PendsAndReplaysOnce));
             var localizer = container.AddComponent<L10nProbeLocalizer>();
 
@@ -406,14 +406,14 @@ namespace Service.Localization
                 LocalizationService.AddLocalizer(localizer);
                 LocalizationService.AddLocalizer(localizer); // 重复注册不得重复入队
 
-                LocalizationService.Internal_UseHandler(_handler);
+                LocalizationService.Internal_UseBackend(_handler);
                 LocalizationService.Internal_ReplayPendingLocalizers();
 
                 Assert.AreEqual(1, CountRegistrationOf(localizer), "挂起注册应回放一次且仅一次");
             }
             finally
             {
-                LocalizationService.Internal_UseHandler(original);
+                LocalizationService.Internal_UseBackend(original);
                 _handler.RemoveLocalizer(localizer);
                 UnityEngine.Object.DestroyImmediate(container);
             }

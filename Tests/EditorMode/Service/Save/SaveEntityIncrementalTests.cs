@@ -150,9 +150,9 @@ namespace Service.Save
         }
 
         /// <summary>
-        /// 直设外观处理器（生成的 Handler 属性 setter 拒绝 null，降级注入走 <c>Internal_UseHandler</c>）。
+        /// 直设外观处理器（生成的 Handler 属性 setter 拒绝 null，降级注入走 <c>Internal_UseBackend</c>）。
         /// </summary>
-        private static void SetFacadeHandler(SaveBackend handler) => SaveService.Internal_UseHandler(handler);
+        private static void SetFacadeHandler(SaveBackend handler) => SaveService.Internal_UseBackend(handler);
 
         /// <summary>
         /// 主线程等待异步任务完成（逐帧 yield 保持编辑器泵）。

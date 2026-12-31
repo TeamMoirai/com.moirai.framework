@@ -22,12 +22,12 @@ namespace Service.Audio
         public void SetSettingsWritesMasterKeysWithoutFlushing()
         {
             var listenerVolumeBefore = AudioListener.volume;
-            var previousSetting = GameSettings.Internal_PeekHandler();
-            var previousAudio = AudioService.Internal_PeekHandler();
+            var previousSetting = GameSettings.Internal_PeekBackend();
+            var previousAudio = AudioService.Internal_PeekBackend();
             var recording = new RecordingSettingHandler();
             var handler = new UnityAudioBackend();
-            GameSettings.Internal_UseHandler(recording);
-            AudioService.Internal_UseHandler(handler);
+            GameSettings.Internal_UseBackend(recording);
+            AudioService.Internal_UseBackend(handler);
             try
             {
                 GameApp.Audio.SetSettings();
@@ -40,8 +40,8 @@ namespace Service.Audio
             }
             finally
             {
-                AudioService.Internal_UseHandler(previousAudio);
-                GameSettings.Internal_UseHandler(previousSetting);
+                AudioService.Internal_UseBackend(previousAudio);
+                GameSettings.Internal_UseBackend(previousSetting);
                 AudioListener.volume = listenerVolumeBefore;
             }
         }
@@ -50,12 +50,12 @@ namespace Service.Audio
         public void RemoveSettingClearsMasterKeysWithoutFlushing()
         {
             var listenerVolumeBefore = AudioListener.volume;
-            var previousSetting = GameSettings.Internal_PeekHandler();
-            var previousAudio = AudioService.Internal_PeekHandler();
+            var previousSetting = GameSettings.Internal_PeekBackend();
+            var previousAudio = AudioService.Internal_PeekBackend();
             var recording = new RecordingSettingHandler();
             var handler = new UnityAudioBackend();
-            GameSettings.Internal_UseHandler(recording);
-            AudioService.Internal_UseHandler(handler);
+            GameSettings.Internal_UseBackend(recording);
+            AudioService.Internal_UseBackend(handler);
             try
             {
                 GameApp.Audio.SetSettings();
@@ -71,8 +71,8 @@ namespace Service.Audio
             }
             finally
             {
-                AudioService.Internal_UseHandler(previousAudio);
-                GameSettings.Internal_UseHandler(previousSetting);
+                AudioService.Internal_UseBackend(previousAudio);
+                GameSettings.Internal_UseBackend(previousSetting);
                 AudioListener.volume = listenerVolumeBefore;
             }
         }

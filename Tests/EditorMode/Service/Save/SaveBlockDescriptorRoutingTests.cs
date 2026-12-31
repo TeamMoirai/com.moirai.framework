@@ -57,13 +57,13 @@ namespace Service.Save
             Directory.CreateDirectory(_rootPath);
             SaveBackend.s_OverrideBasePath = _rootPath;
             _handler = new PlainSaveBackend();
-            SaveService.Internal_UseHandler(_handler);
+            SaveService.Internal_UseBackend(_handler);
         }
 
         [TearDown]
         public void TearDown()
         {
-            SaveService.Internal_UseHandler(null);
+            SaveService.Internal_UseBackend(null);
             SaveBackend.s_OverrideBasePath = null;
             try
             {

@@ -24,7 +24,7 @@ namespace Moirai.Atropos.Save
         /// <returns>对账完成的异步任务。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask SynchronizeAsync(CancellationToken cancellationToken = default) =>
-            SynchronizeAsync(Internal_PeekHandler(), cancellationToken);
+            SynchronizeAsync(Internal_PeekBackend(), cancellationToken);
 
         /// <summary>
         /// 实例版云同步对账：能力协商作用于传入的存档实例；后端不支持云同步时空完成。

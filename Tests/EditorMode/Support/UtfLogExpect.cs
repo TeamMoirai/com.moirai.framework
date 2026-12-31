@@ -11,7 +11,7 @@ namespace Moirai.Atropos.Tests.EditorMode
     /// </summary>
     /// <remarks>
     /// <see cref="LogAssert"/> 是双向契约：处理器可见时不声明会因「未处理的错误日志」判红，不可见时声明会反报 "Expected log did not appear"。
-    /// 可见性取决于运行期生效的处理器（<c>GameAppSettings.asset</c> 的 <c>m_LogHandler</c>）：内置默认后端经 <c>Debug</c> 通路，UTF 可见。 <br />
+    /// 可见性取决于运行期生效的处理器（<c>GameAppSettings.asset</c> 的 <c>m_LogBackend</c>）：内置默认后端经 <c>Debug</c> 通路，UTF 可见。 <br />
     /// <c>plugin</c> 分支的外置后端可能绕开 <c>Debug.unityLogger</c> 直写控制台而对 UTF 不可见，但本装配看不见插件类型， <br />
     /// 「按后端类型跳过声明」这层判定已随后端一起出站到插件里；本文件只保留与后端无关的契约判据（级别由处理器自述，见 <see cref="ErrorWithException"/>）。 <br />
     /// 只承担「消除未处理日志」：正则固定 <c>.*</c>，不耦合处理器渲染前缀（各后端前缀格式不同，耦合它会成批假红）；断言日志内容请走 <br />
@@ -92,7 +92,7 @@ namespace Moirai.Atropos.Tests.EditorMode
         /// <param name="fragment">日志正文需匹配的片段（正则）。</param>
         public static void ErrorWithException(string fragment)
         {
-            LogType type = LogUtility.Handler != null && LogUtility.Handler.ErrorWithExceptionUsesExceptionChannel
+            LogType type = LogUtility.Backend != null && LogUtility.Backend.ErrorWithExceptionUsesExceptionChannel
                 ? LogType.Exception
                 : LogType.Error;
             LogAssert.Expect(type, new Regex(fragment));

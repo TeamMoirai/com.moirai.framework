@@ -8,7 +8,7 @@ namespace Moirai.Atropos
     /// 可控时钟：只在被推进时走字的时间源，供手动驱动与编辑态驱动使用。
     /// </summary>
     /// <remarks>
-    /// 由 <see cref="PlayerLoopDriver"/> 经 <see cref="GameTime.Handler"/> 换入与换出，不进 Provider 下拉。 <br />
+    /// 由 <see cref="PlayerLoopDriver"/> 经 <see cref="GameTime.Backend"/> 换入与换出，不进 Provider 下拉。 <br />
     /// 缩放时间与非缩放时间同速前进，速率比取推进当时的 <c>Time.timeScale</c>。 <br />
     /// 仅主线程读写。
     /// </remarks>

@@ -24,14 +24,14 @@ namespace Foundation.Utility
             DefaultTweenEngine.TweenTask.ResetStatics();
             // 工程设置装配的可能是插件后端（如 LitMotion），契约允许其不支持序列与寻址；
             // 本套件验证内置引擎本身，显式换入 DefaultTweenEngine，用例结束换回
-            _originalHandler = TweenUtility.Handler;
-            TweenUtility.Handler = new DefaultTweenEngine();
+            _originalHandler = TweenUtility.Backend;
+            TweenUtility.Backend = new DefaultTweenEngine();
         }
 
         [TearDown]
         public void TearDown()
         {
-            TweenUtility.Handler = _originalHandler;
+            TweenUtility.Backend = _originalHandler;
             DefaultTweenEngine.TweenTask.ResetStatics();
         }
 

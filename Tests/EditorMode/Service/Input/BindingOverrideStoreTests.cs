@@ -38,8 +38,8 @@ namespace Service.Input
             _asset.AddActionMap(map);
 
             _settings = new RecordingSettingHandler();
-            _previousHandler = GameSettings.Internal_PeekHandler();
-            GameSettings.Internal_UseHandler(_settings);
+            _previousHandler = GameSettings.Internal_PeekBackend();
+            GameSettings.Internal_UseBackend(_settings);
         }
 
         [TearDown]
@@ -48,7 +48,7 @@ namespace Service.Input
             UnityEngine.Object.DestroyImmediate(_asset);
             _asset = null;
             _move = null;
-            GameSettings.Internal_UseHandler(_previousHandler);
+            GameSettings.Internal_UseBackend(_previousHandler);
         }
 
         [Test]

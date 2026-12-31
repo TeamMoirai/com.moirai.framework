@@ -18,7 +18,7 @@ namespace Moirai.Atropos.Asset
         /// <returns>两者均可用返回 <c>true</c>。</returns>
         private static bool TryGetAssetService(out IAssetService handler, out IAssetBindingRegistry bindings)
         {
-            handler = AssetService.Handler;
+            handler = AssetService.Backend;
             bindings = handler != null ? handler.Bindings : null;
             return handler != null && bindings != null;
         }

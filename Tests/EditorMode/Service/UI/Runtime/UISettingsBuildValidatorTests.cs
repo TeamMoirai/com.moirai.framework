@@ -39,7 +39,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         [Test]
         public void CollectProblems_EmptySlotAndDuplicateId_ReportsEach()
         {
-            _settings.OverrideEnabledHandlersForTests(new UIBackendRegistration[]
+            _settings.OverrideEnabledBackendsForTests(new UIBackendRegistration[]
             {
                 null,
                 new UGUIBackendRegistration(),

@@ -150,7 +150,6 @@ VARIANTS="$(IFS=,; echo "${LANGUAGES[*]}")"
 copy_runtime_scripts() {
     local pair src_key dst_key src dst
     for pair in "CONFIG_SCRIPT_SOURCE CONFIG_SCRIPT_TARGET" \
-                "CONFIGINIT_SCRIPT_SOURCE CONFIGINIT_SCRIPT_TARGET" \
                 "EXTERNALTYPEUTIL_SCRIPT_SOURCE EXTERNALTYPEUTIL_SCRIPT_TARGET"; do
         src_key="${pair%% *}"; dst_key="${pair#* }"
         src="$(cfg_get "$src_key")"; dst="$(cfg_get "$dst_key")"

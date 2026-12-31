@@ -63,14 +63,14 @@ namespace Service.Timer
         public void SetUp()
         {
             // 帧驱动基准只在编辑器 PlayMode 域执行：L3 玩家测试域未 Boot GameApp，
-            // 强行触达 TimerService.Handler 只会得到 "GameApp is shut down"（非被测缺陷）。
+            // 强行触达 TimerService.Backend 只会得到 "GameApp is shut down"（非被测缺陷）。
             if (!UnityEngine.Application.isEditor)
             {
                 Assert.Ignore("TimerFireBenchmarkTests 依赖编辑器 PlayMode 帧驱动与 GameApp Boot，玩家测试域显式跳过。");
             }
 
             // 触发 ProviderHandlerHost 懒加载（不要求 GameApp 已 Boot；但 fire 用例依赖运行期每帧 Tick 驱动）
-            _ = TimerService.Handler;
+            _ = TimerService.Backend;
             ClearAllTimers();
             s_CallbackCount = 0;
             s_RemoveSelfHandle = TimerHandle.Invalid;
@@ -176,9 +176,9 @@ namespace Service.Timer
 
             // 先冻结再插：触发时刻落在冻结读数之后，帧驱动（每帧读同一时钟）在整个等待窗内见不到任何到期。
             // 时钟是进程级全局旋钮，注入与还原收在本方法 try/finally 内，断言失败也照常归还、不外溢。
-            var savedClock = GameTime.Handler;
+            var savedClock = GameTime.Backend;
             double clockNow = savedClock.UnscaledNow;
-            GameTime.Handler = new VirtualClockHandler(() => clockNow, () => clockNow);
+            GameTime.Backend = new VirtualClockHandler(() => clockNow, () => clockNow);
             try
             {
                 for (int i = 0; i < BURST_FIRE_COUNT; i++)
@@ -200,7 +200,7 @@ namespace Service.Timer
                 // 本基准会当场红掉（回调计数对不上）：届时应改回「手动推进」语义，不得删用例。
                 clockNow += delay * 2;
                 // 回摆后 Timer 门面为纯静态：手动泵 Tick 打到注册实例（原门面实例 Tick 转发语义，承载既有 Delay 建的计时器）
-                var pump = TimerService.Handler;
+                var pump = TimerService.Backend;
                 var sw = Stopwatch.StartNew();
                 ((Moirai.Atropos.IServiceTickable)pump).Tick(0f, 0f);
                 sw.Stop();
@@ -222,7 +222,7 @@ namespace Service.Timer
             }
             finally
             {
-                GameTime.Handler = savedClock;
+                GameTime.Backend = savedClock;
             }
         }
 

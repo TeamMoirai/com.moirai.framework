@@ -31,7 +31,7 @@ namespace Service.Localization
             // 探针的首启语言由夹具钉在批内首列的英语
             _handler = new L10nProbeHandler().PinnedTo(English);
             ((IServiceLifecycle)_handler).Initialize();
-            _originalFacadeHandler = LocalizationService.Internal_PeekHandler();
+            _originalFacadeHandler = LocalizationService.Internal_PeekBackend();
 
             _logs = new List<(ELogLevel, string)>();
             _logCallback = (level, message, _) => _logs.Add((level, message));
@@ -49,7 +49,7 @@ namespace Service.Localization
                 _container = null;
             }
 
-            LocalizationService.Internal_UseHandler(_originalFacadeHandler);
+            LocalizationService.Internal_UseBackend(_originalFacadeHandler);
             _originalFacadeHandler = null;
 
             ((IServiceLifecycle)_handler)?.Destroy();

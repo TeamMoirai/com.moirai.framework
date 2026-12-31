@@ -69,7 +69,7 @@ namespace Kernel.GameApp
         [SetUp]
         public void SetUp()
         {
-            _originalClock = GameTime.Handler;
+            _originalClock = GameTime.Backend;
             _originalTimeScale = Time.timeScale;
             PlayerLoopDriver.ResetForTests(true);
         }
@@ -78,7 +78,7 @@ namespace Kernel.GameApp
         public void TearDown()
         {
             PlayerLoopDriver.ResetForTests(false);
-            GameTime.Handler = _originalClock;
+            GameTime.Backend = _originalClock;
             Time.timeScale = _originalTimeScale;
         }
 
@@ -86,14 +86,14 @@ namespace Kernel.GameApp
         public void SwitchToManual_InstallsControllableClock_AlignedToPrevious()
         {
             var previous = new MutableClock { Now = 12.5d };
-            GameTime.Handler = previous;
+            GameTime.Backend = previous;
 
             App.DriveMode = EDriveMode.Manual;
 
             Assert.AreEqual(EDriveMode.Manual, App.DriveMode);
             Assert.IsTrue(PlayerLoopDriver.HasControllableClock);
-            Assert.AreNotSame(previous, GameTime.Handler);
-            Assert.AreEqual(12.5d, GameTime.Handler.UnscaledNow, EPSILON);
+            Assert.AreNotSame(previous, GameTime.Backend);
+            Assert.AreEqual(12.5d, GameTime.Backend.UnscaledNow, EPSILON);
         }
 
 
@@ -103,7 +103,7 @@ namespace Kernel.GameApp
             App.DriveMode = EDriveMode.Manual;
             var probe = new StageProbe();
             App.AddFrameHandler(probe);
-            int frameBefore = GameTime.Handler.FrameCount;
+            int frameBefore = GameTime.Backend.FrameCount;
 
             App.StepFrame(0.02f);
 
@@ -126,14 +126,14 @@ namespace Kernel.GameApp
             App.AddUpdateListener(() => updates++);
             App.DriveMode = EDriveMode.Manual;
             // 编辑态下引擎时钟随测试运行器泵帧（frameCount 非零），只断相对增量
-            int frameBefore = GameTime.Handler.FrameCount;
+            int frameBefore = GameTime.Backend.FrameCount;
 
             PlayerLoopDriver.DriveUpdate();
             PlayerLoopDriver.DriveFixedUpdate();
             PlayerLoopDriver.DriveLateUpdate();
 
             Assert.AreEqual(0, updates);
-            Assert.AreEqual(frameBefore, GameTime.Handler.FrameCount);
+            Assert.AreEqual(frameBefore, GameTime.Backend.FrameCount);
 
             App.DriveMode = EDriveMode.Auto;
             PlayerLoopDriver.DriveUpdate();
@@ -153,17 +153,17 @@ namespace Kernel.GameApp
         public void SeekControllableClock_RepositionsManualClock_ForResimulation()
         {
             var previous = new MutableClock { Now = 2d };
-            GameTime.Handler = previous;
+            GameTime.Backend = previous;
             Time.timeScale = 0.5f;
             App.DriveMode = EDriveMode.Manual;
 
             PlayerLoopDriver.SeekControllableClock(6d);
 
-            Assert.AreEqual(6d, GameTime.Handler.UnscaledNow, EPSILON);
-            Assert.AreEqual(4d, GameTime.Handler.ScaledNow, EPSILON);
+            Assert.AreEqual(6d, GameTime.Backend.UnscaledNow, EPSILON);
+            Assert.AreEqual(4d, GameTime.Backend.ScaledNow, EPSILON);
 
             App.StepFrame(0.5f);
-            Assert.AreEqual(6.5d, GameTime.Handler.UnscaledNow, EPSILON);
+            Assert.AreEqual(6.5d, GameTime.Backend.UnscaledNow, EPSILON);
         }
 
         [Test]
@@ -171,7 +171,7 @@ namespace Kernel.GameApp
         {
             Assert.IsFalse(PlayerLoopInjector.IsInjected, "前提：编辑器循环里不该挂着框架标记");
             var previous = new MutableClock { Now = 1d };
-            GameTime.Handler = previous;
+            GameTime.Backend = previous;
 
             PlayerLoopDriver.Initialize();
             try
@@ -180,7 +180,7 @@ namespace Kernel.GameApp
                 Assert.IsTrue(PlayerLoopDriver.IsEditorPumpRunning);
                 Assert.IsFalse(PlayerLoopInjector.IsInjected);
                 Assert.IsTrue(PlayerLoopDriver.HasControllableClock);
-                Assert.AreEqual(1d, GameTime.Handler.UnscaledNow, EPSILON);
+                Assert.AreEqual(1d, GameTime.Backend.UnscaledNow, EPSILON);
             }
             finally
             {
@@ -190,14 +190,14 @@ namespace Kernel.GameApp
             Assert.IsTrue(PlayerLoopDriver.IsShutdown);
             Assert.IsFalse(PlayerLoopDriver.IsEditorPumpRunning);
             Assert.IsFalse(PlayerLoopDriver.IsEditorDriven);
-            Assert.AreSame(previous, GameTime.Handler);
+            Assert.AreSame(previous, GameTime.Backend);
         }
 
         [Test]
         public void EditorTick_StepsOneFrame_AndIsSuspendedInManualDrive()
         {
             var previous = new MutableClock { Now = 1d };
-            GameTime.Handler = previous;
+            GameTime.Backend = previous;
             PlayerLoopDriver.Initialize();
             try
             {
@@ -212,7 +212,7 @@ namespace Kernel.GameApp
                 PlayerLoopDriver.EditorTick();
 
                 Assert.AreEqual(new[] { "Fixed", "Update", "Late" }, probe.Order);
-                Assert.AreEqual(1, GameTime.Handler.FrameCount);
+                Assert.AreEqual(1, GameTime.Backend.FrameCount);
                 Assert.LessOrEqual(GameTime.unscaledDeltaTime, Time.maximumDeltaTime);
             }
             finally

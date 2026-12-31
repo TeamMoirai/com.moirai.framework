@@ -10,7 +10,7 @@ using UnityEngine;
 namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
 {
     /// <summary>
-    /// 迁移准备回归：m_EnabledHandlers 驱动后端注入启用。
+    /// 迁移准备回归：m_EnabledBackends 驱动后端注入启用。
     /// </summary>
     public sealed class UIServiceSettingsTests
     {
@@ -54,7 +54,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         private static Moirai.Atropos.UI.Runtime.UIServiceSettings CreateSettings(params UIBackendRegistration[] handlers)
         {
             var settings = ScriptableObject.CreateInstance<Moirai.Atropos.UI.Runtime.UIServiceSettings>();
-            settings.OverrideEnabledHandlersForTests(handlers);
+            settings.OverrideEnabledBackendsForTests(handlers);
             return settings;
         }
     }

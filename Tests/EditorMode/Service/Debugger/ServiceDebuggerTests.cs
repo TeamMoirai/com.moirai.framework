@@ -21,14 +21,14 @@ namespace Service.Debugger
         {
             // 注册实体自清：关默认世界 + 清门面槽（暖链/注册会跨夹具填槽，见 testing.md 夹具与隔离）
             GameServices.Shutdown();
-            Dbg.DebuggerService.Internal_UseHandler(null);
+            Dbg.DebuggerService.Internal_UseBackend(null);
         }
 
         [TearDown]
         public void TearDown()
         {
             GameServices.Shutdown();
-            Dbg.DebuggerService.Internal_UseHandler(null);
+            Dbg.DebuggerService.Internal_UseBackend(null);
         }
 
         #region 测试桩 [TEST FAKES]
@@ -164,7 +164,7 @@ namespace Service.Debugger
             // 显式注册 DebuggerService（组合根模式）+ 两阶段提交——Initialize 驱动 OnInit 后才可用
             GameServices.RegisterService(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), new Dbg.DefaultDebuggerBackend());
             GameServices.Default.Initialize();
-            Dbg.DebuggerService.WarmHandler();
+            Dbg.DebuggerService.WarmBackend();
 
             var view = new TestServiceDebugView();
             const string path = "UnitTest/Service Debug View";
@@ -197,7 +197,7 @@ namespace Service.Debugger
         {
             GameServices.RegisterService(EServiceScopeKind.App, typeof(Dbg.IDebuggerService), new Dbg.DefaultDebuggerBackend());
             GameServices.Default.Initialize();
-            Dbg.DebuggerService.WarmHandler();
+            Dbg.DebuggerService.WarmBackend();
             var window = new TestWindow();
             const string path = "UnitTest/ShutdownContract";
             try

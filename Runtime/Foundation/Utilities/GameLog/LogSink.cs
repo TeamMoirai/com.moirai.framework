@@ -8,7 +8,7 @@ using UObject = UnityEngine.Object;
 namespace Moirai.Atropos
 {
     /// <summary>
-    /// 游戏框架日志处理器基类（策略模式抽象策略），后端经 <see cref="LogUtility.Handler"/> 替换。
+    /// 游戏框架日志处理器基类（策略模式抽象策略），后端经 <see cref="LogUtility.Backend"/> 替换。
     /// </summary>
     /// <remarks>
     /// 内置实现只有 <see cref="DefaultLogSink"/>（<c>UnityEngine.Debug</c>，始终可用，默认）；

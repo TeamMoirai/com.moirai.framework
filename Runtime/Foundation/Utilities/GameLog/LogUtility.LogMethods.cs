@@ -21,7 +21,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Verbose)) return;
             
             var msg = message?.ToString() ?? string.Empty;
-            Handler.Log(ELogLevel.Verbose, msg, null, context);
+            Backend.Log(ELogLevel.Verbose, msg, null, context);
             RaiseMessageLogged(ELogLevel.Verbose, msg, null);
         }
 
@@ -34,7 +34,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Verbose)) return;
             
             var msg = message ?? string.Empty;
-            Handler.Log(ELogLevel.Verbose, msg, null, context);
+            Backend.Log(ELogLevel.Verbose, msg, null, context);
             RaiseMessageLogged(ELogLevel.Verbose, msg, null);
         }
 
@@ -48,7 +48,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Verbose)) return;
 
             var msg = StringUtility.Format(format, arg1);
-            Handler.Log(ELogLevel.Verbose, msg, null, context);
+            Backend.Log(ELogLevel.Verbose, msg, null, context);
             RaiseMessageLogged(ELogLevel.Verbose, msg, null);
         }
 
@@ -62,7 +62,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Verbose)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2);
-            Handler.Log(ELogLevel.Verbose, msg, null, context);
+            Backend.Log(ELogLevel.Verbose, msg, null, context);
             RaiseMessageLogged(ELogLevel.Verbose, msg, null);
         }
 
@@ -76,7 +76,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Verbose)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3);
-            Handler.Log(ELogLevel.Verbose, msg, null, context);
+            Backend.Log(ELogLevel.Verbose, msg, null, context);
             RaiseMessageLogged(ELogLevel.Verbose, msg, null);
         }
 
@@ -90,7 +90,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Verbose)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4);
-            Handler.Log(ELogLevel.Verbose, msg, null, context);
+            Backend.Log(ELogLevel.Verbose, msg, null, context);
             RaiseMessageLogged(ELogLevel.Verbose, msg, null);
         }
 
@@ -104,7 +104,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Verbose)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5);
-            Handler.Log(ELogLevel.Verbose, msg, null, context);
+            Backend.Log(ELogLevel.Verbose, msg, null, context);
             RaiseMessageLogged(ELogLevel.Verbose, msg, null);
         }
 
@@ -118,7 +118,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Verbose)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6);
-            Handler.Log(ELogLevel.Verbose, msg, null, context);
+            Backend.Log(ELogLevel.Verbose, msg, null, context);
             RaiseMessageLogged(ELogLevel.Verbose, msg, null);
         }
 
@@ -132,7 +132,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Verbose)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
-            Handler.Log(ELogLevel.Verbose, msg, null, context);
+            Backend.Log(ELogLevel.Verbose, msg, null, context);
             RaiseMessageLogged(ELogLevel.Verbose, msg, null);
         }
 
@@ -146,7 +146,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Verbose)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
-            Handler.Log(ELogLevel.Verbose, msg, null, context);
+            Backend.Log(ELogLevel.Verbose, msg, null, context);
             RaiseMessageLogged(ELogLevel.Verbose, msg, null);
         }
 
@@ -160,7 +160,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Verbose)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9);
-            Handler.Log(ELogLevel.Verbose, msg, null, context);
+            Backend.Log(ELogLevel.Verbose, msg, null, context);
             RaiseMessageLogged(ELogLevel.Verbose, msg, null);
         }
 
@@ -174,7 +174,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Verbose)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10);
-            Handler.Log(ELogLevel.Verbose, msg, null, context);
+            Backend.Log(ELogLevel.Verbose, msg, null, context);
             RaiseMessageLogged(ELogLevel.Verbose, msg, null);
         }
 
@@ -188,7 +188,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Verbose)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11);
-            Handler.Log(ELogLevel.Verbose, msg, null, context);
+            Backend.Log(ELogLevel.Verbose, msg, null, context);
             RaiseMessageLogged(ELogLevel.Verbose, msg, null);
         }
 
@@ -202,7 +202,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Verbose)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12);
-            Handler.Log(ELogLevel.Verbose, msg, null, context);
+            Backend.Log(ELogLevel.Verbose, msg, null, context);
             RaiseMessageLogged(ELogLevel.Verbose, msg, null);
         }
 
@@ -216,7 +216,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Verbose)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13);
-            Handler.Log(ELogLevel.Verbose, msg, null, context);
+            Backend.Log(ELogLevel.Verbose, msg, null, context);
             RaiseMessageLogged(ELogLevel.Verbose, msg, null);
         }
 
@@ -230,7 +230,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Verbose)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14);
-            Handler.Log(ELogLevel.Verbose, msg, null, context);
+            Backend.Log(ELogLevel.Verbose, msg, null, context);
             RaiseMessageLogged(ELogLevel.Verbose, msg, null);
         }
 
@@ -244,7 +244,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Verbose)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, arg15);
-            Handler.Log(ELogLevel.Verbose, msg, null, context);
+            Backend.Log(ELogLevel.Verbose, msg, null, context);
             RaiseMessageLogged(ELogLevel.Verbose, msg, null);
         }
 
@@ -258,7 +258,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Verbose)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, arg15, arg16);
-            Handler.Log(ELogLevel.Verbose, msg, null, context);
+            Backend.Log(ELogLevel.Verbose, msg, null, context);
             RaiseMessageLogged(ELogLevel.Verbose, msg, null);
         }
 
@@ -271,7 +271,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Debug)) return;
             
             var msg = message?.ToString() ?? string.Empty;
-            Handler.Log(ELogLevel.Debug, msg, null, context);
+            Backend.Log(ELogLevel.Debug, msg, null, context);
             RaiseMessageLogged(ELogLevel.Debug, msg, null);
         }
 
@@ -284,7 +284,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Debug)) return;
             
             var msg = message ?? string.Empty;
-            Handler.Log(ELogLevel.Debug, msg, null, context);
+            Backend.Log(ELogLevel.Debug, msg, null, context);
             RaiseMessageLogged(ELogLevel.Debug, msg, null);
         }
 
@@ -298,7 +298,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Debug)) return;
 
             var msg = StringUtility.Format(format, arg1);
-            Handler.Log(ELogLevel.Debug, msg, null, context);
+            Backend.Log(ELogLevel.Debug, msg, null, context);
             RaiseMessageLogged(ELogLevel.Debug, msg, null);
         }
 
@@ -312,7 +312,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Debug)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2);
-            Handler.Log(ELogLevel.Debug, msg, null, context);
+            Backend.Log(ELogLevel.Debug, msg, null, context);
             RaiseMessageLogged(ELogLevel.Debug, msg, null);
         }
 
@@ -326,7 +326,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Debug)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3);
-            Handler.Log(ELogLevel.Debug, msg, null, context);
+            Backend.Log(ELogLevel.Debug, msg, null, context);
             RaiseMessageLogged(ELogLevel.Debug, msg, null);
         }
 
@@ -340,7 +340,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Debug)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4);
-            Handler.Log(ELogLevel.Debug, msg, null, context);
+            Backend.Log(ELogLevel.Debug, msg, null, context);
             RaiseMessageLogged(ELogLevel.Debug, msg, null);
         }
 
@@ -354,7 +354,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Debug)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5);
-            Handler.Log(ELogLevel.Debug, msg, null, context);
+            Backend.Log(ELogLevel.Debug, msg, null, context);
             RaiseMessageLogged(ELogLevel.Debug, msg, null);
         }
 
@@ -368,7 +368,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Debug)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6);
-            Handler.Log(ELogLevel.Debug, msg, null, context);
+            Backend.Log(ELogLevel.Debug, msg, null, context);
             RaiseMessageLogged(ELogLevel.Debug, msg, null);
         }
 
@@ -382,7 +382,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Debug)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
-            Handler.Log(ELogLevel.Debug, msg, null, context);
+            Backend.Log(ELogLevel.Debug, msg, null, context);
             RaiseMessageLogged(ELogLevel.Debug, msg, null);
         }
 
@@ -396,7 +396,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Debug)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
-            Handler.Log(ELogLevel.Debug, msg, null, context);
+            Backend.Log(ELogLevel.Debug, msg, null, context);
             RaiseMessageLogged(ELogLevel.Debug, msg, null);
         }
 
@@ -410,7 +410,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Debug)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9);
-            Handler.Log(ELogLevel.Debug, msg, null, context);
+            Backend.Log(ELogLevel.Debug, msg, null, context);
             RaiseMessageLogged(ELogLevel.Debug, msg, null);
         }
 
@@ -424,7 +424,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Debug)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10);
-            Handler.Log(ELogLevel.Debug, msg, null, context);
+            Backend.Log(ELogLevel.Debug, msg, null, context);
             RaiseMessageLogged(ELogLevel.Debug, msg, null);
         }
 
@@ -438,7 +438,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Debug)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11);
-            Handler.Log(ELogLevel.Debug, msg, null, context);
+            Backend.Log(ELogLevel.Debug, msg, null, context);
             RaiseMessageLogged(ELogLevel.Debug, msg, null);
         }
 
@@ -452,7 +452,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Debug)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12);
-            Handler.Log(ELogLevel.Debug, msg, null, context);
+            Backend.Log(ELogLevel.Debug, msg, null, context);
             RaiseMessageLogged(ELogLevel.Debug, msg, null);
         }
 
@@ -466,7 +466,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Debug)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13);
-            Handler.Log(ELogLevel.Debug, msg, null, context);
+            Backend.Log(ELogLevel.Debug, msg, null, context);
             RaiseMessageLogged(ELogLevel.Debug, msg, null);
         }
 
@@ -480,7 +480,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Debug)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14);
-            Handler.Log(ELogLevel.Debug, msg, null, context);
+            Backend.Log(ELogLevel.Debug, msg, null, context);
             RaiseMessageLogged(ELogLevel.Debug, msg, null);
         }
 
@@ -494,7 +494,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Debug)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, arg15);
-            Handler.Log(ELogLevel.Debug, msg, null, context);
+            Backend.Log(ELogLevel.Debug, msg, null, context);
             RaiseMessageLogged(ELogLevel.Debug, msg, null);
         }
 
@@ -508,7 +508,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Debug)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, arg15, arg16);
-            Handler.Log(ELogLevel.Debug, msg, null, context);
+            Backend.Log(ELogLevel.Debug, msg, null, context);
             RaiseMessageLogged(ELogLevel.Debug, msg, null);
         }
 
@@ -521,7 +521,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Info)) return;
             
             var msg = message?.ToString() ?? string.Empty;
-            Handler.Log(ELogLevel.Info, msg, null, context);
+            Backend.Log(ELogLevel.Info, msg, null, context);
             RaiseMessageLogged(ELogLevel.Info, msg, null);
         }
 
@@ -534,7 +534,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Info)) return;
             
             var msg = message ?? string.Empty;
-            Handler.Log(ELogLevel.Info, msg, null, context);
+            Backend.Log(ELogLevel.Info, msg, null, context);
             RaiseMessageLogged(ELogLevel.Info, msg, null);
         }
 
@@ -548,7 +548,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Info)) return;
 
             var msg = StringUtility.Format(format, arg1);
-            Handler.Log(ELogLevel.Info, msg, null, context);
+            Backend.Log(ELogLevel.Info, msg, null, context);
             RaiseMessageLogged(ELogLevel.Info, msg, null);
         }
 
@@ -562,7 +562,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Info)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2);
-            Handler.Log(ELogLevel.Info, msg, null, context);
+            Backend.Log(ELogLevel.Info, msg, null, context);
             RaiseMessageLogged(ELogLevel.Info, msg, null);
         }
 
@@ -576,7 +576,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Info)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3);
-            Handler.Log(ELogLevel.Info, msg, null, context);
+            Backend.Log(ELogLevel.Info, msg, null, context);
             RaiseMessageLogged(ELogLevel.Info, msg, null);
         }
 
@@ -590,7 +590,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Info)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4);
-            Handler.Log(ELogLevel.Info, msg, null, context);
+            Backend.Log(ELogLevel.Info, msg, null, context);
             RaiseMessageLogged(ELogLevel.Info, msg, null);
         }
 
@@ -604,7 +604,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Info)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5);
-            Handler.Log(ELogLevel.Info, msg, null, context);
+            Backend.Log(ELogLevel.Info, msg, null, context);
             RaiseMessageLogged(ELogLevel.Info, msg, null);
         }
 
@@ -618,7 +618,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Info)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6);
-            Handler.Log(ELogLevel.Info, msg, null, context);
+            Backend.Log(ELogLevel.Info, msg, null, context);
             RaiseMessageLogged(ELogLevel.Info, msg, null);
         }
 
@@ -632,7 +632,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Info)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
-            Handler.Log(ELogLevel.Info, msg, null, context);
+            Backend.Log(ELogLevel.Info, msg, null, context);
             RaiseMessageLogged(ELogLevel.Info, msg, null);
         }
 
@@ -646,7 +646,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Info)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
-            Handler.Log(ELogLevel.Info, msg, null, context);
+            Backend.Log(ELogLevel.Info, msg, null, context);
             RaiseMessageLogged(ELogLevel.Info, msg, null);
         }
 
@@ -660,7 +660,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Info)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9);
-            Handler.Log(ELogLevel.Info, msg, null, context);
+            Backend.Log(ELogLevel.Info, msg, null, context);
             RaiseMessageLogged(ELogLevel.Info, msg, null);
         }
 
@@ -674,7 +674,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Info)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10);
-            Handler.Log(ELogLevel.Info, msg, null, context);
+            Backend.Log(ELogLevel.Info, msg, null, context);
             RaiseMessageLogged(ELogLevel.Info, msg, null);
         }
 
@@ -688,7 +688,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Info)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11);
-            Handler.Log(ELogLevel.Info, msg, null, context);
+            Backend.Log(ELogLevel.Info, msg, null, context);
             RaiseMessageLogged(ELogLevel.Info, msg, null);
         }
 
@@ -702,7 +702,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Info)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12);
-            Handler.Log(ELogLevel.Info, msg, null, context);
+            Backend.Log(ELogLevel.Info, msg, null, context);
             RaiseMessageLogged(ELogLevel.Info, msg, null);
         }
 
@@ -716,7 +716,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Info)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13);
-            Handler.Log(ELogLevel.Info, msg, null, context);
+            Backend.Log(ELogLevel.Info, msg, null, context);
             RaiseMessageLogged(ELogLevel.Info, msg, null);
         }
 
@@ -730,7 +730,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Info)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14);
-            Handler.Log(ELogLevel.Info, msg, null, context);
+            Backend.Log(ELogLevel.Info, msg, null, context);
             RaiseMessageLogged(ELogLevel.Info, msg, null);
         }
 
@@ -744,7 +744,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Info)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, arg15);
-            Handler.Log(ELogLevel.Info, msg, null, context);
+            Backend.Log(ELogLevel.Info, msg, null, context);
             RaiseMessageLogged(ELogLevel.Info, msg, null);
         }
 
@@ -758,7 +758,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Info)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, arg15, arg16);
-            Handler.Log(ELogLevel.Info, msg, null, context);
+            Backend.Log(ELogLevel.Info, msg, null, context);
             RaiseMessageLogged(ELogLevel.Info, msg, null);
         }
 
@@ -771,7 +771,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Warning)) return;
             
             var msg = message?.ToString() ?? string.Empty;
-            Handler.Log(ELogLevel.Warning, msg, null, context);
+            Backend.Log(ELogLevel.Warning, msg, null, context);
             RaiseMessageLogged(ELogLevel.Warning, msg, null);
         }
 
@@ -784,7 +784,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Warning)) return;
             
             var msg = message ?? string.Empty;
-            Handler.Log(ELogLevel.Warning, msg, null, context);
+            Backend.Log(ELogLevel.Warning, msg, null, context);
             RaiseMessageLogged(ELogLevel.Warning, msg, null);
         }
 
@@ -798,7 +798,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Warning)) return;
 
             var msg = StringUtility.Format(format, arg1);
-            Handler.Log(ELogLevel.Warning, msg, null, context);
+            Backend.Log(ELogLevel.Warning, msg, null, context);
             RaiseMessageLogged(ELogLevel.Warning, msg, null);
         }
 
@@ -812,7 +812,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Warning)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2);
-            Handler.Log(ELogLevel.Warning, msg, null, context);
+            Backend.Log(ELogLevel.Warning, msg, null, context);
             RaiseMessageLogged(ELogLevel.Warning, msg, null);
         }
 
@@ -826,7 +826,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Warning)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3);
-            Handler.Log(ELogLevel.Warning, msg, null, context);
+            Backend.Log(ELogLevel.Warning, msg, null, context);
             RaiseMessageLogged(ELogLevel.Warning, msg, null);
         }
 
@@ -840,7 +840,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Warning)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4);
-            Handler.Log(ELogLevel.Warning, msg, null, context);
+            Backend.Log(ELogLevel.Warning, msg, null, context);
             RaiseMessageLogged(ELogLevel.Warning, msg, null);
         }
 
@@ -854,7 +854,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Warning)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5);
-            Handler.Log(ELogLevel.Warning, msg, null, context);
+            Backend.Log(ELogLevel.Warning, msg, null, context);
             RaiseMessageLogged(ELogLevel.Warning, msg, null);
         }
 
@@ -868,7 +868,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Warning)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6);
-            Handler.Log(ELogLevel.Warning, msg, null, context);
+            Backend.Log(ELogLevel.Warning, msg, null, context);
             RaiseMessageLogged(ELogLevel.Warning, msg, null);
         }
 
@@ -882,7 +882,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Warning)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
-            Handler.Log(ELogLevel.Warning, msg, null, context);
+            Backend.Log(ELogLevel.Warning, msg, null, context);
             RaiseMessageLogged(ELogLevel.Warning, msg, null);
         }
 
@@ -896,7 +896,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Warning)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
-            Handler.Log(ELogLevel.Warning, msg, null, context);
+            Backend.Log(ELogLevel.Warning, msg, null, context);
             RaiseMessageLogged(ELogLevel.Warning, msg, null);
         }
 
@@ -910,7 +910,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Warning)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9);
-            Handler.Log(ELogLevel.Warning, msg, null, context);
+            Backend.Log(ELogLevel.Warning, msg, null, context);
             RaiseMessageLogged(ELogLevel.Warning, msg, null);
         }
 
@@ -924,7 +924,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Warning)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10);
-            Handler.Log(ELogLevel.Warning, msg, null, context);
+            Backend.Log(ELogLevel.Warning, msg, null, context);
             RaiseMessageLogged(ELogLevel.Warning, msg, null);
         }
 
@@ -938,7 +938,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Warning)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11);
-            Handler.Log(ELogLevel.Warning, msg, null, context);
+            Backend.Log(ELogLevel.Warning, msg, null, context);
             RaiseMessageLogged(ELogLevel.Warning, msg, null);
         }
 
@@ -952,7 +952,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Warning)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12);
-            Handler.Log(ELogLevel.Warning, msg, null, context);
+            Backend.Log(ELogLevel.Warning, msg, null, context);
             RaiseMessageLogged(ELogLevel.Warning, msg, null);
         }
 
@@ -966,7 +966,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Warning)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13);
-            Handler.Log(ELogLevel.Warning, msg, null, context);
+            Backend.Log(ELogLevel.Warning, msg, null, context);
             RaiseMessageLogged(ELogLevel.Warning, msg, null);
         }
 
@@ -980,7 +980,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Warning)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14);
-            Handler.Log(ELogLevel.Warning, msg, null, context);
+            Backend.Log(ELogLevel.Warning, msg, null, context);
             RaiseMessageLogged(ELogLevel.Warning, msg, null);
         }
 
@@ -994,7 +994,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Warning)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, arg15);
-            Handler.Log(ELogLevel.Warning, msg, null, context);
+            Backend.Log(ELogLevel.Warning, msg, null, context);
             RaiseMessageLogged(ELogLevel.Warning, msg, null);
         }
 
@@ -1008,7 +1008,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Warning)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, arg15, arg16);
-            Handler.Log(ELogLevel.Warning, msg, null, context);
+            Backend.Log(ELogLevel.Warning, msg, null, context);
             RaiseMessageLogged(ELogLevel.Warning, msg, null);
         }
 
@@ -1021,7 +1021,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Error)) return;
             
             var msg = message?.ToString() ?? string.Empty;
-            Handler.Log(ELogLevel.Error, msg, null, context);
+            Backend.Log(ELogLevel.Error, msg, null, context);
             RaiseMessageLogged(ELogLevel.Error, msg, null);
         }
 
@@ -1034,7 +1034,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Error)) return;
             
             var msg = message ?? string.Empty;
-            Handler.Log(ELogLevel.Error, msg, null, context);
+            Backend.Log(ELogLevel.Error, msg, null, context);
             RaiseMessageLogged(ELogLevel.Error, msg, null);
         }
 
@@ -1048,7 +1048,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Error)) return;
 
             var msg = StringUtility.Format(format, arg1);
-            Handler.Log(ELogLevel.Error, msg, null, context);
+            Backend.Log(ELogLevel.Error, msg, null, context);
             RaiseMessageLogged(ELogLevel.Error, msg, null);
         }
 
@@ -1062,7 +1062,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Error)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2);
-            Handler.Log(ELogLevel.Error, msg, null, context);
+            Backend.Log(ELogLevel.Error, msg, null, context);
             RaiseMessageLogged(ELogLevel.Error, msg, null);
         }
 
@@ -1076,7 +1076,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Error)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3);
-            Handler.Log(ELogLevel.Error, msg, null, context);
+            Backend.Log(ELogLevel.Error, msg, null, context);
             RaiseMessageLogged(ELogLevel.Error, msg, null);
         }
 
@@ -1090,7 +1090,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Error)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4);
-            Handler.Log(ELogLevel.Error, msg, null, context);
+            Backend.Log(ELogLevel.Error, msg, null, context);
             RaiseMessageLogged(ELogLevel.Error, msg, null);
         }
 
@@ -1104,7 +1104,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Error)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5);
-            Handler.Log(ELogLevel.Error, msg, null, context);
+            Backend.Log(ELogLevel.Error, msg, null, context);
             RaiseMessageLogged(ELogLevel.Error, msg, null);
         }
 
@@ -1118,7 +1118,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Error)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6);
-            Handler.Log(ELogLevel.Error, msg, null, context);
+            Backend.Log(ELogLevel.Error, msg, null, context);
             RaiseMessageLogged(ELogLevel.Error, msg, null);
         }
 
@@ -1132,7 +1132,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Error)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
-            Handler.Log(ELogLevel.Error, msg, null, context);
+            Backend.Log(ELogLevel.Error, msg, null, context);
             RaiseMessageLogged(ELogLevel.Error, msg, null);
         }
 
@@ -1146,7 +1146,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Error)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
-            Handler.Log(ELogLevel.Error, msg, null, context);
+            Backend.Log(ELogLevel.Error, msg, null, context);
             RaiseMessageLogged(ELogLevel.Error, msg, null);
         }
 
@@ -1160,7 +1160,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Error)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9);
-            Handler.Log(ELogLevel.Error, msg, null, context);
+            Backend.Log(ELogLevel.Error, msg, null, context);
             RaiseMessageLogged(ELogLevel.Error, msg, null);
         }
 
@@ -1174,7 +1174,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Error)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10);
-            Handler.Log(ELogLevel.Error, msg, null, context);
+            Backend.Log(ELogLevel.Error, msg, null, context);
             RaiseMessageLogged(ELogLevel.Error, msg, null);
         }
 
@@ -1188,7 +1188,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Error)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11);
-            Handler.Log(ELogLevel.Error, msg, null, context);
+            Backend.Log(ELogLevel.Error, msg, null, context);
             RaiseMessageLogged(ELogLevel.Error, msg, null);
         }
 
@@ -1202,7 +1202,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Error)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12);
-            Handler.Log(ELogLevel.Error, msg, null, context);
+            Backend.Log(ELogLevel.Error, msg, null, context);
             RaiseMessageLogged(ELogLevel.Error, msg, null);
         }
 
@@ -1216,7 +1216,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Error)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13);
-            Handler.Log(ELogLevel.Error, msg, null, context);
+            Backend.Log(ELogLevel.Error, msg, null, context);
             RaiseMessageLogged(ELogLevel.Error, msg, null);
         }
 
@@ -1230,7 +1230,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Error)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14);
-            Handler.Log(ELogLevel.Error, msg, null, context);
+            Backend.Log(ELogLevel.Error, msg, null, context);
             RaiseMessageLogged(ELogLevel.Error, msg, null);
         }
 
@@ -1244,7 +1244,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Error)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, arg15);
-            Handler.Log(ELogLevel.Error, msg, null, context);
+            Backend.Log(ELogLevel.Error, msg, null, context);
             RaiseMessageLogged(ELogLevel.Error, msg, null);
         }
 
@@ -1258,7 +1258,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Error)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, arg15, arg16);
-            Handler.Log(ELogLevel.Error, msg, null, context);
+            Backend.Log(ELogLevel.Error, msg, null, context);
             RaiseMessageLogged(ELogLevel.Error, msg, null);
         }
 
@@ -1271,7 +1271,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Fatal)) return;
             
             var msg = message?.ToString() ?? string.Empty;
-            Handler.Log(ELogLevel.Fatal, msg, null, context);
+            Backend.Log(ELogLevel.Fatal, msg, null, context);
             RaiseMessageLogged(ELogLevel.Fatal, msg, null);
         }
 
@@ -1284,7 +1284,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Fatal)) return;
             
             var msg = message ?? string.Empty;
-            Handler.Log(ELogLevel.Fatal, msg, null, context);
+            Backend.Log(ELogLevel.Fatal, msg, null, context);
             RaiseMessageLogged(ELogLevel.Fatal, msg, null);
         }
 
@@ -1298,7 +1298,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Fatal)) return;
 
             var msg = StringUtility.Format(format, arg1);
-            Handler.Log(ELogLevel.Fatal, msg, null, context);
+            Backend.Log(ELogLevel.Fatal, msg, null, context);
             RaiseMessageLogged(ELogLevel.Fatal, msg, null);
         }
 
@@ -1312,7 +1312,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Fatal)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2);
-            Handler.Log(ELogLevel.Fatal, msg, null, context);
+            Backend.Log(ELogLevel.Fatal, msg, null, context);
             RaiseMessageLogged(ELogLevel.Fatal, msg, null);
         }
 
@@ -1326,7 +1326,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Fatal)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3);
-            Handler.Log(ELogLevel.Fatal, msg, null, context);
+            Backend.Log(ELogLevel.Fatal, msg, null, context);
             RaiseMessageLogged(ELogLevel.Fatal, msg, null);
         }
 
@@ -1340,7 +1340,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Fatal)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4);
-            Handler.Log(ELogLevel.Fatal, msg, null, context);
+            Backend.Log(ELogLevel.Fatal, msg, null, context);
             RaiseMessageLogged(ELogLevel.Fatal, msg, null);
         }
 
@@ -1354,7 +1354,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Fatal)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5);
-            Handler.Log(ELogLevel.Fatal, msg, null, context);
+            Backend.Log(ELogLevel.Fatal, msg, null, context);
             RaiseMessageLogged(ELogLevel.Fatal, msg, null);
         }
 
@@ -1368,7 +1368,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Fatal)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6);
-            Handler.Log(ELogLevel.Fatal, msg, null, context);
+            Backend.Log(ELogLevel.Fatal, msg, null, context);
             RaiseMessageLogged(ELogLevel.Fatal, msg, null);
         }
 
@@ -1382,7 +1382,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Fatal)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7);
-            Handler.Log(ELogLevel.Fatal, msg, null, context);
+            Backend.Log(ELogLevel.Fatal, msg, null, context);
             RaiseMessageLogged(ELogLevel.Fatal, msg, null);
         }
 
@@ -1396,7 +1396,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Fatal)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8);
-            Handler.Log(ELogLevel.Fatal, msg, null, context);
+            Backend.Log(ELogLevel.Fatal, msg, null, context);
             RaiseMessageLogged(ELogLevel.Fatal, msg, null);
         }
 
@@ -1410,7 +1410,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Fatal)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9);
-            Handler.Log(ELogLevel.Fatal, msg, null, context);
+            Backend.Log(ELogLevel.Fatal, msg, null, context);
             RaiseMessageLogged(ELogLevel.Fatal, msg, null);
         }
 
@@ -1424,7 +1424,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Fatal)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10);
-            Handler.Log(ELogLevel.Fatal, msg, null, context);
+            Backend.Log(ELogLevel.Fatal, msg, null, context);
             RaiseMessageLogged(ELogLevel.Fatal, msg, null);
         }
 
@@ -1438,7 +1438,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Fatal)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11);
-            Handler.Log(ELogLevel.Fatal, msg, null, context);
+            Backend.Log(ELogLevel.Fatal, msg, null, context);
             RaiseMessageLogged(ELogLevel.Fatal, msg, null);
         }
 
@@ -1452,7 +1452,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Fatal)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12);
-            Handler.Log(ELogLevel.Fatal, msg, null, context);
+            Backend.Log(ELogLevel.Fatal, msg, null, context);
             RaiseMessageLogged(ELogLevel.Fatal, msg, null);
         }
 
@@ -1466,7 +1466,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Fatal)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13);
-            Handler.Log(ELogLevel.Fatal, msg, null, context);
+            Backend.Log(ELogLevel.Fatal, msg, null, context);
             RaiseMessageLogged(ELogLevel.Fatal, msg, null);
         }
 
@@ -1480,7 +1480,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Fatal)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14);
-            Handler.Log(ELogLevel.Fatal, msg, null, context);
+            Backend.Log(ELogLevel.Fatal, msg, null, context);
             RaiseMessageLogged(ELogLevel.Fatal, msg, null);
         }
 
@@ -1494,7 +1494,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Fatal)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, arg15);
-            Handler.Log(ELogLevel.Fatal, msg, null, context);
+            Backend.Log(ELogLevel.Fatal, msg, null, context);
             RaiseMessageLogged(ELogLevel.Fatal, msg, null);
         }
 
@@ -1508,7 +1508,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.Fatal)) return;
 
             var msg = StringUtility.Format(format, arg1, arg2, arg3, arg4, arg5, arg6, arg7, arg8, arg9, arg10, arg11, arg12, arg13, arg14, arg15, arg16);
-            Handler.Log(ELogLevel.Fatal, msg, null, context);
+            Backend.Log(ELogLevel.Fatal, msg, null, context);
             RaiseMessageLogged(ELogLevel.Fatal, msg, null);
         }
 

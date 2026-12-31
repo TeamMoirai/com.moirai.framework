@@ -30,12 +30,12 @@ namespace Service.Localization
         [SetUp]
         public void SetUp()
         {
-            _savedFacadeHandler = LocalizationService.Internal_PeekHandler();
+            _savedFacadeHandler = LocalizationService.Internal_PeekBackend();
             _handler = new L10nProbeHandler().PinnedTo(English);
             ((IServiceLifecycle)_handler).Initialize();
             _handler.Languages = new List<Language> { English, Chinese };
             _handler.Strings["ui.title"] = new List<string> { "Title", "标题" };
-            LocalizationService.Internal_UseHandler(_handler);
+            LocalizationService.Internal_UseBackend(_handler);
 
             _debugger = new DefaultDebuggerBackend();
             ((IServiceLifecycle)_debugger).Initialize();
@@ -48,7 +48,7 @@ namespace Service.Localization
         public void TearDown()
         {
             LocalizationService.Internal_NotifyHandlerShuttingDown(_handler);
-            LocalizationService.Internal_UseHandler(_savedFacadeHandler);
+            LocalizationService.Internal_UseBackend(_savedFacadeHandler);
             ((IServiceLifecycle)_debugger)?.Destroy();
             _debugger = null;
             ((IServiceLifecycle)_handler)?.Destroy();

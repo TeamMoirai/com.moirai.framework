@@ -162,7 +162,7 @@ int staleCount = GameApp.Timer.GetStaleOneShotTimers(staleResults);
 ## 注意事项
 
 - 服务访问语义：`GameApp.Timer` 返回 `ITimerService` 契约接口，由 `AppServiceCache<T>` 按容器绑定版本缓存；服务由组合根启动期装配，未绑定/未初始化/关闭中抛 `InvalidOperationException`，不触发懒装配、不做逐方法降级；需要容错读取用 `GameApp.TryGet<ITimerService>` / `GameApp.IsAvailable<ITimerService>()`。
-- 服务由组合根预热装配（`GetHandlerFromSettings() ?? CreateDefaultHandler()`，构建后注册进容器；两厂皆返回 null 时装配期抛 `InvalidOperationException`）。用户面 `GameApp.Timer` 只读已绑定实例，未就绪/关闭中抛 `InvalidOperationException`；句柄扩展（`Cancel`/`Pause`/`Resume`/`IsDone`/`GetLeftTime`/`GetLeftFrames`/`WaitAsync`）经 `GameApp.TryGet<ITimerService>` 容错，清理路径不抛。
+- 服务由组合根预热装配（`GetBackendFromSettings() ?? CreateDefaultBackend()`，构建后注册进容器；两厂皆返回 null 时装配期抛 `InvalidOperationException`）。用户面 `GameApp.Timer` 只读已绑定实例，未就绪/关闭中抛 `InvalidOperationException`；句柄扩展（`Cancel`/`Pause`/`Resume`/`IsDone`/`GetLeftTime`/`GetLeftFrames`/`WaitAsync`）经 `GameApp.TryGet<ITimerService>` 容错，清理路径不抛。
 - `Delay` / `WaitFrame` 等返回 `TimerHandle.Invalid` 表示未登记成功：入参非法（回调为 null、`frames <= 0`、`delaySeconds` 为 `NaN` / `±∞`、Unsafe 绑定无效）或槽位耗尽（后两类由两引擎统一记录 `LogUtility.Warning`，仅编辑器输出——`[Conditional("UNITY_EDITOR")]` 使调用与实参求值在发布构建一并摘除）。有效句柄满足 `IsValid`。
 - **被污染的时间输入不会破坏轮结构**：tick 换算一律饱和到 `[0, MAX_TICK]`。有限但足以溢出 `double → long` 的延时代谢（如 `1e30f`）按"极远将来"处理——句柄有效、事实上不会触发，也不连累其它计时器；`GameTime.ScaledNow` / `UnscaledNow` 的读数为 `NaN` / `±∞` / 负值，或大到换算触顶时，该帧整体不推进（游标原地保持），下一帧恢复正常即刻续跑；`Resume` / `Restart` / 循环重排在同一判据下直接拒绝并保持计时器原状态（编辑器记 `LogUtility.Warning`）。时钟合法地把基准换小（换时钟后端、回放）时游标仍跟着落回：已入列计时器的绝对 `DueTicks` 本就无从修复，而把游标钉在原处会让队列永不排空、整轮连同新排的计时器一起报废。
 - 槽位复用带代次：对已失效句柄调用 `Cancel` / `Pause` / `IsRunning` 等均为安全的空操作或返回默认值。

@@ -42,9 +42,9 @@ namespace Service.Kernel
             GameServices.RegisterService(EServiceScopeKind.App, typeof(IConfigTableService), app);
             GameServices.RegisterService(EServiceScopeKind.Gameplay, typeof(IConfigTableService), gameplay);
 
-            Assert.AreSame(app, ConfigTableService.Internal_PeekHandler(),
+            Assert.AreSame(app, ConfigTableService.Internal_PeekBackend(),
                 "门面读的是 App-only 绑定，同名 Gameplay 覆盖不得劫持门面");
-            Assert.AreSame(app, ConfigTableService.Handler,
+            Assert.AreSame(app, ConfigTableService.Backend,
                 "门面 Handler 与缓存一致返回 App 实例");
         }
 
@@ -59,7 +59,7 @@ namespace Service.Kernel
             {
                 try
                 {
-                    _ = ConfigTableService.Handler;
+                    _ = ConfigTableService.Backend;
                 }
                 catch (Exception e)
                 {
@@ -84,7 +84,7 @@ namespace Service.Kernel
             var first = new StubConfigTableHandler();
             GameServices.RegisterService(EServiceScopeKind.App, typeof(IConfigTableService), first);
             GameServices.Default.Initialize();
-            Assert.AreSame(first, ConfigTableService.Internal_PeekHandler());
+            Assert.AreSame(first, ConfigTableService.Internal_PeekBackend());
 
             GameServices.ShutdownContainer(EServiceScopeKind.Scene);
 
@@ -92,7 +92,7 @@ namespace Service.Kernel
             GameServices.UnregisterService(EServiceScopeKind.App, typeof(IConfigTableService));
             GameServices.RegisterService(EServiceScopeKind.App, typeof(IConfigTableService), second);
 
-            Assert.AreSame(second, ConfigTableService.Internal_PeekHandler(),
+            Assert.AreSame(second, ConfigTableService.Internal_PeekBackend(),
                 "场景卸载后 App 绑定版本变化，门面缓存应能重绑定新 App 实例");
         }
 

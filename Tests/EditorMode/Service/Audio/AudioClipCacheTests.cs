@@ -29,8 +29,8 @@ namespace Service.Audio
         {
             _realtimeNow = 100.0;
             // 记下夹具进入时的全局时钟后端，TearDown 在 finally 中原样归还（进程级 static 旋钮）
-            _originalGameTimeHandler = GameTime.Handler;
-            GameTime.Handler = new VirtualClockHandler(() => _realtimeNow, () => _realtimeNow);
+            _originalGameTimeHandler = GameTime.Backend;
+            GameTime.Backend = new VirtualClockHandler(() => _realtimeNow, () => _realtimeNow);
             _fixture = new AudioCacheTestSupport();
         }
 
@@ -58,7 +58,7 @@ namespace Service.Audio
             }
             finally
             {
-                GameTime.Handler = _originalGameTimeHandler;
+                GameTime.Backend = _originalGameTimeHandler;
             }
 
             if (failures.Count > 0) throw new AggregateException(failures);

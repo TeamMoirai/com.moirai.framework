@@ -13,10 +13,10 @@ namespace Moirai.Atropos.SourceGenerators
     /// </summary>
     /// <remarks>
     /// MA1001（Warning）：默认工厂与 settings 来源均缺——懒加载无来源。 <br />
-    /// MA1002（Info）：仅提供 <c>GetHandlerFromSettings</c>（settings-only）——懒加载依赖其返回非空值。 <br />
+    /// MA1002（Info）：仅提供 <c>GetBackendFromSettings</c>（settings-only）——懒加载依赖其返回非空值。 <br />
     /// MA1003（Error）：声明的默认处理器不可实例化（未实现契约/生命周期基座不符/抽象/无可访问无参构造）。 <br />
     /// MA1004（Info）：声明默认与手写工厂并存——手写生效、声明不生成，提示删除其一。 <br />
-    /// MA1005（Warning）：静态门面引用具体 Handler/Settings 类型（号位复用——原 FrameworkHandler 过渡提示已退役改判 MA1003）。
+    /// MA1005（Warning）：静态门面引用具体 Backend/Settings 类型（号位复用——原 FrameworkHandler 过渡提示已退役改判 MA1003）。
     /// </remarks>
     [DiagnosticAnalyzer(LanguageNames.CSharp)]
     public class ProviderHandlerHostAnalyzer : DiagnosticAnalyzer
@@ -24,54 +24,54 @@ namespace Moirai.Atropos.SourceGenerators
         public static readonly DiagnosticDescriptor MissingHandlerFactoryRule = new DiagnosticDescriptor(
             id: "MA1001",
             title: "缺少 Handler 工厂来源",
-            messageFormat: "[ProviderHandlerHost] 标记的类 '{0}' 未声明默认处理器（第二构造参数）、未提供 'internal static {1} CreateDefaultHandler()'，也未提供 'private static {1} GetHandlerFromSettings()'，未显式设置 Handler 前访问将抛出运行时异常",
+            messageFormat: "[ProviderHandlerHost] 标记的类 '{0}' 未声明默认处理器（第二构造参数）、未提供 'internal static {1} CreateDefaultBackend()'，也未提供 'private static {1} GetBackendFromSettings()'，未显式设置 Handler 前访问将抛出运行时异常",
             category: "Usage",
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: true,
-            description: "Provide at least one handler factory source: a declared default handler type (second constructor argument, the generator emits CreateDefaultHandler), a hand-written CreateDefaultHandler, or GetHandlerFromSettings. Without any, Handler.get throws InvalidOperationException at runtime.",
+            description: "Provide at least one handler factory source: a declared default handler type (second constructor argument, the generator emits CreateDefaultBackend), a hand-written CreateDefaultBackend, or GetBackendFromSettings. Without any, Backend.get throws InvalidOperationException at runtime.",
             customTags: new[] { WellKnownDiagnosticTags.NotConfigurable });
 
         public static readonly DiagnosticDescriptor SettingsOnlyHandlerRule = new DiagnosticDescriptor(
             id: "MA1002",
-            title: "Handler 懒加载依赖 GetHandlerFromSettings",
-            messageFormat: "[ProviderHandlerHost] 标记的类 '{0}' 仅提供 GetHandlerFromSettings（未声明默认处理器也未提供 CreateDefaultHandler）：Handler 懒加载将调用它并要求返回非空值，settings 未配置或返回 null 时访问 Handler 将抛出运行时异常",
+            title: "Handler 懒加载依赖 GetBackendFromSettings",
+            messageFormat: "[ProviderHandlerHost] 标记的类 '{0}' 仅提供 GetBackendFromSettings（未声明默认处理器也未提供 CreateDefaultBackend）：Handler 懒加载将调用它并要求返回非空值，settings 未配置或返回 null 时访问 Handler 将抛出运行时异常",
             category: "Usage",
             defaultSeverity: DiagnosticSeverity.Info,
             isEnabledByDefault: true,
-            description: "Settings-only ProviderHandlerHost: lazy loading resolves the handler exclusively via GetHandlerFromSettings. A null return (e.g. settings field not configured) fails fast with InvalidOperationException. Declaring a default handler type or adding a CreateDefaultHandler turns this into a settings-first / code-fallback contract.",
+            description: "Settings-only ProviderHandlerHost: lazy loading resolves the handler exclusively via GetBackendFromSettings. A null return (e.g. settings field not configured) fails fast with InvalidOperationException. Declaring a default handler type or adding a CreateDefaultBackend turns this into a settings-first / code-fallback contract.",
             customTags: new[] { WellKnownDiagnosticTags.NotConfigurable });
 
         public static readonly DiagnosticDescriptor InvalidDeclaredDefaultRule = new DiagnosticDescriptor(
             id: "MA1003",
             title: "声明的默认处理器不可实例化",
-            messageFormat: "[ProviderHandlerHost] 声明的默认处理器 '{0}' 不能作为 '{1}' 的兜底工厂：{2}；生成器不会为它生成 CreateDefaultHandler",
+            messageFormat: "[ProviderHandlerHost] 声明的默认处理器 '{0}' 不能作为 '{1}' 的兜底工厂：{2}；生成器不会为它生成 CreateDefaultBackend",
             category: "Usage",
             defaultSeverity: DiagnosticSeverity.Error,
             isEnabledByDefault: true,
             description: "The declared default handler type must implement the handler contract, carry the "
                 + "matching lifecycle base (interface contract: ServiceBase, class contract: FrameworkHandler), "
                 + "be a concrete class, and expose an accessible parameterless constructor. Otherwise no "
-                + "CreateDefaultHandler is generated and lazy loading falls back to the remaining sources.",
+                + "CreateDefaultBackend is generated and lazy loading falls back to the remaining sources.",
             customTags: new[] { WellKnownDiagnosticTags.NotConfigurable });
 
         public static readonly DiagnosticDescriptor RedundantDeclaredDefaultRule = new DiagnosticDescriptor(
             id: "MA1004",
             title: "声明默认处理器与手写工厂冗余",
-            messageFormat: "[ProviderHandlerHost] 标记的类 '{0}' 同时声明默认处理器 '{1}' 与手写 CreateDefaultHandler——手写工厂生效、声明不会生成兜底工厂，请删除其一",
+            messageFormat: "[ProviderHandlerHost] 标记的类 '{0}' 同时声明默认处理器 '{1}' 与手写 CreateDefaultBackend——手写工厂生效、声明不会生成兜底工厂，请删除其一",
             category: "Usage",
             defaultSeverity: DiagnosticSeverity.Info,
             isEnabledByDefault: true,
-            description: "A hand-written CreateDefaultHandler takes precedence over the declared default handler type. Keep the declaration (for generated factory) or the hand-written method (for engine-define dispatch), not both.",
+            description: "A hand-written CreateDefaultBackend takes precedence over the declared default handler type. Keep the declaration (for generated factory) or the hand-written method (for engine-define dispatch), not both.",
             customTags: new[] { WellKnownDiagnosticTags.NotConfigurable });
 
         public static readonly DiagnosticDescriptor FacadeConcreteTypeReferenceRule = new DiagnosticDescriptor(
             id: "MA1005",
-            title: "静态门面引用具体 Handler/Settings 类型",
-            messageFormat: "静态门面 '{0}' 引用了具体类型 '{1}'——门面只面向契约接口；按设计豁免 [ProviderHandlerHost] 特性参数与 CreateDefaultHandler/GetHandlerFromSettings 工厂体",
+            title: "静态门面引用具体 Backend/Settings 类型",
+            messageFormat: "静态门面 '{0}' 引用了具体类型 '{1}'——门面只面向契约接口；按设计豁免 [ProviderHandlerHost] 特性参数与 CreateDefaultBackend/GetBackendFromSettings 工厂体",
             category: "Usage",
             defaultSeverity: DiagnosticSeverity.Warning,
             isEnabledByDefault: true,
-            description: "Static *Service facades must only reference contract interfaces. Concrete Handler/Settings classes belong to the host assembly path: the [ProviderHandlerHost] attribute arguments and the CreateDefaultHandler / GetHandlerFromSettings factory bodies are exempt by design; every other reference inside a static facade is reported so the dependency points stay visible.",
+            description: "Static *Service facades must only reference contract interfaces. Concrete Handler/Settings classes belong to the host assembly path: the [ProviderHandlerHost] attribute arguments and the CreateDefaultBackend / GetBackendFromSettings factory bodies are exempt by design; every other reference inside a static facade is reported so the dependency points stay visible.",
             customTags: new[] { WellKnownDiagnosticTags.NotConfigurable });
 
         public static readonly DiagnosticDescriptor ServiceSuffixReservationRule = new DiagnosticDescriptor(
@@ -129,10 +129,10 @@ namespace Moirai.Atropos.SourceGenerators
                 ? handlerHostAttr.ConstructorArguments[1].Value as INamedTypeSymbol
                 : null;
 
-            // 工厂契约检查：CreateDefaultHandler（手写兜底）/ 声明默认（生成兜底）/ GetHandlerFromSettings（settings 来源）至少其一。
-            // 分析器跑在生成代码并入之后的编译上，生成器发的 CreateDefaultHandler 也在 GetMembers 里——须按源文件排除，只认手写
-            var hasFactory = HasUserHandlerFactoryMethod(typeSymbol, Constants.CreateDefaultHandlerMethodName, handlerType);
-            var hasSettingsSource = HasUserHandlerFactoryMethod(typeSymbol, Constants.GetHandlerFromSettingsMethodName, handlerType);
+            // 工厂契约检查：CreateDefaultBackend（手写兜底）/ 声明默认（生成兜底）/ GetBackendFromSettings（settings 来源）至少其一。
+            // 分析器跑在生成代码并入之后的编译上，生成器发的 CreateDefaultBackend 也在 GetMembers 里——须按源文件排除，只认手写
+            var hasFactory = HasUserHandlerFactoryMethod(typeSymbol, Constants.CreateDefaultBackendMethodName, handlerType);
+            var hasSettingsSource = HasUserHandlerFactoryMethod(typeSymbol, Constants.GetBackendFromSettingsMethodName, handlerType);
 
             // 诊断定位到 [ProviderHandlerHost] 特性处（partial 类的 typeSymbol.Locations 可能落在无关分部文件，用户难以对应到自己的修改）
             var location = handlerHostAttr.ApplicationSyntaxReference?.GetSyntax(context.CancellationToken).GetLocation()
@@ -179,13 +179,13 @@ namespace Moirai.Atropos.SourceGenerators
 
             if (hasFactory)
             {
-                // 手写代码工厂：懒加载走 CreateDefaultHandler，无诊断
+                // 手写代码工厂：懒加载走 CreateDefaultBackend，无诊断
                 return;
             }
 
             if (hasSettingsSource)
             {
-                // settings-only：懒加载唯一来源是 GetHandlerFromSettings，提示其非空契约
+                // settings-only：懒加载唯一来源是 GetBackendFromSettings，提示其非空契约
                 var settingsOnlyDiagnostic = Diagnostic.Create(
                     SettingsOnlyHandlerRule,
                     location,
@@ -263,7 +263,7 @@ namespace Moirai.Atropos.SourceGenerators
         /// </summary>
         /// <remarks>
         /// 豁免面（按设计）：① <c>[ProviderHandlerHost]</c> 特性参数——宿主声明契约本身要点名 Handler 类型； <br />
-        /// ② <c>CreateDefaultHandler</c> / <c>GetHandlerFromSettings</c> 方法体——宿主工厂是 Handler/Settings 类型的合法装配点； <br />
+        /// ② <c>CreateDefaultBackend</c> / <c>GetBackendFromSettings</c> 方法体——宿主工厂是 Handler/Settings 类型的合法装配点； <br />
         /// ③ using 指令与泛型参数名（类型参数不是具体类型引用）； <br />
         /// ④ XML 文档注释里的 <c>cref</c> / <c>name</c>——文档引用不是代码依赖。生成代码不分析（GeneratedCodeAnalysisFlags.None）。
         /// </remarks>
@@ -318,8 +318,8 @@ namespace Moirai.Atropos.SourceGenerators
             }
 
             if (enclosing is IMethodSymbol factory
-                && (factory.Name == Constants.CreateDefaultHandlerMethodName
-                    || factory.Name == Constants.GetHandlerFromSettingsMethodName))
+                && (factory.Name == Constants.CreateDefaultBackendMethodName
+                    || factory.Name == Constants.GetBackendFromSettingsMethodName))
             {
                 return;
             }

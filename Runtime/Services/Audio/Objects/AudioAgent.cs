@@ -284,7 +284,7 @@ namespace Moirai.Atropos.Audio
         public void Init(AudioCategory audioCategory, int index = 0, ITimerService timer = null)
         {
             _timer = timer;
-            // 必须绑定创建它的 Handler，不能读全局 AudioService.Handler（隔离实例/测试会串）
+            // 必须绑定创建它的 Handler，不能读全局 AudioService.Backend（隔离实例/测试会串）
             _audioHandler = audioCategory.Handler;
             _clipCache = (_audioHandler as UnityAudioBackend)?.ClipCache;
 

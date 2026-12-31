@@ -135,9 +135,9 @@ namespace Service.Save
         #region 便捷映射与降级 [FACADE QUICK MAP / DEGRADATION]
 
         /// <summary>
-        /// 经生成的 <c>Internal_UseHandler</c> 直设外观处理器（Handler 属性 setter 拒绝 null，降级契约测试需要 null 态）。
+        /// 经生成的 <c>Internal_UseBackend</c> 直设外观处理器（Handler 属性 setter 拒绝 null，降级契约测试需要 null 态）。
         /// </summary>
-        private static void SetHandler(SaveBackend value) => SaveService.Internal_UseHandler(value);
+        private static void SetHandler(SaveBackend value) => SaveService.Internal_UseBackend(value);
         [Test]
         public void Facade_HandlerNotReady_Save_ThrowsInvalidOperation()
         {

@@ -3,10 +3,10 @@
 namespace Moirai.Atropos
 {
     /// <summary>
-    /// 游戏时间外观：统一的静态时间访问入口，时间源由 <see cref="Handler"/> 替换。
+    /// 游戏时间外观：统一的静态时间访问入口，时间源由 <see cref="Backend"/> 替换。
     /// </summary>
     /// <remarks>
-    /// <see cref="Handler"/> 由 <c>ProviderHandlerHostGenerator</c> 源生成器生成（线程安全懒加载），未显式设置时使用 <br />
+    /// <see cref="Backend"/> 由 <c>ProviderHandlerHostGenerator</c> 源生成器生成（线程安全懒加载），未显式设置时使用 <br />
     /// <see cref="DefaultGameTimeSource"/>。
     /// 帧内高频读取走 <see cref="StartFrame"/> 每帧采样的静态字段（零虚调用开销）； <br />
     /// 对精度敏感的服务经 <see cref="GameTimeSource.ScaledNow"/>/<see cref="GameTimeSource.UnscaledNow"/> 实时直读双精度时钟。 <br />
@@ -17,7 +17,7 @@ namespace Moirai.Atropos
     {
         #region 处理器 [HANDLER]
 
-        // private static GameTimeSource GetHandlerFromSettings() => GameAppSettings.GameTimeSource;
+        // private static GameTimeSource GetBackendFromSettings() => GameAppSettings.GameTimeSource;
 
         #endregion
 
@@ -54,7 +54,7 @@ namespace Moirai.Atropos
         /// </summary>
         public static void StartFrame()
         {
-            GameTimeSource handler = Handler;
+            GameTimeSource handler = Backend;
             time = handler.ScaledTime;
             deltaTime = handler.DeltaTime;
             unscaledDeltaTime = handler.UnscaledDeltaTime;

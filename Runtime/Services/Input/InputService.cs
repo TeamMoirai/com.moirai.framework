@@ -10,7 +10,7 @@ namespace Moirai.Atropos.Input
         /// 创建默认输入处理器（settings 未配置时的代码兜底，按编译符号选择输入后端）。
         /// </summary>
         /// <returns>默认输入处理器实例；无可用输入后端时返回 <c>null</c>。</returns>
-        internal static IInputService CreateDefaultHandler()
+        internal static IInputService CreateDefaultBackend()
         {
 #if ENABLE_INPUT_SYSTEM
             return new UnityInputSystemBackend();
@@ -24,10 +24,10 @@ namespace Moirai.Atropos.Input
         /// <summary>
         /// 从 <see cref="InputServiceSettings"/> 解析输入处理器。
         /// </summary>
-        /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultHandler"/>。</returns>
-        private static IInputService GetHandlerFromSettings()
+        /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultBackend"/>。</returns>
+        private static IInputService GetBackendFromSettings()
         {
-            return InputServiceSettings.InputServiceHandler;
+            return InputServiceSettings.InputBackend;
         }
     }
 }

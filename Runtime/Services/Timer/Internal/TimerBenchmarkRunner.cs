@@ -43,7 +43,7 @@ namespace Moirai.Atropos.Timer
         private static readonly Action s_NoOpHandler = OnNoOp;
         private static readonly Action<BenchmarkArg> s_GenericHandler = OnGeneric;
 
-        private static DefaultTimerBackend s_Handler;
+        private static DefaultTimerBackend s_TimerBackend;
         private static TimerHandle[] s_Handles;
         private static TimerDebugInfo[] s_InfoBuffer;
 
@@ -64,8 +64,8 @@ namespace Moirai.Atropos.Timer
             EnsureHandleBuffer(TIMER_COUNT);
             EnsureInfoBuffer(Math.Max(TIMER_COUNT, 64) + 16);
 
-            s_Handler = new DefaultTimerBackend();
-            ((Moirai.Atropos.IServiceLifecycle)s_Handler).Initialize();
+            s_TimerBackend = new DefaultTimerBackend();
+            ((Moirai.Atropos.IServiceLifecycle)s_TimerBackend).Initialize();
 
             long wallStart = Stopwatch.GetTimestamp();
             try
@@ -90,8 +90,8 @@ namespace Moirai.Atropos.Timer
             finally
             {
                 ClearAllTimers();
-                ((Moirai.Atropos.IServiceLifecycle)s_Handler).Destroy();
-                s_Handler = null;
+                ((Moirai.Atropos.IServiceLifecycle)s_TimerBackend).Destroy();
+                s_TimerBackend = null;
             }
 
             report.TotalMs = (Stopwatch.GetTimestamp() - wallStart) * 1000.0 / Stopwatch.Frequency;
@@ -108,9 +108,9 @@ namespace Moirai.Atropos.Timer
         {
             for (int i = 0; i < LOOP_COUNT; i++)
             {
-                TimerHandle handle = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
+                TimerHandle handle = s_TimerBackend.Delay(CONTROL_DURATION, s_NoOpHandler);
                 Check(handle .IsValid, "one-shot add returned invalid handle");
-                s_Handler.Cancel(handle);
+                s_TimerBackend.Cancel(handle);
             }
 
             AssertActiveCount(0, "one-shot add/remove left active timers");
@@ -120,9 +120,9 @@ namespace Moirai.Atropos.Timer
         {
             for (int i = 0; i < LOOP_COUNT; i++)
             {
-                TimerHandle handle = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler, true);
+                TimerHandle handle = s_TimerBackend.Delay(CONTROL_DURATION, s_NoOpHandler, true);
                 Check(handle .IsValid, "loop add returned invalid handle");
-                s_Handler.Cancel(handle);
+                s_TimerBackend.Cancel(handle);
             }
 
             AssertActiveCount(0, "loop add/remove left active timers");
@@ -133,9 +133,9 @@ namespace Moirai.Atropos.Timer
             BenchmarkArg arg = new BenchmarkArg();
             for (int i = 0; i < LOOP_COUNT; i++)
             {
-                TimerHandle handle = s_Handler.Delay(CONTROL_DURATION, s_GenericHandler, arg);
+                TimerHandle handle = s_TimerBackend.Delay(CONTROL_DURATION, s_GenericHandler, arg);
                 Check(handle .IsValid, "generic add returned invalid handle");
-                s_Handler.Cancel(handle);
+                s_TimerBackend.Cancel(handle);
             }
 
             AssertActiveCount(0, "generic add/remove left active timers");
@@ -146,57 +146,57 @@ namespace Moirai.Atropos.Timer
             int count = Math.Min(TIMER_COUNT, s_Handles.Length);
             for (int i = 0; i < count; i++)
             {
-                s_Handles[i] = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler, false, true);
+                s_Handles[i] = s_TimerBackend.Delay(CONTROL_DURATION, s_NoOpHandler, false, true);
                 Check(s_Handles[i] .IsValid, "unscaled add returned invalid handle");
-                Check(s_Handler.IsRunning(s_Handles[i]), "unscaled timer is not running");
+                Check(s_TimerBackend.IsRunning(s_Handles[i]), "unscaled timer is not running");
             }
 
             AssertActiveCount(count, "unscaled add active count mismatch");
             for (int i = 0; i < count; i++)
-                s_Handler.Cancel(s_Handles[i]);
+                s_TimerBackend.Cancel(s_Handles[i]);
             AssertActiveCount(0, "unscaled remove left active timers");
         }
 
         private static void RunStopResume()
         {
-            TimerHandle handle = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
+            TimerHandle handle = s_TimerBackend.Delay(CONTROL_DURATION, s_NoOpHandler);
             for (int i = 0; i < LOOP_COUNT; i++)
             {
-                s_Handler.Pause(handle);
-                s_Handler.Resume(handle);
+                s_TimerBackend.Pause(handle);
+                s_TimerBackend.Resume(handle);
             }
 
-            Check(s_Handler.IsRunning(handle), "timer is not running after stop/resume");
-            Check(s_Handler.GetLeftTime(handle) > 0f, "timer left time was cleared by stop/resume");
-            s_Handler.Cancel(handle);
+            Check(s_TimerBackend.IsRunning(handle), "timer is not running after stop/resume");
+            Check(s_TimerBackend.GetLeftTime(handle) > 0f, "timer left time was cleared by stop/resume");
+            s_TimerBackend.Cancel(handle);
         }
 
         private static void RunRestart()
         {
-            TimerHandle handle = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
-            s_Handler.Pause(handle);
+            TimerHandle handle = s_TimerBackend.Delay(CONTROL_DURATION, s_NoOpHandler);
+            s_TimerBackend.Pause(handle);
             for (int i = 0; i < LOOP_COUNT; i++)
-                s_Handler.Restart(handle);
+                s_TimerBackend.Restart(handle);
 
-            Check(s_Handler.IsRunning(handle), "timer is not running after restart");
-            Check(s_Handler.GetLeftTime(handle) > CONTROL_DURATION * 0.5f, "restart did not restore remaining time");
-            s_Handler.Cancel(handle);
+            Check(s_TimerBackend.IsRunning(handle), "timer is not running after restart");
+            Check(s_TimerBackend.GetLeftTime(handle) > CONTROL_DURATION * 0.5f, "restart did not restore remaining time");
+            s_TimerBackend.Cancel(handle);
         }
 
         private static void RunQueryHotLoop()
         {
-            TimerHandle handle = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
+            TimerHandle handle = s_TimerBackend.Delay(CONTROL_DURATION, s_NoOpHandler);
             bool running = false;
             float leftTime = 0f;
             for (int i = 0; i < LOOP_COUNT; i++)
             {
-                running = s_Handler.IsRunning(handle);
-                leftTime = s_Handler.GetLeftTime(handle);
+                running = s_TimerBackend.IsRunning(handle);
+                leftTime = s_TimerBackend.GetLeftTime(handle);
             }
 
             Check(running, "query hot loop saw timer as not running");
             Check(leftTime > 0f, "query hot loop saw zero left time");
-            s_Handler.Cancel(handle);
+            s_TimerBackend.Cancel(handle);
         }
 
         private static void RunMixedDelayWheelInsert()
@@ -207,13 +207,13 @@ namespace Moirai.Atropos.Timer
                 float delay = s_WheelDelays[i & (s_WheelDelays.Length - 1)];
                 bool isLoop = (i & 1) == 0;
                 bool isUnscaled = (i & 2) == 0;
-                s_Handles[i] = s_Handler.Delay(delay, s_NoOpHandler, isLoop, isUnscaled);
+                s_Handles[i] = s_TimerBackend.Delay(delay, s_NoOpHandler, isLoop, isUnscaled);
                 Check(s_Handles[i] .IsValid, "mixed wheel add returned invalid handle");
             }
 
             AssertActiveCount(count, "mixed wheel insert active count mismatch");
             for (int i = 0; i < count; i++)
-                s_Handler.Cancel(s_Handles[i]);
+                s_TimerBackend.Cancel(s_Handles[i]);
             AssertActiveCount(0, "mixed wheel remove left active timers");
         }
 
@@ -222,7 +222,7 @@ namespace Moirai.Atropos.Timer
             int count = Math.Min(TIMER_COUNT, s_Handles.Length);
             GetStats(out _, out int capacityBefore, out _, out _);
             for (int i = 0; i < count; i++)
-                s_Handles[i] = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
+                s_Handles[i] = s_TimerBackend.Delay(CONTROL_DURATION, s_NoOpHandler);
 
             GetStats(out int activeCount, out int capacityAfter, out int peakActiveCount, out int freeCount);
             Check(activeCount == count, "page growth active count mismatch");
@@ -232,25 +232,25 @@ namespace Moirai.Atropos.Timer
             Check(freeCount >= 0, "page growth free count is invalid");
 
             for (int i = 0; i < count; i++)
-                s_Handler.Cancel(s_Handles[i]);
+                s_TimerBackend.Cancel(s_Handles[i]);
             AssertActiveCount(0, "page growth remove left active timers");
         }
 
         private static void RunInvalidHandleGuards()
         {
-            TimerHandle staleHandle = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
-            s_Handler.Cancel(staleHandle);
+            TimerHandle staleHandle = s_TimerBackend.Delay(CONTROL_DURATION, s_NoOpHandler);
+            s_TimerBackend.Cancel(staleHandle);
 
-            s_Handler.Pause(TimerHandle.Invalid);
-            s_Handler.Resume(TimerHandle.Invalid);
-            s_Handler.Restart(TimerHandle.Invalid);
-            s_Handler.Cancel(TimerHandle.Invalid);
-            s_Handler.Pause(staleHandle);
-            s_Handler.Resume(staleHandle);
-            s_Handler.Restart(staleHandle);
-            s_Handler.Cancel(staleHandle);
-            bool running = s_Handler.IsRunning(staleHandle);
-            float leftTime = s_Handler.GetLeftTime(staleHandle);
+            s_TimerBackend.Pause(TimerHandle.Invalid);
+            s_TimerBackend.Resume(TimerHandle.Invalid);
+            s_TimerBackend.Restart(TimerHandle.Invalid);
+            s_TimerBackend.Cancel(TimerHandle.Invalid);
+            s_TimerBackend.Pause(staleHandle);
+            s_TimerBackend.Resume(staleHandle);
+            s_TimerBackend.Restart(staleHandle);
+            s_TimerBackend.Cancel(staleHandle);
+            bool running = s_TimerBackend.IsRunning(staleHandle);
+            float leftTime = s_TimerBackend.GetLeftTime(staleHandle);
 
             Check(!running, "stale handle was reported as running");
             Check(leftTime == 0f, "stale handle returned leftover time");
@@ -259,8 +259,8 @@ namespace Moirai.Atropos.Timer
 
         private static void RunNullCallbackGuard()
         {
-            TimerHandle noArgsHandle = s_Handler.Delay(CONTROL_DURATION, (Action)null);
-            TimerHandle genericHandle = s_Handler.Delay<BenchmarkArg>(CONTROL_DURATION, null, new BenchmarkArg());
+            TimerHandle noArgsHandle = s_TimerBackend.Delay(CONTROL_DURATION, (Action)null);
+            TimerHandle genericHandle = s_TimerBackend.Delay<BenchmarkArg>(CONTROL_DURATION, null, new BenchmarkArg());
 
             Check(noArgsHandle == TimerHandle.Invalid, "null no-args callback produced a handle");
             Check(genericHandle == TimerHandle.Invalid, "null generic callback produced a handle");
@@ -277,27 +277,27 @@ namespace Moirai.Atropos.Timer
         {
             int count = Math.Min(TIMER_COUNT, s_Handles.Length);
             for (int i = 0; i < count; i++)
-                s_Handles[i] = s_Handler.Delay(3600f, s_NoOpHandler, (i & 1) == 0, (i & 2) == 0);
+                s_Handles[i] = s_TimerBackend.Delay(3600f, s_NoOpHandler, (i & 1) == 0, (i & 2) == 0);
 
             PumpTick(TICK_LOOP_COUNT);
 
             AssertActiveCount(count, "pending tick changed active timer count");
             for (int i = 0; i < count; i++)
-                s_Handler.Cancel(s_Handles[i]);
+                s_TimerBackend.Cancel(s_Handles[i]);
         }
 
         private static void RunGetStatistics()
         {
             int count = Math.Min(64, s_Handles.Length);
             for (int i = 0; i < count; i++)
-                s_Handles[i] = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
+                s_Handles[i] = s_TimerBackend.Delay(CONTROL_DURATION, s_NoOpHandler);
 
             int activeCount = 0;
             int poolCapacity = 0;
             int peakActiveCount = 0;
             int freeCount = 0;
             for (int i = 0; i < LOOP_COUNT; i++)
-                s_Handler.GetStatistics(out activeCount, out poolCapacity, out peakActiveCount, out freeCount);
+                s_TimerBackend.GetStatistics(out activeCount, out poolCapacity, out peakActiveCount, out freeCount);
 
             Check(activeCount == count, "statistics active count mismatch");
             Check(poolCapacity >= count, "statistics capacity smaller than active count");
@@ -305,23 +305,23 @@ namespace Moirai.Atropos.Timer
             Check(freeCount == poolCapacity - count, "statistics free count mismatch");
 
             for (int i = 0; i < count; i++)
-                s_Handler.Cancel(s_Handles[i]);
+                s_TimerBackend.Cancel(s_Handles[i]);
         }
 
         private static void RunGetAllTimersBuffer()
         {
             int count = Math.Min(64, s_Handles.Length);
             for (int i = 0; i < count; i++)
-                s_Handles[i] = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler, i == 0, i == 1);
+                s_Handles[i] = s_TimerBackend.Delay(CONTROL_DURATION, s_NoOpHandler, i == 0, i == 1);
 
             EnsureInfoBuffer(count);
             int filled = 0;
             for (int i = 0; i < LOOP_COUNT; i++)
-                filled = s_Handler.GetAllTimers(s_InfoBuffer);
+                filled = s_TimerBackend.GetAllTimers(s_InfoBuffer);
 
             Check(filled == count, "debug buffer fill count mismatch");
-            Check(s_Handler.GetAllTimers(null) == 0, "null debug buffer should return 0");
-            Check(s_Handler.GetAllTimers(Array.Empty<TimerDebugInfo>()) == 0, "empty debug buffer should return 0");
+            Check(s_TimerBackend.GetAllTimers(null) == 0, "null debug buffer should return 0");
+            Check(s_TimerBackend.GetAllTimers(Array.Empty<TimerDebugInfo>()) == 0, "empty debug buffer should return 0");
 
             bool foundRunning = false;
             bool foundLoop = false;
@@ -341,19 +341,19 @@ namespace Moirai.Atropos.Timer
             Check(foundUnscaled, "debug buffer missed unscaled flag");
 
             for (int i = 0; i < count; i++)
-                s_Handler.Cancel(s_Handles[i]);
+                s_TimerBackend.Cancel(s_Handles[i]);
         }
 
         private static void RunHandleReuseAfterRemove()
         {
-            TimerHandle first = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
-            s_Handler.Cancel(first);
-            TimerHandle second = s_Handler.Delay(CONTROL_DURATION, s_NoOpHandler);
+            TimerHandle first = s_TimerBackend.Delay(CONTROL_DURATION, s_NoOpHandler);
+            s_TimerBackend.Cancel(first);
+            TimerHandle second = s_TimerBackend.Delay(CONTROL_DURATION, s_NoOpHandler);
             Check(first .IsValid && second .IsValid, "handle reuse produced an invalid handle");
             Check(first != second, "removed handle was reused without version change");
-            Check(!s_Handler.IsRunning(first), "old handle stayed valid after reuse");
-            Check(s_Handler.IsRunning(second), "new handle is not running");
-            s_Handler.Cancel(second);
+            Check(!s_TimerBackend.IsRunning(first), "old handle stayed valid after reuse");
+            Check(s_TimerBackend.IsRunning(second), "new handle is not running");
+            s_TimerBackend.Cancel(second);
         }
 
         #endregion
@@ -396,23 +396,23 @@ namespace Moirai.Atropos.Timer
         private static void PumpTick(int times)
         {
             for (int i = 0; i < times; i++)
-                s_Handler.Tick(0f, 0f);
+                s_TimerBackend.Tick(0f, 0f);
         }
 
         private static void ClearAllTimers()
         {
-            if (s_Handler == null)
+            if (s_TimerBackend == null)
                 return;
 
             EnsureInfoBuffer(16);
             while (true)
             {
-                int count = s_Handler.GetAllTimers(s_InfoBuffer);
+                int count = s_TimerBackend.GetAllTimers(s_InfoBuffer);
                 if (count <= 0)
                     break;
 
                 for (int i = 0; i < count; i++)
-                    s_Handler.Cancel(s_InfoBuffer[i].TimerHandle);
+                    s_TimerBackend.Cancel(s_InfoBuffer[i].TimerHandle);
 
                 if (count < s_InfoBuffer.Length)
                     break;
@@ -423,7 +423,7 @@ namespace Moirai.Atropos.Timer
 
         private static void GetStats(out int activeCount, out int poolCapacity, out int peakActiveCount, out int freeCount)
         {
-            s_Handler.GetStatistics(out activeCount, out poolCapacity, out peakActiveCount, out freeCount);
+            s_TimerBackend.GetStatistics(out activeCount, out poolCapacity, out peakActiveCount, out freeCount);
         }
 
         private static void AssertActiveCount(int expected, string message)

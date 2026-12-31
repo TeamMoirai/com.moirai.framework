@@ -15,7 +15,7 @@ namespace Service.Audio
         public void SetUp()
         {
             // 降级断言的前提是干净槽（暖链会跨夹具填槽，见 testing.md 夹具与隔离）
-            Moirai.Atropos.Audio.AudioService.Internal_UseHandler(null);
+            Moirai.Atropos.Audio.AudioService.Internal_UseBackend(null);
         }
 
         #region 通道硬上限 [CHANNEL CAP]
@@ -84,7 +84,7 @@ namespace Service.Audio
         [Test]
         public void InvalidHandle_IsTreatedAsStopped()
         {
-            Moirai.Atropos.Audio.AudioService.Internal_UseHandler(new UnityAudioBackend());
+            Moirai.Atropos.Audio.AudioService.Internal_UseBackend(new UnityAudioBackend());
             try
             {
                 Assert.IsFalse(GameApp.Audio.IsPlaying(AudioHandle.Invalid));
@@ -92,7 +92,7 @@ namespace Service.Audio
             }
             finally
             {
-                Moirai.Atropos.Audio.AudioService.Internal_UseHandler(null);
+                Moirai.Atropos.Audio.AudioService.Internal_UseBackend(null);
             }
         }
 

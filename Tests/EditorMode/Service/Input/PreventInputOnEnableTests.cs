@@ -12,7 +12,7 @@ namespace Service.Input
     /// </summary>
     /// <remarks>
     /// Edit Mode 下普通 MonoBehaviour 不自动调用 OnEnable/OnDisable，经反射唤起生命周期（反射白名单用途）；勾选字段是 internal，直接赋值。 <br />
-    /// 经 <c>InputService.Handler</c> 注入真实 UIMobile 后端（InternalsVisibleTo + 生成的 setter）。
+    /// 经 <c>InputService.Backend</c> 注入真实 UIMobile 后端（InternalsVisibleTo + 生成的 setter）。
     /// </remarks>
     [TestFixture]
     public sealed class PreventInputOnEnableTests
@@ -27,12 +27,12 @@ namespace Service.Input
         [SetUp]
         public void SetUp()
         {
-            _savedHandler = InputService.Internal_PeekHandler();
+            _savedHandler = InputService.Internal_PeekBackend();
             _handler = new UIMobileInputBackend();
             // 直驱初始化（Context 缺席 → 仅后端状态机接线）+ 无注册语义的槽位换入：
             // 生成的 setter 现在带容器注册副作用，测试沙盒不得走它
             ((Moirai.Atropos.IServiceLifecycle)_handler).Initialize();
-            InputService.Internal_UseHandler(_handler);
+            InputService.Internal_UseBackend(_handler);
         }
 
         [TearDown]
@@ -50,7 +50,7 @@ namespace Service.Input
                 _handler = null;
             }
 
-            InputService.Internal_UseHandler(_savedHandler);
+            InputService.Internal_UseBackend(_savedHandler);
         }
 
         private PreventInputOnEnable CreateComponent(bool lockPlayer, bool preventUi)
@@ -107,7 +107,7 @@ namespace Service.Input
         public void EnabledBeforeHandlerReady_StartRetry_AcquiresLocks()
         {
             // 首场景组件 OnEnable 早于组合根装配（AfterSceneLoad）：处理器未就绪时先不取锁，Start 补取
-            InputService.Internal_UseHandler(null);
+            InputService.Internal_UseBackend(null);
             var component = CreateComponent(lockPlayer: true, preventUi: true);
 
             Invoke(component, "OnEnable");
@@ -115,7 +115,7 @@ namespace Service.Input
 
             _handler = new UIMobileInputBackend();
             ((Moirai.Atropos.IServiceLifecycle)_handler).Initialize();
-            InputService.Internal_UseHandler(_handler);
+            InputService.Internal_UseBackend(_handler);
             Invoke(component, "Start");
 
             Assert.IsTrue(GameApp.Input.LockPlayerController, "Start 补取后玩家锁生效");

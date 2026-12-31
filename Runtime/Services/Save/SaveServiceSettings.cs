@@ -10,16 +10,16 @@ namespace Moirai.Atropos.Save
     {
         [Tooltip("存储管线处理器（PlainSaveBackend / AESEncryptedSaveBackend）。存储后端/压缩提供方/迁移回写与密钥提供方均内嵌在处理器上配置，不在本设置平铺。")]
         [ProviderDropdown]
-        [SerializeReference] private ISaveService m_SaveServiceHandler = SaveService.CreateDefaultHandler();
+        [SerializeReference] private ISaveService m_SaveBackend = SaveService.CreateDefaultBackend();
         /// <summary>存档处理器实例（由 Inspector 序列化配置，可替换存储管线策略）。</summary>
-        public static ISaveService SaveBackend => Instance.m_SaveServiceHandler;
+        public static ISaveService SaveBackend => Instance.m_SaveBackend;
 
         /// <summary>配置自检：加密处理器的密钥是否仍是出厂占位值。</summary>
         /// <remarks>
         /// 实例成员，不经 <see cref="FrameworkSettings{T}.Instance"/> 取用：构建期校验器缺资产时只读不新建。
         /// </remarks>
         internal bool UsesPlaceholderSaveKey =>
-            m_SaveServiceHandler is AESEncryptedSaveBackend handler &&
+            m_SaveBackend is AESEncryptedSaveBackend handler &&
             handler.KeyProvider.UsesPlaceholderCredentials;
 
         [Tooltip("默认序列化后端：未显式声明后端的数据块（无 SaveDataAttribute）使用该后端。" +

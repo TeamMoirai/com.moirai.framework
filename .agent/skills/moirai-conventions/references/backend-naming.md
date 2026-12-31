@@ -111,6 +111,36 @@
 
 禁止：出现在框架主程序集的实现代码中（接口定义除外）；承载业务规则。
 
+### 4.7 配置槽与生成成员（`m_<Xxx>Backend` / `*Backend`）
+
+`XxxServiceSettings` 中 `[SerializeReference]` 持有的后端实例槽，以及 `[ProviderHandlerHost]` 宿主由源生成器发射的取用成员，**一律使用 `Backend` 词**，不得使用 `Handler`：
+
+| 元素 | 约定 | 例 |
+|---|---|---|
+| 配置槽字段（`[SerializeReference] private`） | `m_<Xxx>Backend`（`<Xxx>` = 契约去 `I`，或模块名） | `m_AudioBackend`、`m_SaveBackend`、`m_ConfigTableBackend` |
+| 配置槽只读出口（`static` 属性） | 与槽同义的 `Backend` 词 | `AudioBackend`、`SaveBackend` |
+| 工具族槽（`GameAppSettings`） | `m_<工具>Backend` | `m_LogBackend`、`m_JsonBackend`、`m_TweenBackend` |
+| 后端清单（数组槽） | `m_EnabledBackends` / `EnabledBackends` | `UIServiceSettings` |
+| 生成取用属性 | `Backend`（服务契约只读；类契约可读写） | `LogUtility.Backend`、`GameTime.Backend` |
+| 生成默认工厂 | `CreateDefaultBackend()` | 由 `[ProviderHandlerHost(typeof(T), typeof(DefaultT))]` 第二参数驱动 |
+| 约定 settings 来源方法（手写） | `GetBackendFromSettings()` | 各 `XxxService` / 工具宿主私有方法 |
+| 生成写路径守卫 | `RequireBackend()` | 缓存落空走懒装配，世界未就绪 fail-fast |
+| 生成只读窥视 / 测试换入 | `Internal_PeekBackend()` / `Internal_UseBackend(next)` | 测试与编辑器工具接缝 |
+| 生成预热 / 失效钩子 | `WarmBackend()` / `InvalidateBackend(backend)` | 组合根预热、注销定点失效 |
+| 类契约静态槽 | `s_Backend` | 工具族宿主 |
+
+禁止：配置槽或生成成员以 `Handler` 命名（`m_XxxServiceHandler`、`Handler` 取用属性、`s_Handler`、`RequireHandler`、`WarmHandler`、`InvalidateHandler`、`CreateDefaultHandler`、`GetHandlerFromSettings` 均为 Phase 1/2 已移除的旧词，不得重新引入）。
+
+例外：`[ProviderHandlerHost]` 特性名、`HandlerBase` / `FrameworkHandler` 基类名保留（已由 `[MovedFrom]` 与生成器/分析器常量固定）；`*Handle` 与 `*Handler` 不得在相邻概念上混用（见 4.8）。
+
+### 4.8 句柄 `XxxHandle`
+
+格式：`XxxHandle`（`readonly struct`，身份令牌：`Index`/`Generation` 或 `Id`/`Generation` + `Invalid` + `IsValid`），例如 `AudioHandle`、`TimerHandle`、`SceneHandle`、`UIWindowHandle`、`AssetLeaseHandle`、`SubscriptionHandle`、`MemoryPoolHandle`。
+
+必须：值类型、不可变、可比较、带失效判据；与 `Handler` 拼写明确区分。
+
+禁止：抽象类 / 适配器 / 可变对象以 `Handle` 结尾（`AssetSceneHandle` 这类一次加载操作的抽象适配器应为 `AssetSceneOperation`）；同名嵌套类型与公共句柄重名（`MemoryPoolRegistry.MemoryPoolHandle` 应为 `MemoryPoolSlot`）。
+
 ## 5. 场景映射
 
 | 功能 | 新命名 |
@@ -121,7 +151,7 @@
 | Save 四层 | `ISaveBackend` + `FileStorageBackend` / `CloudStorageBackend` + `CompressionStrategy` / `KeyDerivationStrategy` + `ISaveCloudSyncCapability` |
 | Asset | `IAssetBackend` + `YooAssetBackend` + `AssetEncryptionStrategy` |
 | Input | `IInputBackend` + `UnityInputSystemBackend` / `UnityInputManagerBackend` / `UIMobileInputBackend` |
-| 工具层 | `ILogSink`、`IJsonSerializer`、`IStringPolicy`、`IGameTimeSource`、`IGameVersionProvider`、`ITweenEngine` |
+| 工具层 | `ILogSink`、`IJsonSerializer`、`IStringPolicy`、`IGameTimeSource`、`IGameVersionBackend`、`ITweenEngine` |
 
 ## 6. 约束条件
 
@@ -165,6 +195,12 @@
 | A8 | Bridge 接口以 `Bridge` 结尾，`Native` 实现由编译宏门控 |
 | A9 | settings 的选型槽持有契约或描述符，不持有具体实现类 |
 | A10 | 保留 `Handler` 后缀的类型在豁免清单中登记了用途 |
+| A11 | settings 的 `[SerializeReference]` 字段名不得以 `Handler` 结尾（配置槽一律 `m_<Xxx>Backend`） |
+| A12 | `Runtime/**` 中以 `Handle` 结尾的类型必须是 `struct`（句柄是值类型身份令牌） |
+| A13 | `Runtime/**` 中 `public enum` 以 `E` 开头（白名单：嵌套在 Attribute 内的枚举、`Option`） |
+| A14 | `Runtime/**` 中 `internal`/`private` 静态字段（非 `const`）以 `s_` 开头（白名单：`Instance` 单例、`t_` 线程静态） |
+| A15 | `ProviderHandlerHostGenerator` 发射的成员名不得出现 `Handler`（生成成员一律 `Backend` 词） |
+| A16 | 文件名与主类型名一致（`partial` 拆分文件 `Xxx.<职责>.cs` 除外） |
 
 ### 7.2 人工评审
 

@@ -7,7 +7,7 @@ namespace Moirai.Atropos
     {
         #region 处理器 [HANDLER]
 
-        private static ObjectPolicy GetHandlerFromSettings() => GameAppSettings.ObjectPolicy;
+        private static ObjectPolicy GetBackendFromSettings() => GameAppSettings.ObjectPolicy;
 
         #endregion
 
@@ -22,7 +22,7 @@ namespace Moirai.Atropos
         public static T InstantiateObject<T>(T original, bool playerOwned = false, bool allowNetworked = true)
             where T : UnityEngine.Object
         {
-            return Handler.InstantiateObject(original, playerOwned, allowNetworked);
+            return Backend.InstantiateObject(original, playerOwned, allowNetworked);
         }
         
         /// <summary>
@@ -35,7 +35,7 @@ namespace Moirai.Atropos
         public static T InstantiateObject<T>(T original, Transform parent, bool playerOwned = false,
             bool allowNetworked = true) where T : UnityEngine.Object
         {
-            return Handler.InstantiateObject(original, parent, playerOwned, allowNetworked);
+            return Backend.InstantiateObject(original, parent, playerOwned, allowNetworked);
         }
 
         /// <summary>
@@ -49,7 +49,7 @@ namespace Moirai.Atropos
         public static T InstantiateObject<T>(T original, Vector3 position, Quaternion rotation,
             bool playerOwned = false, bool allowNetworked = true) where T : UnityEngine.Object
         {
-            return Handler.InstantiateObject(original, position, rotation, playerOwned, allowNetworked);
+            return Backend.InstantiateObject(original, position, rotation, playerOwned, allowNetworked);
         }
 
         /// <summary>
@@ -64,7 +64,7 @@ namespace Moirai.Atropos
         public static T InstantiateObject<T>(T original, Vector3 position, Quaternion rotation, Transform parent,
             bool playerOwned = false, bool allowNetworked = true) where T : UnityEngine.Object
         {
-            return Handler.InstantiateObject(original, position, rotation, parent, playerOwned, allowNetworked);
+            return Backend.InstantiateObject(original, position, rotation, parent, playerOwned, allowNetworked);
         }
 
         /// <summary>
@@ -74,7 +74,7 @@ namespace Moirai.Atropos
         /// <param name="allowNetworked">销毁联网对象。</param>
         public static void DestroyObject(UnityEngine.Object target, bool allowNetworked = true)
         {
-            Handler.DestroyObject(target, allowNetworked);
+            Backend.DestroyObject(target, allowNetworked);
         }
 
         #endregion

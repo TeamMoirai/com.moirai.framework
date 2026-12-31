@@ -21,7 +21,7 @@
 using JetBrains.Annotations;
 using UnityEngine;
 using UObject = UnityEngine.Object;
-using static Moirai.Atropos.LogHandler;
+using static Moirai.Atropos.LogSink;
 
 namespace Moirai.Atropos
 {
@@ -40,7 +40,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.<#= lv.Enum #>)) return;
             
             var msg = message?.ToString() ?? string.Empty;
-            Handler.Log(ELogLevel.<#= lv.Enum #>, msg, null, context);
+            Backend.Log(ELogLevel.<#= lv.Enum #>, msg, null, context);
             RaiseMessageLogged(ELogLevel.<#= lv.Enum #>, msg, null);
         }
 
@@ -53,7 +53,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.<#= lv.Enum #>)) return;
             
             var msg = message ?? string.Empty;
-            Handler.Log(ELogLevel.<#= lv.Enum #>, msg, null, context);
+            Backend.Log(ELogLevel.<#= lv.Enum #>, msg, null, context);
             RaiseMessageLogged(ELogLevel.<#= lv.Enum #>, msg, null);
         }
 
@@ -73,7 +73,7 @@ namespace Moirai.Atropos
             if (!IsEnabled(ELogLevel.<#= lv.Enum #>)) return;
 
             var msg = StringUtility.Format(<#= fa #>);
-            Handler.Log(ELogLevel.<#= lv.Enum #>, msg, null, context);
+            Backend.Log(ELogLevel.<#= lv.Enum #>, msg, null, context);
             RaiseMessageLogged(ELogLevel.<#= lv.Enum #>, msg, null);
         }
 

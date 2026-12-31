@@ -87,7 +87,7 @@ namespace Service.Save
             SaveEntityPersistence.s_TemplateLoaderAsync = (key, _) => UniTask.FromResult(FakeLoadTemplate(key));
 
             _handler = new PlainSaveBackend();
-            SaveService.Internal_UseHandler(_handler);
+            SaveService.Internal_UseBackend(_handler);
         }
 
         [TearDown]
@@ -110,7 +110,7 @@ namespace Service.Save
                 _prefabSource = null;
             }
 
-            SaveService.Internal_UseHandler(null);
+            SaveService.Internal_UseBackend(null);
             _handler = null;
             SaveEntityPersistence.ResetForTests();
             SaveEntityRegistry.ResetTables();

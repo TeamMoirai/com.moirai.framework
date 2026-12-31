@@ -67,9 +67,9 @@ namespace Service.Input
             _handler = new UnityInputSystemBackend();
             _handler.m_InputActions = _asset;
 
-            _previousHandler = GameSettings.Internal_PeekHandler();
+            _previousHandler = GameSettings.Internal_PeekBackend();
             _settings = new InMemorySettingHandler();
-            GameSettings.Internal_UseHandler(_settings);
+            GameSettings.Internal_UseBackend(_settings);
 
             _keyboard = InputSystem.AddDevice<Keyboard>();
             _gamepad = InputSystem.AddDevice<Gamepad>();
@@ -89,7 +89,7 @@ namespace Service.Input
                 _axisDevice = null;
             }
             InputSystem.RemoveLayout(TEST_AXIS_LAYOUT);
-            GameSettings.Internal_UseHandler(_previousHandler);
+            GameSettings.Internal_UseBackend(_previousHandler);
             base.TearDown();
         }
 

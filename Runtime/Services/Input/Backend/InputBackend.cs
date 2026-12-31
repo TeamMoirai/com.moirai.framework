@@ -80,7 +80,7 @@ namespace Moirai.Atropos.Input
         {
             if (State >= EServiceState.ShuttingDown)
             {
-                InputService.InvalidateHandler(this);
+                InputService.InvalidateBackend(this);
             }
 
             GameApp.onApplicationFocus -= HandleApplicationFocus;

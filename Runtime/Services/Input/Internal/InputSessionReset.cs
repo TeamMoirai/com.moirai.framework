@@ -16,7 +16,7 @@ namespace Moirai.Atropos.Input
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
         private static void ResetHandlerSessionState()
         {
-            (InputServiceSettings.InputServiceHandler as InputBackend)?.ResetSessionState();
+            (InputServiceSettings.InputBackend as InputBackend)?.ResetSessionState();
         }
     }
 }

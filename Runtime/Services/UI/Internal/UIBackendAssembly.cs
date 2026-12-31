@@ -7,7 +7,7 @@ namespace Moirai.Atropos.UI
     /// UI 服务装配面：把「复用已登记实例 / 按设置构建」的解析逻辑收在门面之外。
     /// </summary>
     /// <remarks>
-    /// 门面 <see cref="UIService"/> 只做转发；登记由生成宿主完成（<c>WarmHandler</c> 绑定即注册），本类不再自行注册。
+    /// 门面 <see cref="UIService"/> 只做转发；登记由生成宿主完成（<c>WarmBackend</c> 绑定即注册），本类不再自行注册。
     /// </remarks>
     internal static class UIBackendAssembly
     {

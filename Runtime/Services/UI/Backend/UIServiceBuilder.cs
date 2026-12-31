@@ -169,7 +169,7 @@ namespace Moirai.Atropos.UI.Runtime
         }
 
         /// <summary>
-        /// 按配置资产装配：读取 <c>UIServiceSettings.m_EnabledHandlers</c> 逐支注入后端，默认后端取清单首项。
+        /// 按配置资产装配：读取 <c>UIServiceSettings.m_EnabledBackends</c> 逐支注入后端，默认后端取清单首项。
         /// </summary>
         /// <remarks>
         /// 启用清单为空立即抬错；空槽位抬错；同一后端重复声明抬错。 <br />
@@ -185,7 +185,7 @@ namespace Moirai.Atropos.UI.Runtime
             }
 
             _uiLayer = settings.UILayer;
-            return WithEnabledHandlers(settings.EnabledHandlers);
+            return WithEnabledBackends(settings.EnabledBackends);
         }
 
         /// <summary>
@@ -204,7 +204,7 @@ namespace Moirai.Atropos.UI.Runtime
         /// </summary>
         /// <param name="handlers">后端驱动者清单。</param>
         /// <returns>构建器本身。</returns>
-        public UIServiceBuilder WithEnabledHandlers(IEnumerable<UIBackendRegistration> handlers)
+        public UIServiceBuilder WithEnabledBackends(IEnumerable<UIBackendRegistration> handlers)
         {
             if (handlers == null)
             {
@@ -244,7 +244,7 @@ namespace Moirai.Atropos.UI.Runtime
             if (count == 0)
             {
                 throw new UIException(EUIErrorCode.InvalidRequest,
-                    "UISERVICE: 没有启用任何 UI 后端；请在 UIServiceSettings.m_EnabledHandlers 中至少列一支。");
+                    "UISERVICE: 没有启用任何 UI 后端；请在 UIServiceSettings.m_EnabledBackends 中至少列一支。");
             }
 
             Binding.ICollectionBindDispatcher configDispatcher = null;

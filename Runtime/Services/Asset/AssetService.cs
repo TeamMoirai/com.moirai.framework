@@ -11,9 +11,9 @@ namespace Moirai.Atropos.Asset
     /// 资源管理器外观（Facade）：统一的静态资源入口，提供资源加载、缓存、租约与绑定接口；后端经 <see cref="AssetServiceSettings"/> 选择。
     /// </summary>
     /// <remarks>
-    /// 懒装配优先从 <see cref="AssetServiceSettings"/> 解析，未配置则回退 <see cref="CreateDefaultHandler"/>； <br />
+    /// 懒装配优先从 <see cref="AssetServiceSettings"/> 解析，未配置则回退 <see cref="CreateDefaultBackend"/>； <br />
     /// <see cref="Handler"/> 由 <c>ProviderHandlerHostGenerator</c> 源生成，线程安全懒加载。
-    /// 服务未就绪（未注册/未初始化）时按读写分界：写成员（租约取用与归还、预热、卸载、实例化等）经 <c>RequireHandler()</c> 抛 <see cref="GameException"/> fail-fast； <br />
+    /// 服务未就绪（未注册/未初始化）时按读写分界：写成员（租约取用与归还、预热、卸载、实例化等）经 <c>RequireBackend()</c> 抛 <see cref="GameException"/> fail-fast； <br />
     /// 读成员降级为默认值（<c>HasAsset</c> 报 <c>NotExist</c>、<c>IsLocationValid</c> 报 false）。 <br />
     /// 例外：<see cref="LoadSceneAsync"/> 未就绪时返回 <c>null</c>，是其消费者的既定契约。
     /// </remarks>
@@ -40,8 +40,8 @@ namespace Moirai.Atropos.Asset
         /// 从 <see cref="AssetServiceSettings"/> 解析资源处理器。
         /// </summary>
         /// <remarks>由生成的懒装配链调用（预热在入图期、懒加载在世界就绪后）；解析出的实例经容器登记契约绑定。</remarks>
-        /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultHandler"/>。</returns>
-        private static IAssetService GetHandlerFromSettings()
+        /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultBackend"/>。</returns>
+        private static IAssetService GetBackendFromSettings()
         {
             IAssetService handler = AssetServiceSettings.AssetBackend;
             if (handler == null)
@@ -49,8 +49,8 @@ namespace Moirai.Atropos.Asset
                 // [SerializeReference] 类型名对不上时 Unity 只把字段还原成 null、不报错；
                 // 这里必须留下痕迹，否则「静默换默认后端」在构建里完全看不见。
                 LogUtility.Error(
-                    "AssetServiceSettings.m_AssetServiceHandler resolved to null " +
-                    "(SerializeReference type missing or field unset). Falling back to CreateDefaultHandler().");
+                    "AssetServiceSettings.m_AssetBackend resolved to null " +
+                    "(SerializeReference type missing or field unset). Falling back to CreateDefaultBackend().");
             }
 
             return handler;
@@ -163,26 +163,26 @@ namespace Moirai.Atropos.Asset
         /// <remarks>
         /// 服务态 Initialized 不代表后端可用：YooAsset 包在 <c>InitializePackageAsync</c> 里才就绪，
         /// 正式引导前的窗口期（如 PlayMode 测试环境）服务已装配而包未初始化，
-        /// 只查生命周期会让同步读路径误走 <see cref="RequireHandler"/> 而炸在包未就绪上。
+        /// 只查生命周期会让同步读路径误走 <see cref="RequireBackend"/> 而炸在包未就绪上。
         /// </remarks>
         public static bool IsInitialized
         {
             get
             {
-                if (Internal_PeekHandler() is not IService service || !GameServices.IsReady(service))
+                if (Internal_PeekBackend() is not IService service || !GameServices.IsReady(service))
                 {
                     return false;
                 }
 
-                return Internal_PeekHandler() is IAssetServiceBackend backend && backend.IsInitialized;
+                return Internal_PeekBackend() is IAssetServiceBackend backend && backend.IsInitialized;
             }
         }
 
         /// <summary>默认资源包名称。</summary>
         public static string DefaultPackageName
         {
-            get => Internal_PeekHandler()?.DefaultPackageName;
-            set => RequireHandler().DefaultPackageName = value;
+            get => Internal_PeekBackend()?.DefaultPackageName;
+            set => RequireBackend().DefaultPackageName = value;
         }
 
         /// <summary>运行模式。</summary>
@@ -193,44 +193,44 @@ namespace Moirai.Atropos.Asset
         }
 
         /// <summary>资源绑定服务。</summary>
-        public static IAssetBindingRegistry Bindings => Internal_PeekHandler()?.Bindings;
+        public static IAssetBindingRegistry Bindings => Internal_PeekBackend()?.Bindings;
 
         /// <summary>热更 URL，资源服务器地址。</summary>
         public static string HostServerURL
         {
-            get => Internal_PeekHandler()?.HostServerURL;
-            set => RequireHandler().HostServerURL = value;
+            get => Internal_PeekBackend()?.HostServerURL;
+            set => RequireBackend().HostServerURL = value;
         }
 
         /// <summary>备用热更 URL。</summary>
         public static string FallbackHostServerURL
         {
-            get => Internal_PeekHandler()?.FallbackHostServerURL;
-            set => RequireHandler().FallbackHostServerURL = value;
+            get => Internal_PeekBackend()?.FallbackHostServerURL;
+            set => RequireBackend().FallbackHostServerURL = value;
         }
 
         /// <summary>WebGL 平台加载本地资源/加载远程资源。</summary>
         public static EAssetLoadWayWebGL LoadResWayWebGL
         {
-            get => Internal_PeekHandler()?.LoadResWayWebGL ?? EAssetLoadWayWebGL.Undefined;
-            set => RequireHandler().LoadResWayWebGL = value;
+            get => Internal_PeekBackend()?.LoadResWayWebGL ?? EAssetLoadWayWebGL.Undefined;
+            set => RequireBackend().LoadResWayWebGL = value;
         }
 
         /// <summary>获取当前资源适用的游戏版本号。</summary>
-        public static string ApplicableGameVersion => Internal_PeekHandler()?.ApplicableGameVersion;
+        public static string ApplicableGameVersion => Internal_PeekBackend()?.ApplicableGameVersion;
 
         /// <summary>获取当前内部资源版本号。</summary>
-        public static int InternalResourceVersion => Internal_PeekHandler()?.InternalResourceVersion ?? 0;
+        public static int InternalResourceVersion => Internal_PeekBackend()?.InternalResourceVersion ?? 0;
 
         /// <summary>当前最新的包裹版本。</summary>
         public static string PackageVersion
         {
-            get => Internal_PeekHandler()?.PackageVersion;
-            set => RequireHandler().PackageVersion = value;
+            get => Internal_PeekBackend()?.PackageVersion;
+            set => RequireBackend().PackageVersion = value;
         }
 
         /// <summary>是否边玩边下载。</summary>
-        public static bool UpdatableWhilePlaying => Internal_PeekHandler()?.UpdatableWhilePlaying ?? false;
+        public static bool UpdatableWhilePlaying => Internal_PeekBackend()?.UpdatableWhilePlaying ?? false;
 
         #endregion
 
@@ -239,29 +239,29 @@ namespace Moirai.Atropos.Asset
         /// <summary>自动释放资源引用计数为 0 的资源包。</summary>
         public static bool AutoUnloadBundleWhenUnused
         {
-            get => Internal_PeekHandler()?.AutoUnloadBundleWhenUnused ?? false;
-            set => RequireHandler().AutoUnloadBundleWhenUnused = value;
+            get => Internal_PeekBackend()?.AutoUnloadBundleWhenUnused ?? false;
+            set => RequireBackend().AutoUnloadBundleWhenUnused = value;
         }
 
         /// <summary>同时下载的最大数目。</summary>
         public static int DownloadingMaxNum
         {
-            get => Internal_PeekHandler()?.DownloadingMaxNum ?? 0;
-            set => RequireHandler().DownloadingMaxNum = value;
+            get => Internal_PeekBackend()?.DownloadingMaxNum ?? 0;
+            set => RequireBackend().DownloadingMaxNum = value;
         }
 
         /// <summary>下载失败重试次数。</summary>
         public static int FailedTryAgain
         {
-            get => Internal_PeekHandler()?.FailedTryAgain ?? 0;
-            set => RequireHandler().FailedTryAgain = value;
+            get => Internal_PeekBackend()?.FailedTryAgain ?? 0;
+            set => RequireBackend().FailedTryAgain = value;
         }
 
         /// <summary>异步系统每帧执行消耗的最大时间切片（单位：毫秒）。</summary>
         public static long Milliseconds
         {
-            get => Internal_PeekHandler()?.Milliseconds ?? 0L;
-            set => RequireHandler().Milliseconds = value;
+            get => Internal_PeekBackend()?.Milliseconds ?? 0L;
+            set => RequireBackend().Milliseconds = value;
         }
 
         #endregion
@@ -271,44 +271,44 @@ namespace Moirai.Atropos.Asset
         /// <summary>资源记录预热容量。</summary>
         public static int AssetRecordCapacity
         {
-            get => Internal_PeekHandler()?.AssetRecordCapacity ?? 0;
-            set => RequireHandler().AssetRecordCapacity = value;
+            get => Internal_PeekBackend()?.AssetRecordCapacity ?? 0;
+            set => RequireBackend().AssetRecordCapacity = value;
         }
 
         /// <summary>资源租约预热容量。</summary>
         public static int AssetLeaseCapacity
         {
-            get => Internal_PeekHandler()?.AssetLeaseCapacity ?? 0;
-            set => RequireHandler().AssetLeaseCapacity = value;
+            get => Internal_PeekBackend()?.AssetLeaseCapacity ?? 0;
+            set => RequireBackend().AssetLeaseCapacity = value;
         }
 
         /// <summary>绑定所有者预热容量。</summary>
         public static int BindingOwnerCapacity
         {
-            get => Internal_PeekHandler()?.BindingOwnerCapacity ?? 0;
-            set => RequireHandler().BindingOwnerCapacity = value;
+            get => Internal_PeekBackend()?.BindingOwnerCapacity ?? 0;
+            set => RequireBackend().BindingOwnerCapacity = value;
         }
 
         /// <summary>绑定槽位预热容量。</summary>
         public static int BindingSlotCapacity
         {
-            get => Internal_PeekHandler()?.BindingSlotCapacity ?? 0;
-            set => RequireHandler().BindingSlotCapacity = value;
+            get => Internal_PeekBackend()?.BindingSlotCapacity ?? 0;
+            set => RequireBackend().BindingSlotCapacity = value;
         }
 
         /// <summary>无引用资源句柄进入 Idle 后的过期秒数。</summary>
         public static float IdleAssetExpireTime
         {
-            get => Internal_PeekHandler()?.IdleAssetExpireTime ?? 0;
-            set => RequireHandler().IdleAssetExpireTime = value;
+            get => Internal_PeekBackend()?.IdleAssetExpireTime ?? 0;
+            set => RequireBackend().IdleAssetExpireTime = value;
         }
 
         /// <summary>空闲资源记录容量上限：超过即淘汰最长空闲者，不必等到 <see cref="IdleAssetExpireTime"/> 到期。</summary>
         /// <remarks>调小该值会立即释放多余的空闲记录。</remarks>
         public static int IdleAssetCapacity
         {
-            get => Internal_PeekHandler()?.IdleAssetCapacity ?? 0;
-            set => RequireHandler().IdleAssetCapacity = value;
+            get => Internal_PeekBackend()?.IdleAssetCapacity ?? 0;
+            set => RequireBackend().IdleAssetCapacity = value;
         }
 
         /// <summary>
@@ -316,7 +316,7 @@ namespace Moirai.Atropos.Asset
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void WarmupAssetRecords(int assetCapacity, int leaseCapacity) =>
-            RequireHandler().WarmupAssetRecords(assetCapacity, leaseCapacity);
+            RequireBackend().WarmupAssetRecords(assetCapacity, leaseCapacity);
 
 #if UNITY_EDITOR
         /// <summary>
@@ -325,7 +325,7 @@ namespace Moirai.Atropos.Asset
         internal static int GetLeaseSourceInfos(AssetLeaseSourceInfo[] results, int startIndex, int maxCount,
             out int outstandingCount, out int sourcedCount)
         {
-            if (Internal_PeekHandler() is IAssetLeaseDiagnostics diagnostics)
+            if (Internal_PeekBackend() is IAssetLeaseDiagnostics diagnostics)
             {
                 return diagnostics.GetLeaseSourceInfos(results, startIndex, maxCount, out outstandingCount, out sourcedCount);
             }
@@ -345,7 +345,7 @@ namespace Moirai.Atropos.Asset
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<AssetPackageInitResult> InitializePackageAsync(string customPackageName, bool needInitManifest = false) =>
-            Internal_PeekHandler()?.InitializePackageAsync(customPackageName, needInitManifest) ?? UniTask.FromResult<AssetPackageInitResult>(null);
+            Internal_PeekBackend()?.InitializePackageAsync(customPackageName, needInitManifest) ?? UniTask.FromResult<AssetPackageInitResult>(null);
 
         /// <summary>
         /// 初始化资源包并收成成败布尔（不更新清单）。
@@ -358,7 +358,7 @@ namespace Moirai.Atropos.Asset
         /// <returns>初始化是否成功。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<bool> TryInitializePackageAsync(string packageName = "", string hostServerURL = "", string fallbackHostServerURL = "") =>
-            Internal_PeekHandler()?.TryInitializePackageAsync(packageName, hostServerURL, fallbackHostServerURL) ?? UniTask.FromResult(false);
+            Internal_PeekBackend()?.TryInitializePackageAsync(packageName, hostServerURL, fallbackHostServerURL) ?? UniTask.FromResult(false);
 
         #endregion
 
@@ -368,48 +368,48 @@ namespace Moirai.Atropos.Asset
         /// 使用显式资源 Key 获取一个直接资源租约。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static AssetLeaseHandle AcquireDirect(AssetKey key) => RequireHandler().AcquireDirect(key);
+        public static AssetLeaseHandle AcquireDirect(AssetKey key) => RequireBackend().AcquireDirect(key);
 
         /// <summary>
         /// 异步获取一个直接资源租约。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<AssetLeaseHandle> AcquireDirectAsync(AssetKey key, CancellationToken cancellationToken = default) =>
-            RequireHandler().AcquireDirectAsync(key, cancellationToken);
+            RequireBackend().AcquireDirectAsync(key, cancellationToken);
 
         /// <summary>
         /// 释放一个显式资源租约。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void Release(AssetLeaseHandle handle) => RequireHandler().Release(handle);
+        public static void Release(AssetLeaseHandle handle) => RequireBackend().Release(handle);
 
         /// <summary>
         /// 同步加载资源并返回资源租约。调用方必须在不再使用资源时调用 Dispose 释放租约。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static AssetLease<T> LoadLease<T>(AssetKey key) where T : UObject =>
-            RequireHandler().LoadLease<T>(key);
+            RequireBackend().LoadLease<T>(key);
 
         /// <summary>
         /// 同步加载资源并返回资源租约。调用方必须在不再使用资源时调用 Dispose 释放租约。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static AssetLease<T> LoadLease<T>(string location, string packageName = "") where T : UObject =>
-            RequireHandler().LoadLease<T>(location, packageName);
+            RequireBackend().LoadLease<T>(location, packageName);
 
         /// <summary>
         /// 异步加载资源并返回资源租约。调用方必须在不再使用资源时调用 Dispose 释放租约。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<AssetLease<T>> LoadLeaseAsync<T>(AssetKey key, CancellationToken cancellationToken = default) where T : UObject =>
-            RequireHandler().LoadLeaseAsync<T>(key, cancellationToken);
+            RequireBackend().LoadLeaseAsync<T>(key, cancellationToken);
 
         /// <summary>
         /// 异步加载资源并返回资源租约。调用方必须在不再使用资源时调用 Dispose 释放租约。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<AssetLease<T>> LoadLeaseAsync<T>(string location, CancellationToken cancellationToken = default, string packageName = "") where T : UObject =>
-            RequireHandler().LoadLeaseAsync<T>(location, cancellationToken, packageName);
+            RequireBackend().LoadLeaseAsync<T>(location, cancellationToken, packageName);
 
         #region 编辑器直读 [EDITOR DIRECT READ]
 
@@ -438,14 +438,14 @@ namespace Moirai.Atropos.Asset
         /// <remarks>实现见 <see cref="AssetServiceExtensions.TryLoadAsset{T}"/>；本入口以当前处理器（可能为 <c>null</c>）调用，供框架内部与编辑器预览使用。</remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryLoadAsset<T>(string location, out T asset, string packageName = "") where T : UObject =>
-            Internal_PeekHandler().TryLoadAsset(location, out asset, packageName);
+            Internal_PeekBackend().TryLoadAsset(location, out asset, packageName);
 
         /// <summary>
         /// 按定位地址取指定类型资产（非泛型形态，供持有 <see cref="Type"/> 的编辑器预览使用）。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryLoadAsset(string location, Type assetType, out UObject asset, string packageName = "") =>
-            Internal_PeekHandler().TryLoadAsset(location, assetType, out asset, packageName);
+            Internal_PeekBackend().TryLoadAsset(location, assetType, out asset, packageName);
 
         /// <summary>
         /// <see cref="TryLoadAsset{T}"/> 的异步版。异步方法不能带 <c>out</c> 参数，故以 <c>null</c> 表失败。
@@ -453,35 +453,35 @@ namespace Moirai.Atropos.Asset
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<T> TryLoadAssetAsync<T>(string location,
             CancellationToken cancellationToken = default, string packageName = "") where T : UObject =>
-            Internal_PeekHandler().TryLoadAssetAsync<T>(location, cancellationToken, packageName);
+            Internal_PeekBackend().TryLoadAssetAsync<T>(location, cancellationToken, packageName);
 
         /// <summary>
         /// 按资源 GUID 直接取资产（编辑器预览安全入口；播放/运行时经定位地址走运行时管线）。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryLoadAssetByGuid<T>(string guid, out T asset, string packageName = "") where T : UObject =>
-            Internal_PeekHandler().TryLoadAssetByGuid(guid, out asset, packageName);
+            Internal_PeekBackend().TryLoadAssetByGuid(guid, out asset, packageName);
 
         /// <summary>
         /// 按资源 GUID 直接取指定类型资产（非泛型形态）。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryLoadAssetByGuid(string guid, Type assetType, out UObject asset, string packageName = "") =>
-            Internal_PeekHandler().TryLoadAssetByGuid(guid, assetType, out asset, packageName);
+            Internal_PeekBackend().TryLoadAssetByGuid(guid, assetType, out asset, packageName);
 
         /// <summary>
         /// 按资源 GUID 取子资产（按名匹配；编辑器 LoadAllAssetsAtPath，运行时经主资产按名解析）。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryLoadAssetByGuid<T>(string guid, string assetName, out T asset, string packageName = "") where T : UObject =>
-            Internal_PeekHandler().TryLoadAssetByGuid(guid, assetName, out asset, packageName);
+            Internal_PeekBackend().TryLoadAssetByGuid(guid, assetName, out asset, packageName);
 
         /// <summary>
         /// 按定位地址取指定名称的子资产：运行时图集走 <c>SpriteAtlas.GetSprite</c>，编辑器直读走 <c>LoadAllAssetsAtPath</c> 按名匹配。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryLoadAssetByName<T>(string location, string assetName, out T asset, string packageName = "") where T : UObject =>
-            Internal_PeekHandler().TryLoadAssetByName(location, assetName, out asset, packageName);
+            Internal_PeekBackend().TryLoadAssetByName(location, assetName, out asset, packageName);
 
         /// <summary>
         /// <see cref="TryLoadAssetByName{T}"/> 的异步版。
@@ -489,34 +489,34 @@ namespace Moirai.Atropos.Asset
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<T> TryLoadAssetByNameAsync<T>(string location, string assetName,
             CancellationToken cancellationToken = default, string packageName = "") where T : UObject =>
-            Internal_PeekHandler().TryLoadAssetByNameAsync<T>(location, assetName, cancellationToken, packageName);
+            Internal_PeekBackend().TryLoadAssetByNameAsync<T>(location, assetName, cancellationToken, packageName);
 
         /// <summary>
         /// 按资源 GUID 取资产路径（编辑器预览安全入口）。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryGetAssetPathFromGuid(string guid, out string assetPath) =>
-            Internal_PeekHandler().TryGetAssetPathFromGuid(guid, out assetPath);
+            Internal_PeekBackend().TryGetAssetPathFromGuid(guid, out assetPath);
 
         /// <summary>
         /// 按资源 GUID 解析定位地址：运行期由后端清单解析（须收录资源 GUID）；编辑器非播放态经收集器地址索引解析，Play 中与真机走同一路径。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static bool TryGetLocationFromGuid(string guid, out string location, string packageName = "") =>
-            Internal_PeekHandler().TryGetLocationFromGuid(guid, out location, packageName);
+            Internal_PeekBackend().TryGetLocationFromGuid(guid, out location, packageName);
 
         /// <summary>
         /// 尝试从资源租约中读取 Unity 资源对象。
         /// </summary>
         public static bool TryGetLeaseAsset(AssetLeaseHandle handle, out UObject asset)
         {
-            if (Internal_PeekHandler() == null)
+            if (Internal_PeekBackend() == null)
             {
                 asset = null;
                 return false;
             }
 
-            return Internal_PeekHandler().TryGetLeaseAsset(handle, out asset);
+            return Internal_PeekBackend().TryGetLeaseAsset(handle, out asset);
         }
 
         #endregion
@@ -527,32 +527,32 @@ namespace Moirai.Atropos.Asset
         /// 资源回收（卸载引用计数为零的资源）。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void UnloadUnusedAssets() => RequireHandler().UnloadUnusedAssets();
+        public static void UnloadUnusedAssets() => RequireBackend().UnloadUnusedAssets();
 
         /// <summary>
         /// 资源回收。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void UnloadUnusedAssets(bool force) => RequireHandler().UnloadUnusedAssets(force);
+        public static void UnloadUnusedAssets(bool force) => RequireBackend().UnloadUnusedAssets(force);
 
         /// <summary>
         /// 强制回收所有资源。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void ForceUnloadAllAssets() => RequireHandler().ForceUnloadAllAssets();
+        public static void ForceUnloadAllAssets() => RequireBackend().ForceUnloadAllAssets();
 
         /// <summary>
         /// 强制执行释放未被使用的资源。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public static void ForceUnloadUnusedAssets(bool performGCCollect) => RequireHandler().ForceUnloadUnusedAssets(performGCCollect);
+        public static void ForceUnloadUnusedAssets(bool performGCCollect) => RequireBackend().ForceUnloadUnusedAssets(performGCCollect);
 
         /// <summary>
         /// 检查资源是否存在。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static EAssetHasResult HasAsset(string location, string packageName = "") =>
-            Internal_PeekHandler()?.HasAsset(location, packageName) ?? EAssetHasResult.NotExist;
+            Internal_PeekBackend()?.HasAsset(location, packageName) ?? EAssetHasResult.NotExist;
 
         /// <summary>
         /// 获取资源需要从远端下载的字节数。
@@ -562,28 +562,28 @@ namespace Moirai.Atropos.Asset
         /// <returns>待下载字节数；服务不可用时返回 -1。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static long GetDownloadSize(string location, string packageName = "") =>
-            Internal_PeekHandler()?.GetDownloadSize(location, packageName) ?? -1L;
+            Internal_PeekBackend()?.GetDownloadSize(location, packageName) ?? -1L;
 
         /// <summary>
         /// 获取资源信息列表。服务未就绪时返回空数组而非 null——调用方按列表消费，null 会把「没起来」伪装成 NRE。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static AssetInfoEntry[] GetAssetInfos(string resTag, string packageName = "") =>
-            Internal_PeekHandler()?.GetAssetInfos(resTag, packageName) ?? Array.Empty<AssetInfoEntry>();
+            Internal_PeekBackend()?.GetAssetInfos(resTag, packageName) ?? Array.Empty<AssetInfoEntry>();
 
         /// <summary>
         /// 获取资源信息列表。服务未就绪时返回空数组而非 null——调用方按列表消费，null 会把「没起来」伪装成 NRE。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static AssetInfoEntry[] GetAssetInfos(string[] tags, string packageName = "") =>
-            Internal_PeekHandler()?.GetAssetInfos(tags, packageName) ?? Array.Empty<AssetInfoEntry>();
+            Internal_PeekBackend()?.GetAssetInfos(tags, packageName) ?? Array.Empty<AssetInfoEntry>();
 
         /// <summary>
         /// 获取资源信息。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static AssetInfoEntry GetAssetInfo(string location, string packageName = "") =>
-            Internal_PeekHandler()?.GetAssetInfo(location, packageName) ?? default;
+            Internal_PeekBackend()?.GetAssetInfo(location, packageName) ?? default;
 
         /// <summary>
         /// 低内存行为。
@@ -596,7 +596,7 @@ namespace Moirai.Atropos.Asset
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static void SetForceUnloadUnusedAssetsAction(Action<bool> action) =>
-            RequireHandler().SetForceUnloadUnusedAssetsAction(action);
+            RequireBackend().SetForceUnloadUnusedAssetsAction(action);
 
         /// <summary>
         /// 请求强制执行释放未被使用的资源。
@@ -633,14 +633,14 @@ namespace Moirai.Atropos.Asset
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static GameObject LoadGameObject(string location, Transform parent = null, string packageName = "") =>
-            RequireHandler().LoadGameObject(location, parent, packageName);
+            RequireBackend().LoadGameObject(location, parent, packageName);
 
         /// <summary>
         /// 异步加载游戏物体并实例化。
         /// </summary>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static UniTask<GameObject> LoadGameObjectAsync(string location, Transform parent = null, CancellationToken cancellationToken = default, string packageName = "") =>
-            RequireHandler().LoadGameObjectAsync(location, parent, cancellationToken, packageName);
+            RequireBackend().LoadGameObjectAsync(location, parent, cancellationToken, packageName);
 
         #endregion
 
@@ -658,7 +658,7 @@ namespace Moirai.Atropos.Asset
         /// <returns>场景加载句柄；服务未就绪时返回 null。</returns>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public static AssetSceneHandle LoadSceneAsync(string location, UnityEngine.SceneManagement.LoadSceneMode sceneMode, bool suspendLoad, uint priority, string packageName = "") =>
-            Internal_PeekHandler()?.LoadSceneAsync(location, sceneMode, suspendLoad, priority, packageName);
+            Internal_PeekBackend()?.LoadSceneAsync(location, sceneMode, suspendLoad, priority, packageName);
 
         #endregion
 

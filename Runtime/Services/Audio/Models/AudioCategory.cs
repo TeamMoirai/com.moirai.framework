@@ -21,7 +21,7 @@ namespace Moirai.Atropos.Audio
         private const float NO_CHANNEL_LOG_INTERVAL = 3f;
         private float _lastNoChannelLogAt;
 
-        /// <summary>所属音频处理器（Agent 绑定用，勿用全局 AudioService.Handler）。</summary>
+        /// <summary>所属音频处理器（Agent 绑定用，勿用全局 AudioService.Backend）。</summary>
         internal IAudioService Handler => _handler;
 
         #region 构造函数 [CONSTRUCTORS]

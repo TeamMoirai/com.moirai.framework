@@ -11,10 +11,10 @@ namespace Moirai.Atropos.Scene
         /// <summary>
         /// 从 <see cref="SceneServiceSettings"/> 解析场景处理器。
         /// </summary>
-        /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultHandler"/>。</returns>
-        private static ISceneService GetHandlerFromSettings()
+        /// <returns>settings 中配置的处理器；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultBackend"/>。</returns>
+        private static ISceneService GetBackendFromSettings()
         {
-            return SceneServiceSettings.SceneServiceHandler;
+            return SceneServiceSettings.SceneBackend;
         }
 
         #endregion

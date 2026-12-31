@@ -64,7 +64,7 @@ namespace Moirai.Atropos.UI.Editor.BuildPipeline
                 return problems;
             }
 
-            var handlers = settings.EnabledHandlers;
+            var handlers = settings.EnabledBackends;
             if (handlers == null || handlers.Count == 0)
             {
                 problems.Add("后端启用清单为空：UIService 装配会在启动时抛 UIException。" +

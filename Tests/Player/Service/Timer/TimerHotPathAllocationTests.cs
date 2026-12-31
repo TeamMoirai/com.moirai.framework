@@ -76,9 +76,9 @@ namespace Service.Timer
             // 起点取当前引擎时刻（轮游标由构造时时钟锚定，绝对值跳变会让游标永远追不上）；
             // 步长 52 tick（TICKS_PER_SECOND=1000）≤ 单 Tick 64 tick 的追赶预算——1.0s 步长=1000 tick，
             // 游标每轮落后 936 tick，测量窗内一火不发（0 触发缺陷的机制）。
-            Moirai.Atropos.GameTimeSource original = Moirai.Atropos.GameTime.Handler;
-            double now = Moirai.Atropos.GameTime.Handler.ScaledNow;
-            Moirai.Atropos.GameTime.Handler = new VirtualClockHandler(() => now, () => now);
+            Moirai.Atropos.GameTimeSource original = Moirai.Atropos.GameTime.Backend;
+            double now = Moirai.Atropos.GameTime.Backend.ScaledNow;
+            Moirai.Atropos.GameTime.Backend = new VirtualClockHandler(() => now, () => now);
             int fired = 0;
             Action counted = () => fired++;
             const float fireDelay = 0.05f;
@@ -110,7 +110,7 @@ namespace Service.Timer
             }
             finally
             {
-                Moirai.Atropos.GameTime.Handler = original;
+                Moirai.Atropos.GameTime.Backend = original;
             }
         }
     }

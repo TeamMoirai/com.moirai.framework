@@ -32,8 +32,8 @@ namespace Service.Timer
             _now = START_SCALED;
             _unscaledNow = START_UNSCALED;
             _fired = 0;
-            _originalGameTimeHandler = GameTime.Handler;
-            GameTime.Handler = new VirtualClockHandler(() => _now, () => _unscaledNow);
+            _originalGameTimeHandler = GameTime.Backend;
+            GameTime.Backend = new VirtualClockHandler(() => _now, () => _unscaledNow);
             _handler = new DefaultTimerBackend();
             ((Moirai.Atropos.IServiceLifecycle)_handler).Initialize();
         }
@@ -49,7 +49,7 @@ namespace Service.Timer
             finally
             {
                 _handler = null;
-                GameTime.Handler = _originalGameTimeHandler;
+                GameTime.Backend = _originalGameTimeHandler;
             }
         }
 

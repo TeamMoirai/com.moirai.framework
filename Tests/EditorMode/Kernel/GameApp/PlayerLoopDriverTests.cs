@@ -13,7 +13,7 @@ namespace Kernel.GameApp
     /// <see cref="PlayerLoopDriver"/> 的架构验收测试：帧时钟同帧采样、延迟缓冲按阶段隔离、订阅方抛异常不卡死注册、优先级插入、Gizmos / Pause 静态表转发与注销时机。
     /// </summary>
     /// <remarks>
-    /// 经 <see cref="GameTime.Handler"/> 注入虚拟时钟，手动调用 <c>Drive*</c> 推进；不走 <see cref="PlayerLoopDriver.Initialize"/>， <br />
+    /// 经 <see cref="GameTime.Backend"/> 注入虚拟时钟，手动调用 <c>Drive*</c> 推进；不走 <see cref="PlayerLoopDriver.Initialize"/>， <br />
     /// 以免改写编辑器全局 PlayerLoop。异常隔离路径的 UTF 消噪经 <c>UtfLogExpect</c> 统一声明——声明位置即熔断告警的计时断言。
     /// </remarks>
     public class PlayerLoopDriverTests
@@ -112,9 +112,9 @@ namespace Kernel.GameApp
         [SetUp]
         public void SetUp()
         {
-            _originalClock = GameTime.Handler;
+            _originalClock = GameTime.Backend;
             _clock = new VirtualClock();
-            GameTime.Handler = _clock;
+            GameTime.Backend = _clock;
             // 熔断阈值是驱动器级静态配置，不随 ResetForTests 复位——用例改它必须自行还原
             _originalTripThreshold = PlayerLoopDriver.FailureTripThreshold;
             PlayerLoopDriver.ResetForTests(true);
@@ -125,7 +125,7 @@ namespace Kernel.GameApp
         {
             PlayerLoopDriver.FailureTripThreshold = _originalTripThreshold;
             PlayerLoopDriver.ResetForTests(false);
-            GameTime.Handler = _originalClock ?? new DefaultGameTimeSource();
+            GameTime.Backend = _originalClock ?? new DefaultGameTimeSource();
         }
 
         #region 帧时钟 [FRAME CLOCK]

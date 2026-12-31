@@ -238,8 +238,8 @@ if (GameApp.Input.SupportsRebinding)
 
 ## 注意事项
 
-- 处理器类型在框架设置"输入设置"中通过 `[SerializeReference]` 配置，由 `InputServiceSettings.InputServiceHandler` 在组合根预热期解析；切换处理器需重启生效
-- 后端在 `Initialize` 时订阅应用焦点、在关停时退订并向 `AppServiceCache` 登记失效；描述符与后端之间没有其他静态状态。经测试接缝（`Internal_UseHandler`）直接换入后端的场景同样走后端自身的订阅
+- 处理器类型在框架设置"输入设置"中通过 `[SerializeReference]` 配置，由 `InputServiceSettings.InputBackend` 在组合根预热期解析；切换处理器需重启生效
+- 后端在 `Initialize` 时订阅应用焦点、在关停时退订并向 `AppServiceCache` 登记失效；描述符与后端之间没有其他静态状态。经测试接缝（`Internal_UseBackend`）直接换入后端的场景同样走后端自身的订阅
 - `UnityInputSystemBackend` / `UnityInputManagerBackend` 分别受 `ENABLE_INPUT_SYSTEM` / `ENABLE_LEGACY_INPUT_MANAGER` 宏控制编译
 - 存在 UI 模态窗口时 `LockPlayerController` 恒为 true（由 UI 服务经 `IInputService.SetUIModal` 同步的模态位驱动），属预期行为；Input System 后端此时玩家 Map 整体禁用而 UI Map 保持可用，模态自身热键不受影响
 - 上下文压制仅 Input System 后端支持（经 Action Map 启停）；旧版与移动端后端只认硬门控。未列入玩家 / UI Map 配置的动作不受上下文压制（仅受硬门控）

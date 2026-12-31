@@ -40,8 +40,8 @@ namespace Service.Input
             _handler = new UnityInputSystemBackend();
             _handler.m_InputActions = _asset;
 
-            _previousHandler = GameSettings.Internal_PeekHandler();
-            GameSettings.Internal_UseHandler(new RecordingSettingHandler());
+            _previousHandler = GameSettings.Internal_PeekBackend();
+            GameSettings.Internal_UseBackend(new RecordingSettingHandler());
             ((IServiceLifecycle)_handler).Initialize();
         }
 
@@ -50,7 +50,7 @@ namespace Service.Input
         {
             ((IServiceLifecycle)_handler).Destroy();
             Object.DestroyImmediate(_asset);
-            GameSettings.Internal_UseHandler(_previousHandler);
+            GameSettings.Internal_UseBackend(_previousHandler);
         }
 
         private static string StoredOverrides

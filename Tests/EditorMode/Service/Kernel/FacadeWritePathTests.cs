@@ -20,13 +20,13 @@ namespace Service.Kernel
         public void SetUp()
         {
             GameServices.Shutdown();
-            TimerService.Internal_UseHandler(null);
+            TimerService.Internal_UseBackend(null);
         }
 
         [TearDown]
         public void TearDown()
         {
-            TimerService.Internal_UseHandler(null);
+            TimerService.Internal_UseBackend(null);
             GameServices.Shutdown();
         }
 

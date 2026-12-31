@@ -20,7 +20,7 @@ namespace Service.Save
     ///    且均不得触发契约成员分发（BareSaveBackend 28 个成员全部 throw 桩，误分发即炸——护栏保持）；
     /// ② 家族后端（派生 SaveBackend）同 API 正常往返——能力协商绿路回归护栏；
     /// ③ 读路径 peek 站点（实体/组件恢复）对能力缺失后端降级不抛，语义等价于未就绪降级。
-    /// 判据经生成器发射的静态槽接缝 <c>SaveService.Internal_UseHandler</c> 注入，不触容器。
+    /// 判据经生成器发射的静态槽接缝 <c>SaveService.Internal_UseBackend</c> 注入，不触容器。
     /// 执行模型遵循 RestCloudSaveKvStoreTests 契约：EditMode 无 SyncContext，UniTask 经 AsTask + WaitForTask 协程。
     /// </remarks>
     public class SaveFacadeCapabilityTests
@@ -38,7 +38,7 @@ namespace Service.Save
         [TearDown]
         public void TearDown()
         {
-            SaveService.Internal_UseHandler(null);
+            SaveService.Internal_UseBackend(null);
             SaveBackend.s_OverrideBasePath = null;
             try
             {
@@ -103,7 +103,7 @@ namespace Service.Save
         [Test]
         public void Facade_WhenBackendLacksWriteCapability_FailsFastWithGuidance()
         {
-            SaveService.Internal_UseHandler(new BareSaveBackend());
+            SaveService.Internal_UseBackend(new BareSaveBackend());
 
             // BareSaveBackend 的契约成员全部 throw 桩：门面若误走契约分发（强转/直接调用），本行必炸
             var rejection = Assert.Throws<GameException>(() =>
@@ -116,7 +116,7 @@ namespace Service.Save
         [UnityTest]
         public IEnumerator Facade_WhenBackendLacksCoreWriteCapability_AsyncWritesFailFast()
         {
-            SaveService.Internal_UseHandler(new BareSaveBackend());
+            SaveService.Internal_UseBackend(new BareSaveBackend());
 
             Task components = GameApp.Save.SaveComponentsAsync("slot").AsTask();
             Task entities = GameApp.Save.SaveEntitiesAsync("slot").AsTask();
@@ -133,7 +133,7 @@ namespace Service.Save
         [UnityTest]
         public IEnumerator Facade_WhenBackendLacksCapability_PeekSitesDegradeWithWarning()
         {
-            SaveService.Internal_UseHandler(new BareSaveBackend());
+            SaveService.Internal_UseBackend(new BareSaveBackend());
 
             // 读路径 peek 站点（实体恢复走 ReadRawBlocksAsync 能力）：能力缺失降级不抛，等价未就绪语义
             Task restoreTask = GameApp.Save.RestoreEntitiesAsync("slot", SaveServiceDefaults.DEFAULT_FOLDER_NAME, CancellationToken.None).AsTask();

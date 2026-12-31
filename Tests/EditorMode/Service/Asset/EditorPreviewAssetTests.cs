@@ -21,7 +21,7 @@ namespace Service.Asset
         public void SetUp()
         {
             // 预览取数（PreviewHandler 槽优先回退 settings）的前提是干净槽
-            AssetService.Internal_UseHandler(null);
+            AssetService.Internal_UseBackend(null);
         }
 
         [Test]

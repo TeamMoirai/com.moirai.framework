@@ -23,15 +23,15 @@ namespace Kernel.GameSettings
         [SetUp]
         public void SetUp()
         {
-            _previous = Settings.Internal_PeekHandler();
+            _previous = Settings.Internal_PeekBackend();
             _recording = new RecordingSettingHandler();
-            Settings.Internal_UseHandler(_recording);
+            Settings.Internal_UseBackend(_recording);
         }
 
         [TearDown]
         public void TearDown()
         {
-            Settings.Internal_UseHandler(_previous);
+            Settings.Internal_UseBackend(_previous);
             _recording = null;
         }
 
@@ -76,9 +76,9 @@ namespace Kernel.GameSettings.Graphics
         [Test]
         public void RemoveSettingClearsFourKeysWithoutFlushing()
         {
-            var previous = Settings.Internal_PeekHandler();
+            var previous = Settings.Internal_PeekBackend();
             var recording = new RecordingSettingHandler();
-            Settings.Internal_UseHandler(recording);
+            Settings.Internal_UseBackend(recording);
             try
             {
                 Settings.SetString(GameConstant.Setting.GRAPHICS_VSYNC, "1");
@@ -94,7 +94,7 @@ namespace Kernel.GameSettings.Graphics
             }
             finally
             {
-                Settings.Internal_UseHandler(previous);
+                Settings.Internal_UseBackend(previous);
             }
         }
 

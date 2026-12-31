@@ -23,17 +23,17 @@ namespace Service.Localization
         [SetUp]
         public void SetUp()
         {
-            _savedConfigTableHandler = ConfigTableService.Internal_PeekHandler();
+            _savedConfigTableHandler = ConfigTableService.Internal_PeekBackend();
             // 本组主语优先读外观上注册的那份后端；别的夹具会往里塞探针，不快照就会看错对象
-            _savedFacadeHandler = LocalizationService.Internal_PeekHandler();
+            _savedFacadeHandler = LocalizationService.Internal_PeekBackend();
             _savedEditorLanguage = LocalizationServiceSettings.EditorLanguage;
         }
 
         [TearDown]
         public void TearDown()
         {
-            ConfigTableService.Internal_UseHandler(_savedConfigTableHandler);
-            LocalizationService.Internal_UseHandler(_savedFacadeHandler);
+            ConfigTableService.Internal_UseBackend(_savedConfigTableHandler);
+            LocalizationService.Internal_UseBackend(_savedFacadeHandler);
             LocalizationServiceSettings.EditorLanguage = _savedEditorLanguage;
             LocalizationService.InvalidateEditorPreview();
         }
@@ -84,7 +84,7 @@ namespace Service.Localization
         public void LanguageCandidateCodes_KeepOnlyTheSentinelWhileNothingIsReported()
         {
             // 兜底后端不提供多语言能力：自报为空，且它自己不再逐调用报错
-            ConfigTableService.Internal_UseHandler(new DefaultConfigTableBackend());
+            ConfigTableService.Internal_UseBackend(new DefaultConfigTableBackend());
 
             Assert.AreEqual(0, LocalizationService.ExportedLanguages.Count, "兜底后端不自报语言");
 
@@ -92,7 +92,7 @@ namespace Service.Localization
             Assert.AreEqual(1, candidates.Count, "数据源没自报语言时只剩未选哨兵");
             Assert.AreEqual(Language.Unspecified.Code, candidates[0]);
 
-            ConfigTableService.Internal_UseHandler(_savedConfigTableHandler);
+            ConfigTableService.Internal_UseBackend(_savedConfigTableHandler);
             // 自报缓存只在解析那趟问后端：换回数据源后要显式作废，这也正是「转表回写」走的同一条口子
             LocalizationService.InvalidateEditorPreview();
             if (ConfigTableService.GetLocalizationLanguageCodesForEditor().Count == 0)

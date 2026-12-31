@@ -26,13 +26,13 @@ namespace Service.Localization
         [SetUp]
         public void SetUp()
         {
-            _savedFacadeHandler = LocalizationService.Internal_PeekHandler();
+            _savedFacadeHandler = LocalizationService.Internal_PeekBackend();
         }
 
         [TearDown]
         public void TearDown()
         {
-            LocalizationService.Internal_UseHandler(_savedFacadeHandler);
+            LocalizationService.Internal_UseBackend(_savedFacadeHandler);
 
             for (var i = 0; i < _objects.Count; i++)
             {

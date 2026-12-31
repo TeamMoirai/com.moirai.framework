@@ -19,10 +19,10 @@ namespace Moirai.Atropos.Timer
         /// <remarks>
         /// 由生成的懒装配链调用（预热在入图期、懒加载在世界就绪后）；解析出的实例经容器登记契约绑定。
         /// </remarks>
-        /// <returns>settings 中配置的后端；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultHandler"/>。</returns>
-        private static ITimerService GetHandlerFromSettings()
+        /// <returns>settings 中配置的后端；未配置时返回 <c>null</c> 回退到 <see cref="CreateDefaultBackend"/>。</returns>
+        private static ITimerService GetBackendFromSettings()
         {
-            return TimerServiceSettings.TimerServiceHandler;
+            return TimerServiceSettings.TimerBackend;
         }
 
         #endregion

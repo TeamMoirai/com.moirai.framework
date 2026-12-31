@@ -8,7 +8,7 @@ namespace Moirai.Atropos.SourceGenerators
 {
     /// <summary>
     /// 服务后端宿主预热源生成器：收集标记 <c>[ProviderHandlerHost]</c> 的 <b>static</b> 接口契约宿主， <br />
-    /// 生成程序集级 internal 清单类 <c>BuiltinServiceRegistration.RegisterAll()</c>，逐宿主发射 <c>WarmHandler</c> 预热。
+    /// 生成程序集级 internal 清单类 <c>BuiltinServiceRegistration.RegisterAll()</c>，逐宿主发射 <c>WarmBackend</c> 预热。
     /// </summary>
     /// <remarks>
     /// 预热与运行期懒链同一条装配序列（settings 解析 → 注册进容器 → 缓存回填），先入图参与初始化拓扑排序； <br />
@@ -35,7 +35,7 @@ namespace Moirai.Atropos.SourceGenerators
 
             context.RegisterSourceOutput(collectedHosts, static (spc, hostInfos) =>
             {
-                // 服务后端宿主（接口契约）去重：登记 WarmHandler 预热发射
+                // 服务后端宿主（接口契约）去重：登记 WarmBackend 预热发射
                 var warmHosts = new List<string>(hostInfos.Length);
                 var seenHosts = new HashSet<string>(StringComparer.Ordinal);
                 foreach (var host in hostInfos)
@@ -57,7 +57,7 @@ namespace Moirai.Atropos.SourceGenerators
         }
 
         /// <summary>
-        /// 服务后端宿主（[ProviderHandlerHost] 接口契约）：登记 <c>WarmHandler</c> 预热发射—— <br />
+        /// 服务后端宿主（[ProviderHandlerHost] 接口契约）：登记 <c>WarmBackend</c> 预热发射—— <br />
         /// 组合根经 RegisterAll 先入图（settings 解析 → 注册进容器 → 缓存回填），参与初始化拓扑排序。 <br />
         /// 发射判据 = <b>宿主是 static 类</b>（绑定即注册形态）；实例类门面不发射，完整性由漏注册审计兜底。
         /// </summary>
@@ -81,7 +81,7 @@ namespace Moirai.Atropos.SourceGenerators
                 return default;
             }
 
-            // 实例类门面无 WarmHandler 发射（绑定即注册形态只认 static 宿主）；清单完整性由漏注册审计兜底
+            // 实例类门面无 WarmBackend 发射（绑定即注册形态只认 static 宿主）；清单完整性由漏注册审计兜底
             if (!classSymbol.IsStatic)
             {
                 return default;
@@ -112,13 +112,13 @@ namespace Moirai.Atropos.SourceGenerators
             sb.AppendLine("        /// <summary>");
             sb.AppendLine("        /// 将全部服务后端宿主预热到默认世界（settings 解析 → 注册进容器 → 缓存回填；仅入图，OnInit 由世界初始化拓扑统一驱动）。");
             sb.AppendLine("        /// </summary>");
-            sb.AppendLine("        /// <remarks>预热恒走 GameServices 默认世界投影（WarmHandler 内部注册），不接收 world 参数——隔离世界不参与本清单。</remarks>");
+            sb.AppendLine("        /// <remarks>预热恒走 GameServices 默认世界投影（WarmBackend 内部注册），不接收 world 参数——隔离世界不参与本清单。</remarks>");
             sb.AppendLine("        internal static void RegisterAll()");
             sb.AppendLine("        {");
             sb.AppendLine("            // 服务后端宿主预热（懒链同一路径：settings 解析 → 注册进容器 → 缓存回填；先入图参与拓扑排序）");
             for (var idx = 0; idx < warmHosts.Count; idx++)
             {
-                sb.Append("            ").Append(warmHosts[idx]).AppendLine(".WarmHandler();");
+                sb.Append("            ").Append(warmHosts[idx]).AppendLine(".WarmBackend();");
             }
 
             sb.AppendLine("        }");
@@ -129,7 +129,7 @@ namespace Moirai.Atropos.SourceGenerators
         }
 
         /// <summary>
-        /// 服务后端宿主预热登记（接口契约宿主的 WarmHandler 发射）；default 即无效项。
+        /// 服务后端宿主预热登记（接口契约宿主的 WarmBackend 发射）；default 即无效项。
         /// </summary>
         private readonly struct ProviderHostWarmInfo
         {

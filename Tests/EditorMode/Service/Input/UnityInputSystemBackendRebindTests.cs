@@ -46,8 +46,8 @@ namespace Service.Input
             _handler.m_InputActions = _asset;
 
             _settings = new RecordingSettingHandler();
-            _previousHandler = GameSettings.Internal_PeekHandler();
-            GameSettings.Internal_UseHandler(_settings);
+            _previousHandler = GameSettings.Internal_PeekBackend();
+            GameSettings.Internal_UseBackend(_settings);
             ((IServiceLifecycle)_handler).Initialize();
         }
 
@@ -58,7 +58,7 @@ namespace Service.Input
             UnityEngine.Object.DestroyImmediate(_asset);
             if (_extraAsset != null) UnityEngine.Object.DestroyImmediate(_extraAsset);
             _extraAsset = null;
-            GameSettings.Internal_UseHandler(_previousHandler);
+            GameSettings.Internal_UseBackend(_previousHandler);
         }
 
         private bool HasStoredOverrides => GameSettings.HasSetting(GameConstant.Setting.INPUT_REBIND_OVERRIDES);

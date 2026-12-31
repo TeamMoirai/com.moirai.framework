@@ -38,10 +38,10 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         }
 
         /// <summary>
-        /// 原名：GetHandlerFromSettings_已注册契约服务_复用实例
+        /// 原名：GetBackendFromSettings_已注册契约服务_复用实例
         /// </summary>
         [Test]
-        public void GetHandlerFromSettings_RegisteredService_ReusesInstance()
+        public void GetBackendFromSettings_RegisteredService_ReusesInstance()
         {
             GameServices.Shutdown();
             UIBackendCatalog.ResetForTests();
@@ -58,7 +58,7 @@ namespace Moirai.Atropos.UI.Tests.EditorMode.Runtime
         private static UIServiceSettings CreateSettings(UIBackendRegistration[] handlers)
         {
             var settings = ScriptableObject.CreateInstance<UIServiceSettings>();
-            settings.OverrideEnabledHandlersForTests(handlers);
+            settings.OverrideEnabledBackendsForTests(handlers);
             return settings;
         }
     }

@@ -23,7 +23,7 @@ namespace Service.Localization
         [SetUp]
         public void SetUp()
         {
-            _savedFacadeHandler = LocalizationService.Internal_PeekHandler();
+            _savedFacadeHandler = LocalizationService.Internal_PeekBackend();
             // 语言键是跨会话的真实存档：用例自己把它清出来，收尾再原样还回去，别把答案漏给后面的夹具
             _hadSavedLanguage = LocalizationSettingsPolicy.TryLoad(out _savedLanguageCode);
             LocalizationSettingsPolicy.Remove();
@@ -32,7 +32,7 @@ namespace Service.Localization
         [TearDown]
         public void TearDown()
         {
-            LocalizationService.Internal_UseHandler(_savedFacadeHandler);
+            LocalizationService.Internal_UseBackend(_savedFacadeHandler);
             LocalizationSettingsPolicy.Remove();
             if (_hadSavedLanguage) LocalizationSettingsPolicy.Save(_savedLanguageCode);
         }
@@ -55,7 +55,7 @@ namespace Service.Localization
             var probe = CreateTwoLanguageProbe();
             try
             {
-                LocalizationService.Internal_UseHandler(probe);
+                LocalizationService.Internal_UseBackend(probe);
 
                 // zh-Hans 是内置语言但不在本批 ⇒ 两扇门必须给同一个答案
                 Assert.AreEqual(GameApp.Localization.DefaultLanguage, GameApp.Localization.ToLanguage("zh-Hans", true));
@@ -74,7 +74,7 @@ namespace Service.Localization
             var probe = CreateTwoLanguageProbe();
             try
             {
-                LocalizationService.Internal_UseHandler(probe);
+                LocalizationService.Internal_UseBackend(probe);
 
                 GameApp.Localization.ChangeLanguage(Language.Japanese);
 
@@ -94,7 +94,7 @@ namespace Service.Localization
             var probe = CreateTwoLanguageProbe();
             try
             {
-                LocalizationService.Internal_UseHandler(probe);
+                LocalizationService.Internal_UseBackend(probe);
 
                 // 越过服务外观直接调处理器：切换照常发生，但持久化是服务的政策，后端自己不再写
                 probe.ChangeLanguage(Language.English);
@@ -114,7 +114,7 @@ namespace Service.Localization
             var probe = CreateTwoLanguageProbe();
             try
             {
-                LocalizationService.Internal_UseHandler(probe);
+                LocalizationService.Internal_UseBackend(probe);
 
                 // 装载期自己解析出来的语言（检测链给的，不是用户点的）不得固化进存档
                 Assert.AreNotEqual(Language.Unspecified, probe.CurrentLanguage, "先确认首启解析真的给了门语言，否则这条判据恒真");

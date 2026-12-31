@@ -165,7 +165,7 @@ namespace Moirai.Atropos.Procedure
             // 槽位失效只在真实容器拆除时发生（State 门）：handler 内部复用 OnShutdown 做引导重置时不清槽
             if (State >= EServiceState.ShuttingDown)
             {
-                ProcedureService.InvalidateHandler(this);
+                ProcedureService.InvalidateBackend(this);
             }
             if (_isStateReady)
             {

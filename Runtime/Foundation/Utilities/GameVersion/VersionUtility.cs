@@ -8,23 +8,23 @@ namespace Moirai.Atropos
     {
         #region 处理器 [HANDLER]
 
-        private static GameVersionProvider GetHandlerFromSettings() => GameAppSettings.GameVersionProvider;
+        private static GameVersionProvider GetBackendFromSettings() => GameAppSettings.GameVersionProvider;
 
         #endregion
 
         #region 公共 API [PUBLIC API]
 
         /// <summary>获取游戏版本号。</summary>
-        public static string GameVersion => Handler.GameVersion;
+        public static string GameVersion => Backend.GameVersion;
 
         /// <summary>获取内部游戏版本号。</summary>
-        public static string InternalGameVersion => Handler.InternalGameVersion;
+        public static string InternalGameVersion => Backend.InternalGameVersion;
 
         /// <summary>获取资源版本号。</summary>
-        public static string ResourceVersion => Handler.ResourceVersion;
+        public static string ResourceVersion => Backend.ResourceVersion;
 
         /// <summary>获取内部资源版本号。</summary>
-        public static string InternalResourceVersion => Handler.InternalResourceVersion;
+        public static string InternalResourceVersion => Backend.InternalResourceVersion;
 
         #endregion
     }

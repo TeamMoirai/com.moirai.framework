@@ -167,7 +167,7 @@ namespace Foundation.Utility
             long wallStart = Stopwatch.GetTimestamp();
             try
             {
-                originalHandler = JsonUtility.Handler; // 保存现场，结束恢复
+                originalHandler = JsonUtility.Backend; // 保存现场，结束恢复
                 RunScenarios(results);
                 RunHandlerMiddleware(results);
                 RunCapabilityMatrix(results);
@@ -194,9 +194,9 @@ namespace Foundation.Utility
         /// </summary>
         private void Cleanup(MoiraiJsonSerializer originalHandler)
         {
-            if (originalHandler != null && !ReferenceEquals(JsonUtility.Handler, originalHandler))
+            if (originalHandler != null && !ReferenceEquals(JsonUtility.Backend, originalHandler))
             {
-                JsonUtility.Handler = originalHandler;
+                JsonUtility.Backend = originalHandler;
             }
 
             UnityEngine.Resources.UnloadUnusedAssets(); // 释放测量期间产生的大量临时对象图
@@ -318,7 +318,7 @@ namespace Foundation.Utility
             {
                 try
                 {
-                    JsonUtility.Handler = handler;
+                    JsonUtility.Backend = handler;
 
                     // 预热
                     JsonUtility.ToJson(payload);
@@ -366,7 +366,7 @@ namespace Foundation.Utility
             {
                 try
                 {
-                    JsonUtility.Handler = handler;
+                    JsonUtility.Backend = handler;
                     byte[] bytesOut = JsonUtility.ToJsonBytes(payload);
                     var back = (Vec3Holder)JsonUtility.ToObject(typeof(Vec3Holder), bytesOut);
                     bool isBuffer = handler is IJsonBufferCapability;

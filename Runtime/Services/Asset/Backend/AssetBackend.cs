@@ -72,7 +72,7 @@ namespace Moirai.Atropos.Asset
             // 槽位失效只在真实容器拆除时发生（State 门）：handler 内部复用 OnShutdown 做引导重置时不清槽
             if (State >= EServiceState.ShuttingDown)
             {
-                AssetService.InvalidateHandler(this);
+                AssetService.InvalidateBackend(this);
             }
             // 编排收尾以「装配过」为闸（就绪判据在关停体内恒假）：世界销毁兜底会对未 OnInit 的服务也驱动 OnShutdown，此时依赖可能已先被拆走
             if (WasInitialized)

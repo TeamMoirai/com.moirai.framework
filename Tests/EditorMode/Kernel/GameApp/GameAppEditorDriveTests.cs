@@ -22,14 +22,14 @@ namespace Kernel.GameApp
         {
             Assert.IsTrue(App.IsShutdown, "GameApp 在本域内是在线态：关停会碰到真实服务世界，本套件的隔离前提不成立");
             Assert.IsFalse(PlayerLoopInjector.IsInjected, "编辑器循环里挂着框架标记，本套件的前提不成立");
-            _originalClock = GameTime.Handler;
+            _originalClock = GameTime.Backend;
         }
 
         [TearDown]
         public void TearDown()
         {
             App.Shutdown();
-            GameTime.Handler = _originalClock;
+            GameTime.Backend = _originalClock;
         }
 
         [Test]
@@ -48,7 +48,7 @@ namespace Kernel.GameApp
         public void Shutdown_InEditMode_StopsEditorPump_AndRestoresClock()
         {
             var previous = new StubClock();
-            GameTime.Handler = previous;
+            GameTime.Backend = previous;
             App.Initialize();
 
             App.Shutdown();
@@ -56,7 +56,7 @@ namespace Kernel.GameApp
             Assert.IsTrue(App.IsShutdown);
             Assert.IsFalse(App.IsEditorDriven);
             Assert.IsFalse(PlayerLoopDriver.IsEditorPumpRunning);
-            Assert.AreSame(previous, GameTime.Handler);
+            Assert.AreSame(previous, GameTime.Backend);
         }
 
         private sealed class StubClock : GameTimeSource

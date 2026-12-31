@@ -173,9 +173,9 @@ namespace Moirai.Atropos.ConfigTable.Luban
             string configRoot = ConfigRootFullPath;
 
             UpdateConfigIni(configRoot);
-            UpdateLubanHandlerInit(configRoot);
+            UpdateLubanBackendConfigPath(configRoot);
 
-            Debug.Log("已更新 config.ini 和 LubanHandler_Init.cs");
+            Debug.Log("已更新 config.ini 和 LubanBackend.cs");
         }
 
         private void UpdateConfigIni(string configRoot)
@@ -201,9 +201,7 @@ namespace Moirai.Atropos.ConfigTable.Luban
             // 只有一个代码根：多语言那趟与主趟共用它，Luban 按模块名再分一层才是 Gen/L10n/*.cs，
             // 所以这一项不能配成 Gen/L10n/；该趟因此关掉自身清理，细节见 gen.sh。
             content = ReplaceConfValue(content, "CODE_OUTPUT_PATH_CLIENT", clientCodeOutPutPath + "Gen/");
-            content = ReplaceConfValue(content, "CONFIG_SCRIPT_TARGET", clientCodeOutPutPath + "LubanHandler.cs");
-            // ReSharper disable once StringLiteralTypo
-            content = ReplaceConfValue(content, "CONFIGINIT_SCRIPT_TARGET", clientCodeOutPutPath + "LubanHandler_Init.cs");
+            content = ReplaceConfValue(content, "CONFIG_SCRIPT_TARGET", clientCodeOutPutPath + "LubanBackend.cs");
             // ReSharper disable once StringLiteralTypo
             content = ReplaceConfValue(content, "EXTERNALTYPEUTIL_SCRIPT_TARGET", clientCodeOutPutPath + "ExternalTypeUtil.cs");
             // 转表期生成的语言常量：新增语言改 config.ini 的 L10N_LANGUAGES 后重跑转表。
@@ -214,12 +212,12 @@ namespace Moirai.Atropos.ConfigTable.Luban
             File.WriteAllText(confPath, content);
         }
 
-        private void UpdateLubanHandlerInit(string configRoot)
+        private void UpdateLubanBackendConfigPath(string configRoot)
         {
-            string initPath = Path.Combine(configRoot, "Templates", "LubanHandler_Init.cs");
-            if (!File.Exists(initPath))
+            string backendPath = Path.Combine(configRoot, "Templates", "LubanBackend.cs");
+            if (!File.Exists(backendPath))
             {
-                Debug.LogWarning($"LubanHandler_Init.cs 不存在: {initPath}");
+                Debug.LogWarning($"LubanBackend.cs 不存在: {backendPath}");
                 return;
             }
 
@@ -230,12 +228,12 @@ namespace Moirai.Atropos.ConfigTable.Luban
                 return;
             }
 
-            string content = File.ReadAllText(initPath);
+            string content = File.ReadAllText(backendPath);
             string target = $"private const string CONFIG_PATH = \"{configPath}\";";
             if (content.Contains(target)) return;
 
             content = ReplaceConstString(content, "CONFIG_PATH", configPath);
-            File.WriteAllText(initPath, content);
+            File.WriteAllText(backendPath, content);
         }
 
         private static string ExtractUnityAssetPath(string relativePath)

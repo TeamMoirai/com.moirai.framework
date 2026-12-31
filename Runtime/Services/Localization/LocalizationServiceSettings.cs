@@ -84,7 +84,7 @@ namespace Moirai.Atropos.Localization
 
         [InfoBox("默认使用配置表数据源。可替换为自定义数据源（如 JSON 文件、远程词库等）。", InfoMessageType.None)]
         [ProviderDropdown]
-        [SerializeReference] private ILocalizationService m_LocalizationServiceHandler = LocalizationService.CreateDefaultHandler();
+        [SerializeReference] private ILocalizationService m_LocalizationBackend = LocalizationService.CreateDefaultBackend();
         /// <summary>本地化处理器实例（由 Inspector 序列化配置，可替换数据源策略）。</summary>
         public static ILocalizationService LocalizationBackend
         {
@@ -92,7 +92,7 @@ namespace Moirai.Atropos.Localization
             get
             {
                 var settings = Instance;
-                return settings != null ? settings.m_LocalizationServiceHandler : null;
+                return settings != null ? settings.m_LocalizationBackend : null;
             }
         }
     }
