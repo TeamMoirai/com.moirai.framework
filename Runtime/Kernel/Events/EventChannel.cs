@@ -130,6 +130,21 @@ namespace Moirai.Atropos
         /// <summary>当前订阅数（诊断用）：作用域精确退订的回归判据。</summary>
         internal int SubscriberCount => _handlers.Count;
 
+        /// <summary>快照缓存中仍持有引用的槽位数（诊断用）：驻留回归的确定性判据，不为 0 说明快照在订阅收缩后仍钉住旧委托。</summary>
+        internal int SnapshotResidentCount
+        {
+            get
+            {
+                if (_snapshot == null) return 0;
+                int resident = 0;
+                for (int i = 0; i < _snapshot.Length; i++)
+                {
+                    if (_snapshot[i] != null) resident++;
+                }
+                return resident;
+            }
+        }
+
         /// <summary>
         /// 退订（幂等；发布期排队）。
         /// </summary>
@@ -203,20 +218,16 @@ namespace Moirai.Atropos
             finally
             {
                 _publishingDepth--;
-                if (_publishingDepth == 0)
+                if (_publishingDepth == 0 && _pendingUnsubscribes.Count > 0)
                 {
-                    if (_pendingUnsubscribes.Count > 0)
+                    // 排队退订的 Apply 走 UnsubscribeCore/UnsubscribeByIdCore，那里会整段清空快照（RemoveAt 移位后前段同样残留）；
+                    // 无退订的稳态发布不在这里清快照——快照只作派发暂存，下一次发布会整体重填。
+                    for (int i = 0; i < _pendingUnsubscribes.Count; i++)
                     {
-                        for (int i = 0; i < _pendingUnsubscribes.Count; i++)
-                        {
-                            _pendingUnsubscribes[i].Apply(this);
-                        }
-
-                        _pendingUnsubscribes.Clear();
+                        _pendingUnsubscribes[i].Apply(this);
                     }
 
-                    // 兜底：应用发布期排队退订后，清除快照尾部残留引用
-                    ClearSnapshotTail();
+                    _pendingUnsubscribes.Clear();
                 }
             }
         }
@@ -263,15 +274,14 @@ namespace Moirai.Atropos
         }
 
         /// <summary>
-        /// 清空快照缓存中 [订阅数, 容量) 的残留委托：通道为泛型静态实例，尾部不清会使已退订回调及其捕获对象长期驻留。
+        /// 清空快照缓存中的全部残留委托：通道为泛型静态实例，任何残留都会使已退订回调及其捕获对象长期驻留。
+        /// 退订走 <c>RemoveAt(i)</c> 会移位 <see cref="_handlers"/>，快照前段同样会残留旧槽位，故整段清空而非只清尾部。
         /// 无托管分配；仅退订/Clear/发布收尾调用，稳态发布 0 GC 不受影响。
         /// </summary>
         private void ClearSnapshotTail()
         {
             if (_snapshot == null) return;
-            int tail = _snapshot.Length - _handlers.Count;
-            if (tail > 0)
-                Array.Clear(_snapshot, _handlers.Count, tail);
+            Array.Clear(_snapshot, 0, _snapshot.Length);
         }
 
         private readonly struct PendingUnsubscribe

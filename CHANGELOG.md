@@ -122,6 +122,7 @@
 
 #### Kernel
 
+- `EventChannel` 退订/Clear/发布收尾时整段清空快照缓存（原仅清尾部，`RemoveAt` 移位后前段仍残留已退订委托，导致已退订回调及其捕获对象被静态通道长期强引用）；新增 `SnapshotResidentCount` 诊断并以确定性断言守护。
 - `DelayTask.GetPooled` 在 Timer 服务未就绪或关停时返回句柄 0 的池化任务，不再抛 `InvalidOperationException` 或将已租用对象滞留在池外。
 
 - 运行时注册的服务在 `OnInit` 前注入 `IServiceContext`，与两阶段注册路径一致，后端在 `OnInit` 中可经上下文解析依赖。
