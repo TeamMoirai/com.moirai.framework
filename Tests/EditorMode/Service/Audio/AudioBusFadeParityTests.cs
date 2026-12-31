@@ -83,7 +83,7 @@ namespace Service.Audio
             unity.FadeMasterTrack(0f, 0f, 0.7f);
 
             Assert.AreEqual(0.7f, unity.MasterVolume, 1e-4f, "时长 0 必须当场赋值，不排过渡");
-            Assert.IsFalse(unity._fades.IsFading(AudioFadeScheduler.MASTER_FADE_HANDLE),
+            Assert.IsFalse(unity._fades.IsFading(AudioFadeTarget.Master),
                 "时长 0 排了过渡——淡出会再走一遍并把值拉回起点");
 
             var stub = new ParityBridge();
@@ -93,7 +93,7 @@ namespace Service.Audio
 
             Assert.AreEqual(0.7f, middleware.MasterVolume, 1e-4f);
             Assert.AreEqual(0.7f, stub.GetBusVolume("bus:/Master"), 1e-4f, "零时长也要落到总线上");
-            Assert.IsFalse(middleware._fades.IsFading(AudioFadeScheduler.MASTER_FADE_HANDLE));
+            Assert.IsFalse(middleware._fades.IsFading(AudioFadeTarget.Master));
         }
 
         [Test]
@@ -103,14 +103,14 @@ namespace Service.Audio
 
             var unity = new UnityAudioBackend();
             unity.FadeMasterTrack(Duration, 0f, 1f);
-            Assert.IsTrue(unity._fades.IsFading(AudioFadeScheduler.MASTER_FADE_HANDLE), "过渡没排上");
+            Assert.IsTrue(unity._fades.IsFading(AudioFadeTarget.Master), "过渡没排上");
 
             unity._fades.Update(start + Duration * 0.5f, unity);
             Assert.AreEqual(0.5f, unity.MasterVolume, 0.02f, "中点应在线性过渡的一半");
 
             unity._fades.Update(start + Duration + 1f, unity);
             Assert.AreEqual(1f, unity.MasterVolume, 1e-4f, "到点必须写终值而不是曲线值");
-            Assert.IsFalse(unity._fades.IsFading(AudioFadeScheduler.MASTER_FADE_HANDLE), "完成后没让位");
+            Assert.IsFalse(unity._fades.IsFading(AudioFadeTarget.Master), "完成后没让位");
 
             var stub = new ParityBridge();
             var middleware = new ParityHandler();
@@ -123,7 +123,7 @@ namespace Service.Audio
 
             middleware._fades.Update(start + Duration + 1f, middleware.Internal_PeekFadeTarget());
             Assert.AreEqual(1f, stub.GetBusVolume("bus:/Master"), 1e-4f);
-            Assert.IsFalse(middleware._fades.IsFading(AudioFadeScheduler.MASTER_FADE_HANDLE));
+            Assert.IsFalse(middleware._fades.IsFading(AudioFadeTarget.Master));
         }
 
         [Test]
@@ -142,7 +142,7 @@ namespace Service.Audio
             Assert.AreEqual(0, second._fades.Count, "过渡表跨实例共享了");
 
             second.StopFadeMasterTrack();
-            Assert.IsTrue(first._fades.IsFading(AudioFadeScheduler.MASTER_FADE_HANDLE),
+            Assert.IsTrue(first._fades.IsFading(AudioFadeTarget.Master),
                 "别的处理器撤不掉本处理器的过渡");
         }
     }

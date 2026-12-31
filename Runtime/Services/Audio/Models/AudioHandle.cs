@@ -12,9 +12,6 @@ namespace Moirai.Atropos.Audio
     /// </remarks>
     public readonly struct AudioHandle : IEquatable<AudioHandle>
     {
-        private const int SlotBits = 20;
-        private const ulong SlotMask = (1UL << SlotBits) - 1UL;
-
         /// <summary>无效句柄：所有字段为零，<see cref="IsValid"/> 为 <c>false</c>。</summary>
         public static readonly AudioHandle Invalid = default;
 
@@ -51,12 +48,5 @@ namespace Moirai.Atropos.Audio
         public override string ToString() => IsValid
             ? $"AudioHandle(index={Index}, gen={Generation})"
             : "AudioHandle.Invalid";
-
-        // 与 AudioFadeScheduler 内部 ulong 过渡键的边界转换；总线伪句柄占高 32 位 0xFFFFFFFF，与真实句柄不碰撞。
-        internal ulong ToPacked() => IsValid ? ((ulong)Generation << SlotBits) | (uint)(Index + 1) : 0UL;
-
-        internal static AudioHandle FromPacked(ulong packed) => packed == 0UL
-            ? Invalid
-            : new AudioHandle((int)(packed & SlotMask) - 1, (uint)(packed >> SlotBits));
     }
 }

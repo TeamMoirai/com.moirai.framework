@@ -25,10 +25,10 @@ namespace Moirai.Atropos.Audio
             if (backend.IsBackendInert) return;
             if (duration <= 0f) { backend.MasterVolume = finalVolume; return; }
 
-            fades.Stop(AudioFadeScheduler.MASTER_FADE_HANDLE);
+            fades.Stop(AudioFadeTarget.Master);
             fades.Add(new AudioFadeState
             {
-                Handle = AudioFadeScheduler.MASTER_FADE_HANDLE,
+                Target = AudioFadeTarget.Master,
                 StartTime = GameTime.unscaledTime,
                 Duration = duration,
                 StartVolume = initialVolume,
@@ -46,11 +46,11 @@ namespace Moirai.Atropos.Audio
             if (backend.IsBackendInert) return;
             if (duration <= 0f) { backend.SetTrackVolume(track, finalVolume); return; }
 
-            ulong fadeHandle = AudioFadeScheduler.TrackFadeHandle((int)track);
-            fades.Stop(fadeHandle);
+            AudioFadeTarget target = AudioFadeTarget.ForTrack(track);
+            fades.Stop(target);
             fades.Add(new AudioFadeState
             {
-                Handle = fadeHandle,
+                Target = target,
                 StartTime = GameTime.unscaledTime,
                 Duration = duration,
                 StartVolume = initialVolume,
@@ -60,19 +60,21 @@ namespace Moirai.Atropos.Audio
         }
 
         /// <summary>
-        /// 停止一条总线（Master 或音轨）上所有当前的淡化。
+        /// 停止一条总线（Master 或音轨）目标上所有当前的淡化。
         /// </summary>
-        internal static void StopFadeBus(AudioFadeScheduler fades, ulong busHandle) => fades.Stop(busHandle);
+        internal static void StopFadeBus(AudioFadeScheduler fades, AudioFadeTarget busTarget) => fades.Stop(busTarget);
 
         /// <summary>
         /// 停止指定声部句柄上的所有淡化。
         /// </summary>
-        internal static void StopFadeHandle(AudioFadeScheduler fades, AudioHandle handle) => fades.Stop(handle.ToPacked());
+        internal static void StopFadeHandle(AudioFadeScheduler fades, AudioHandle handle)
+            => fades.Stop(AudioFadeTarget.ForVoice(handle));
 
         /// <summary>
         /// 检查指定句柄的音频是否正在过渡中。
         /// </summary>
-        internal static bool SoundIsFadingOut(AudioFadeScheduler fades, AudioHandle handle) => fades.IsFading(handle.ToPacked());
+        internal static bool SoundIsFadingOut(AudioFadeScheduler fades, AudioHandle handle)
+            => fades.IsFading(AudioFadeTarget.ForVoice(handle));
 
         #endregion 过渡 [FADES]
 

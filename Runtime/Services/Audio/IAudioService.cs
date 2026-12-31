@@ -286,7 +286,7 @@ namespace Moirai.Atropos.Audio
         /// <summary>
         /// 在指定的持续时间内，淡入 Master 音轨到最终音量。
         /// </summary>
-        /// <remarks>时长为 0 等价于直接赋值；总线伪句柄与声部句柄共用同一张调度表。后端 inert 时不排过渡。共享实现收在 <see cref="AudioBackendPolicy"/>。</remarks>
+        /// <remarks>时长为 0 等价于直接赋值；总线与声部过渡共用同一张调度表，按 <see cref="AudioFadeTarget"/> 区分目标。后端 inert 时不排过渡。共享实现收在 <see cref="AudioBackendPolicy"/>。</remarks>
         void FadeMasterTrack(float duration, float initialVolume = 0f, float finalVolume = 1f, TweenEase tweenEase = default);
 
         /// <summary>

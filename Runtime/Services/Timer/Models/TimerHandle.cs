@@ -21,7 +21,7 @@ namespace Moirai.Atropos.Timer
         /// <summary>槽位代次；无效句柄为 0。</summary>
         public readonly uint Generation;
 
-        /// <summary>泳道号；参与句柄身份判定，不对公开面暴露。</summary>
+        /// <summary>泳道号；参与句柄身份判定，不作为公开字段暴露，仅随 <see cref="ToString"/> 诊断输出体现。</summary>
         internal readonly byte Lane;
 
         internal TimerHandle(int index, uint generation, byte lane)

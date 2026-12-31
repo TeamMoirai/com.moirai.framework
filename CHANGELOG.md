@@ -54,7 +54,7 @@
 
 #### Audio
 
-- ⚠ `IAudioService` / `AudioServiceExtensions` / `AudioHandleExtensions` 与 `AudioHandleRegistry` 的声部句柄由 `ulong` 改为纯值结构体 `AudioHandle`（`Index` / `Generation`，`Invalid` 表无效，防 ABA 且与 `TimerHandle` 类型隔离）；`AudioFadeScheduler` 内部保留 `ulong` 过渡键以承载总线伪句柄，边界经 `ToPacked()` / `FromPacked()` 转换，调用侧旧 `0UL` 判定迁移为 `AudioHandle.Invalid` / `IsValid`。
+- ⚠ `IAudioService` / `AudioServiceExtensions` / `AudioHandleExtensions` 与 `AudioHandleRegistry` 的声部句柄由 `ulong` 改为纯值结构体 `AudioHandle`（`Index` / `Generation`，`Invalid` 表无效，防 ABA 且与 `TimerHandle` 类型隔离）；`AudioFadeScheduler` 过渡表改以 `AudioFadeTarget`（`Voice` / `Master` / `Track` 判别式纯值键）索引，声部与总线过渡不再共用 `ulong` 打包键；调用侧旧 `0UL` 判定迁移为 `AudioHandle.Invalid` / `IsValid`。
 
 #### Input
 

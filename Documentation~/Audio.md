@@ -19,12 +19,12 @@ Runtime/Services/Audio/
 │   └── Middleware/            # 中间件共用面：IAudioMiddlewareBridge + 两条窄能力接口 + 共用基类 + EAudioBankLoadResult
 │                              # FMOD / Wwise 两支 SDK 后端不住这里——由 plugin 分支的 fmod、wwise 插件各自发行
 ├── Internal/                    # 模块私有机制
-│   ├── AudioHandleRegistry.cs / AudioClipCache.cs / AudioFadeScheduler.cs / AudioAgentHostPool.cs
+│   ├── AudioHandleRegistry.cs / AudioClipCache.cs / AudioFadeScheduler.cs / AudioFadeTarget.cs / AudioAgentHostPool.cs
 │   ├── AudioMainThread.cs / AudioFault.cs / AudioWarnOnce.cs / AudioBlockingLoadGate.cs / AssetClipLeaseSource.cs
 │   └── Mix/                   # AudioMixStateMachine（混音快照状态机）/ AudioVoiceDucking（Voice 驱动的自动 Ducking）
 ├── Models/                      # 数据面与类型面：AudioPlayRequest / ColdParams(+Pool) / Options(+SO) / AssetData /
 │                                # GroupConfig / AudioCategory（音轨）/ AudioClipCacheEntry / AudioClipLease / EventMapping /
-│                                # SpatialOptions / LoadRequest / ShuffleIndexBag / EAudioTrack / EAudioCachePolicy /
+│                                # SpatialOptions / LoadRequest / ShuffleIndexBag / EAudioTrack / EAudioCachePolicy / EAudioFadeTargetKind /
 │                                # EAudioAgentRuntimeState / IAudioClipLeaseSource
 ├── Objects/                     # AudioAgent（宿主 GameObject 上的代理实体）
 └── Support/                     # BackgroundMusic / BgmPlaylist / AudioEmitter / AudioSettingsWidget /
@@ -35,7 +35,7 @@ Runtime/Services/Audio/
 
 - **`AudioService`**：internal 注册描述符（settings 解析、预热、测试接缝）；用户面入口为 `GameApp.Audio`（返回 `IAudioService`），便捷重载由 `AudioServiceExtensions` 提供；音频设置经静态 Manager 钩子装配（`OnInit` 排一帧后加载音频设置）
 - **`IAudioService`**：后端契约（`: ServiceBase` 注册实体，含 `StopByID`、16B 热请求 `Play`、`OnAgentPlaybackEnded` 虚回调；`Tick` 由后端的 `IServiceTickable` 承接）。Master/音轨总线过渡语义由 `AudioBackendPolicy` 静态共享实现收纳（各后端一行转发传入自身持有的 `AudioFadeScheduler`，落到 `IAudioFadeTarget.ApplyFade`），后端只需实现"音量写到哪儿"
-- **`AudioHandleRegistry<TVoice>` / `AudioFadeScheduler`**：Unity 与中间件后端共享的句柄注册与过渡调度（总线 Fade 用高位段伪句柄）
+- **`AudioHandleRegistry<TVoice>` / `AudioFadeScheduler`**：Unity 与中间件后端共享的句柄注册与过渡调度（过渡表以 `AudioFadeTarget` 判别式纯值键索引，声部 / Master / 音轨三种目标共用一张表）
 - **`UnityAudioBackend`**：框架内置默认 Unity `AudioSource`/`AudioMixer` 后端
 - **`MiddlewareAudioBackend`**：中间件共用基类（句柄、声部 Fade、总线、分层）；FMOD / Wwise 两支 SDK 后端各自继承它，但都住在 `plugin` 分支的 `fmod`、`wwise` 插件里，不在本程序集
 - **`AudioServiceSettings`**：选择后端、配置 Mixer 与 `AudioGroupConfig[]`、混音快照映射、可选宿主池预热与 Clip 缓存档位

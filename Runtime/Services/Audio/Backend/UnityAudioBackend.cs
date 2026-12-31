@@ -48,7 +48,7 @@ namespace Moirai.Atropos.Audio
         [NonSerialized] internal readonly AudioHandleRegistry<AudioAgent> _handles = new AudioHandleRegistry<AudioAgent>();
         // Clip 缓存（Lease + LRU + TTL + Pin + lowMemory）——路径播放单一真相源
         [NonSerialized] private readonly AudioClipCache _clipCache = new AudioClipCache();
-        // 声部句柄与 Master/音轨总线伪句柄共用的过渡调度表（原基类共享字段）
+        // 声部与 Master/音轨总线过渡共用的调度表（按 AudioFadeTarget 区分目标）
         [NonSerialized] internal readonly AudioFadeScheduler _fades = new AudioFadeScheduler();
 
         [NonSerialized] private AudioMixer _audioMixer;
@@ -873,7 +873,7 @@ namespace Moirai.Atropos.Audio
             }
 
             // Stop 的内部淡出接管音量：先清掉调度器在同句柄上的手动过渡，避免双写
-            _fades.Stop(handle.ToPacked());
+            _fades.Stop(AudioFadeTarget.ForVoice(handle));
             agent.Stop(fadeoutDuration);
         }
 
@@ -991,7 +991,7 @@ namespace Moirai.Atropos.Audio
 
             // 注册表 Release 单点解除映射与 Agent 侧绑定
             _handles.Release(handle, out _);
-            _fades.Stop(handle.ToPacked());
+            _fades.Stop(AudioFadeTarget.ForVoice(handle));
         }
 
         /// <summary>
@@ -1134,7 +1134,7 @@ namespace Moirai.Atropos.Audio
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void StopFadeMasterTrack() => AudioBackendPolicy.StopFadeBus(_fades, AudioFadeScheduler.MASTER_FADE_HANDLE);
+        public void StopFadeMasterTrack() => AudioBackendPolicy.StopFadeBus(_fades, AudioFadeTarget.Master);
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1143,7 +1143,7 @@ namespace Moirai.Atropos.Audio
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
-        public void StopFadeTrack(EAudioTrack track) => AudioBackendPolicy.StopFadeBus(_fades, AudioFadeScheduler.TrackFadeHandle((int)track));
+        public void StopFadeTrack(EAudioTrack track) => AudioBackendPolicy.StopFadeBus(_fades, AudioFadeTarget.ForTrack(track));
 
         /// <inheritdoc />
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
@@ -1153,7 +1153,7 @@ namespace Moirai.Atropos.Audio
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public bool SoundIsFadingOut(AudioHandle handle) => AudioBackendPolicy.SoundIsFadingOut(_fades, handle);
 
-public void FadeAudio(AudioHandle handle, float duration, float initialVolume, float finalVolume, TweenEase tweenEase)
+        public void FadeAudio(AudioHandle handle, float duration, float initialVolume, float finalVolume, TweenEase tweenEase)
         {
             // 调度器接管音量：取消 Agent 内部淡入状态机，避免同句柄双写
             GetAgentByHandle(handle)?.CancelFadeIn();
@@ -1166,11 +1166,11 @@ public void FadeAudio(AudioHandle handle, float duration, float initialVolume, f
                 return;
             }
 
-            ulong fadeKey = handle.ToPacked();
-            _fades.Stop(fadeKey);
+            AudioFadeTarget target = AudioFadeTarget.ForVoice(handle);
+            _fades.Stop(target);
             _fades.Add(new AudioFadeState
             {
-                Handle = fadeKey,
+                Target = target,
                 StartTime = GameTime.unscaledTime,
                 Duration = duration,
                 StartVolume = initialVolume,
@@ -1198,26 +1198,26 @@ public void FadeAudio(AudioHandle handle, float duration, float initialVolume, f
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         [SuppressMessage("Performance", "MA6001", Justification = "音频淡入淡出转发冷路径，按次分配非逐帧成本")]
         public void StopFadeByID(int id)
-            => _handles.ForEachHandleByUser(id, handle => _fades.Stop(handle.ToPacked()));
+            => _handles.ForEachHandleByUser(id, handle => _fades.Stop(AudioFadeTarget.ForVoice(handle)));
 
         /// <summary>
-        /// 过渡应用：总线伪句柄走音量属性（含 Clamp 与 Mixer/总线写入），声部句柄写 AudioSource 音量。
+        /// 过渡应用：Master/音轨目标写音量属性（含 Clamp 与 Mixer/总线写入），声部目标写 AudioSource 音量。
         /// </summary>
-        bool IAudioFadeTarget.ApplyFade(ulong handle, float volume, bool finished)
+        bool IAudioFadeTarget.ApplyFade(AudioFadeTarget target, float volume, bool finished)
         {
-            if (handle == AudioFadeScheduler.MASTER_FADE_HANDLE)
+            if (target.Kind == EAudioFadeTargetKind.Master)
             {
                 MasterVolume = volume;
                 return true;
             }
 
-            if (AudioFadeScheduler.TryGetBusTrackIndex(handle, out int trackIndex))
+            if (target.Kind == EAudioFadeTargetKind.Track)
             {
-                SetTrackVolume((EAudioTrack)trackIndex, volume);
+                SetTrackVolume(target.Track, volume);
                 return true;
             }
 
-            var agent = GetAgentByHandle(AudioHandle.FromPacked(handle));
+            var agent = GetAgentByHandle(target.Voice);
             if (agent == null || agent.AudioResource == null)
             {
                 // 句柄已释放 → 丢弃该过渡

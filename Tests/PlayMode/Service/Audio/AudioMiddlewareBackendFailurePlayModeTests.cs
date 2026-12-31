@@ -164,8 +164,8 @@ namespace Service.Audio
             // 总线过渡由契约实现：inert 时不该排程，否则 SoundIsFadingOut 会报真而实际无声
             handler.FadeMasterTrack(2f, 0f, 1f);
             handler.FadeTrack(EAudioTrack.Music, 2f, 0f, 1f);
-            Assert.IsFalse(handler._fades.IsFading(AudioFadeScheduler.MASTER_FADE_HANDLE));
-            Assert.IsFalse(handler._fades.IsFading(AudioFadeScheduler.TrackFadeHandle((int)EAudioTrack.Music)));
+            Assert.IsFalse(handler._fades.IsFading(AudioFadeTarget.Master));
+            Assert.IsFalse(handler._fades.IsFading(AudioFadeTarget.ForTrack(EAudioTrack.Music)));
             Assert.IsFalse(handler.SoundIsFadingOut(AudioHandle.Invalid));
 
             Assert.IsEmpty(dead.Touched, "音量面转 inert 后仍不得触达原生桥：" + string.Join(", ", dead.Touched.Keys));
