@@ -100,6 +100,10 @@
 
 ### Fixed
 
+#### Scene / Procedure
+
+- `BeginLoadScene` 发起的场景加载（含挂起加载解除挂起后）在底层真正完成后由后台续体收尾登记：解除主场景在途互斥并派发 `onMainSceneChanged` / `onSubSceneLoaded`，不再让无等待方的加载永久停在在途态、使后续主场景加载被 `MainLoadInFlight` 拒绝。
+
 #### Asset
 
 - 编辑器资源地址索引在收集器处于未保存编辑态时按当前配置实时重建，不再停留在首次进入脏态时清空后的旧快照（连续修改地址规则也能立即生效）。

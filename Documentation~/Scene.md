@@ -37,6 +37,7 @@ SceneHandle handle = await GameApp.Scene.LoadSceneAsync("GameMain", LoadSceneMod
 UnityEngine.SceneManagement.Scene scene = handle.SceneObject();
 
 // 同步发起挂起加载：立即获得句柄，就绪后解除挂起
+// 无调用方等待的加载同样会在底层真正完成后自动收尾登记（解除主场景在途互斥并派发事件）
 SceneHandle suspended = GameApp.Scene.BeginLoadScene("GameMain", suspendLoad: true);
 suspended.UnSuspend();
 

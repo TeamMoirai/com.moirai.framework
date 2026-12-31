@@ -133,10 +133,16 @@ namespace Moirai.Atropos.Scene
         /// <summary>
         /// 同步发起场景加载并立即返回操作句柄（挂起加载亦可先取得句柄再解除挂起）。
         /// </summary>
+        /// <remarks>
+        /// 无调用方等待，加载在后台完成后由 <see cref="FinalizeLoadInBackground"/> 收尾登记（解除主场景在途互斥并派发事件）； <br />
+        /// 挂起加载在 <see cref="UnSuspend(string)"/> 解除挂起、底层真正完成后同样收尾。
+        /// </remarks>
         [MethodImpl(MethodImplOptions.AggressiveInlining)]
         public SceneHandle BeginLoadScene(string location, LoadSceneMode sceneMode, bool suspendLoad, uint priority, string packageName)
         {
-            return BeginLoadSceneInternal(location, packageName ?? string.Empty, sceneMode, suspendLoad, priority).Token;
+            var (token, handle) = BeginLoadSceneInternal(location, packageName ?? string.Empty, sceneMode, suspendLoad, priority);
+            FinalizeLoadInBackground(location, handle, token, sceneMode).Forget();
+            return token;
         }
 
         /// <summary>
@@ -251,7 +257,7 @@ namespace Moirai.Atropos.Scene
         /// </summary>
         /// <remarks>
         /// 门禁失败、资源后端同步失败、加载错误均抛出 <see cref="GameException"/>； <br />
-        /// 等待方取消时由 <see cref="FinalizeLoadDetached"/> 后台收尾后重抛 <see cref="OperationCanceledException"/>。
+        /// 等待方取消时由 <see cref="FinalizeLoadInBackground"/> 后台收尾后重抛 <see cref="OperationCanceledException"/>。
         /// </remarks>
         private async UniTask<SceneHandle> LoadSceneInternal(string location, string packageName, LoadSceneMode sceneMode,
             bool suspendLoad, uint priority, Action<float> progressCallBack, CancellationToken cancellationToken)
@@ -266,7 +272,7 @@ namespace Moirai.Atropos.Scene
             catch (OperationCanceledException)
             {
                 // 放弃等待：底层加载不可中止，登记与事件由后台续体在加载真正结束时收尾
-                FinalizeLoadDetached(location, handle, token, sceneMode).Forget();
+                FinalizeLoadInBackground(location, handle, token, sceneMode).Forget();
                 throw;
             }
             catch (Exception)
@@ -409,12 +415,12 @@ namespace Moirai.Atropos.Scene
         }
 
         /// <summary>
-        /// 放弃等待后的后台收尾续体——轮询至加载真正完成后执行与同步路径一致的收尾逻辑。
+        /// 无等待方时的后台收尾续体（<see cref="BeginLoadScene"/> 发起与等待方取消两条路径）——轮询至加载真正完成后执行与同步路径一致的收尾逻辑。
         /// </summary>
         /// <remarks>
         /// 处理器已关闭（<see cref="OnShutdown"/> 已排空登记簿）或登记被清理时直接返回，放弃过期收尾。
         /// </remarks>
-        private async UniTaskVoid FinalizeLoadDetached(string location, AssetSceneHandle handle, SceneHandle token, LoadSceneMode sceneMode)
+        private async UniTaskVoid FinalizeLoadInBackground(string location, AssetSceneHandle handle, SceneHandle token, LoadSceneMode sceneMode)
         {
             while (!handle.IsDone)
             {
@@ -439,7 +445,7 @@ namespace Moirai.Atropos.Scene
             }
             catch (Exception ex)
             {
-                LogUtility.Error("Could not finalize detached scene load. Scene: {0}, error: {1}", location, ex.Message);
+                LogUtility.Error("Could not finalize scene load in background. Scene: {0}, error: {1}", location, ex.Message);
             }
         }
 
