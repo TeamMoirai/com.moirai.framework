@@ -132,7 +132,7 @@ namespace Moirai.Atropos.UI.Core
 
                 var parked = _ledger.TakeParked(windowId);
                 (parked as IUIWindow<TArgs>)?.SetArgs(args);
-                return ReuseAsync(parked, backend, _contextUI);
+                return ReuseAsync(parked, backend, _contextUI, ct);
             }
 
             var window = CreateWindow<TWindow>(windowId);
@@ -213,7 +213,7 @@ namespace Moirai.Atropos.UI.Core
 
                 var parkedWindow = _ledger.TakeParked(request.WindowId);
                 (parkedWindow as IUIWindow<TArgs>)?.SetArgs(request.Parameters);
-                return ReuseAsync(parkedWindow, backend, _contextUI);
+                return ReuseAsync(parkedWindow, backend, _contextUI, ct);
             }
 
             if (!UIWindowRegistry.TryGetDescriptor(route.WindowType, out var descriptor)
@@ -373,11 +373,12 @@ namespace Moirai.Atropos.UI.Core
         /// <param name="parked">取出的停放窗口。</param>
         /// <param name="backend">目标后端。</param>
         /// <returns>开窗结果。</returns>
-        private UniTask<UIOpenResult> ReuseAsync(UIWindow parked, IUIBackend backend, IUIService contextUI)
+        private async UniTask<UIOpenResult> ReuseAsync(UIWindow parked, IUIBackend backend, IUIService contextUI,
+            CancellationToken ct)
         {
             if (!UIBackendCatalog.HasCapabilities(backend.Descriptor.Capabilities, parked.RequiredCapabilities))
             {
-                return UniTask.FromResult(new UIOpenResult(EUIErrorCode.BackendCapabilityMissing, null));
+                return new UIOpenResult(EUIErrorCode.BackendCapabilityMissing, null);
             }
 
             // 上下文一生仅附着一次（AttachContext 自带守卫），已有上下文时不再构造丢弃。
@@ -388,6 +389,7 @@ namespace Moirai.Atropos.UI.Core
             }
 
             _ledger.Push(parked);
+            var epoch = parked.EpochGuard.BeginTransition();
             try
             {
                 parked.Runtime.TransitionTo(EUIWindowState.Opening);
@@ -402,18 +404,91 @@ namespace Moirai.Atropos.UI.Core
                 // 无条件派发，不要求窗口实现 IUIWindowBinding。
                 (parked as IUIWindowLifecycle)?.OnDataFill();
 
-                parked.Runtime.TransitionTo(EUIWindowState.Opened);
+                // 先显示视图根节点再播过渡，确保 F_Player 等预制体反馈协程可在激活对象上运行。
                 parked.View?.SetVisible(true);
+
+                // 与首次装载同口径：复用停放窗口同样播放开窗过渡，避免跳过淡入或遗留关窗终态。
+                var openTransition = (parked as IUITransitionProvider)?.Transition;
+                if (openTransition != null)
+                {
+                    parked.Runtime.Interactable = false;
+                    parked.View?.SetInteractable(false);
+
+                    var snapRequired = false;
+                    try
+                    {
+                        if (_transitionTimeout != null && _transitionTimeout.TimeoutSeconds > 0f)
+                        {
+                            var timeout = _transitionTimeout.Begin();
+                            int winner;
+                            try
+                            {
+                                winner = await UniTask.WhenAny(openTransition.Play(true, ct),
+                                    timeout.Completion.Task);
+                            }
+                            finally
+                            {
+                                timeout.End();
+                            }
+
+                            if (winner == 1)
+                            {
+                                _diagnostics.OnTransitionTimeout(parked.WindowId);
+                                snapRequired = true;
+                            }
+                        }
+                        else
+                        {
+                            await openTransition.Play(true, ct);
+                        }
+                    }
+                    catch (OperationCanceledException)
+                    {
+                        throw;
+                    }
+                    catch (Exception)
+                    {
+                        _diagnostics.OnWindowHookFailed(parked.WindowId);
+                        snapRequired = true;
+                    }
+
+                    if (snapRequired)
+                    {
+                        try
+                        {
+                            openTransition.Snap(true);
+                        }
+                        catch (Exception)
+                        {
+                            _diagnostics.OnWindowHookFailed(parked.WindowId);
+                        }
+                    }
+
+                    if (!parked.EpochGuard.IsCurrent(epoch))
+                    {
+                        return new UIOpenResult(EUIErrorCode.Cancelled, null);
+                    }
+
+                    parked.Runtime.Interactable = true;
+                    parked.View?.SetInteractable(true);
+                }
+
+                parked.Runtime.TransitionTo(EUIWindowState.Opened);
                 parked.Runtime.Visible = true;
                 (parked as IUIWindowLifecycle)?.OnOpened();
                 (parked as IUIWindowActivation)?.OnActivated();
                 _diagnostics.OnWindowOpened(parked.WindowId);
-                return UniTask.FromResult(new UIOpenResult(EUIErrorCode.None, parked));
+                return new UIOpenResult(EUIErrorCode.None, parked);
+            }
+            catch (OperationCanceledException)
+            {
+                Rollback(parked, EUIErrorCode.Cancelled);
+                return new UIOpenResult(EUIErrorCode.Cancelled, null);
             }
             catch (Exception)
             {
                 Rollback(parked, EUIErrorCode.LoadFailed);
-                return UniTask.FromResult(new UIOpenResult(EUIErrorCode.LoadFailed, null));
+                return new UIOpenResult(EUIErrorCode.LoadFailed, null);
             }
         }
 
