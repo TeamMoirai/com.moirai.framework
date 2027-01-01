@@ -225,6 +225,33 @@ namespace Moirai.Atropos.Asset
                 }
                 catch (OperationCanceledException)
                 {
+                    // owner 被取消时不能无条件放弃共享槽：若后端句柄已成功（或在仍有等待者时最终成功），
+                    // 必须把句柄登记为资产记录并 CompleteLoading，否则去重槽永久停在途，
+                    // 后续同步加载会全部被 "Sync load cannot join in-flight load" 拒绝。
+                    if (handle != null && Store.IsLoadingStateCurrent(loadGeneration))
+                    {
+                        try
+                        {
+                            if (!handle.IsDone)
+                            {
+                                await handle.ToUniTask();
+                            }
+                        }
+                        catch
+                        {
+                            // 后端失败走下方清理分支
+                        }
+
+                        if (handle.IsValid && handle.Status == EOperationStatus.Succeeded && handle.AssetObject != null)
+                        {
+                            Store.GetOrCreateAssetRecordByKey(loadingKey, assetKind,
+                                EAssetHandleKind.AssetHandle, handle.AssetObject, handle);
+                            handle = null;
+                            Store.CompleteLoading(loadingKey);
+                            return null;
+                        }
+                    }
+
                     // 取消按契约吞成 null；但去重槽是否被单个调用方取消视为整体失败，
                     // 必须与其他等待者一起判定：否则任一调用方（如列表项视图回收）取消
                     // 会把共享 AssetHandle 提前释放，令同帧请求同一资源的其他等待者全部拿到 null。
