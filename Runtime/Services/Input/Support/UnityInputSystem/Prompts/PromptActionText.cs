@@ -31,7 +31,7 @@ namespace Moirai.Atropos.Input.Prompts
         
         private void Reset()
         {
-            m_TextField ??= GetComponent<TextMeshProUGUI>();
+            if (m_TextField == null) m_TextField = GetComponent<TextMeshProUGUI>();
         }
         
         protected override void RefreshPrompt()

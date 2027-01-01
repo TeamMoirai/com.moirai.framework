@@ -167,116 +167,117 @@ namespace Service.Save
             Assert.AreEqual(77, target.Hp, "掩码内字段应恢复");
             Assert.AreEqual(2, target.Coins, "掩码外字段应保留目标当前值");
         }
-                [Test]
-                public void Restore_NullString_RestoresNull()
+        
+        [Test]
+        public void Restore_NullString_RestoresNull()
+        {
+            KvTestComponent source = CreateComponent("null-string-source");
+            source.PlayerName = null;
+
+            KvTestComponent target = CreateComponent("null-string-target");
+            target.PlayerName = "not-null";
+
+            Assert.IsTrue(SaveCapturerRegistry.TryGet(typeof(KvTestComponent), out ISaveComponentCapturer capturer));
+            var allKeys = new HashSet<string>(capturer.FieldNames);
+            var allMask = new SaveFieldMask(capturer.FieldNames, allKeys);
+
+            var writer = new SaveKeyValueWriter(64);
+            capturer.Capture(source, ref writer, allMask);
+            var reader = new SaveKeyValueReader(writer.ToArray());
+            int recordCount = ConsumeScopeHeader(ref reader, capturer.FieldNames.Length);
+            capturer.Restore(target, ref reader, recordCount, allMask);
+
+            Assert.IsNull(target.PlayerName, "Null 记录应恢复为 null 字符串");
+        }
+
+        /// <summary>
+        /// 消费捕获输出的外层类型名作用域头（捕获契约：写入「键 = 组件类型全名」的嵌套作用域），返回作用域内记录数。
+        /// </summary>
+        private static int ConsumeScopeHeader(ref SaveKeyValueReader reader, int expectedCount)
+        {
+            Assert.IsTrue(reader.ReadRecord(out _, out ESaveKvType scopeType), "应有外层作用域记录");
+            Assert.AreEqual(ESaveKvType.Object, scopeType, "外层记录应为嵌套对象作用域");
+            int recordCount = reader.ReadChildCount();
+            Assert.AreEqual(expectedCount, recordCount, "作用域记录数 = 启用字段数");
+            return recordCount;
+        }
+
+        /// <summary>
+        /// 测试兜底捕获器（SaveServiceCodegen 对嵌套测试组件生成缺失时的手写等价物，行为对齐 SG 生成模式）。
+        /// </summary>
+        /// <remarks>
+        /// 字段序 = KvTestComponent 声明序（Hp/player_name/Speed/Position/Rotation/Mode/Active/Coins）。
+        /// </remarks>
+        private sealed class KvTestComponentFallbackCapturer : ISaveComponentCapturer
+        {
+            private static readonly string[] s_FieldNames = { "Hp", "player_name", "Speed", "Position", "Rotation", "Mode", "Active", "Coins" };
+
+            public Type ComponentType => typeof(KvTestComponent);
+            public string[] FieldNames => s_FieldNames;
+            public int SchemaVersion => 1;
+
+            public void Capture(object component, ref SaveKeyValueWriter writer, in SaveFieldMask mask)
+            {
+                var self = (KvTestComponent)component;
+                // 捕获契约：写入「键 = 组件类型全名」的嵌套作用域（与 SG 生成捕获器一致）
+                int enabledCount = 0;
+                for (int i = 0; i < s_FieldNames.Length; i++)
                 {
-                    KvTestComponent source = CreateComponent("null-string-source");
-                    source.PlayerName = null;
-
-                    KvTestComponent target = CreateComponent("null-string-target");
-                    target.PlayerName = "not-null";
-
-                    Assert.IsTrue(SaveCapturerRegistry.TryGet(typeof(KvTestComponent), out ISaveComponentCapturer capturer));
-                    var allKeys = new HashSet<string>(capturer.FieldNames);
-                    var allMask = new SaveFieldMask(capturer.FieldNames, allKeys);
-
-                    var writer = new SaveKeyValueWriter(64);
-                    capturer.Capture(source, ref writer, allMask);
-                    var reader = new SaveKeyValueReader(writer.ToArray());
-                    int recordCount = ConsumeScopeHeader(ref reader, capturer.FieldNames.Length);
-                    capturer.Restore(target, ref reader, recordCount, allMask);
-
-                    Assert.IsNull(target.PlayerName, "Null 记录应恢复为 null 字符串");
-                }
-
-                /// <summary>
-                /// 消费捕获输出的外层类型名作用域头（捕获契约：写入「键 = 组件类型全名」的嵌套作用域），返回作用域内记录数。
-                /// </summary>
-                private static int ConsumeScopeHeader(ref SaveKeyValueReader reader, int expectedCount)
-                {
-                    Assert.IsTrue(reader.ReadRecord(out _, out ESaveKvType scopeType), "应有外层作用域记录");
-                    Assert.AreEqual(ESaveKvType.Object, scopeType, "外层记录应为嵌套对象作用域");
-                    int recordCount = reader.ReadChildCount();
-                    Assert.AreEqual(expectedCount, recordCount, "作用域记录数 = 启用字段数");
-                    return recordCount;
-                }
-
-                /// <summary>
-                /// 测试兜底捕获器（SaveServiceCodegen 对嵌套测试组件生成缺失时的手写等价物，行为对齐 SG 生成模式）。
-                /// </summary>
-                /// <remarks>
-                /// 字段序 = KvTestComponent 声明序（Hp/player_name/Speed/Position/Rotation/Mode/Active/Coins）。
-                /// </remarks>
-                private sealed class KvTestComponentFallbackCapturer : ISaveComponentCapturer
-                {
-                    private static readonly string[] s_FieldNames = { "Hp", "player_name", "Speed", "Position", "Rotation", "Mode", "Active", "Coins" };
-
-                    public Type ComponentType => typeof(KvTestComponent);
-                    public string[] FieldNames => s_FieldNames;
-                    public int SchemaVersion => 1;
-
-                    public void Capture(object component, ref SaveKeyValueWriter writer, in SaveFieldMask mask)
+                    if (mask.IsEnabled(i))
                     {
-                        var self = (KvTestComponent)component;
-                        // 捕获契约：写入「键 = 组件类型全名」的嵌套作用域（与 SG 生成捕获器一致）
-                        int enabledCount = 0;
-                        for (int i = 0; i < s_FieldNames.Length; i++)
-                        {
-                            if (mask.IsEnabled(i))
-                            {
-                                enabledCount++;
-                            }
-                        }
+                        enabledCount++;
+                    }
+                }
 
-                        writer.BeginNestedObject(ComponentType.FullName, enabledCount);
-                        if (mask.IsEnabled(0)) writer.WriteInt32("Hp", self.Hp);
-                        if (mask.IsEnabled(1)) writer.WriteString("player_name", self.PlayerName);
-                        if (mask.IsEnabled(2)) writer.WriteSingle("Speed", self.SpeedValue);
-                        if (mask.IsEnabled(3)) writer.WriteVector3("Position", self.Position);
-                        if (mask.IsEnabled(4)) writer.WriteQuaternion("Rotation", self.Rotation);
-                        if (mask.IsEnabled(5)) writer.WriteInt32("Mode", (int)self.Mode);
-                        if (mask.IsEnabled(6)) writer.WriteBoolean("Active", self.Active);
-                        if (mask.IsEnabled(7)) writer.WriteInt64("Coins", self.Coins);
-                        writer.EndNested();
+                writer.BeginNestedObject(ComponentType.FullName, enabledCount);
+                if (mask.IsEnabled(0)) writer.WriteInt32("Hp", self.Hp);
+                if (mask.IsEnabled(1)) writer.WriteString("player_name", self.PlayerName);
+                if (mask.IsEnabled(2)) writer.WriteSingle("Speed", self.SpeedValue);
+                if (mask.IsEnabled(3)) writer.WriteVector3("Position", self.Position);
+                if (mask.IsEnabled(4)) writer.WriteQuaternion("Rotation", self.Rotation);
+                if (mask.IsEnabled(5)) writer.WriteInt32("Mode", (int)self.Mode);
+                if (mask.IsEnabled(6)) writer.WriteBoolean("Active", self.Active);
+                if (mask.IsEnabled(7)) writer.WriteInt64("Coins", self.Coins);
+                writer.EndNested();
+            }
+
+            public void Restore(object component, ref SaveKeyValueReader reader, int recordCount, in SaveFieldMask mask)
+            {
+                var self = (KvTestComponent)component;
+                for (int consumed = 0; consumed < recordCount; consumed++)
+                {
+                    if (!reader.ReadRecord(out ReadOnlySpan<byte> key, out ESaveKvType type))
+                    {
+                        return;
                     }
 
-                    public void Restore(object component, ref SaveKeyValueReader reader, int recordCount, in SaveFieldMask mask)
+                    string keyText = System.Text.Encoding.UTF8.GetString(key);
+                    switch (keyText)
                     {
-                        var self = (KvTestComponent)component;
-                        for (int consumed = 0; consumed < recordCount; consumed++)
-                        {
-                            if (!reader.ReadRecord(out ReadOnlySpan<byte> key, out ESaveKvType type))
+                        case "Hp": if (mask.IsEnabled(0)) self.Hp = reader.ReadInt32(); else reader.SkipRecordPayload(); break;
+                        case "player_name":
+                            if (!mask.IsEnabled(1)) { reader.SkipRecordPayload(); break; }
+                            // Null 类型码 = 空载荷（4B 长度前缀=0），须先消费再写回 null（对齐 SG 生成模式）
+                            if (type == ESaveKvType.Null)
                             {
-                                return;
+                                reader.SkipRecordPayload(); // 消费 4B 长度前缀（值=0）
+                                self.PlayerName = null;
                             }
-
-                            string keyText = System.Text.Encoding.UTF8.GetString(key);
-                            switch (keyText)
+                            else
                             {
-                                case "Hp": if (mask.IsEnabled(0)) self.Hp = reader.ReadInt32(); else reader.SkipRecordPayload(); break;
-                                case "player_name":
-                                    if (!mask.IsEnabled(1)) { reader.SkipRecordPayload(); break; }
-                                    // Null 类型码 = 空载荷（4B 长度前缀=0），须先消费再写回 null（对齐 SG 生成模式）
-                                    if (type == ESaveKvType.Null)
-                                    {
-                                        reader.SkipRecordPayload(); // 消费 4B 长度前缀（值=0）
-                                        self.PlayerName = null;
-                                    }
-                                    else
-                                    {
-                                        self.PlayerName = reader.ReadString();
-                                    }
-                                    break;
-                                case "Speed": if (mask.IsEnabled(2)) self.SetSpeed(reader.ReadSingle()); else reader.SkipRecordPayload(); break;
-                                case "Position": if (mask.IsEnabled(3)) self.Position = reader.ReadVector3(); else reader.SkipRecordPayload(); break;
-                                case "Rotation": if (mask.IsEnabled(4)) self.Rotation = reader.ReadQuaternion(); else reader.SkipRecordPayload(); break;
-                                case "Mode": if (mask.IsEnabled(5)) self.Mode = (ETestMode)reader.ReadInt32(); else reader.SkipRecordPayload(); break;
-                                case "Active": if (mask.IsEnabled(6)) self.Active = reader.ReadBoolean(); else reader.SkipRecordPayload(); break;
-                                case "Coins": if (mask.IsEnabled(7)) self.Coins = reader.ReadInt64(); else reader.SkipRecordPayload(); break;
-                                default: reader.SkipRecordPayload(); break;
+                                self.PlayerName = reader.ReadString();
                             }
-                        }
+                            break;
+                        case "Speed": if (mask.IsEnabled(2)) self.SetSpeed(reader.ReadSingle()); else reader.SkipRecordPayload(); break;
+                        case "Position": if (mask.IsEnabled(3)) self.Position = reader.ReadVector3(); else reader.SkipRecordPayload(); break;
+                        case "Rotation": if (mask.IsEnabled(4)) self.Rotation = reader.ReadQuaternion(); else reader.SkipRecordPayload(); break;
+                        case "Mode": if (mask.IsEnabled(5)) self.Mode = (ETestMode)reader.ReadInt32(); else reader.SkipRecordPayload(); break;
+                        case "Active": if (mask.IsEnabled(6)) self.Active = reader.ReadBoolean(); else reader.SkipRecordPayload(); break;
+                        case "Coins": if (mask.IsEnabled(7)) self.Coins = reader.ReadInt64(); else reader.SkipRecordPayload(); break;
+                        default: reader.SkipRecordPayload(); break;
                     }
                 }
             }
         }
+    }
+}

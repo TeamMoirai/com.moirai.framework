@@ -59,7 +59,7 @@ namespace Moirai.Atropos.Input.Prompts
 
         private void Reset()
         {
-            m_Image ??= GetComponent<Image>();
+            if (m_Image == null) m_Image = GetComponent<Image>();
         }
 
         protected override void RefreshPrompt()
