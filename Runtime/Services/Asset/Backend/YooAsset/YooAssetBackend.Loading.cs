@@ -225,9 +225,15 @@ namespace Moirai.Atropos.Asset
                 }
                 catch (OperationCanceledException)
                 {
-                    // 取消按契约吞成 null；去重槽必须闭环失败，否则同资源后续并发加载会在 WaitForLoadingAsync 里空转。
-                    DisposeHandle(handle);
-                    Store.FailLoading(loadingKey, null);
+                    // 取消按契约吞成 null；但去重槽是否被单个调用方取消视为整体失败，
+                    // 必须与其他等待者一起判定：否则任一调用方（如列表项视图回收）取消
+                    // 会把共享 AssetHandle 提前释放，令同帧请求同一资源的其他等待者全部拿到 null。
+                    bool callerCancellationRequested = true;
+                    if (Store.ShouldAbortLoadingAfterCallerCancellation(loadingKey, cancellationToken, ref callerCancellationRequested))
+                    {
+                        DisposeHandle(handle);
+                        Store.FailLoading(loadingKey, null);
+                    }
                     return null;
                 }
                 catch (Exception ex)
